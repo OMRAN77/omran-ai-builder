@@ -891,6 +891,10 @@ html[data-mode="light"]:not(.mobile-ui) #videoMakerModal .vmk-pub-plats input[ty
 #videoMakerModal .vmk-pub-go:disabled{opacity:.5;cursor:default}
 #videoMakerModal .vmk-pub-snap{align-self:flex-start;font:inherit;font-weight:700;font-size:13px;padding:8px 16px;border-radius:12px;cursor:pointer;color:#1a1408;background:#fffc00;border:1px solid #e6d800} /* v-pub-snap */
 #videoMakerModal .vmk-pub-snap:disabled{opacity:.5;cursor:default}
+#videoMakerModal .vmk-pub-logo{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:20px;height:20px;border-radius:6px;vertical-align:middle;margin-inline-end:6px} /* v-pub-logos */
+#videoMakerModal .vmk-pub-logo.is-dark{box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
+#videoMakerModal .vmk-pub-logo svg{width:13px;height:13px;display:block}
+#videoMakerModal .vmk-pub-snap{display:inline-flex;align-items:center}
 #videoMakerModal .vmk-pub-msg{margin:0;font-size:12.5px;line-height:1.6;color:var(--muted,#9a9a9e)}
 #videoMakerModal .vmk-pub-msg:empty,#videoMakerModal .vmk-pub-res:empty{display:none}
 #videoMakerModal .vmk-pub-msg.err{color:#ff8a80}
