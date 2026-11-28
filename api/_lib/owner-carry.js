@@ -23,7 +23,7 @@ function stalledPlan(text, opts) {
   const __om = require('./owner-media.js');
   if (o.ownerText != null && __om.notACommand(o.ownerText)) return false;
   if (__om.PLAN_DRAW_RE.test(t) && !(o.mediaOk === true || __om.askedMedia(o.ownerText, false))) return false; // v-draw-go: mediaOk = الحارس نفسه (طلب، أو «ابدأ» على عرض رسم)
-  const asked = ACTION_RE.test(String(o.ownerText || '')) || ACTION_RE.test(String(o.prevOwnerText || ''));
+  const asked = ACTION_RE.test(String(o.ownerText || '')) || ACTION_RE.test(String(o.prevOwnerText || '')) || (o.mediaOk === true && __om.PLAN_DRAW_RE.test(t)); // v-draw-go: خطّة رسم وافق عليها = طُلبت («ابدأ» ليست في ACTION_RE)
   if (INTENT_RE.test(t)) return !!(o.usedTools || asked);
   /* v-prov-finish-edit (المالك ١٣ أكتوبر، ثلاث محاولات بلا رفعة): قرأ ثمّ وصف بلا صيغة «سأ…»، فالحمل السابق ما اشتغل. طلب تعديل + قراءة بلا رفع = نفّذ الآن. */
   return !!(o.usedTools && asked);
