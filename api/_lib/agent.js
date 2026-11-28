@@ -910,7 +910,7 @@ module.exports = async (req, res) => {
           if (cb.type !== 'tool_use' || (cb.name !== 'generate_image' && cb.name !== 'edit_image') || timeoutClose) continue; // v-audit-agent: لا رسم مدفوع في ختام التعديل
           let di = {}; try { di = JSON.parse(cb.inputJson || '{}'); } catch (e) { di = {}; /* guard-ok — يُرفض في الحلقة بسببه */ }
           if (!isOwner(runUser)) __draws[cb.id] = { result: '✗ الرسم في الوكيل للمالك وحده.' };
-          else if (!require('./owner-media.js').askedMedia(living.lastUserText(messages), false)) __draws[cb.id] = { result: require('./owner-media.js').REFUSAL };
+          else if (!require('./owner-media.js').allowedMedia(living.lastUserText(messages), false, messages)) __draws[cb.id] = { result: require('./owner-media.js').REFUSAL }; // v-draw-go: أو «ابدأ» على عرض الرسم في الردّ السابق
           else if ((run.draws = (run.draws || 0) + 1) > 4) __draws[cb.id] = { result: require('./owner-media.js').CAP_REFUSAL };
           else {
             di.userText = living.lastUserText(messages).slice(0, 800).replace(/\s*\[[^\[\]]*\]\s*$/, '').slice(0, 600);

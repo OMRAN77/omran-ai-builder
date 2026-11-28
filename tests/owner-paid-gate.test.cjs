@@ -45,14 +45,14 @@ const R = {
     return resp([{ type: 'response.created', response: { model: 'gpt-6-astra' } }, { type: 'response.output_item.added', output_index: 0, item: { type: 'function_call', call_id: id, name, arguments: '' } },
       { type: 'response.function_call_arguments.delta', output_index: 0, delta: args }, { type: 'response.output_item.done', output_index: 0, item: { type: 'function_call', call_id: id, name, arguments: args, status: 'completed' } }, done]); },
 };
-async function run(ask, script) {
+async function run(ask, script, history) {
   const calls = [], out = [];
   const save = global.fetch; let n = 0;
   global.fetch = async (url, init) => {
     if (!/api\.openai\.com\/v1\/responses/.test(String(url))) return new Response('{}', { status: 404 });
     calls.push(JSON.parse(init.body)); return script[Math.min(n++, script.length - 1)]();
   };
-  const req = { method: 'POST', headers: {}, body: { token: token('omran'), provider: 'openai', model: 'openai/gpt-6-astra', messages: [{ role: 'user', content: 'ارسم صور الإضاءة' }, { role: 'assistant', content: 'تمام.' }, { role: 'user', content: ask }] } };
+  const req = { method: 'POST', headers: {}, body: { token: token('omran'), provider: 'openai', model: 'openai/gpt-6-astra', messages: (history || [{ role: 'user', content: 'ارسم صور الإضاءة' }, { role: 'assistant', content: 'تمام.' }]).concat([{ role: 'user', content: ask }]) } };
   const res = { setHeader() {}, status() { return this; }, json(v) { out.push(JSON.stringify(v)); return this; }, write(c) { out.push(String(c)); return true; }, end() {}, flushHeaders() {} };
   process.env.OPENAI_API_KEY = 'sk-openai-test';
   try { await chat(req, res); } finally { global.fetch = save; delete process.env.OPENAI_API_KEY; }
@@ -87,14 +87,14 @@ test('٢. المحادثة: «كمّل» بعد طلب رسم قديم ← gener
 });
 
 test('٣. الحارس في الخادم للمحادثة والوكيل، والتعليمة المشتركة تمنع إكمال القديم والرسم للتشخيص', () => {
-  assert.ok(read('api/_lib/chat.js').includes("if (__ownerReq && require('./owner-media.js').PAID_MEDIA_TOOLS.indexOf(cb.name) !== -1 && !require('./owner-media.js').askedMedia(lastUserText, lastUserHasImage)) result = require('./owner-media.js').REFUSAL;"));
-  assert.ok(read('api/_lib/agent.js').includes("else if (!require('./owner-media.js').askedMedia(living.lastUserText(messages), false)) __draws[cb.id] = { result: require('./owner-media.js').REFUSAL };"));
+  assert.ok(read('api/_lib/chat.js').includes("if (__ownerReq && require('./owner-media.js').PAID_MEDIA_TOOLS.indexOf(cb.name) !== -1 && !__mediaAsked) result = require('./owner-media.js').REFUSAL;")); // v-draw-go: __mediaAsked = allowedMedia (الاختبار ٨)
+  assert.ok(read('api/_lib/agent.js').includes("else if (!require('./owner-media.js').allowedMedia(living.lastUserText(messages), false, messages)) __draws[cb.id] = { result: require('./owner-media.js').REFUSAL };"));
   assert.ok(read('api/_lib/agent.js').includes('__draws[cb.id] = { p: runInClient(send, cb.name, di) };'), 'رسمات الخطوة متوازية في الوكيل');
   const w = require(rp('api/_lib/github-edit.js')).WORK_NOTE;
   assert.ok(w.includes('لا تكمل طلبًا قديمًا من السجلّ، ولا ترسم لتجرّب أو تشخّص') && !w.includes('ارسم كلّ المطلوب أوّلًا'));
   // v-interleave-fix: لا سطر «🎨 يرسم صورة…» لرسمة يرفضها الحارس (كان يظهر ثمّ يأتي الرفض)
   const C = read('api/_lib/chat.js');
-  for (const n of ['generate_image', 'edit_image', 'generate_video']) assert.ok(new RegExp("cb\\.name === '" + n + "' &&[^\\n]*\\(!__ownerReq \\|\\| require\\('\\./owner-media\\.js'\\)\\.askedMedia\\(lastUserText, lastUserHasImage\\)\\)\\) send\\(\\{ status").test(C), n);
+  for (const n of ['generate_image', 'edit_image', 'generate_video']) assert.ok(new RegExp("cb\\.name === '" + n + "' &&[^\\n]*\\(!__ownerReq \\|\\| __mediaAsked\\)\\) send\\(\\{ status").test(C), n);
   assert.ok(JSON.parse(read('package.json')).scripts.test.includes('node tests/owner-paid-gate.test.cjs'));
 });
 
@@ -132,4 +132,89 @@ test('٦. الرفع: content فارغ مع image لا يُرفع ملفًّا �
   const map2 = { __IMG_3__: 'cccccccccccc' }, asked2 = [];
   await AI.ensureSaved({ files: [{ path: 'x.webp', image: '__IMG_3__' }] }, map2, async (t) => { asked2.push(t); return ''; }, async () => ({ b64: 'x' }));
   assert.deepEqual(asked2, [], 'الموجود لا يُطلب');
+});
+
+/* v-draw-go (لقطة المالك ٢٨ نوفمبر: اتّفق مع التطبيق على فكرة صورة وكتب «ابدأ» ← «لم يُنفَّذ: المالك لم يطلب رسمًا… في رسالته الأخيرة»، وردّ
+   التطبيق «ما فهمت "ابدأ" كإذن. اكتب "ارسم الآن…"» — «صلح»): كلمة موافقة على عرض رسم في ردّ التطبيق السابق مباشرةً إذنٌ بالرسم. */
+const CONCEPT = 'الفكرة المتّفق عليها: «الخيال يصير واقع» — جوال واقف في الوسط على طاولة، وتطلع من شاشته عوالم مصغّرة 3D (مدينة، غابة، بحر). أعدّل الصورة على هذي الفكرة؟';
+const SHOT = 'ما تولّدت الصورة؛ أداة التعديل رفضت التشغيل وما فهمت «ابدأ» كإذن. اكتب «ارسم الآن فكرة الجوال والعوالم المصغّرة 3D» عشان يمرّ الطلب.';
+const H = (a, u) => [{ role: 'user', content: u || 'ابي فكرة الجوال والعوالم المصغرة' }, { role: 'assistant', content: a }];
+
+test('٧. «ابدأ» بعد عرض رسم في ردّ التطبيق السابق إذنٌ — كلمات البدء، وكلمات القبول حين يسأل العرض، وما لا يُعدّ', () => {
+  // كلمات المالك الحقيقيّة من سجلّ القرارات: «ابدأ»، «ابدا»، «ايه، ابدأ»، «ابدأ وحطهم في التطبيق»
+  for (const t of ['ابدأ', 'ابدا', 'إبدأ', 'ابدء', 'ايه، ابدأ', 'يلا ابدأ', 'تمام ابدأ', 'ابدأ وحطها في التطبيق', 'يلا', 'نفّذ', 'نفذ', 'كمّل', 'سوّها', 'سوها', 'اعتمد', 'توكل', 'go', 'Go ahead', 'start', 'do it', 'yes go ahead', 'ابدأ\n\n[مرفقات: a.png]'])
+    assert.equal(OM.goAhead(t), 'start', 'بدء: ' + t);
+  for (const t of ['نعم', 'ايه', 'اي', 'أكيد', 'موافق', 'تمام', 'اوكي', 'ok', 'Yes', 'okay', 'تمام 👍'])
+    assert.equal(OM.goAhead(t), 'yes', 'قبول: ' + t);
+  for (const t of ['', 'ابدأ؟', 'ليش ما بدأت', 'لا تبدأ', 'ابدأ بس لا ترسم', 'ابدأ بدون صور', 'شو المشكلة', 'جرّب', 'ارفع الصور', 'صلّح الزر', 'ابدأ ' + 'و'.repeat(80), 'البداية غلط', 'بدأت تتعبني', 'okra', 'goal', 'نعمان', 'تمامًا مثل ما قلت لك قبل شوي عن موضوع ثاني بعيد كلّ البعد عن هذا'])
+    assert.equal(OM.goAhead(t), '', 'ليست موافقة: ' + t);
+
+  // عرض رسم في ردّ التطبيق: بصيغه المختلفة — ومنه ردّ اللقطة نفسه وسؤال الرفض الجديد حرفيًّا
+  const offers = [CONCEPT, SHOT, 'أرسم الصورة الآن؟', 'أعدّل الصورة الآن؟', 'أسوّي الفيديو الآن؟', 'سأرسم صورة الغلاف بهذا الوصف. أبدأ؟', 'تبيني أرسمها لك؟', 'جاهز أولّد الصورة متى ما قلت.', 'بسوّي لك صورة جديدة بنفس الأسلوب، أبدأ؟',
+    'أقترح إعادة تصميم الصورة: جوال في الوسط. موافق؟', 'خلّني أرسم نسخة ثانية؟', 'أبدأ الرسم؟', 'نبدأ بالتوليد؟', 'Shall I generate the image now?', "I'll redesign the image with the phone in the center. Go?", 'Want me to draw it?', 'I can create a new poster for you — start?',
+    'أحوّل الصورة لأسلوب 3D؟', 'أغيّر الصورة للفكرة الجديدة؟', 'تصميم الشعار جاهز كفكرة، أرسمه؟', 'أنشئ الفيديو من هذا النصّ؟'];
+  for (const a of offers) assert.equal(OM.offeredMedia(a), true, 'عرض رسم: ' + a);
+  // ليس عرض رسم: شغل كود يذكر الصور، أو تسليم انتهى، أو كلام بلا رسم
+  const notOffers = ['تمام.', 'أصلّح حفظ الصور في المستودع. أبدأ؟', 'سأعدّل الكود عشان الصور تنحفظ. أبدأ؟', 'أغيّر مسار الصور في المستودع وأرفع طلب سحب. أبدأ؟', 'رسم الصور في الصفحة ما يطلع بسبب CSS — أصلّحه؟', 'رسمتُ الصورة ورفعتها ✅', 'أعدّل الزرّ في الإعدادات، أبدأ؟',
+    'أحذف الصور المكرّرة من الصفحة؟', 'I will fix the image upload code. Start?', "I'll make the image upload work, ok?", 'أعدّل ملف الصور في المستودع؟', 'أرفع الصور للمستودع الآن؟', '', 'أعدّل تصميم الواجهة والأزرار، أبدأ؟'];
+  for (const a of notOffers) assert.equal(OM.offeredMedia(a), false, 'ليس عرض رسم: ' + a);
+
+  const ok = (go, a, u) => OM.allowedMedia(go, false, H(a, u).concat([{ role: 'user', content: go }]));
+  assert.equal(ok('ابدأ', CONCEPT), true, 'لقطة المالك: الاتّفاق ثمّ «ابدأ»');
+  assert.equal(ok('ابدأ', SHOT), true, 'وبعد ردّ اللقطة نفسه «ابدأ» ثانية تمرّ');
+  assert.equal(ok('نعم', CONCEPT), true, 'قبول على عرض ينتهي بسؤال');
+  assert.equal(ok('تمام', 'رسمتُ الصورة ✅ وإذا تبي أرسم نسخة ثانية قل لي.'), false, '«تمام» على ردّ بلا سؤال شكرٌ لا إذن');
+  assert.equal(ok('يلا', 'رسمتُ الصورة ✅ وإذا تبي أرسم نسخة ثانية قل لي.'), true, 'وكلمة البدء عليه إذن');
+  assert.equal(ok('ابدأ', 'أصلّح حفظ الصور في المستودع. أبدأ؟'), false, 'موافقة على شغل كود ليست إذن رسم');
+  assert.equal(ok('ابدأ', 'تمام.', 'ارسم صور الإضاءة'), false, 'طلب رسم قديم لا يفتحه «ابدأ» وحده');
+  assert.equal(ok('كمّل', 'تمام.', 'ارسم صور الإضاءة'), false, 'و«كمّل» كما كانت');
+  assert.equal(ok('ابدأ بس لا ترسم', CONCEPT), false, 'النفي يغلب');
+  assert.equal(ok('ليش ما بدأت؟', CONCEPT), false);
+  // العرض هو ردّ التطبيق السابق **مباشرةً**: عرض أقدم لا يُحسب، ولا رسالة المالك نفسها، ولا محتوى ليس نصًّا
+  assert.equal(OM.allowedMedia('ابدأ', false, [{ role: 'assistant', content: CONCEPT }, { role: 'user', content: 'لا، خلّنا في الكود' }, { role: 'assistant', content: 'تمام، أعدّل الزرّ. أبدأ؟' }, { role: 'user', content: 'ابدأ' }]), false, 'عرض أقدم');
+  assert.equal(OM.allowedMedia('ابدأ', false, [{ role: 'user', content: 'أرسم الصورة الآن؟' }, { role: 'user', content: 'ابدأ' }]), false, 'كلام المالك ليس عرضًا من التطبيق');
+  assert.equal(OM.allowedMedia('ابدأ', false, [{ role: 'user', content: 'x' }, { role: 'assistant', content: [{ type: 'text', text: 'الفكرة جاهزة.' }, { type: 'text', text: 'أرسم الصورة الآن؟' }] }, { role: 'user', content: [{ type: 'text', text: 'ابدأ' }] }]), true, 'محتوى على شكل كتل');
+  for (const bad of [undefined, null, [], 'x', [{ role: 'user', content: 'ابدأ' }], [null, { role: 'user', content: 'ابدأ' }], [{ role: 'assistant' }, { role: 'user', content: 'ابدأ' }]]) assert.equal(OM.allowedMedia('ابدأ', false, bad), false);
+  // وطلب الرسم الصريح كما كان، بلا حاجة لسياق
+  assert.equal(OM.allowedMedia('ارسم صورة قطّة', false, undefined), true);
+  assert.equal(OM.allowedMedia('سوّها 3D', true, []), true);
+  // نصّ طويل جدًّا لا يعلّق الفحص (تعبير خطّيّ على آخر النصّ)
+  const t0 = Date.now(); OM.offeredMedia('أعدّل '.repeat(60000) + 'الكود'); OM.offeredMedia('generate '.repeat(60000)); assert.ok(Date.now() - t0 < 400, 'خطّيّ: ' + (Date.now() - t0) + 'ms');
+  // الرفض يدلّ النموذج على السؤال الذي يفتح: يذكر الرسم وينتهي بسؤال، وجوابه «ابدأ/نعم»
+  assert.ok(OM.REFUSAL.includes('«أرسم الصورة الآن؟»') && OM.offeredMedia('أرسم الصورة الآن؟') && /«ابدأ» أو «نعم»/.test(OM.REFUSAL));
+});
+
+test('٨. المحادثة والوكيل: «ابدأ» بعد الاتّفاق تُنفَّذ في المتصفّح، وعلى شغل كود تُرفض كما كانت — والحارس واحد في كلّ المواضع', async () => {
+  let r = await run('ابدأ', [() => R.call('generate_image', { prompt: 'Completely redesign the attached image into the new agreed concept' }), () => R.text('رسمت.')], H(CONCEPT));
+  assert.ok(r.events.some((e) => e.clientTool && e.clientTool.name === 'generate_image'), 'لقطة المالك: تُرسم');
+  assert.ok(!outputs(r.calls[1]).some((o) => o.startsWith('✗ لم يُنفَّذ')), JSON.stringify(outputs(r.calls[1])));
+  assert.ok(r.events.some((e) => e.k === 'stGenImage'), 'ومربّع «يرسم صورة…» يظهر');
+  r = await run('ابدأ', [() => R.call('edit_image', { prompt: 'redesign' }), () => R.text('عدّلت.')], H(SHOT));
+  assert.ok(r.events.some((e) => e.clientTool && e.clientTool.name === 'edit_image'), 'وبعد ردّ اللقطة: التعديل يُنفَّذ');
+  r = await run('نعم', [() => R.call('generate_image', { prompt: 'x' }), () => R.text('رسمت.')], H('أرسم الصورة الآن؟'));
+  assert.ok(r.events.some((e) => e.clientTool && e.clientTool.name === 'generate_image'), 'جواب سؤال الرفض');
+  r = await run('ابدأ', [() => R.call('generate_image', { prompt: 'test save' }), () => R.text('ما رسمت.')], H('أصلّح حفظ الصور في المستودع. أبدأ؟', 'ليش ما انحفظت الصور'));
+  assert.ok(!r.events.some((e) => e.clientTool), 'موافقة على كود: لا رسم للتشخيص');
+  assert.ok(outputs(r.calls[1]).some((o) => o.startsWith('✗ لم يُنفَّذ: المالك لم يطلب رسمًا')));
+  assert.ok(!r.events.some((e) => e.k === 'stGenImage'), 'ولا مربّع رسم لما سيُرفض');
+  const C = read('api/_lib/chat.js'), A = read('api/_lib/agent.js');
+  assert.ok(C.includes("const __mediaAsked = require('./owner-media.js').allowedMedia(lastUserText, lastUserHasImage, messages);"));
+  assert.equal(C.split('__mediaAsked').length - 1, 6, 'تعريف + ثلاثة أسطر حالة + الحارس + الحمل');
+  assert.ok(!/askedMedia\(/.test(C) && !/askedMedia\(/.test(A), 'لا موضع يفحص الرسالة الأخيرة وحدها');
+  assert.ok(A.includes("allowedMedia(living.lastUserText(messages), false, messages)"));
+});
+
+test('٩. عنوان الأداة: رسمة مرفوضة لا تُعنون «رسمتُ صورة ✅» (نصّ الرفض نفسه يذكر الرمز __IMG_N__ مثالًا)، والحمل يحمل خطّة رسم وافق عليها', () => {
+  const TL = chat.__vread.trailLine;
+  for (const [n, bad] of [['generate_image', OM.REFUSAL], ['edit_image', OM.REFUSAL], ['generate_image', OM.CAP_REFUSAL], ['generate_image', '✗ فشل الرسم — جرّب __IMG_1__']]) {
+    const l = TL(n, { prompt: 'x' }, bad);
+    assert.ok(l.k === 'trImgFail' && !l.text.includes('✅'), n + ': ' + l.text);
+  }
+  assert.deepEqual([TL('generate_image', {}, '✅ رُسمت الصورة (engine: test). ضع هذا الرمز حرفيًّا في src: __IMG_1__').k, TL('edit_image', {}, '✅ عُدّلت: __IMG_2__').k], ['trImgOk', 'trImgOk']);
+  const Cy = require(rp('api/_lib/owner-carry.js'));
+  const PLAN = 'سأرسم الصورة الآن بالفكرة المتّفق عليها.';
+  assert.equal(Cy.stalledPlan(PLAN, { usedTools: true, ownerText: 'ابدأ', prevOwnerText: 'عدّل الصورة', mediaOk: true }), true, 'خطّة رسم موافَق عليها تُحمَل');
+  assert.equal(Cy.stalledPlan(PLAN, { usedTools: true, ownerText: 'ابدأ', prevOwnerText: 'عدّل الصورة' }), false, 'وبلا موافقة لا');
+  assert.equal(Cy.stalledPlan(PLAN, { usedTools: true, ownerText: 'ليش؟', prevOwnerText: 'عدّل الصورة', mediaOk: true }), false, 'والسؤال لا يُحمَل ولو وافق');
+  assert.ok(read('api/_lib/chat.js').includes('ownerText: lastUserText, prevOwnerText: __prevOwner, mediaOk: __mediaAsked })'));
 });

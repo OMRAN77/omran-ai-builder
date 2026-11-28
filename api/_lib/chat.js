@@ -1051,9 +1051,9 @@ function trailLine(name, input, result) {
       : R('شغّلتُ كودًا — عاد ناتج ' + r.length + ' حرفًا', 'trJsOk', { n: r.length });
   }
   // v-img-engine-tag: اسم المحرك في سطر الأثر (gpt-image أم نانو بنانا).
-  const engTag = /engine:\s*openai/i.test(r) ? ' · gpt-image' : (/engine:\s*nano-pro/i.test(r) ? ' · نانو بنانا برو' : (/engine:/i.test(r) ? ' · نانو بنانا' : ''));
-  if (name === 'generate_image') return /__IMG_/.test(r) ? R('رسمتُ صورة ✅' + engTag, 'trImgOk') : R('تعذّرت الصورة — ' + s(r, 60), 'trImgFail');
-  if (name === 'edit_image') return /__IMG_/.test(r) ? R('عدّلتُ الصورة ✅' + engTag, 'trImgOk') : R('تعذّر التعديل — ' + s(r, 60), 'trImgFail');
+  const engTag = /engine:\s*openai/i.test(r) ? ' · gpt-image' : (/engine:\s*nano-pro/i.test(r) ? ' · نانو بنانا برو' : (/engine:/i.test(r) ? ' · نانو بنانا' : '')); const imgOk = /__IMG_/.test(r) && !/^\s*✗/.test(r); // v-draw-go: نصّ الرفض نفسه يذكر الرمز مثالًا («__IMG_N__») — كان يُعنوَن «رسمتُ صورة ✅» (لقطة المالك)
+  if (name === 'generate_image') return imgOk ? R('رسمتُ صورة ✅' + engTag, 'trImgOk') : R('تعذّرت الصورة — ' + s(r, 60), 'trImgFail');
+  if (name === 'edit_image') return imgOk ? R('عدّلتُ الصورة ✅' + engTag, 'trImgOk') : R('تعذّر التعديل — ' + s(r, 60), 'trImgFail');
   if (name === 'get_location') return /رفض|تعذّر|انتهت|لا يدعم|لم يستجب/.test(r) ? R('حاولتُ تحديد موقعك — ' + s(r, 70), 'trLocFail') : R('حدّدتُ موقعك ✅', 'trLocOk');
   if (name === 'test_html') return /^✅/.test(r) ? R('جرّبتُ الصفحة — بلا أخطاء ✅', 'trHtmlOk') : R('جرّبتُ الصفحة — ظهرت أخطاء', 'trHtmlErr');
   if (name === 'create_office_file') return /^✓/.test(r) ? R('جهّزتُ الملفّ 📄', 'trOfficeOk') : R('لم يُجهَّز الملفّ', 'trOfficeFail'); // v-office-files
@@ -1309,7 +1309,7 @@ module.exports = async (req, res) => {
         ? lastUserAny.content
         : (Array.isArray(lastUserAny.content) ? lastUserAny.content.filter((b) => b && b.type === 'text').map((b) => String(b.text || '')).join('\n') : ''))
     : '').replace(/\n\n\[تعديل تصميم كبير — إلزاميّ[\s\S]*$/, ''); // v-chat-edit: تعليمة الرقع (omranEditAsk) تصل للموديل في المحتوى، والتصنيف (أدوات/تحيّة/مسار الباقة) على كلام المستخدم وحده
-  const lastUser = lastUserAny ? { role: 'user', content: lastUserAny.content } : null;
+  const lastUser = lastUserAny ? { role: 'user', content: lastUserAny.content } : null; const __mediaAsked = require('./owner-media.js').allowedMedia(lastUserText, lastUserHasImage, messages); // v-owner-paid-gate · v-draw-go: طلب رسم في الرسالة الأخيرة، أو «ابدأ» فيها على عرض رسم في الردّ السابق مباشرةً
   /* v-plan-routing: المشترك يُوجَّه بجدول باقته (tier.js PLAN_ROUTING) قبل فحص الحصّة كي تُعدّ الرسالة على
      المزوّد الذي سيخدمها فعلًا: الدردشة على الرخيص، والدور القويّ (برمجة/بناء/رياضيات/ملفّ طويل) على أقوى
      موديل مسموح للباقة، والمزوّد المطلوب من المنتقي يُقبل إن كان في المسموح وإلّا افتراضيّ الباقة.
@@ -1964,9 +1964,9 @@ module.exports = async (req, res) => {
             else if (cb.type === 'tool_use' && cb.name === 'run_js') send({ status: '⚙️ يشغّل كودًا للتحقّق…', k: 'stRunJs' });
             else if (cb.type === 'tool_use' && cb.name === 'create_office_file') send({ status: '📄 يجهّز ملفّك…', k: 'stOffice' }); // v-office-files
             else if (cb.type === 'tool_use' && cb.name === 'propose_call') send({ status: '📞 يجهّز كرت الاتّصال…', k: 'stCall' }); // v-call-agent · v-call-agent-r2: مفتاح ترجمة في اللغات الأربع عشرة
-            else if (cb.type === 'tool_use' && cb.name === 'generate_image' && (!__noMedia || __ownerPicsOk) && (!__ownerReq || require('./owner-media.js').askedMedia(lastUserText, lastUserHasImage))) send({ status: '🎨 يرسم صورة…', k: 'stGenImage' }); /* v-interleave-fix: لا مربّع «جارٍ إنشاء الصورة» لرسم سيرفضه الحارس */
-            else if (cb.type === 'tool_use' && cb.name === 'edit_image' && !__noMedia && (!__ownerReq || require('./owner-media.js').askedMedia(lastUserText, lastUserHasImage))) send({ status: '🎨 يعدّل الصورة…', k: 'stGenImage' });
-            else if (cb.type === 'tool_use' && cb.name === 'generate_video' && !__noMedia && (!__ownerReq || require('./owner-media.js').askedMedia(lastUserText, lastUserHasImage))) send({ status: '🎬 ينشئ الفيديو داخل المحادثة…', k: 'stGenVideo' });
+            else if (cb.type === 'tool_use' && cb.name === 'generate_image' && (!__noMedia || __ownerPicsOk) && (!__ownerReq || __mediaAsked)) send({ status: '🎨 يرسم صورة…', k: 'stGenImage' }); /* v-interleave-fix: لا مربّع «جارٍ إنشاء الصورة» لرسم سيرفضه الحارس */
+            else if (cb.type === 'tool_use' && cb.name === 'edit_image' && !__noMedia && (!__ownerReq || __mediaAsked)) send({ status: '🎨 يعدّل الصورة…', k: 'stGenImage' });
+            else if (cb.type === 'tool_use' && cb.name === 'generate_video' && !__noMedia && (!__ownerReq || __mediaAsked)) send({ status: '🎬 ينشئ الفيديو داخل المحادثة…', k: 'stGenVideo' });
             else if (cb.type === 'tool_use' && cb.name === 'test_html') send({ status: '🧪 يجرّب الصفحة…', k: 'stTestHtml' });
             else if (cb.type === 'tool_use' && cb.name === 'get_location') send({ status: '📍 يحدّد موقعك (سيطلب المتصفّح إذنك)…', k: 'stGeoLoc' });
           } else if (ev.type === 'content_block_delta') {
@@ -2031,7 +2031,7 @@ module.exports = async (req, res) => {
         const __oc = require('./owner-carry.js');
         const __stepText = blocks.filter((b) => b && b.type === 'text').map((b) => b.text || '').join('');
         const __prevOwner = (function(){ try{ const us = (messages || []).filter((m) => m && m.role === 'user'); const p = us[us.length - 2]; if (!p) return ''; return typeof p.content === 'string' ? p.content : (Array.isArray(p.content) ? p.content.filter((x) => x && x.type === 'text').map((x) => x.text || '').join(' ') : ''); }catch(e){ return ''; } })();
-        if ((__oc.stalledPlan(__stepText, { usedTools: steps > 1, pushed: __ownerOps.prs > 0 || __ownerOps.pushes >= 3, ownerText: lastUserText, prevOwnerText: __prevOwner }) && (!__carryN || __oc.INTENT_RE.test(__stepText))) || (__resumeTurn && steps === 1 && !__ownerOps.prs)) { // v-owner-resume: دور الإكمال ختم بنصّ بلا أداة واحدة
+        if ((__oc.stalledPlan(__stepText, { usedTools: steps > 1, pushed: __ownerOps.prs > 0 || __ownerOps.pushes >= 3, ownerText: lastUserText, prevOwnerText: __prevOwner, mediaOk: __mediaAsked }) && (!__carryN || __oc.INTENT_RE.test(__stepText))) || (__resumeTurn && steps === 1 && !__ownerOps.prs)) { // v-owner-resume: دور الإكمال ختم بنصّ بلا أداة واحدة
           __ownerCarried = ++__carryN >= 2; /* v-carry-fail: حمل ثانٍ للوعد وحده */
           convo.push({ role: 'assistant', content: __ol.asSent(__olT, blocks, [{ type: 'text', text: __stepText.trim() || ' ' }]) }); // D1: بتفكير الجولة كما وصل
           convo.push({ role: 'user', content: [{ type: 'text', text: (__ownerPicsOk && __ownerOps.drew) ? __oc.PICS_CARRY_NOTE : __oc.CARRY_NOTE }] }); /* v-img-with-edit: بعد الرسم ارفع الصورة لا edit_github */
@@ -2091,7 +2091,7 @@ module.exports = async (req, res) => {
         try { input = JSON.parse(cb.inputJson || '{}'); } catch (e) { logError('chat/tool-input-parse', e); }
         let result = 'أداة غير معروفة';
         try {
-          if (__noMedia && MEDIA_TOOL_NAMES.indexOf(cb.name) !== -1 && !(cb.name === 'generate_image' && __ownerPicsOk)) result = __askNoMedia ? ASK_NO_MEDIA_REFUSAL : OWNER_NO_MEDIA_REFUSAL; else if (__ownerReq && require('./owner-media.js').PAID_MEDIA_TOOLS.indexOf(cb.name) !== -1 && !require('./owner-media.js').askedMedia(lastUserText, lastUserHasImage)) result = require('./owner-media.js').REFUSAL; /* v-owner-paid-gate: رسم/تعديل/فيديو بطلب في رسالة المالك الأخيرة وحدها — لا طلب قديم ولا تشخيص */ else if (__ownerReq && (cb.name === 'generate_image' || cb.name === 'edit_image') && (__ownerOps.draws = (__ownerOps.draws || 0) + 1) > 4) result = require('./owner-media.js').CAP_REFUSAL; /* v-owner-paid-gate: أربع رسمات في الردّ حدّ في الخادم — حدّ المتصفّح يسبقه الاستدعاء المتوازي */ // v-tokens-tools: دور سؤال — لا رسم ولا تعديل ولا فيديو · v-tokens-owner-tools: ولقطة المالك ورسالته الطويلة كما كانتا بلا أدوات الصور
+          if (__noMedia && MEDIA_TOOL_NAMES.indexOf(cb.name) !== -1 && !(cb.name === 'generate_image' && __ownerPicsOk)) result = __askNoMedia ? ASK_NO_MEDIA_REFUSAL : OWNER_NO_MEDIA_REFUSAL; else if (__ownerReq && require('./owner-media.js').PAID_MEDIA_TOOLS.indexOf(cb.name) !== -1 && !__mediaAsked) result = require('./owner-media.js').REFUSAL; /* v-owner-paid-gate: رسم/تعديل/فيديو بطلب في رسالة المالك الأخيرة — لا طلب قديم ولا تشخيص · v-draw-go: أو بموافقته فيها على عرض الرسم في الردّ السابق */ else if (__ownerReq && (cb.name === 'generate_image' || cb.name === 'edit_image') && (__ownerOps.draws = (__ownerOps.draws || 0) + 1) > 4) result = require('./owner-media.js').CAP_REFUSAL; /* v-owner-paid-gate: أربع رسمات في الردّ حدّ في الخادم — حدّ المتصفّح يسبقه الاستدعاء المتوازي */ // v-tokens-tools: دور سؤال — لا رسم ولا تعديل ولا فيديو · v-tokens-owner-tools: ولقطة المالك ورسالته الطويلة كما كانتا بلا أدوات الصور
           else if (cb.name === 'web_search') {
             const _q = input.query || '';
             const mySearchNo = ++searchesUsed; // يزداد قبل أول await فالعدّ آمن مع التوازي

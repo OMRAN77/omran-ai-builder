@@ -46,8 +46,62 @@ function askedMedia(text, hasImage) {
   return false;
 }
 
+/* v-draw-go (لقطة المالك ٢٨ نوفمبر: اتّفق مع التطبيق على فكرة صورة، كتب «ابدأ»، فرُفضت الأداة «المالك لم يطلب رسمًا… في رسالته الأخيرة» وردّ
+   التطبيق «ما فهمت "ابدأ" كإذن. اكتب "ارسم الآن…"» — «صلح»): الرفض نفسه يقول للنموذج «اسأله»، وجواب السؤال كان يُرفض. كلمة موافقة قصيرة
+   على **عرض رسم في ردّ التطبيق السابق مباشرةً** إذنٌ: ما وافق عليه المالك هو ما عُرض عليه. لا يفتحها طلب قديم في السجلّ ولا موافقة على شغل
+   كود يذكر الصور (الثغرتان اللتان أُغلق الحارس لأجلهما). كلمة بدء («ابدأ»، «يلا»، «نفّذ»…) تكفي بعد العرض؛ وكلمة قبول («نعم»، «تمام»…) جوابُ
+   سؤال فتكفي حين ينتهي العرض بسؤال — «تمام» بعد تسليم شكرٌ لا إذن. */
+const LT = '\\u0621-\\u0652\\u0670-\\u06D3'; // حرف عربيّ أو تشكيل — بلا «،» و«؟» و«؛»
+const GO_START = '(?:[اأإ]بد[أاءئ]|بلّ?ش|يلّ?ا|يا?لله|ياللّ?ه|نفّ?ذ(?:ها|ه)?|كمّ?ل(?:ها|ه)?|سوّ?(?:ها|يها)|اعتمد(?:ها|ه)?|توكّ?ل|go(?:\\s+ahead|\\s+for\\s+it)?|start|begin|proceed|do\\s+it)';
+const GO_YES = '(?:نعم|[اأإ]ي(?:ه|وه|وا)|أكيد|اكيد|موافق|تمام|[اأ]وكي?|ماشي|زين|yes|yep|yeah|ok(?:ay)?|sure)';
+const GO_END = '(?=$|[^' + LT + 'a-z0-9_])';
+const GO_START_RE = new RegExp('^(?:' + GO_YES + GO_END + '[\\s،,.!]*){0,2}(?:و|ف)?' + GO_START + GO_END, 'i');
+const GO_YES_RE = new RegExp('^(?:' + GO_YES + GO_END + '|[اأإ]ي(?=[\\s،,.!]*$))', 'i');
+/** رسالة المالك موافقة قصيرة؟ 'start' كلمة بدء · 'yes' كلمة قبول · '' ليست موافقة (سؤال، نفي، كلام طويل، أمر آخر) */
+function goAhead(text) {
+  const t = String(text || '').slice(0, 2000).replace(/\n*\[[^\[\]\n]*\]\s*$/, '').trim().replace(/^[«"'\s]+/, '');
+  if (!t || t.length > 60 || notACommand(t)) return '';
+  return GO_START_RE.test(t) ? 'start' : (GO_YES_RE.test(t) ? 'yes' : '');
+}
+// اسم وسيط في كلام التطبيق، ملاصقًا لفعل التعديل/الصنع («أعدّل الصورة») — لا «أعدّل الكود عشان الصور» ولا «أغيّر مسار الصور»
+const A_NOUN = '(?:ال|لل|بال)?(?:صور|رسم[ةه]|فيديو|مقطع|شعار|لوجو|بوستر|بنر|خلفي[ةه]|[أا]يقون[ةه]|دعاي[ةه]|إعلان|اعلان|غلاف|ملصق)';
+const A_FILL = '(?:(?:على|في|لك|لكم|هذي|هذه|هذا|كل|نسخة\\s+من)\\s+){0,2}';
+const OFFER_RES = [
+  /\b(?:generate_image|edit_image|generate_video)\b/,
+  // رسم: «أرسم»، «سأرسم»، «نرسمها»، «ارسم الآن…» (يقترح على المالك ما يكتبه)، «برسم»، «الرسم/بالرسم»، «رسمة» — لا «رسم الصور في الصفحة» ولا «رسمتُ»
+  new RegExp('(?<![' + LT + '])(?:س|ب)?[أان]رسم(?:ها|ه|هم|لك|لي)?(?![' + LT + '])'),
+  new RegExp('(?<![' + LT + '])(?:برسم(?:ها|ه)?|(?:بال|لل|ال)رسم|(?:ال)?رسم[ةه]|(?:ال)?رسمات)(?![' + LT + '])'),
+  // توليد: «أولّد»، «نولّدها»، «نبدأ بالتوليد»، «توليد الصورة»، «ما تولّدت الصورة» (ردّ اللقطة)
+  new RegExp('(?<![' + LT + '])(?:س|ب)?[أان]ولّ?د(?:ها|ه|هم)?(?![' + LT + '])'),
+  new RegExp('(?<![' + LT + '])[أان]بد[أا]\\s+(?:في\\s+)?(?:بال|ال|ب)?توليد(?![' + LT + '])'),
+  new RegExp('(?<![' + LT + '])(?:ال)?تو?لّ?يد\\s+' + A_FILL + A_NOUN + '|(?<![' + LT + '])تولّ?دت?\\s+' + A_FILL + A_NOUN),
+  // تعديل/تصميم/صنع + الوسيط ملاصقًا: «أعدّل الصورة»، «إعادة تصميم الصورة»، «بسوّي لك صورة»، «أنشئ الفيديو»
+  new RegExp('(?<![' + LT + '])[' + LT + ']{0,3}(?:صمّ?م|تصميم|عدّ?ل|تعديل|غيّ?ر|تغيير|حوّ?ل|تحويل|سوّ?ي|نشئ|إنشاء|انشاء|صنع)[' + LT + ']{0,3}\\s+' + A_FILL + A_NOUN),
+  /\b(?:generate|draw|render|redesign|regenerate|redraw|create|make|produce|edit|design)\b(?:\s+(?:the|an?|your|this|that|new|another|first|second|final)){0,3}\s+(?:image|picture|photo|video|logo|poster|banner|illustration|artwork|cover)s?\b(?!\s+(?:upload|sav|load|path|file|url|tag|element|component|size|code|bug))/i,
+  /\b(?:generate|draw|render|redesign|regenerate|redraw)\s+(?:it|this|that|them|one)\b/i,
+];
+/** ردّ التطبيق يعرض رسمًا أو تعديل صورة أو فيديو (أو يخبر أنّه لم يتمّ)؟ يُفحص آخر النصّ وحده — خطّيّ على أيّ طول. */
+function offeredMedia(assistantText) {
+  const a = String(assistantText || '').slice(-4000);
+  return !!a.trim() && OFFER_RES.some((re) => re.test(a));
+}
+const __textOf = (m) => { const c = m && m.content; return typeof c === 'string' ? c : (Array.isArray(c) ? c.filter((b) => b && b.type === 'text').map((b) => String(b.text || '')).join('\n') : ''); };
+/** الحارس: طلب في رسالة المالك الأخيرة نفسها، أو موافقته فيها على عرض رسم في ردّ التطبيق السابق مباشرةً (messages = المحادثة كما وصلت). */
+function allowedMedia(text, hasImage, messages) {
+  if (askedMedia(text, hasImage)) return true;
+  const go = goAhead(text);
+  if (!go) return false;
+  const list = Array.isArray(messages) ? messages : [];
+  let i = list.length - 1;
+  while (i >= 0 && !(list[i] && list[i].role === 'user')) i--;
+  const prev = i > 0 ? list[i - 1] : null;
+  if (!prev || prev.role !== 'assistant') return false;
+  const a = __textOf(prev).trim();
+  return offeredMedia(a) && (go === 'start' || /[?؟]/.test(a.slice(-220)));
+}
+
 const PAID_MEDIA_TOOLS = ['generate_image', 'edit_image', 'generate_video'];
-const REFUSAL = '✗ لم يُنفَّذ: المالك لم يطلب رسمًا ولا تعديل صورة ولا فيديو في رسالته الأخيرة، وكلّ تشغيل من رصيده. لا تكمل طلبًا قديمًا من السجلّ، ولا ترسم لتجرّب أو تشخّص. رسمة سابقة تُرفع برمزها (write_github image: "__IMG_N__") بلا رسم جديد. إن احتجت الرسم فعلًا فاسأله في سطر.';
+const REFUSAL = '✗ لم يُنفَّذ: المالك لم يطلب رسمًا ولا تعديل صورة ولا فيديو في رسالته الأخيرة، وكلّ تشغيل من رصيده. لا تكمل طلبًا قديمًا من السجلّ، ولا ترسم لتجرّب أو تشخّص. رسمة سابقة تُرفع برمزها (write_github image: "__IMG_N__") بلا رسم جديد. إن احتجت الرسم فعلًا فاسأله في سطر يذكر الرسم وينتهي بسؤال — مثل «أرسم الصورة الآن؟» — وجوابه «ابدأ» أو «نعم» يكفي إذنًا؛ لا تطلب منه أن يعيد كتابة طلبه.';
 
 /** رسالة المالك سؤال «ليش/وش صار» أو نفي أو تنتهي بعلامة استفهام — شكوى أو استيضاح لا أمر بإكمال شغل سابق */
 function notACommand(text) {
@@ -66,4 +120,4 @@ function waitNote(result) {
   return /^لم يستجب متصفح المستخدم/.test(r) ? '⏳ الرسمة ما زالت جارية في متصفّح المالك أو تعذّر وصول نتيجتها — لا تُعِد الرسم في هذا الردّ (كلّ رسمة من رصيده). قل له إنّها قيد الإنشاء، وإن ظهرت ارفعها برمزها.' : r;
 }
 
-module.exports = { askedMedia, notACommand, picsReplace, PLAN_DRAW_RE, PAID_MEDIA_TOOLS, REFUSAL, CAP_REFUSAL, waitNote };
+module.exports = { askedMedia, allowedMedia, goAhead, offeredMedia, notACommand, picsReplace, PLAN_DRAW_RE, PAID_MEDIA_TOOLS, REFUSAL, CAP_REFUSAL, waitNote };
