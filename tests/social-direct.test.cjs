@@ -326,7 +326,7 @@ test('٨. اللوحة: «يحتاج إعادة ربط» لكلّ منصّة م�
   assert.match(read('index.html'), /\/js\/video\.js\?v=(\d+)/, 'video.js بوسم في index.html');
   assert.match(v, /PB\.connect=d\.connect\|\|\[\]; PB\.why=String\(d\.why\|\|''\); PB\.whyBy=d\.whyBy\|\|\{\};/);
   assert.match(v, /linkedin:'LinkedIn'/, 'اسم المنصّة');
-  assert.match(v, /var pw=\(PB\.connect\|\|\[\]\)\.indexOf\(p\)>=0\?String\(\(PB\.whyBy\|\|\{\}\)\[p\]\|\|''\):''; s\.textContent=drT\('vdPubReauth',\{p:PB_NAMES\[p\]\|\|p\}\)\+\(pw\?' \('\+pw\+'\)':''\);/);
+  assert.match(v, /var pw=\(PB\.connect\|\|\[\]\)\.indexOf\(p\)>=0\?String\(\(PB\.whyBy\|\|\{\}\)\[p\]\|\|''\):''; s\.appendChild\(pbLogo\(p\)\); s\.appendChild\(document\.createTextNode\(drT\('vdPubReauth',\{p:PB_NAMES\[p\]\|\|p\}\)\+\(pw\?' \('\+pw\+'\)':''\)\)\);/);
   assert.match(v, /s\.onclick=function\(\)\{ pbConnect\(p\); \};/);
   assert.match(v, /var pbBk=\(typeof location==='undefined'\)\?null:\/\[\?&\]socpub=/);
   // pbConnect في vm: كلّ منصّة بإجرائها، ولا يُتبع إلّا رابط صفحة ربطها
