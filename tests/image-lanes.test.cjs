@@ -84,9 +84,10 @@ test('٣. الخام خام: المحرّك المختار وحده، Sunburst �
   assert.match(mi, /String\(process\.env\.IMAGE_FREE_FALLBACK \|\| 'off'\)\.toLowerCase\(\) !== 'on'/, 'النتيجة المجانيّة الضعيفة لا تعمل افتراضيًّا');
 });
 
-test('وضع الدمج يولّد مرشّحين مستقلّين من نانو وGPT بالتوازي ثم يختار نتيجة واحدة', () => {
+test('وضع الدمج: متسلسل فعليّ للتوليد والتعديل الإبداعيّ (v-mix-real، image-mix.js)، ولغيره مرشّحان مستقلّان بالتوازي ثم نتيجة واحدة', () => {
   const i = mi.indexOf('if (__engineMix) {');
   const seg = mi.slice(i, mi.indexOf('if (__textRoute && !__engineMix)', i));
+  assert.match(seg, /require\('\.\/image-mix\.js'\)\.runSequential\(\{ budget: __extraBudget, gpt: function \(b\) \{ return gptCandidate\('', b\); \}, pro: proCandidate, textFirst: __textRoute,/, 'v-mix-real: GPT مسودّة ثمّ برو ينهيها');
   assert.match(seg, /await Promise\.all\(\[/);
   assert.match(seg, /proCandidate\(\)\.catch/);
   assert.match(seg, /gptCandidate\('', __extraBudget\(\)\)\.catch/);

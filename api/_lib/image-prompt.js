@@ -319,6 +319,23 @@ function buildTextPolishPrompt(userWords, withSource){
     ? 'You are given 2 images in this order: (1) the RESULT to fix, (2) the ORIGINAL source, for reference only. Fix ONLY the written text in image 1: every title, caption and label must read exactly, letter-for-letter, like the matching text in image 2 — unless the user\'s request changes that text: "' + req + '". Render Arabic with correct, cleanly joined right-to-left glyphs in the same font style, size, colour and position. Change NOTHING else in image 1 — people, faces, hair, clothes, colours, layout and background stay exactly as they are in image 1 (they are intentionally different from image 2). Return one finished image.'
     : 'Fix ONLY the written text in the attached image so every word reads exactly as the user asked: "' + req + '". Render Arabic with correct, cleanly joined right-to-left glyphs; keep font style, size, colour and position. Change NOTHING else in the image. Return one finished image.';
 }
+/* v-mix-real (المالك ٢٩ نوفمبر: «الدمج بين نانو وGPT مش عاجبني»): المرحلة الثانية من الدمج المتسلسل — برو يعيد رسم مسودّة GPT نفسها بدقّته
+   (التكوين والفكرة من المسودّة، والهويّة من صورة المالك إن وُجدت)، فتخرج صورة واحدة اشتغل عليها المحرّكان. لا كتابة تُضاف (قاعدة ١٧ أكتوبر). */
+function buildMixFinalPrompt(userWords, withSource){
+  const req = String(userWords || '').trim().slice(0, 1200);
+  return [
+    'You are finishing an image in two passes. The FIRST attached image is a DRAFT that another model drew for the USER REQUEST below' + (withSource ? '; the SECOND attached image is the user\'s original SOURCE photo.' : '.'),
+    'USER REQUEST (their own words): "' + req + '"',
+    'Produce the FINAL image:',
+    '- Keep the draft\'s idea, subject, composition, framing, layout, poses, colours and mood. Do not invent a different scene, and do not drop or add main elements.',
+    '- Re-render it at full quality in the draft\'s own style: natural light and shadow, real materials and textures, crisp fine detail, clean edges, correct anatomy, hands, eyes and faces — no artefacts, no smeared or plastic look.',
+    '- Where the draft missed or got wrong something the request asks for, correct it inside the same composition.',
+    withSource ? '- Every real person, product, logo or object that comes from the SOURCE must match the SOURCE exactly (identity, face, features, proportions, colours, markings). The draft may have drifted — the SOURCE is the truth for them.' : '',
+    '- Writing: if the draft contains words, copy them letter for letter in the same place; never add words, captions, watermarks or these instructions.',
+    '- Fill the whole frame without stretching; if the frame is wider or taller than the draft, extend the scene naturally.',
+    'Return one finished image only.'
+  ].filter(Boolean).join('\n');
+}
 /* v-broad-edit (لقطة المالك ٦ سبتمبر «غير الملابس ورتب الصور خلها فقط صور» على لقطة شاشة مليئة بالنصوص): طلب مركّب يعيد
    الترتيب ويحذف الكتابة كلها ويغيّر اللبس. القالب الموضعي («لا تغيّر إلا ما طُلب واحفظ كل بكسل») يناقض إعادة الترتيب،
    ومسار النصّ الكثيف يرسله إلى gpt-image المحافظ فتخرج الواجهة نفسها بحروف مشوّهة. مسار خاص: برو، بلا حارس، كل الأوامر معًا. */
@@ -466,4 +483,4 @@ function buildRestylePrompt(userPrompt, userWords){
   ].join('\n');
 }
 
-module.exports = { cleanImagePrompt, isExplicitRawImagePrompt, stripRawImagePrefix, shouldUseRawImagePrompt, environmentDirection, buildGenerationPrompt, buildEditPrompt, buildElevatePrompt, buildReimaginePrompt, taskHeader, creativeRawEnabled, rawCreativePrompt, buildLetterSwapPrompt, isPersonSwapRequest, buildPersonSwapPrompt, isBroadEditRequest, buildBroadEditPrompt, buildSceneUpgradePrompt, buildRestylePrompt, isTextEditRequest, isRemoveTextRequest, isPureTextRemoval, removeTextTarget, sourceStylePreservationRule, explicitlyRequestsStyleChange, subjectDirection, buildTextPolishPrompt, isTargetedPersonSwap };
+module.exports = { cleanImagePrompt, isExplicitRawImagePrompt, stripRawImagePrefix, shouldUseRawImagePrompt, environmentDirection, buildGenerationPrompt, buildEditPrompt, buildElevatePrompt, buildReimaginePrompt, taskHeader, creativeRawEnabled, rawCreativePrompt, buildLetterSwapPrompt, isPersonSwapRequest, buildPersonSwapPrompt, isBroadEditRequest, buildBroadEditPrompt, buildSceneUpgradePrompt, buildRestylePrompt, isTextEditRequest, isRemoveTextRequest, isPureTextRemoval, removeTextTarget, sourceStylePreservationRule, explicitlyRequestsStyleChange, subjectDirection, buildTextPolishPrompt, buildMixFinalPrompt, isTargetedPersonSwap };

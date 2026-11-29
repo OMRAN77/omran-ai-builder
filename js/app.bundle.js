@@ -45662,6 +45662,10 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
   function provEngine() {
     try {
       if (!(typeof omranOwnerUi === 'function' && omranOwnerUi())) return undefined;
+      /* v-mix-real (المالك ٢٩ نوفمبر: «الدمج بين نانو وGPT مش عاجبني»): شريحة «دمج نانو + GPT» شغّالة = رسم الأداة يمرّ بالدمج (engineMix في جسم
+         الطلب أدناه). كانت الأداة لا تعرف الشريحة وتفرض محرّك مزوّد المالك خامًا — والمحرّك المفروض يلغي الدمج في الخادم — فتخرج صورة محرّك واحد
+         والشريحة تقول «دمج». */
+      if (typeof window !== 'undefined' && window.__omMode === 'image_mix') return undefined;
       var p = localStorage.getItem('aiapp_provider') || (typeof omranDefaultProv === 'function' ? omranDefaultProv() : 'openai'); // v-owner-solo-all: افتراضيّ المالك الحقيقيّ (كروك) لا GPT Image الخام على جهاز جديد
       return p === 'openai' ? 'gpt' : (p === 'gemini' ? 'nano' : undefined);
     } catch (e) { return undefined; } // guard-ok — بلا تخزين = السلسلة المعتادة
@@ -45969,6 +45973,7 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
                 token: (window.authGet && window.authGet('aiapp_auth_token')) || '',
                 guestId: window.getGuestId ? window.getGuestId() : '',
                 forceEngine: provEngine(),
+                engineMix: (typeof omranOwnerUi === 'function' && omranOwnerUi() && window.__omMode === 'image_mix') || undefined, /* v-mix-real */
               }),
             });
             j = null;
@@ -46033,6 +46038,7 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
                 token: (window.authGet && window.authGet('aiapp_auth_token')) || '',
                 guestId: window.getGuestId ? window.getGuestId() : '',
                 forceEngine: provEngine(),
+                engineMix: (typeof omranOwnerUi === 'function' && omranOwnerUi() && window.__omMode === 'image_mix') || undefined, /* v-mix-real */
               }),
             });
             try { ej = await er.json(); } catch (e) { ej = null; }

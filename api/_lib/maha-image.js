@@ -763,10 +763,8 @@ module.exports = async (req, res) => {
     const __textIntent = !!editImageBase64 && !__pureRaw && (isTextRemove || isTextSwap || __textCueRe.test(cleanPrompt) || /اكتب|أكتب|كتابة|كتابه|\bwrite\b/i.test(cleanPrompt));
     const __textRoute = !!process.env.OPENAI_API_KEY && __optForceEngine !== 'nano' /* v-owner-solo-all: Gemini المختار يرسم بـGoogle وحده */ && !prayerPlan && !isReimagine && !isRestyle && !isSceneUpgrade && !isElevate && !isPersonSwap && !isBroadEdit && !extras.length
       && (__textIntent || (editImageBase64 ? __optTextFaithful : (__optTextFaithful || (!rawMode && __textCueRe.test(cleanPrompt))))); /* v-lanes: بلا مصنّف «نصّ كثيف» */
-    /* v-img-mix — خيار «أ» (المالك: «وموضوع الدمج هل فيه تغيّر ولا اسم فقط؟» ← «سوّ الخيار أ»): دمج فعليّ متسلسل لا اختيار فقط.
-       ١) برو يرسم المشهد والوجوه (أقواهما فيهما). ٢) لم يُنفَّذ أو ثابت = GPT ينفّذ الطلب كاملًا. ٣) نُفّذ وفي الصورة كتابة =
-       GPT يصلّح الكتابة وحدها على ناتج برو، والمصدر مرجع الحروف حرفًا بحرف ولا يُمسّ غير الكتابة. ٤) الحكم يختار بين برو وحده
-       وبرو+GPT، فالتلميع لا يُفسد نتيجة (ونسخة أعادت وجوه المصدر يسقطها القياس). صورة واحدة («النتيجة ١»). */
+    /* v-img-mix (تلميع الكتابة في مسار المرشّحَين): المختار من برو وفي الصورة كتابة = GPT يصلّح الكتابة وحدها على ناتجه (المصدر مرجع
+       الحروف)، وحكم بين الاثنين فالتلميع لا يُفسد نتيجة. الدمج المتسلسل للتوليد والتعديل الإبداعيّ في image-mix.js (v-mix-real). */
     const __polishPrompt = buildTextPolishPrompt(intentText || cleanPrompt, !!(editImageBase64 && !extras.length));
     async function textPolish(c) {
       const imgs = [{ data: c.b64, mime: c.mime }].concat((editImageBase64 && !extras.length) ? [{ data: editImageBase64, mime: editMimeType || 'image/jpeg' }] : []);
@@ -797,14 +795,16 @@ module.exports = async (req, res) => {
       if (__cr.reason !== 'not_cards') __cardsNote = (__cr.reason || 'fail') + (__cr.why ? ' ' + __cr.why : '');
     } /* مراجعة: فشلت البطاقات متأخّرة = لا مسار كامل يتجاوز ٣٠٠ث؛ ٤٢٢ صادقة واسترداد */
     if (__cardsNote && __extraBudget() < 150000) { await refundImageCharge(); res.status(422).json({ error: 'image_unchanged', retryable: true, __diag: process.env.IMG_DIAG === 'off' ? undefined : { cards: __cardsNote } }); return; }
-    if (__engineMix) {
-      /* مرشّح مستقلّ من كلّ محرّك بالتوازي، ثمّ الحاكم يختار صورة واحدة. */
-      __gptTried = true; let __gptDone = null; __mixGpt = new Promise(function (r) { __gptDone = r; }); /* v-fal-backup: برو الموقوف رصيده ينتظر GPT الموازي — ناتجه يكفي فلا يُدفع للاحتياط مرّة ثانية (الترتيب كما كان: برو أوّلًا) */
+    if (__engineMix) { __gptTried = true;
+      if (require('./image-mix.js').sequential({ extras: extras.length, prayer: prayerPlan, raw: __pureRaw, edit: !!editImageBase64, restyle: isRestyle, reimagine: isReimagine, elevate: isElevate, sceneUpgrade: isSceneUpgrade })) { /* v-mix-real: دمج متسلسل فعليّ — GPT يرسم المسودّة وبرو ينهيها بدقّته (image-mix.js)؛ الباقي بالمرشّحَين كما كان */
+        const __seq = await require('./image-mix.js').runSequential({ budget: __extraBudget, gpt: function (b) { return gptCandidate('', b); }, pro: proCandidate, textFirst: __textRoute, fetchImage: fetchImageWithRetry, endpoint: endpoint, generationConfig: genConfigFor({}), request: intentText || cleanPrompt, source: editImageBase64 ? { data: editImageBase64, mime: editMimeType || 'image/png' } : null, engine: nanoPrimary ? 'nano' : 'nano-pro' });
+        if (__seq) { await deliver(__seq, null, null); return; }
+      } else { /* مرشّح مستقلّ من كلّ محرّك بالتوازي، ثمّ الحاكم يختار صورة واحدة. */
+      let __gptDone = null; __mixGpt = new Promise(function (r) { __gptDone = r; }); /* v-fal-backup: برو الموقوف رصيده ينتظر GPT الموازي — ناتجه يكفي فلا يُدفع للاحتياط مرّة ثانية (الترتيب كما كان: برو أوّلًا) */
       const __mixResults = await Promise.all([proCandidate().catch(function () { return null; }), gptCandidate('', __extraBudget()).catch(function () { return null; }).then(function (c) { __gptDone(c); return c; })]);
-      const __mixCandidates = __mixResults.filter(Boolean);
-      __mixCandidates.forEach(function (c) { c.engine = 'mix:' + c.engine; });
+      const __mixCandidates = __mixResults.filter(Boolean); __mixCandidates.forEach(function (c) { c.engine = 'mix:' + c.engine; });
       const polish = !extras.length && (editImageBase64 || __textCueRe.test(cleanPrompt) || /["«“][^"»”]{2,}["»”]/.test(intentText)) ? textPolish : null; /* v-merge-faces: التلميع يرسل ناتج الدمج وحده لـGPT فيعيد رسم الوجوه */
-      if (__mixCandidates.length) { await deliver(__mixCandidates, null, polish); return; }
+      if (__mixCandidates.length) { await deliver(__mixCandidates, null, polish); return; } }
     }
 
     if (__textRoute && !__engineMix) {
