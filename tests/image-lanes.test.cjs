@@ -87,7 +87,7 @@ test('٣. الخام خام: المحرّك المختار وحده، Sunburst �
 test('وضع الدمج: متسلسل فعليّ للتوليد والتعديل الإبداعيّ (v-mix-real، image-mix.js)، ولغيره مرشّحان مستقلّان بالتوازي ثم نتيجة واحدة', () => {
   const i = mi.indexOf('if (__engineMix) {');
   const seg = mi.slice(i, mi.indexOf('if (__textRoute && !__engineMix)', i));
-  assert.match(seg, /require\('\.\/image-mix\.js'\)\.runSequential\(\{ budget: __extraBudget, gpt: function \(b\) \{ return gptCandidate\('', b\); \}, pro: proCandidate, textFirst: __textRoute,/, 'v-mix-real: GPT مسودّة ثمّ برو ينهيها');
+  assert.match(seg, /require\('\.\/image-mix\.js'\)\.runSequential\(\{ budget: function \(\) \{ return Math\.min\(__extraBudget\(\), \(Number\(body\.maxMs\) >= 60000 \? Number\(body\.maxMs\) : 213000\) - \(Date\.now\(\) - __t0\)\); \}, gpt: function \(b\) \{ return gptCandidate\('', b\); \}, pro: proCandidate, textFirst: __textRoute,/, 'v-mix-real: GPT مسودّة ثمّ برو ينهيها');
   assert.match(seg, /await Promise\.all\(\[/);
   assert.match(seg, /proCandidate\(\)\.catch/);
   assert.match(seg, /gptCandidate\('', __extraBudget\(\)\)\.catch/);

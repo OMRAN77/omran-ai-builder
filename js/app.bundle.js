@@ -45973,7 +45973,7 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
                 token: (window.authGet && window.authGet('aiapp_auth_token')) || '',
                 guestId: window.getGuestId ? window.getGuestId() : '',
                 forceEngine: provEngine(),
-                engineMix: (typeof omranOwnerUi === 'function' && omranOwnerUi() && window.__omMode === 'image_mix') || undefined, /* v-mix-real */
+                engineMix: (typeof omranOwnerUi === 'function' && omranOwnerUi() && window.__omMode === 'image_mix') || undefined, maxMs: (typeof omranOwnerUi === 'function' && omranOwnerUi() && window.__omMode === 'image_mix') ? 135000 : undefined, /* v-mix-real: الأداة تنتظر ١٥٠ث — الدمج المتسلسل يُحصر دونها فلا تصل الصورة بعد أن قيل «ما زالت جارية» */
               }),
             });
             j = null;
@@ -46038,7 +46038,7 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
                 token: (window.authGet && window.authGet('aiapp_auth_token')) || '',
                 guestId: window.getGuestId ? window.getGuestId() : '',
                 forceEngine: provEngine(),
-                engineMix: (typeof omranOwnerUi === 'function' && omranOwnerUi() && window.__omMode === 'image_mix') || undefined, /* v-mix-real */
+                engineMix: (typeof omranOwnerUi === 'function' && omranOwnerUi() && window.__omMode === 'image_mix') || undefined, maxMs: (typeof omranOwnerUi === 'function' && omranOwnerUi() && window.__omMode === 'image_mix') ? 135000 : undefined, /* v-mix-real: الأداة تنتظر ١٥٠ث — الدمج المتسلسل يُحصر دونها فلا تصل الصورة بعد أن قيل «ما زالت جارية» */
               }),
             });
             try { ej = await er.json(); } catch (e) { ej = null; }

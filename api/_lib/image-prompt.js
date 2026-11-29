@@ -321,7 +321,9 @@ function buildTextPolishPrompt(userWords, withSource){
 }
 /* v-mix-real (المالك ٢٩ نوفمبر: «الدمج بين نانو وGPT مش عاجبني»): المرحلة الثانية من الدمج المتسلسل — برو يعيد رسم مسودّة GPT نفسها بدقّته
    (التكوين والفكرة من المسودّة، والهويّة من صورة المالك إن وُجدت)، فتخرج صورة واحدة اشتغل عليها المحرّكان. لا كتابة تُضاف (قاعدة ١٧ أكتوبر). */
-function buildMixFinalPrompt(userWords, withSource){
+/* identity (مراجعة مستقلّة): 'style' تحويل أسلوب — الأشخاص معروفون لكن بأسلوب المسودّة (لا «طابِق المصدر بالضبط» فيرجع الكرتون صورة)؛
+   'none' الطلب يبدّل الأشخاص — لا سطر هويّة؛ غيرهما = مطابقة المصدر. */
+function buildMixFinalPrompt(userWords, withSource, identity){
   const req = String(userWords || '').trim().slice(0, 1200);
   return [
     'You are finishing an image in two passes. The FIRST attached image is a DRAFT that another model drew for the USER REQUEST below' + (withSource ? '; the SECOND attached image is the user\'s original SOURCE photo.' : '.'),
@@ -330,7 +332,9 @@ function buildMixFinalPrompt(userWords, withSource){
     '- Keep the draft\'s idea, subject, composition, framing, layout, poses, colours and mood. Do not invent a different scene, and do not drop or add main elements.',
     '- Re-render it at full quality in the draft\'s own style: natural light and shadow, real materials and textures, crisp fine detail, clean edges, correct anatomy, hands, eyes and faces — no artefacts, no smeared or plastic look.',
     '- Where the draft missed or got wrong something the request asks for, correct it inside the same composition.',
-    withSource ? '- Every real person, product, logo or object that comes from the SOURCE must match the SOURCE exactly (identity, face, features, proportions, colours, markings). The draft may have drifted — the SOURCE is the truth for them.' : '',
+    !withSource || identity === 'none' ? '' : (identity === 'style'
+      ? '- People, products and logos that come from the SOURCE stay recognizably the same ones, but drawn in the draft\'s new style — do not pull the picture back toward the SOURCE\'s look.'
+      : '- Every real person, product, logo or object that comes from the SOURCE must match the SOURCE exactly (identity, face, features, proportions, colours, markings). The draft may have drifted — the SOURCE is the truth for them.'),
     '- Writing: if the draft contains words, copy them letter for letter in the same place; never add words, captions, watermarks or these instructions.',
     '- Fill the whole frame without stretching; if the frame is wider or taller than the draft, extend the scene naturally.',
     'Return one finished image only.'

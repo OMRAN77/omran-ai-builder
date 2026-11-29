@@ -11,6 +11,7 @@
    لا يدخل هنا: التعديل الموضعيّ، تبديل الأشخاص، الكتابة، دمج عدّة صور، الدعاء، الخام — إعادة رسمها مرّتين تُضيع دقّتها؛ تبقى على مسارها في
    maha-image. لم يُقَس على المحرّكات الحيّة (كلّ رسمة من رصيد المالك): الترتيب GPT ← برو اختير لأنّ ناتج برو أعلى دقّة فيكون هو النهائيّ. */
 const { buildMixFinalPrompt } = require('./image-prompt');
+const { compareImages, looksUnchanged } = require('./image-diff');
 
 /** هل الطلب يدخل الدمج المتسلسل؟ f = { extras, prayer, raw, edit, restyle, reimagine, elevate, sceneUpgrade } */
 function sequential(f) {
@@ -19,7 +20,7 @@ function sequential(f) {
 
 /** جسم نداء الإنهاء: التعليمة، ثمّ المسودّة، ثمّ المصدر آخرًا إن وُجد */
 function finalBody(o, draft) {
-  const parts = [{ text: buildMixFinalPrompt(o.request, !!o.source) }, { inlineData: { mimeType: draft.mime || 'image/png', data: draft.b64 } }];
+  const parts = [{ text: buildMixFinalPrompt(o.request, !!o.source, o.identity) }, { inlineData: { mimeType: draft.mime || 'image/png', data: draft.b64 } }];
   if (o.source) parts.push({ inlineData: { mimeType: o.source.mime || 'image/png', data: o.source.data } });
   return { contents: [{ parts: parts }], generationConfig: o.generationConfig };
 }
@@ -33,19 +34,29 @@ async function finalize(o, draft, budget) {
   return (r && r.response && r.response.ok && p) ? { b64: p.inlineData.data, mime: p.inlineData.mimeType || 'image/png', engine: 'mix:gpt>' + o.engine } : null;
 }
 
-/** o = { budget(): ms باقية, gpt(ms) → مرشّح|null, pro() → مرشّح|null, textFirst, fetchImage, endpoint, generationConfig, request, source, engine }
-    → مصفوفة مرشّحَين [الأوّل يكسب التعادل]، أو مرشّح واحد (محرّك تعطّل)، أو null (تعطّل الاثنان). */
+/** مسودّة GPT هي صورة المالك نفسها تقريبًا (لم ينفّذ)؟ لا تُنهى مسودّة ثابتة: برو يُؤمر فيها بـ«حافظ على المسودّة» فيدفع المالك رسمتين لصورته */
+function draftUnchanged(o, draft) {
+  if (!o.source) return false;
+  try { return looksUnchanged(compareImages(o.source.data, draft.b64), true); } catch (e) { return false; } /* guard-ok — صورة لا تُفكّ = لا قياس، تُنهى كما هي */
+}
+
+/** o = { budget(): ms باقية, gpt(ms) → مرشّح|null, pro(ms?) → مرشّح|null, textFirst, fetchImage, endpoint, generationConfig, request, source, identity, engine }
+    → مصفوفة مرشّحَين [الأوّل يكسب التعادل]، أو مرشّح واحد (محرّك تعطّل)، أو null (تعطّل الاثنان).
+    الميزانيّات (مراجعة مستقلّة): المسودّة تترك ٦٥ث للإنهاء والحكم؛ الإنهاء يترك ٣٠ث للحكم؛ وبرو وحده بعد GPT بطيء = محاولة واحدة بما بقي
+    ناقص ٢٥ث للحكم (بلا ميزانيّة كانت محاولاته المعتادة فوق ١١٠ث GPT تتجاوز سقف ٣٠٠ث فتضيع صورة مدفوعة). GPT فشل فورًا (بقي ≥ ١٩٠ث) =
+    برو بمحاولاته المعتادة كأيّ طلب. o.budget يحصره الموجِّه بمهلة أداة المحادثة (maxMs) حين يأتي الطلب منها. */
 async function runSequential(o) {
-  const draftBudget = Math.min(110000, o.budget() - 85000); /* يُبقي لبرو والحكم والتكبير وقتهم داخل سقف الطلب */
+  const draftBudget = Math.min(110000, o.budget() - 65000);
   const draft = draftBudget >= 20000 ? await o.gpt(draftBudget).catch(function () { return null; }) : null;
-  if (draft) {
+  if (draft && !draftUnchanged(o, draft)) {
     draft.engine = 'mix:openai';
     const fin = await finalize(o, draft, Math.min(90000, o.budget() - 30000)).catch(function () { return null; });
     return fin ? (o.textFirst ? [draft, fin] : [fin, draft]) : draft;
   }
-  const solo = await o.pro().catch(function () { return null; });
+  const left = o.budget(); /* GPT فشل، أو رجّع الصورة نفسها: برو وحده بطلب المالك (محاولة مستقلّة كما كان في المرشّحَين) */
+  const solo = left >= 45000 ? await o.pro(left < 190000 ? left - 25000 : undefined).catch(function () { return null; }) : null;
   if (solo) solo.engine = 'mix:' + solo.engine;
   return solo || null;
 }
 
-module.exports = { sequential, finalBody, finalize, runSequential };
+module.exports = { sequential, finalBody, finalize, runSequential, draftUnchanged };
