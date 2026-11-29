@@ -23,7 +23,7 @@ async function allowed(kv) {
   const day = new Date().toISOString().slice(0, 10);
   try {
     const n = Number(await kv.kvIncr('db/rl/user-msg-mail-day/' + day));
-    if (n === 1) { try { await kv.kvExpire('db/rl/user-msg-mail-day/' + day, 2 * 86400); } catch (e) { /* guard-ok — فشل الانتهاء لا يمنع العدّ */ } }
+    if (n === 1) { try { await kv.kvExpire('db/rl/user-msg-mail-day/' + day, 2 * 86400); } catch (e) { require('./_swallow.js').swallow(e, 'user-msg-notify:expire'); /* فشل الانتهاء لا يمنع العدّ */ } }
     if (n <= cap) return true;
     if (await kv.kvSetIfAbsent('db/alerts/user-msg-mail-cap/' + day, '1', 2 * 86400)) {
       try { await require('./_owner-alert.js').pushToOwners({ title: '⚠️ سقف إيميل رسائل المستخدمين', body: 'بلغت إيميلات رسائل المستخدمين ' + cap + ' اليوم — توقّف الإرسال حتّى الغد (الرموز والبلاغات مستقلّة).', url: '/' }); }
