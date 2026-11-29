@@ -487,7 +487,7 @@ module.exports = async (req, res) => {
   if (res.flushHeaders) res.flushHeaders();
   const send = (obj) => { try { res.write('data: ' + JSON.stringify(obj) + '\n\n'); if (res.flush) res.flush(); } catch (e) { typeof require === 'function' && require('./_swallow.js').swallow(e, '_lib/agent:488'); /* العميل أغلق مجرى SSE — لا وجهة للكتابة، والمحاولة التالية ستكتشف ذلك */ } };
 
-  const runUser = usage.username || ''; if (runUser && !isOwner(runUser)) { try { await require('./owner-inbox.js').scanTurn({ user: runUser, prov: 'claude', via: 'agent', text: living.lastUserText(messages) }); } catch (e) { console.warn('[agent] owner-inbox', e && e.message); } } // v-owner-inbox: كلام غير المالك في الوكيل أيضًا
+  const runUser = usage.username || ''; if (runUser && !isOwner(runUser)) { const __ut = living.lastUserText(messages); try { await require('./owner-inbox.js').scanTurn({ user: runUser, prov: 'claude', via: 'agent', text: __ut }); } catch (e) { console.warn('[agent] owner-inbox', e && e.message); } try { require('./user-msg-notify.js').notifyUserMessage({ user: runUser, prov: 'claude', via: 'agent', text: __ut }); } catch (e) { console.warn('[agent] user-msg-notify', e && e.message); } } // v-owner-inbox + v-user-msg-notify: كلام غير المالك في الوكيل — بلاغ وإيميل فوريّ
   const run = { runId: 'r' + Date.now().toString(36), startedAt: Date.now(), updatedAt: Date.now(), step: 0,
     status: 'running', ask: String((messages[messages.length - 1] || {}).content || '').slice(0, 200), text: '',
     // الدفتر كان لصاحبه لا لمشروعه: يعرف أن عملًا اكتمل، ولا يعرف أين يُوضع بعد
