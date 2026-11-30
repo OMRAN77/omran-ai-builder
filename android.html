@@ -60,7 +60,7 @@ html.one .back.on { display: block; }
       <span class="num">1</span>
       <div class="body">
         <p data-t="s1">انضمّ لمجموعة المختبرين</p>
-        <small data-t="s1h">اضغط «الانضمام إلى المجموعة» في الصفحة اللي تفتح، وارجع هنا</small>
+        <small data-t="s1h">بتطلع لك «ليس لديك إذن» — عادي. اضغط زرّ «الانضمام إلى المجموعة» فوق وأكّد، وارجع هنا</small>
         <a class="btn" id="b1" href="https://groups.google.com/g/om-ai-testers" target="_blank" rel="noopener" data-t="b1">انضمّ للمختبرين</a>
       </div>
     </li>
@@ -68,7 +68,7 @@ html.one .back.on { display: block; }
       <span class="num">2</span>
       <div class="body">
         <p data-t="s2">فعّل الاختبار</p>
-        <small data-t="s2h">اضغط «أصبح مختبِرًا»، وارجع هنا</small>
+        <small data-t="s2h">اضغط «أصبح مختبِرًا»، وارجع هنا. ما لقيته؟ يعني ما انضمّيت للمجموعة — «ابدأ من الأوّل»</small>
         <a class="btn" id="b2" href="https://play.google.com/apps/testing/com.omran.aibuilder" target="_blank" rel="noopener" data-t="b2">فعّل الاختبار</a>
       </div>
     </li>
@@ -76,12 +76,12 @@ html.one .back.on { display: block; }
       <span class="num">3</span>
       <div class="body">
         <p data-t="s3">نزّل التطبيق</p>
-        <small data-t="s3h">إذا قال «غير موجود»، انتظر دقيقتين بعد الخطوة ٢ وجرّب مرّة ثانية</small>
+        <small data-t="s3h">قال «غير موجود» (Item not found)؟ يعني ما انضمّيت للمجموعة — «ابدأ من الأوّل». انضمّيت؟ انتظر دقيقتين وجرّب</small>
         <a class="btn" id="b3" href="https://play.google.com/store/apps/details?id=com.omran.aibuilder" target="_blank" rel="noopener" data-t="b3">نزّل من Google Play</a>
       </div>
     </li>
   </ol>
-  <button class="back" id="back" type="button" data-t="back">رجعني خطوة</button>
+  <button class="back" id="back" type="button" data-t="back">ابدأ من الأوّل</button>
   <p class="note" data-t="note"><b>مهمّ:</b> استعمل نفس حساب Gmail اللي في جوّالك في الخطوات الثلاث، وخلّ التطبيق عندك ١٤ يومًا. الآيفون ما ينفع: هذا لأندرويد فقط.</p>
   <a class="lang" id="langSwitch" href="?lang=en">English</a>
 </main>
@@ -90,10 +90,10 @@ html.one .back.on { display: block; }
   var EN = {
     title: 'Try om ai before everyone',
     sub: 'Tap the button, then come back to this page after each step',
-    s1: 'Join the testers group', s1h: 'Tap “Join group” on the page that opens, then come back here', b1: 'Join the testers',
-    s2: 'Turn on testing', s2h: 'Tap “Become a tester”, then come back here', b2: 'Turn on testing',
-    s3: 'Install the app', s3h: 'If it says “not found”, wait two minutes after step 2 and try again', b3: 'Get it on Google Play',
-    back: 'Go back a step',
+    s1: 'Join the testers group', s1h: 'You will see “You don’t have permission” — that is normal. Tap “Join group” at the top, confirm, then come back here', b1: 'Join the testers',
+    s2: 'Turn on testing', s2h: 'Tap “Become a tester”, then come back here. Not there? You have not joined the group — “Start over”', b2: 'Turn on testing',
+    s3: 'Install the app', s3h: 'Says “Item not found”? You have not joined the group — “Start over”. Joined? Wait two minutes and try again', b3: 'Get it on Google Play',
+    back: 'Start over',
     note: '<b>Important:</b> use the same Gmail account that is on your phone for all three steps, and keep the app for 14 days. iPhone will not work: Android only.'
   };
   var q = (location.search.match(/[?&]lang=(\w+)/) || [])[1];
@@ -111,7 +111,8 @@ html.one .back.on { display: block; }
     sw.setAttribute('href', '?lang=ar');
   }
   // زرّ واحد كلّ مرّة (v-android-one): تظهر الخطوة الحاليّة وحدها، وضغط زرّها يفتح الرابط في تبويب جديد ويقدّم الصفحة للخطوة التالية،
-  // فمن يرجع يجد الزرّ التالي جاهزًا. الخطوة محفوظة في الجهاز، و«رجعني خطوة» لمن ضغط ولم يكمل هناك.
+  // فمن يرجع يجد الزرّ التالي جاهزًا. الخطوة محفوظة في الجهاز. «ابدأ من الأوّل» يرجع للمجموعة (v-android-start): لقطات المالك ٣٠ نوفمبر —
+  // من فشل وصل للمتجر بلا انضمام (صفحة المجموعة لغير العضو تقول «ليس لديك إذن» فيظنّها عطلًا)، فالرجوع خطوة واحدة لا يكفي.
   var KEY = 'omAndroidAt', at = 0;
   try { at = parseInt(localStorage.getItem(KEY), 10) || 0; } catch (e) { /* guard-ok — بلا تخزين يبدأ من الخطوة الأولى */ }
   if (!(at >= 0 && at <= 2)) at = 0;
@@ -134,7 +135,7 @@ html.one .back.on { display: block; }
       setTimeout(function () { show(n + 1); }, 600);
     });
   });
-  back.addEventListener('click', function () { if (at > 0) show(at - 1); });
+  back.addEventListener('click', function () { show(0); });
 })();
 </script>
 </body>

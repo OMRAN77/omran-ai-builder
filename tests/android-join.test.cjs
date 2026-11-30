@@ -79,11 +79,11 @@ test('٤. تنبيه الحساب الواحد و١٤ يومًا وأندروي�
   assert.doesNotMatch(html, /Gemini|OpenAI|Claude|Anthropic|GPT|Groq/);
 });
 
-test('٥. زرّ واحد كلّ مرّة (v-android-one): الخطوة الحاليّة وحدها، الضغط يقدّم، «رجعني خطوة» يرجع، والخطوة محفوظة', () => {
+test('٥. زرّ واحد كلّ مرّة (v-android-one): الخطوة الحاليّة وحدها، الضغط يقدّم، «ابدأ من الأوّل» يرجع للمجموعة، والخطوة محفوظة', () => {
   // الأنماط: صنف one يخفي غير الحاليّة، وزرّ الرجوع ونقاط التقدّم في الصفحة
   assert.match(html, /html\.one li \{ display: none; \}/);
   assert.match(html, /html\.one li\.cur \{ display: flex; \}/);
-  assert.match(html, /<button class="back" id="back" type="button" data-t="back">رجعني خطوة<\/button>/);
+  assert.match(html, /<button class="back" id="back" type="button" data-t="back">ابدأ من الأوّل<\/button>/);
   assert.match(html, /<div class="dots" id="dots"[^>]*><i><\/i><i><\/i><i><\/i><\/div>/);
 
   const p = page('', ['ar']);
@@ -101,10 +101,25 @@ test('٥. زرّ واحد كلّ مرّة (v-android-one): الخطوة الحا
   assert.equal(p.el('b3').handlers.click, undefined, 'زرّ المتجر لا يقدّم شيئًا');
 
   p.el('back').handlers.click();
-  assert.deepEqual(p.cur(), [2], 'رجعني خطوة');
+  assert.deepEqual(p.cur(), [1], '«ابدأ من الأوّل» من المتجر يرجع للمجموعة لا للموافقة (v-android-start)');
+  assert.deepEqual(p.dots(), ['on', '', '']);
+  assert.equal(p.el('back').className, 'back');
+  assert.equal(p.ls.omAndroidAt, '0', 'والبداية محفوظة');
 
   // العودة للصفحة لاحقًا تفتح على الخطوة المحفوظة، والقيمة التالفة تبدأ من الأولى
   assert.deepEqual(page('', ['ar'], [], { omAndroidAt: '2' }).cur(), [3]);
   assert.deepEqual(page('', ['ar'], [], { omAndroidAt: '9' }).cur(), [1]);
   assert.deepEqual(page('', ['ar'], [], { omAndroidAt: 'x' }).cur(), [1]);
+});
+
+test('٦. لقطات المالك ٣٠ نوفمبر (v-android-start): الإرشاد يقول إنّ «ليس لديك إذن» عادي، ويربط «غير موجود» بالمجموعة — بالعربيّة والإنجليزيّة', () => {
+  const hint = (k) => (html.match(new RegExp('data-t="' + k + '">([^<]+)<')) || [])[1] || '';
+  assert.match(hint('s1h'), /«ليس لديك إذن» — عادي/);
+  assert.match(hint('s1h'), /«الانضمام إلى المجموعة»/, 'اسم الزرّ كما في صفحة المجموعة العربيّة');
+  assert.match(hint('s2h'), /ما انضمّيت للمجموعة — «ابدأ من الأوّل»/);
+  assert.match(hint('s3h'), /Item not found/, 'نصّ المتجر كما يظهر');
+  assert.match(hint('s3h'), /ما انضمّيت للمجموعة — «ابدأ من الأوّل»/);
+  assert.match(SCRIPT, /s1h: '[^']*You don’t have permission[^']*Join group/);
+  assert.match(SCRIPT, /s3h: 'Says “Item not found”\? You have not joined the group — “Start over”/);
+  assert.match(SCRIPT, /back: 'Start over'/);
 });
