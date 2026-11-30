@@ -7,17 +7,19 @@
 <title>om ai — Android</title>
 <!-- v-android-join (المالك ٢٢ نوفمبر: «اريد رابط واحد فقط عشان يدخل»): رابط واحد للمختبرين بدل ثلاثة. التطبيق في الاختبار المغلق، ورابط
      المتجر يعطي «لم يتم العثور على عنوان URL» لمن لم ينضمّ — فالترتيب إلزاميّ: المجموعة ← الموافقة ← التنزيل. عربيّ وإنجليزيّ حسب لغة الجهاز
-     (?lang=en يفرض الإنجليزيّة). الروابط نفسها في بطاقة الدعوة داخل التطبيق (PLAY_TEST في app-10). -->
+     (?lang=en يفرض الإنجليزيّة). الروابط نفسها في بطاقة الدعوة داخل التطبيق (PLAY_TEST في app-10).
+     v-android-one (المالك ٣٠ نوفمبر: «اريده رابط على طول… الناس تتعقّد»): زرّ واحد يظهر كلّ مرّة، يتقدّم وحده بعد الضغط، و«رجعني خطوة» تحته.
+     رابط مباشر بلا مجموعة غير ممكن: الاختبار المفتوح لا يُتاح قبل إذن الإنتاج (١٢ مختبرًا × ١٤ يومًا). بلا سكربت تظهر الخطوات الثلاث كما كانت. -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="om ai">
 <meta property="og:title" content="جرّب om ai على أندرويد قبل الكلّ">
-<meta property="og:description" content="٣ خطوات: انضمّ ← فعّل الاختبار ← نزّل من Google Play">
+<meta property="og:description" content="اضغط الزرّ وتابع: انضمّ ← فعّل ← نزّل من Google Play">
 <meta property="og:image" content="https://omran-ai-builder.vercel.app/icons/om-ai-poster.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="/icons/favicon-32-v2.png?icon=black-20261022">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon-v2.png?icon=black-20261022">
 <style>
-:root { --bg: #090a0d; --card: #121318; --gold: #d4af37; --text: #f4f1e8; --muted: #a9a59a; --done: #3ddc84; }
+:root { --bg: #090a0d; --card: #121318; --gold: #d4af37; --text: #f4f1e8; --muted: #a9a59a; }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
 main { max-width: 460px; margin: 0 auto; padding: 32px 16px calc(32px + env(safe-area-inset-bottom, 0px)); text-align: center; }
@@ -26,25 +28,33 @@ h1 { font-size: 24px; margin: 0 0 6px; }
 .sub { color: var(--muted); font-size: 15px; margin: 0 0 26px; line-height: 1.6; }
 ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; text-align: start; }
 li { background: var(--card); border: 1px solid rgba(212,175,55,.28); border-radius: 18px; padding: 16px; display: flex; gap: 14px; align-items: flex-start; }
-li.done { border-color: rgba(61,220,132,.55); }
 .num { flex: none; width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; background: rgba(212,175,55,.14); color: var(--gold); border: 1px solid rgba(212,175,55,.45); }
-li.done .num { background: rgba(61,220,132,.15); color: var(--done); border-color: rgba(61,220,132,.6); }
 .body { flex: 1; min-width: 0; }
 .body p { margin: 0 0 10px; font-size: 15px; line-height: 1.55; }
 .body small { display: block; color: var(--muted); font-size: 13px; margin: -4px 0 10px; line-height: 1.5; }
 .btn { display: block; width: 100%; text-align: center; text-decoration: none; font-weight: 800; font-size: 16px; padding: 13px 14px; border-radius: 14px; background: var(--gold); color: #111; }
 .btn:active { transform: scale(.98); }
-li.done .btn { background: transparent; color: var(--done); border: 1px solid rgba(61,220,132,.6); }
 .note { color: var(--muted); font-size: 13.5px; line-height: 1.6; margin: 22px 0 0; }
 .note b { color: var(--text); }
 .lang { margin-top: 18px; display: inline-block; color: var(--muted); font-size: 13px; text-decoration: underline; }
+/* زرّ واحد كلّ مرّة (يفعّله السكربت بصنف one) */
+.dots { display: none; justify-content: center; gap: 8px; margin: -12px 0 18px; }
+.dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(212,175,55,.25); }
+.dots i.on { background: var(--gold); width: 26px; border-radius: 5px; }
+.back { display: none; margin: 14px auto 0; background: none; border: 0; color: var(--muted); font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; padding: 6px; }
+html.one .dots { display: flex; }
+html.one li { display: none; }
+html.one li.cur { display: flex; }
+html.one li.cur .btn { font-size: 18px; padding: 16px 14px; }
+html.one .back.on { display: block; }
 </style>
 </head>
 <body>
 <main>
   <img class="logo" src="/icons/icon-192-v2.png" alt="om ai" width="72" height="72">
   <h1 data-t="title">جرّب om ai قبل الكلّ</h1>
-  <p class="sub" data-t="sub">٣ خطوات بس، بالترتيب، من جوّالك الأندرويد</p>
+  <p class="sub" data-t="sub">اضغط الزرّ، وارجع لهذي الصفحة بعد كلّ خطوة</p>
+  <div class="dots" id="dots" aria-hidden="true"><i></i><i></i><i></i></div>
   <ol>
     <li id="s1">
       <span class="num">1</span>
@@ -58,7 +68,7 @@ li.done .btn { background: transparent; color: var(--done); border: 1px solid rg
       <span class="num">2</span>
       <div class="body">
         <p data-t="s2">فعّل الاختبار</p>
-        <small data-t="s2h">اضغط «أصبح مختبِرًا»</small>
+        <small data-t="s2h">اضغط «أصبح مختبِرًا»، وارجع هنا</small>
         <a class="btn" id="b2" href="https://play.google.com/apps/testing/com.omran.aibuilder" target="_blank" rel="noopener" data-t="b2">فعّل الاختبار</a>
       </div>
     </li>
@@ -71,6 +81,7 @@ li.done .btn { background: transparent; color: var(--done); border: 1px solid rg
       </div>
     </li>
   </ol>
+  <button class="back" id="back" type="button" data-t="back">رجعني خطوة</button>
   <p class="note" data-t="note"><b>مهمّ:</b> استعمل نفس حساب Gmail اللي في جوّالك في الخطوات الثلاث، وخلّ التطبيق عندك ١٤ يومًا. الآيفون ما ينفع: هذا لأندرويد فقط.</p>
   <a class="lang" id="langSwitch" href="?lang=en">English</a>
 </main>
@@ -78,10 +89,11 @@ li.done .btn { background: transparent; color: var(--done); border: 1px solid rg
 (function () {
   var EN = {
     title: 'Try om ai before everyone',
-    sub: 'Just 3 steps, in order, on your Android phone',
+    sub: 'Tap the button, then come back to this page after each step',
     s1: 'Join the testers group', s1h: 'Tap “Join group” on the page that opens, then come back here', b1: 'Join the testers',
-    s2: 'Turn on testing', s2h: 'Tap “Become a tester”', b2: 'Turn on testing',
+    s2: 'Turn on testing', s2h: 'Tap “Become a tester”, then come back here', b2: 'Turn on testing',
     s3: 'Install the app', s3h: 'If it says “not found”, wait two minutes after step 2 and try again', b3: 'Get it on Google Play',
+    back: 'Go back a step',
     note: '<b>Important:</b> use the same Gmail account that is on your phone for all three steps, and keep the app for 14 days. iPhone will not work: Android only.'
   };
   var q = (location.search.match(/[?&]lang=(\w+)/) || [])[1];
@@ -98,15 +110,31 @@ li.done .btn { background: transparent; color: var(--done); border: 1px solid rg
     sw.textContent = 'العربية';
     sw.setAttribute('href', '?lang=ar');
   }
-  // خطوة ضغطها يرجع لها لونًا أخضر عند العودة (تذكير بالترتيب، لا إثبات انضمام)
-  function mark(n) { var li = document.getElementById('s' + n); if (li) li.className = 'done'; }
-  [1, 2, 3].forEach(function (n) {
-    try { if (localStorage.getItem('omAndroidStep' + n) === '1') mark(n); } catch (e) { /* guard-ok — بلا تخزين تبقى الخطوات بلونها */ }
-    document.getElementById('b' + n).addEventListener('click', function () {
-      try { localStorage.setItem('omAndroidStep' + n, '1'); } catch (e) { /* guard-ok — العلامة تذكير فقط */ }
-      setTimeout(function () { mark(n); }, 400);
+  // زرّ واحد كلّ مرّة (v-android-one): تظهر الخطوة الحاليّة وحدها، وضغط زرّها يفتح الرابط في تبويب جديد ويقدّم الصفحة للخطوة التالية،
+  // فمن يرجع يجد الزرّ التالي جاهزًا. الخطوة محفوظة في الجهاز، و«رجعني خطوة» لمن ضغط ولم يكمل هناك.
+  var KEY = 'omAndroidAt', at = 0;
+  try { at = parseInt(localStorage.getItem(KEY), 10) || 0; } catch (e) { /* guard-ok — بلا تخزين يبدأ من الخطوة الأولى */ }
+  if (!(at >= 0 && at <= 2)) at = 0;
+  var root = document.documentElement;
+  root.className = (root.className ? root.className + ' ' : '') + 'one';
+  var dots = document.getElementById('dots').getElementsByTagName('i');
+  var back = document.getElementById('back');
+  function show(n) {
+    at = n;
+    for (var i = 0; i < 3; i++) {
+      document.getElementById('s' + (i + 1)).className = i === n ? 'cur' : '';
+      dots[i].className = i === n ? 'on' : '';
+    }
+    back.className = n > 0 ? 'back on' : 'back';
+    try { localStorage.setItem(KEY, String(n)); } catch (e) { /* guard-ok — الخطوة تذكير فقط */ }
+  }
+  show(at);
+  [0, 1].forEach(function (n) {
+    document.getElementById('b' + (n + 1)).addEventListener('click', function () {
+      setTimeout(function () { show(n + 1); }, 600);
     });
   });
+  back.addEventListener('click', function () { if (at > 0) show(at - 1); });
 })();
 </script>
 </body>
