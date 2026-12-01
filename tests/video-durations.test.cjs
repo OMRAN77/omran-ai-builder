@@ -122,7 +122,7 @@ test('٧. الفتح من المحادثة لغير المالك على قسم �
 
 test('٨. لا اسم مزوّد في نافذة الوضع الطويل للمالك، والحزمة مبنيّة', () => {
   assert.ok(!V.includes('حساب Runway') && !V.includes('your Runway account'));
-  const b = read('js/app.bundle.js');
+  const b = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(b.includes('function showPartialScenes(') && b.includes("const durVal = (_dv === 'adspot')"), 'شغّل npm run bundle');
   const vTag = Number((read('index.html').match(/\/js\/video\.js\?v=(\d+)/) || [])[1]);
   assert.ok(vTag >= 460, 'وسم video.js مرفوع (≥ ٤٦٠) — يُقرأ من index.html لا يُثبَّت (سقّاطة البنية vPinTests)');

@@ -12,6 +12,7 @@ const CRITICAL = [
 ];
 
 const SHELL_ASSETS = [
+  './js/app.late.js', // v-fast-boot: أدوات مؤجّلة يحمّلها app-98-late بعد ظهور الشاشة — بلا اتّصال تكفي أيّ نسخة (ignoreSearch)
   './css/tool-card-images.css?v=1',
   './js/tool-card-images.js?v=1',
   './templates-data.js',

@@ -202,7 +202,7 @@ test('٦. الواجهة: خانات المشاهد، التقسيم قبل ال
   assert.match(asst, /else if\(main\) b\.appendChild\(chip\(W\('vwToScene'\)/, 'الترندات الأخرى كما كانت');
   assert.match(asst, /put\(extra, all\); pullScenes\(t\);/);
   // الحزمة تحمل الجزء الجديد
-  assert.ok(read('js/app.bundle.js').includes("sw.id = 'vtScenes'"));
+  assert.ok((read('js/app.bundle.js') + read('js/app.late.js')).includes("sw.id = 'vtScenes'"));
 });
 
 test('٧. النصوص: المشاهد الافتراضيّة والعنوانان بالـ١٤ لغة، والتلميح بصيغة تنقسم فعلًا في كلّ لغة', () => {

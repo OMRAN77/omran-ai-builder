@@ -50,7 +50,7 @@ test('٢. للنساء وحدهنّ في الواجهة ومولّد الصور 
   assert.match(rs, /thumb\.style\.cssText = 'width:44px; height:58px; border-radius:8px; overflow:hidden; background:linear-gradient\(160deg,#23232a,#101014\); flex:none;';/);
   assert.match(rs, /thumb\.appendChild\(img\);/);
   assert.match(rs, /trig\.appendChild\(thumb\); trig\.appendChild\(info\); trig\.appendChild\(all\);/);
-  const b = read('js/app.bundle.js');
+  const b = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(b.includes("'jalabiya', 'mukhawara', 'hijabchic'") && b.includes('thumb.appendChild(img);'), 'الحزمة مبنيّة');
 });
 

@@ -156,6 +156,6 @@ test('٦. العميل: عدّاد لكلّ نمط (وحقبة/مهنة) يُر�
     const m = read('i18n/' + lg + '.js').match(/fxDesignNo: "([^"]*)"/);
     assert.ok(m && m[1].includes('{n}') && m[1].includes('{total}'), lg); // الترتيب يتبع اللغة (التركيّة: {total} قبل {n})
   }
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(bundle.includes("const PS_VARIANT_KEY = 'aiapp_portrait_variant';"), 'الحزمة قديمة — npm run bundle');
 });

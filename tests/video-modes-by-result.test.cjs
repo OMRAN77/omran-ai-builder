@@ -158,7 +158,7 @@ test('٧. لا اسم مزوّد في رسائل صانع الفيديو الت�
   /* الوسوم تُقرأ من index.html لا تُثبَّت حرفيًّا (سقّاطة البنية vPinTests في main): partials-core رُفع ٦٥٦←٦٥٧ وvideo.js ٤٣٩←٤٤٠ في هذا الفرع، وmain يرفعهما بعدها */
   const vTag = (re) => Number((html.match(re) || [])[1]);
   assert.ok(vTag(/partials-core\.js\?v=(\d+)/) >= 657 && vTag(/\/js\/video\.js\?v=(\d+)/) >= 440, 'وسوم partials-core ≥ ٦٥٧ وvideo.js ≥ ٤٤٠');
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(bundle.includes('async function wrapWithCanvas(') && bundle.includes("if(creationMode !== 'runway' && !filmUseVeo){"), 'شغّل npm run bundle');
 });
 

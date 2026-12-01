@@ -54,7 +54,7 @@ const seen = new Set();   // js/app.bundle.js يظهر في القائمة وف�
 // ما يصل متصفّح الزائر فعلًا. الأجزاء js/app-NN-*.js مُستثناة في
 // .vercelignore ولا تُنشر — الحزمة وحدها تُنشر، فهي المقياس.
 const CLIENT = [
-  'js/app.bundle.js', 'sw.js', 'legal-strings.js', 'templates-data.js',
+  'js/app.bundle.js', 'js/app.late.js', 'sw.js', 'legal-strings.js', 'templates-data.js',
   'index.html', 'explore.html', 'privacy.html', 'terms.html', 'p.html', 'download.html', 'v.html', 's.html',
 ];
 
@@ -152,7 +152,7 @@ const own = ['sw.js', ...apiFiles];
 for (const d of ['js', 'scripts']) {
   let names = [];
   try { names = await readdir(ROOT + d); } catch { /* */ }
-  for (const n of names) if (/\.(js|mjs)$/.test(n) && n !== 'app.bundle.js') own.push(`${d}/${n}`);
+  for (const n of names) if (/\.(js|mjs)$/.test(n) && n !== 'app.bundle.js' && n !== 'app.late.js') own.push(`${d}/${n}`);
 }
 for (const f of own) await catches(f);
 

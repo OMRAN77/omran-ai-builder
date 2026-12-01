@@ -303,7 +303,7 @@ test('wiring: tools router, vercel rewrite, bundle part, hand-off hook, test scr
   assert.ok(part.includes('btnCodeScore') && part.includes('window.omranCodeScoreOpen = open'));
   assert.ok(part.includes('r.deep') && part.includes('mdLite('), 'الواجهة تعرض التحليل التفصيليّ');
   assert.ok(read('js/app-24-codefix.js').includes('window.omranCodeFixOpenWith = function (name, text, ask)'));
-  assert.ok(read('js/app.bundle.js').includes('btnCodeScore'), 'الحزمة مبنيّة بالجزء الجديد');
+  assert.ok((read('js/app.bundle.js') + read('js/app.late.js')).includes('btnCodeScore'), 'الحزمة مبنيّة بالجزء الجديد');
   assert.ok(JSON.parse(read('package.json')).scripts.test.includes('tests/code-analyze.test.cjs'));
   const zip = require('../api/_lib/analyze-zip.js');
   assert.equal(typeof zip.unzip, 'function');

@@ -197,7 +197,7 @@ test('٧. المفتاحان الجديدان في الـ١٤ لغة (app-03 + i
 });
 
 test('٨. الحزمة مبنيّة من الأجزاء (لا تحرير يدويّ)', () => {
-  const b = read('js/app.bundle.js');
+  const b = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(b.includes('async function sceneInSequence(sceneNo, total, run){'), 'جزء صانع الفيديو');
   assert.ok(b.includes('async function clipInSequence(t, params, token, sceneNo, total){'), 'جزء الترندات');
   assert.ok(b.includes('"waitNext":{'), 'بيانات الترندات');
