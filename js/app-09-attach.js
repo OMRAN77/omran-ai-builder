@@ -3884,6 +3884,10 @@ async function sendPrompt(){
   const __spk = String((typeof state !== 'undefined' && state && state.currentId) || ''), __spt = Date.now();
   if(__omranSendPending[__spk] && __spt - __omranSendPending[__spk] < 60000) return;
   __omranSendPending[__spk] = __spt;
+  /* v-late-2: Enter أو مها أو أيّ نداء قبل اكتمال app.late.js (الضغطات يمسكها app-98-late، لا المفاتيح) ينتظر الجاهزيّة —
+     وإلّا فاتته أدوات مؤجّلة يسألها الإرسال (الفيديو، آخر ملفّ Excel/PowerPoint). القفل فوقه يمنع دورًا ثانيًا أثناء الانتظار،
+     والسقف ١٥ ث كسقف المحمِّل نفسه. */
+  if(window.__omLateReady === false){ await new Promise((r) => { window.addEventListener('om:late-ready', r, { once: true }); setTimeout(r, 15000); }); }
   /* v-proj-vault: آخر صورة معدّلة ومصدرها وطبقة النصّ قد تكون في المخزن (مشروع عاد إليه المستخدم أو إقلاع) — تُستعاد قبل أن يقرأها الإرسال */
   try{ const __cb = getCurrent(); const __bp = (__cb && window.__vaultProjBlobs) ? window.__vaultProjBlobs(__cb) : null; if(__bp) await __bp; }catch(e){ __swallow(e, 'vault:blobs-send'); }
   try{ if(typeof omranFunnelMark === 'function' && String(($('#prompt') || {}).value || '').trim()) omranFunnelMark('msg'); }catch(e){ __swallow(e, 'funnel:msg'); } /* v-funnel: أوّل رسالة يكتبها زائر جديد — عدّاد مجهول، لا نصّ الرسالة */ try{ return await __sendPromptCore.apply(this, arguments); }

@@ -497,7 +497,7 @@ test('١٥. النصوص الثمانية بالـ١٤ لغة بمواضعها،
   const tag = Number((read('js/app-04-i18n-state.js').match(/sc\.src = 'i18n\/' \+ lg \+ '\.js\?v=(\d+)'/) || [])[1]);
   assert.ok(tag >= 808, 'وسم ملفّات اللغات رُفع: ' + tag);
   assert.doesNotMatch(PART, /innerHTML|insertAdjacentHTML|outerHTML/);
-  assert.ok(read('js/app.bundle.js').includes("btn('omCallBtn omCallLink', tt('callAgentLink')"), 'الحزمة مبنيّة من الجزء');
+  assert.ok((read('js/app.bundle.js') + read('js/app.late.js'))  /* v-late-2: الجزء في app.late.js */.includes("btn('omCallBtn omCallLink', tt('callAgentLink')"), 'الحزمة مبنيّة من الجزء');
 });
 
 /* ══ الصفحة التي يفتحها الطرف الآخر: سكربت talk.html في vm ══ */

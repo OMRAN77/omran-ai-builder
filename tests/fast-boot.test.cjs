@@ -34,6 +34,11 @@ const REVIEWED = {
   __omranAdFinish: 'أدوات الوكيل', __vmkTimelinePlan: 'صانع الفيديو (video.js مؤجّل أيضًا)', __vmkProxyUrl: 'صانع الفيديو',
   eduHubOpen: 'زرّ التعليم بحارس typeof',
   __vmkTimelineRun: 'صانع الفيديو', __omranProxyVideoUrl: 'صانع الفيديو', __vmkVoice: 'صانع الفيديو',
+  /* v-late-2 */
+  __STUDIO_MORE: 'يُتبنّى في مستمع om:late-ready (app-13)',
+  callAgentBusy: 'بدء مكالمة مها بحارس typeof', omranCallCard: 'omranRenderCards يحجز مكانها حتّى om:late-ready',
+  omranOfficeCard: 'omranRenderCards يحجز مكانها حتّى om:late-ready',
+  omranOfficeLast: 'الإرسال ينتظر om:late-ready', omranOfficeHintWanted: 'الإرسال ينتظر om:late-ready',
 };
 
 /* مشّاء AST صغير: يعطي لكلّ معرّف وكلّ window.X هل هو «فوريّ» (خارج أيّ دالّة، أو في IIFE، أو في مستمع

@@ -20,10 +20,11 @@ const LATE_PATH = 'js/app.late.js';
    tests/fast-boot.test.cjs يحرس ذلك بقائمة مراجَعة. المحادثة والإرسال والمرفقات والترجمة والشريط والبطاقات تبقى في الأساسيّة. */
 const LATE_PARTS = [
   'app-11-video.js', 'app-11-video-trends-data.js', 'app-11-video-trends.js',
-  'app-12-fx-simple.js', 'app-12-studios.js',
+  'app-12-fx-simple.js', 'app-12-studio-more.js', 'app-12-studios.js',
   'app-15-cx-brief.js', 'app-15-cx-ideas.js', 'app-15-cx-simple.js', 'app-15-floorplan.js',
   'app-16-snapbuild.js', 'app-24-codefix.js', 'app-25-tv.js', 'app-26-qibla.js', 'app-27-codescore.js',
-  'app-30-maha-wave.js', 'app-32-video-watch.js', 'app-35-inspire.js', 'app-43-maha-app.js',
+  'app-30-maha-wave.js', 'app-32-video-watch.js', 'app-34-gen-wait.js', 'app-35-inspire.js', 'app-42-call-agent.js', 'app-43-maha-app.js',
+  'app-44-office.js',
 ];
 const LATE_SET = new Set(LATE_PARTS);
 
