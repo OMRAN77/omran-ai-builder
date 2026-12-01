@@ -142,7 +142,7 @@ test('٧. كلود: Opus 5.5 في الوكيل وتحليل الكود والم�
 
 test('٨. OpenAI: المالك يختار من موديلاته الحيّة، وSol افتراضيّ وAstra احترافيّ بلا تغيير أسلوب المحادثة', () => {
   const od = require('../api/_lib/oa-direct.js');
-  assert.deepEqual(od.directModel('openai', '', {}), { model: 'gpt-6-sol', picked: false, def: 'gpt-6-sol' });
+  assert.deepEqual(od.directModel('openai', '', {}), { model: 'gpt-6.2-sol', picked: false, def: 'gpt-6.2-sol' });
   assert.equal(od.directModel('openai', 'openai/gpt-6-astra', {}).model, 'gpt-6-astra', 'اختيار المالك يصل OpenAI بلا بادئة الوسيط');
 
   const pm = require('../api/_lib/provider-models.js');

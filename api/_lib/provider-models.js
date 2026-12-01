@@ -95,7 +95,7 @@ function parseGroqModels(payload) {
    (/v1/models لا يعرض إلّا ما يملكه المفتاح): موديلات المحادثة فقط (بلا صوت/صورة/تضمين/بحث/فوري/نسخ مؤرَّخة)،
    الموصى بها أولًا ثمّ الأحدث، ثمانية، والمعرّف ببادئة الوسيط كما يتوقّعه العميل وpickProviderModel (directModel يقصّها). */
 const OPENAI_MODELS_URL = 'https://api.openai.com/v1/models';
-const OPENAI_PREFERRED = ['gpt-6-astra', 'gpt-6-sol', 'gpt-6-luna'];
+const OPENAI_PREFERRED = ['gpt-6-astra', 'gpt-6.2-sol', 'gpt-6-sol', 'gpt-6-luna']; // v-sol-62
 function parseOpenAIModels(payload) {
   const rows = (payload && Array.isArray(payload.data)) ? payload.data : [];
   return rows
