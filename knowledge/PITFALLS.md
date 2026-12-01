@@ -3,6 +3,10 @@
 مرجع أعلى: `/workspace/workspace/home/AGENTS.md` · المشروع: `PROJECT.md` · النشر: `DEPLOY.md` · الحالة: `STATE.md`.
 **اقرأ هذا الملفّ قبل أي فحص أو تحقّق حيّ** — كل بند هنا وقع فعليًّا وكلّف وقتًا، لا احتراز نظريّ.
 
+- **انتظار بعدد دورات ثابت لعمل خارج حلقة الأحداث (v-room-sync-settle):** `crypto.subtle` و`DecompressionStream` وقراءة الملفّات تجري في خيوط
+  خلفيّة؛ «٤٠ دورة setImmediate» تكفي على جهاز فارغ وتفشل تحت حمل `npm run ci` (room-sync ١٤: ١٧ من ٣٦ مع ١٢ نسخة متوازية).
+  انتظر الشرط نفسه بسقف زمنيّ (`settle(() => r.done.length)`)، ثمّ دورات قليلة تكشف الزائد. لإعادة إنتاج: ١٢ نسخة متوازية من الاختبار.
+
 - **srcdoc يرث سياسة CSP الصفحة الأمّ (v-sandbox-origin):** إطار `srcdoc` (ولو sandbox بلا allow-same-origin) يعمل تحت `script-src` التطبيق.
   كود مستخدم يُشغَّل في إطار يمرّ بـ`omranSandboxWrite(frame, html)` (يحمّل `/sandbox.html` بسياستها الخاصّة) لا `frame.srcdoc = …`؛
   و`srcdoc` باقٍ للصور والنصّ المهرَّب والتفريغ وحدها (`tests/sandbox-origin.test.cjs` ٤ يعدّها). وترويستا CSP على مسار واحد في Vercel
