@@ -40,7 +40,7 @@ const LANES = {
   haiku: { prov: 'claude', model: 'claude-haiku-4-5', meter: 'haiku' }, sonnet: { prov: 'claude', model: 'claude-sonnet-5', meter: 'sonnet' },
   luna: { prov: 'openai', model: 'gpt-6-luna', direct: true }, haiku55: { prov: 'claude', model: 'claude-haiku-5-5' }, // Plus
   flash40: { prov: 'gemini', model: 'gemini-3.8-flash', direct: true, meter: 'gemini' }, flash: { prov: 'gemini', model: 'gemini-3.8-flash', direct: true }, large3: { prov: 'mistral', model: 'mistralai/mistral-large-2512' }, // Pro
-  sol: { prov: 'openai', model: 'gpt-6-sol', direct: true, meter: 'premium' }, sonnet55: { prov: 'claude', model: 'claude-sonnet-5-5', meter: 'premium' }, // Max
+  sol: { prov: 'openai', model: 'gpt-6.2-sol', direct: true, meter: 'premium' } /* v-sol-62: خصم OpenAI ٥٠٪ لين ١٥ يناير ٢٠٢٧، وبعده نفس سعر 6-sol */, sonnet55: { prov: 'claude', model: 'claude-sonnet-5-5', meter: 'premium' }, // Max
 };
 const PLAN_FALLBACK = ['groq', 'gemini']; // v-plan-models: بعد موديلات الوظيفة — Groq المجّانيّ ثمّ Gemini
 const PLAN_ROUTING = {

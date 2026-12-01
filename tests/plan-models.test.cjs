@@ -39,7 +39,7 @@ test('الجدول: Pro ‏Gemini 3.8 Flash بحدّ ٤٠ ثمّ موديلات 
 });
 
 test('الجدول: Max ‏GPT-6 Sol وSonnet 5.5 بحدّ ١٠٠ مشترك ثمّ Gemini Flash', () => {
-  assert.deepEqual(lane(tier.planRoute(sub('max'), 'deepseek', 'هلا', {}, {})), ['chat', 'openai', 'gpt-6-sol', true, 'premium'], 'المنتقي القديم لا يغيّر الجدول');
+  assert.deepEqual(lane(tier.planRoute(sub('max'), 'deepseek', 'هلا', {}, {})), ['chat', 'openai', 'gpt-6.2-sol', true, 'premium'], 'المنتقي القديم لا يغيّر الجدول');
   assert.deepEqual(lane(tier.planRoute(sub('max'), '', 'ابني لي صفحة هبوط', {}, {})), ['code', 'claude', 'claude-sonnet-5-5', false, 'premium']);
   assert.equal(tier.planRoute(sub('max'), '', 'هلا', {}, {}).meterCap, 100);
   assert.deepEqual(lane(tier.planRoute(sub('max'), '', 'هلا', { premium: 100 }, {})), ['chat', 'gemini', 'gemini-3.8-flash', true, '']);
