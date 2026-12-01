@@ -15,7 +15,7 @@ const vm = require('vm');
 
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
-const SRC = read('js/app-09-attach.js');
+const SRC = require('./_send-split.cjs').unsplit(read('js/app-09-attach.js')); // v-send-split: فروع __sendPromptCore المنقولة تُقرأ في مكانها الأصليّ
 const block = (src, head, end) => { const i = src.indexOf(head); assert.ok(i >= 0, 'مفقود: ' + head); const j = src.indexOf(end, i); assert.ok(j > i, 'نهاية مفقودة: ' + head); return src.slice(i, j + end.length); };
 
 const TD = { window: {} };
