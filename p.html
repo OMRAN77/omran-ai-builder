@@ -138,7 +138,10 @@
       document.title = (shownTitle || S.sharedProject) + ' — OM Ai';
       /* v-share-chat: كود → معاينة التطبيق كما كان؛ بلا كود → عرض المحادثة فقاعات. */
       if(data.code && String(data.code).trim()){
-        frame.srcdoc = pInject(data.code);
+        /* v-sandbox-origin: الكود يُكتب في /sandbox.html (سياسة CSP خاصّة بها) لا srcdoc (يرث سياسة الصفحة المشدّدة)؛ يُرسل لإطارنا وحده. */
+        const pHtml = pInject(data.code);
+        window.addEventListener('message', function(e){ if(e.source && e.source === frame.contentWindow && e.data && e.data.omSbReady === 1) e.source.postMessage({ omSbHtml: pHtml }, '*'); });
+        frame.src = '/sandbox.html';
         frame.style.display = 'block';
       } else if(Array.isArray(data.messages) && data.messages.length){
         const inner = document.getElementById('chatInner');

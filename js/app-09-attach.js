@@ -4279,6 +4279,1558 @@ async function omranExplodedPrevSrc(a){
   const b64 = String(d || '').split(',')[1] || '';
   return b64 ? { b64: b64, mime: a.mime || 'image/png' } : null;
 }
+/* v-send-split (تقييم الصيانة ٥: «دالّة إرسال واحدة ٣٦٠٠ سطر»): أكبر فروع __sendPromptCore المستقلّة صارت دوالّ مسمّاة قبلها.
+   كلّ فرع نُقل يقرأ متغيّرات الإرسال ولا يعيد تعيين أيّ منها (فُحص بمحلّل acorn: tests/send-split.test.cjs)، فتمريرها قيمًا
+   يساوي الإغلاق الأصليّ. */
+const __SEND_FALLTHRU = Object.freeze({ fallthrough: true });
+/* v-send-split: طوابع المدرسة (v725): صورة الطفل واسمه ← ورقة طوابع — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRouteStamps({ __run, __runCtl, __showImgLoading, __srcImg, cur, imageAttachments, renderAll, text, thinkingDiv }){
+      // 🏷️ v725: طوابع المدرسة — صورة الطفل + اسمه → ورقة طوابع جاهزة للطباعة والقص
+      // الصورة: إما مرفقة حالاً (__srcImg) أو آخر صورة معدّلة (cur.lastEditedImage)
+      const __stSrcB64   = (__srcImg && __srcImg.dataUrl) ? __srcImg.dataUrl.split(',')[1] : (cur.lastEditedImage && cur.lastEditedImage.b64 ? cur.lastEditedImage.b64 : '');
+      const __stSrcMime  = (__srcImg && __srcImg.mime) ? __srcImg.mime : (cur.lastEditedImage && cur.lastEditedImage.mime ? cur.lastEditedImage.mime : 'image/jpeg');
+      if(!__stSrcB64){
+        cur.messages.push({role:'assistant',content: t('stampNeedPhoto')}); /* v-stamps-i18n */
+        renderAll(); saveState();
+        return;
+      }
+      /* v-stamps-plus (طلب عمران ٢٥ سبتمبر): حتّى ٣ صور (إخوان) بالترتيب، والخيارات من الكتابة أو من لوحة الثيمات:
+         العدد ٦/١٢/٢٤، الشكل منوّع/دائري/مربّع/قلب، الوجه حقيقيّ/كرتونيّ. المحفوظ آخر مرّة هو الافتراضيّ. */
+      const __stImgs = imageAttachments.filter(function(a){ return a && a.dataUrl; }).slice(-3).map(function(a){ return { b64:a.dataUrl.split(',')[1], mime:a.mime||'image/jpeg' }; });
+      if(!__stImgs.length) __stImgs.push({ b64:__stSrcB64, mime:__stSrcMime });
+      window.__stOpts = (function(){
+        var o = { count:12, shape:'mixed', style:'real' };
+        try{ var sv = JSON.parse(localStorage.getItem('omStampOpts') || '{}'); if([6,12,24].indexOf(sv.count) !== -1) o.count = sv.count; if(['mixed','circle','square','heart'].indexOf(sv.shape) !== -1) o.shape = sv.shape; if(sv.style === 'cartoon') o.style = 'cartoon'; }catch(e){ __swallow(e, 'stamps:opts-read'); }
+        var n = text.match(/(?:^|\s)(6|٦|12|١٢|24|٢٤)\s*(?:طابع|طوابع|ملصق|ستيكر)/); if(n) o.count = { '6':6,'٦':6,'12':12,'١٢':12,'24':24,'٢٤':24 }[n[1]];
+        if(/دائري|دائريه|دائرية|دوائر/.test(text)) o.shape = 'circle'; else if(/مربع|مربعات/.test(text)) o.shape = 'square'; else if(/قلب|قلوب/.test(text)) o.shape = 'heart';
+        if(/كرتون|كرتوني|كرتونيه|كرتونية/.test(text)) o.style = 'cartoon'; else if(/حقيقي|حقيقيه|حقيقية/.test(text)) o.style = 'real';
+        return o;
+      })();
+      const __stNameM = text.match(/(?:باسم|بأسم|اسمه|اسمها|اسم|إسم|بي\s*اسم|\bfor\s)\s*([^\n.،,؟!?]{2,25})/i);
+      let __stName = __stNameM ? __stNameM[1].trim() : '';
+      // 🏫 v729: المدرسة والمادة اختياريتان — «مدرسة كذا» و«مادة كذا»
+      const __stSchM = text.match(/(?:مدرسته|مدرستها|مدرسة|مدرسه|المدرسة|المدرسه)\s*[:：]?\s*([^\n.،,؟!]{2,35})/);
+      const __stSubM = text.match(/(?:مادته|مادتها|مادة|ماده|المادة|الماده)\s*[:：]?\s*([^\n.،,؟!]{2,25})/);
+      let __stSchool = __stSchM ? __stSchM[1].trim() : '';
+      let __stSubject = __stSubM ? __stSubM[1].trim() : '';
+      // نظّف تداخل الحقول: الاسم قد يبتلع «مدرسة...» أو «مادة...» لأنه يلتقط حتى نهاية الجملة
+      const __stCutRe = /\s*(?:و\s*)?(?:مدرسته|مدرستها|مدرسة|مدرسه|المدرسة|المدرسه|مادته|مادتها|مادة|ماده|المادة|الماده)(?=\s|$)[\s\S]*$/;
+      __stName = __stName.replace(__stCutRe,'').trim();
+      __stSchool = __stSchool.replace(/\s*(?:و\s*)?(?:مادته|مادتها|مادة|ماده|المادة|الماده)(?=\s|$)[\s\S]*$/,'').trim();
+      __stSubject = __stSubject.replace(/\s*(?:و\s*)?(?:مدرسته|مدرستها|مدرسة|مدرسه|المدرسة|المدرسه)(?=\s|$)[\s\S]*$/,'').trim();
+      /* v-stamps-plus: «باسم أحمد وسارة» مع صورتين = اسم لكلّ صورة بالترتيب */
+      const __stNames = __stImgs.length > 1 ? __stName.split(/\s+و\s*|\s*[،,]\s*/).map(function(x){ return x.trim(); }).filter(Boolean).slice(0, 3) : [];
+      if(!/فضاء|كواكب|صاروخ|ديناصور|دايناصور|أميرة|اميرة|برنسيس|ملكة|كرة|كوره|رياضة|رياضه|بحر|سمك|قرش|شاطئ|سيار|سباق|يونيكورن|قوس قزح|حيوان|غابة|باندا|ورد|زهور|فراش|تراث|صقر|روبوت|حلوى|حلويات|كيك|دونات|كلاسيكي|مدرسي كلاسيكي|كرومي|ماي ملدي|ميلودي|هالو كاتي|هيلو كيتي|كيتي|الدبب|دببة|قيمنق|قيمنج|جيمنج|جيمر|بلايستيشن|أنمي|انمي|مانجا|ستريت|سكيت|قرافيتي|جرافيتي|مغامر|طعوس|دباب|اوف رود|أوف رود|أساطير|اساطير|ذئب|تنين|بناتي|استاتيك|اسثتيك|فاشن|موضة|موضه|مكياج|سبونج|توم وجيري|ميكي|ميني|فروزن|إلسا|سبايدر|باو باترول|بيبا|بوكيمون|بيكاتشو|ماريو|مينيون|باربي|كارز|ماكوين|فاجئني|عشوائي/i.test(text)){
+        // 🎨 v734: ورقة ثيمات كاملة — overlay picker بدل نص مرقّم
+        window.__stPickTheme = window.__stPickTheme || function(){
+          return new Promise(function(rs){
+            /* v735 (طلب عمران): أقسام بالعمر والجنس — صغار / شباب +12 / بنات. v-stamps-i18n: k يبقى عربيًّا (ما يُرسل للخادم hint)، والمعروض n بالـ١٤ لغة */
+            var __groups=(typeof omranHwStampGroups==='function'?omranHwStampGroups:function(g){return g;})([
+              { t:t('stampGrpKids'), th:[
+                {k:'فضاء',e:'🚀',n:t('stampThSpace')},{k:'ديناصور',e:'🦖',n:t('stampThDino')},{k:'أميرة',e:'👑',n:t('stampThPrincess')},
+                {k:'رياضة',e:'⚽',n:t('stampThSports')},{k:'بحر',e:'🌊',n:t('stampThSea')},{k:'سيارة سباق',e:'🏎️',n:t('stampThRaceCar')},
+                {k:'يونيكورن',e:'🦄',n:t('stampThUnicorn')},{k:'حيوانات',e:'🐼',n:t('stampThAnimals')},{k:'ورود',e:'🌸',n:t('stampThFlowers')},
+                {k:'تراث صقر',e:'🦅',n:t('stampThFalcon')},{k:'روبوتات',e:'🤖',n:t('stampThRobots')},{k:'حلويات',e:'🍩',n:t('stampThSweets')},
+                {k:'فراشات',e:'🦋',n:t('stampThButterflies')},{k:'مدرسي كلاسيكي',e:'📚',n:t('stampThSchool')},
+                {k:'كرومي',e:'🎨',n:t('stampThKuromi')},{k:'ماي ملدي',e:'🐰',n:t('stampThMelody')},{k:'هالو كاتي',e:'🎀',n:t('stampThKitty')},{k:'الدببة الثلاثة',e:'🐻',n:t('stampThBears')}
+              ]},
+              /* v-stamps-plus: شخصيات الكرتون المشهورة — t.img (صورة البطاقة من assets/stamps/) تظهر متى أُضيفت، وإلّا الإيموجي */
+              { t:t('stampGrpCartoon'), th:[
+                {k:'سبونج بوب',e:'🧽',n:t('stampThSponge')},{k:'توم وجيري',e:'🧀',n:t('stampThTomJerry')},{k:'ميكي ماوس',e:'🐭',n:t('stampThMickey')},
+                {k:'فروزن',e:'❄️',n:t('stampThFrozen')},{k:'سبايدرمان',e:'🕷️',n:t('stampThSpider')},{k:'باو باترول',e:'🐶',n:t('stampThPaw')},
+                {k:'بيبا',e:'🐷',n:t('stampThPeppa')},{k:'بوكيمون',e:'⚡',n:t('stampThPokemon')},{k:'ماريو',e:'🍄',n:t('stampThMario')},
+                {k:'مينيونز',e:'💛',n:t('stampThMinions')},{k:'باربي',e:'💖',n:t('stampThBarbie')},{k:'كارز',e:'🏎️',n:t('stampThCars')}
+              ]},
+              { t:t('stampGrpTeens'), th:[
+                {k:'قيمنق',e:'🎮',n:t('stampThGaming')},{k:'أنمي',e:'⚔️',n:t('stampThAnime')},{k:'ستريت',e:'🛹',n:t('stampThStreet')},
+                {k:'مغامرات وطعوس',e:'🏜️',n:t('stampThDesert')},{k:'أساطير',e:'🐺',n:t('stampThLegends')}
+              ]},
+              { t:t('stampGrpGirls'), th:[
+                {k:'بناتي راقي',e:'🎀',n:t('stampThGirly')},{k:'فاشن',e:'👜',n:t('stampThFashion')}
+              ]}
+            ]);
+            var ov=document.createElement('div');
+            ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.76);backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;padding:12px;';
+            var cards='';
+            __groups.forEach(function(g){
+              cards+='<div style="font-size:12.5px;font-weight:700;color:#c9b3ff;margin:4px 2px 8px;text-align:start;">'+g.t+'</div>'
+                +'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:13px;">';
+              g.th.forEach(function(th){
+                cards+='<button class="__stCard" data-k="'+th.k+'" style="border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);border-radius:16px;padding:13px 6px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;">'
+                  +(th.img ? '<img src="'+th.img+'" alt="" loading="lazy" style="width:56px;height:56px;object-fit:cover;border-radius:12px" onerror="this.outerHTML=\'<span style=&quot;font-size:34px;line-height:1.1&quot;>'+th.e+'</span>\'">' : '<span style="font-size:34px;line-height:1.1">'+th.e+'</span>')
+                  +'<span style="font-size:11px;color:#ddd;font-weight:600;text-align:center;line-height:1.3">'+th.n+'</span>'
+                  +'</button>';
+              });
+              cards+='</div>';
+            });
+            ov.innerHTML='<div dir="'+(document.documentElement.dir||'rtl')+'" style="width:100%;max-width:430px;max-height:87vh;overflow-y:auto;background:#18181f;border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:18px;color:#fff;font-family:inherit;box-shadow:0 24px 70px rgba(0,0,0,.7);">'
+              +'<div style="font-size:17px;font-weight:700;margin-bottom:3px;text-align:center;">'+t('stampTitle')+'</div>'
+              +'<div style="font-size:12px;opacity:.55;margin-bottom:14px;text-align:center;">'+t('stampHint')+'</div>'
+              +(function(){ /* v-stamps-plus: خيارات الورقة */
+                var O = window.__stOpts || { count:12, shape:'mixed', style:'real' };
+                var row = function(label, key, items){
+                  return '<div style="margin-bottom:10px;"><div style="font-size:12px;color:#aaa;margin:0 2px 6px;text-align:start;">'+label+'</div><div style="display:flex;gap:6px;">'
+                    + items.map(function(it){ var on = String(O[key]) === String(it[0]);
+                      return '<button class="__stOpt" data-key="'+key+'" data-v="'+it[0]+'" style="flex:1;padding:8px 4px;border-radius:12px;font-size:12px;font-weight:600;cursor:pointer;touch-action:manipulation;border:1px solid '+(on?'rgba(168,130,255,.8)':'rgba(255,255,255,.12)')+';background:'+(on?'rgba(168,130,255,.22)':'rgba(255,255,255,.04)')+';color:'+(on?'#e6dcff':'#ccc')+';">'+it[1]+'</button>'; }).join('')
+                    + '</div></div>';
+                };
+                var nImg = window.__stImgCount || 1;
+                return '<div style="border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:12px 10px 4px;margin-bottom:14px;background:rgba(255,255,255,.02);">'
+                  + '<div style="font-size:12px;color:#c9b3ff;margin:0 2px 10px;text-align:start;">📸 '+(nImg > 1 ? t('stampImgMany').replace('{n}', nImg) : t('stampImgOne'))+'</div>'
+                  + row(t('stampSecCount'), 'count', [[6,t('stampCountBig')],[12,'12'],[24,t('stampCountSmall')]])
+                  + row(t('stampSecShape'), 'shape', [['mixed',t('stampShapeMixed')],['circle',t('stampShapeCircle')],['square',t('stampShapeSquare')],['heart',t('stampShapeHeart')]])
+                  + row(t('stampSecFace'), 'style', [['real',t('stampFaceReal')],['cartoon',t('stampFaceCartoon')]])
+                  + '</div>';
+              })()
+              +cards
+              +'<button id="__stSurp" style="width:100%;padding:13px;border-radius:14px;border:1px solid rgba(168,130,255,.4);background:rgba(168,130,255,.1);color:#c9b3ff;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:9px;touch-action:manipulation;">'+t('stampSurprise')+'</button>'
+              +'<button id="__stCnc" style="width:100%;padding:10px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#777;font-size:13px;cursor:pointer;touch-action:manipulation;">'+t('cancel')+'</button>'
+              +'</div>';
+            document.body.appendChild(ov);
+            function done(v){try{document.body.removeChild(ov);}catch(_){ typeof __swallow === 'function' && __swallow(_, 'app-09-attach:5137'); /* guard-ok — cleanup, intentional */ }rs(v);}
+            ov.querySelectorAll('.__stCard').forEach(function(b){b.onclick=function(){done(b.getAttribute('data-k'));};});
+            ov.querySelectorAll('.__stOpt').forEach(function(b){b.onclick=function(){
+              var key = b.getAttribute('data-key'), v = b.getAttribute('data-v');
+              window.__stOpts = window.__stOpts || { count:12, shape:'mixed', style:'real' };
+              window.__stOpts[key] = key === 'count' ? Number(v) : v;
+              try{ localStorage.setItem('omStampOpts', JSON.stringify(window.__stOpts)); }catch(e){ __swallow(e, 'stamps:opts-save'); }
+              ov.querySelectorAll('.__stOpt[data-key="'+key+'"]').forEach(function(x){ var on = x === b;
+                x.style.borderColor = on ? 'rgba(168,130,255,.8)' : 'rgba(255,255,255,.12)'; x.style.background = on ? 'rgba(168,130,255,.22)' : 'rgba(255,255,255,.04)'; x.style.color = on ? '#e6dcff' : '#ccc'; });
+            };});
+            ov.querySelector('#__stSurp').onclick=function(){done('فاجئني');};
+            ov.querySelector('#__stCnc').onclick=function(){done(null);};
+            ov.addEventListener('click',function(e){if(e.target===ov)done(null);});
+          });
+        };
+        window.__stImgCount = __stImgs.length;
+        var __stHint = await window.__stPickTheme();
+        if(!__stHint){ __run.localDone = true; thinkingDiv.remove(); renderAll(); saveState(); return; } // v-chat-sys-msg: الإلغاء بلا تشخيص
+        // فاجئني → أرسل hint فارغ عشان السيرفر يختار عشوائياً
+        var __stFinalHint = __stHint === 'فاجئني' ? '' : __stHint;
+        __showImgLoading(thinkingDiv, 'جارٍ تصميم الطوابع', 'Designing stamps');
+        try{
+          var __stBodyOv = { name:__stName, names:__stNames, school:__stSchool, subject:__stSubject, hint:__stFinalHint, imageBase64:__stSrcB64, mimeType:__stSrcMime, images:__stImgs, count:window.__stOpts.count, shape:window.__stOpts.shape, style:window.__stOpts.style, token:authGet('aiapp_auth_token'), guestId:window.getGuestId(), noBrands:(typeof omranHwPackage==='function' && omranHwPackage()) };
+          var __stResOv = await fetch('/api/tools?action=stamps',{method:'POST',headers:{'Content-Type':'application/json'},signal:__runCtl.signal,body:JSON.stringify(__stBodyOv)});
+          var __stDataOv = await __stResOv.json().catch(()=>({}));
+          if(!__stResOv.ok || !__stDataOv.imageBase64){
+            thinkingDiv.remove();
+            cur.messages.push({role:'assistant',content:omranStampFailText(__stDataOv)});
+          } else {
+            thinkingDiv.remove();
+            var __stMimeOv = __stDataOv.mimeType||'image/webp';
+            cur.lastEditedImage={b64:__stDataOv.imageBase64,mime:__stMimeOv};
+            cur.lastMsgWasImageEdit=true;
+            cur.messages.push({role:'assistant',content:'',attachments:[{name:'stamps.webp',isImage:true,mime:__stMimeOv,dataUrl:'data:'+__stMimeOv+';base64,'+__stDataOv.imageBase64}]});
+          }
+        }catch(__eOv){
+          if(__eOv&&__eOv.name==='AbortError') return;
+          thinkingDiv.remove();
+          cur.messages.push({role:'assistant',content:omranStampFailText(null)});
+        }
+        renderAll(); saveState();
+        return;
+      }
+      __showImgLoading(thinkingDiv, 'جارٍ تصميم الطوابع', 'Designing stamps');
+      try{
+        const __stBody = { name:__stName, names:__stNames, school:__stSchool, subject:__stSubject, hint:text, imageBase64:__stSrcB64, mimeType:__stSrcMime, images:__stImgs, count:window.__stOpts.count, shape:window.__stOpts.shape, style:window.__stOpts.style, token:authGet('aiapp_auth_token'), guestId:window.getGuestId(), noBrands:(typeof omranHwPackage==='function' && omranHwPackage()) };
+        const __stRes = await fetch('/api/tools?action=stamps',{method:'POST',headers:{'Content-Type':'application/json'},signal:__runCtl.signal,body:JSON.stringify(__stBody)});
+        const __stData = await __stRes.json().catch(()=>({}));
+        if(!__stRes.ok || !__stData.imageBase64){
+          thinkingDiv.remove();
+          cur.messages.push({role:'assistant',content:omranStampFailText(__stData)});
+        } else {
+          thinkingDiv.remove();
+          const __stMime = __stData.mimeType||'image/webp';
+          cur.lastEditedImage={b64:__stData.imageBase64,mime:__stMime};
+          cur.lastMsgWasImageEdit=true;
+          cur.messages.push({role:'assistant',content:'',attachments:[{name:'stamps.webp',isImage:true,mime:__stMime,dataUrl:'data:'+__stMime+';base64,'+__stData.imageBase64}]});
+        }
+      }catch(__e){
+        if(__e&&__e.name==='AbortError') return;
+        thinkingDiv.remove();
+        cur.messages.push({role:'assistant',content:omranStampFailText(null)});
+      }
+      renderAll(); saveState();
+      return;
+    
+}
+/* v-send-split: شخصيّة تتكلّم من صورة — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRouteTalkChar({ __alreadyCartoon, __charImg, __friendlyErr, __run, __runCtl, cur, renderAll, text, thinkingDiv }){
+      let __dialogue = '';
+      const __dm = text.match(/(?:يقول|تقول|قول(?:ي|ه|ها)?|says?|:|：)\s*[:：]?\s*(.+)$/i);
+      if(__dm && __dm[1]) __dialogue = __dm[1].trim().replace(/^["'«»\s]+|["'«»\s]+$/g,'');
+      // 🎬 v366: نافذة سؤالين سريعة عشان المستخدم يكون على بيّنة — حركة الشخصية + مدة الفيديو
+      window.askTalkCharOpts = window.askTalkCharOpts || function(isAr){
+        return new Promise(function(resolve){
+          const ov = document.createElement('div');
+          ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:18px;';
+          const dir = (isAr || (typeof lang !== 'undefined' && lang === 'ur')) ? 'rtl' : 'ltr'; const __tcSec = (n) => { let d = String(n); try{ d = new Intl.NumberFormat((typeof lang !== 'undefined' && lang) || 'ar').format(n); }catch(e){ __swallow(e, 'talkchar:num'); } return omranAttachT('axAttachTcSeconds', '{n} ثواني', '{n}s').replace('{n}', d); }; /* v-audit-attach: الأورديّة من اليمين، والثواني بأرقام اللغة */
+          ov.innerHTML = '<div dir="'+dir+'" style="width:100%;max-width:340px;background:#1c1c24;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:20px;color:#fff;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,.5);">'
+            + '<div style="font-size:16px;font-weight:700;margin-bottom:14px;">'+omranAttachT('axAttachTcOptsTitle', 'إعدادات الشخصية المتكلمة', 'Talking character options')+' 🎬</div>'
+            + '<div style="font-size:13px;opacity:.75;margin-bottom:8px;">'+omranAttachT('axAttachTcMotion', 'حركة الشخصية:', 'Character motion:')+'</div>'
+            + '<div id="__tcMotion" style="display:flex;gap:8px;margin-bottom:16px;">'
+            +   '<button data-v="static" class="__tcOpt" style="flex:1;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#fff;font-size:13px;cursor:pointer;">'+omranAttachT('axAttachTcStatic', 'ثابتة (تتكلم فقط)', 'Static (talk only)')+'</button>'
+            +   '<button data-v="moving" class="__tcOpt" style="flex:1;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#fff;font-size:13px;cursor:pointer;">'+omranAttachT('axAttachTcMoving', 'متحركة', 'Moving')+'</button>'
+            + '</div>'
+            + '<div style="font-size:13px;opacity:.75;margin-bottom:8px;">'+omranAttachT('axAttachTcDuration', 'مدة الفيديو:', 'Video duration:')+'</div>'
+            + '<div id="__tcDur" style="display:flex;gap:8px;margin-bottom:16px;">'
+            +   '<button data-v="4" class="__tcD" style="flex:1;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#fff;font-size:13px;cursor:pointer;">'+__tcSec(4)+'</button>'
+            +   '<button data-v="6" class="__tcD" style="flex:1;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#fff;font-size:13px;cursor:pointer;">'+__tcSec(6)+'</button>'
+            +   '<button data-v="8" class="__tcD" style="flex:1;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#fff;font-size:13px;cursor:pointer;">'+__tcSec(8)+'</button>'
+            + '</div>'
+            + '<button data-v="more" id="__tcMore" style="width:100%;padding:10px;border-radius:12px;border:1px dashed rgba(168,130,255,.5);background:rgba(168,130,255,.08);color:#c9b3ff;font-size:12.5px;cursor:pointer;margin-bottom:14px;">'+omranAttachT('axAttachTcMore', 'أبي فيديو أطول / أكثر', 'I want a longer / more video')+' ✨</button>'
+            + '<div style="display:flex;gap:8px;">'
+            +   '<button id="__tcCancel" style="flex:1;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:transparent;color:#aaa;font-size:13px;cursor:pointer;">'+omranAttachT('cancel', 'إلغاء', 'Cancel')+'</button>'
+            +   '<button id="__tcGo" style="flex:2;padding:11px;border-radius:12px;border:none;background:linear-gradient(135deg,#6b7280,#4b5563);color:#fff;font-weight:700;font-size:13px;cursor:pointer;">'+omranAttachT('axAttachTcStart', 'ابدأ', 'Start')+' 🎬</button>'
+            + '</div></div>';
+          document.body.appendChild(ov);
+          let motion = 'moving', dur = 6;
+          function paint(){
+            ov.querySelectorAll('.__tcOpt').forEach(b=>{ b.style.background = b.getAttribute('data-v')===motion ? 'linear-gradient(135deg,#6b7280,#4b5563)' : 'rgba(255,255,255,.05)'; b.style.borderColor = b.getAttribute('data-v')===motion ? 'transparent' : 'rgba(255,255,255,.15)'; });
+            ov.querySelectorAll('.__tcD').forEach(b=>{ b.style.background = parseInt(b.getAttribute('data-v'),10)===dur ? 'linear-gradient(135deg,#6b7280,#4b5563)' : 'rgba(255,255,255,.05)'; b.style.borderColor = parseInt(b.getAttribute('data-v'),10)===dur ? 'transparent' : 'rgba(255,255,255,.15)'; });
+          }
+          paint();
+          ov.querySelectorAll('.__tcOpt').forEach(b=> b.onclick = ()=>{ motion = b.getAttribute('data-v'); paint(); });
+          ov.querySelectorAll('.__tcD').forEach(b=> b.onclick = ()=>{ dur = parseInt(b.getAttribute('data-v'),10); paint(); });
+          function done(val){ try{ document.body.removeChild(ov); }catch(_){ __swallow(_, "misc:app-09-attach#16"); } resolve(val); }
+          ov.querySelector('#__tcMore').onclick = ()=> done('more');
+          ov.querySelector('#__tcCancel').onclick = ()=> done(null);
+          ov.querySelector('#__tcGo').onclick = ()=> done({ motion, duration: dur });
+          ov.addEventListener('click', e=>{ if(e.target===ov) done(null); });
+        });
+      };
+      const __tcChoice = await window.askTalkCharOpts(lang==='ar');
+      if(__tcChoice === null){ __run.localDone = true; thinkingDiv && thinkingDiv.remove(); return; } // v-chat-sys-msg: الإلغاء بلا تشخيص
+      if(__tcChoice === 'more'){
+        cur.messages.push({ role:'assistant', content:'✨ ' + omranAttachT('axAttachTcPaidMore', 'الفيديوهات الأطول والخيارات الإضافية متاحة في الباقات المدفوعة — افتح ⚙️ ← الاشتراك لترقية باقتك وتطلّع فيديوهات أطول بجودة أعلى.', 'Longer videos and extra options are available on paid plans — open ⚙️ → Subscription to upgrade and create longer, higher-quality videos.') });
+        thinkingDiv && thinkingDiv.remove(); renderAll(); saveState(); return;
+      }
+      const __tcMotion = __tcChoice.motion, __tcDur = __tcChoice.duration;
+      try{
+        let __cartoonB64 = '', __cartoonMime = 'image/png', __cartoonErr = null; await omranTalkPriceCheck(!__alreadyCartoon, __runCtl.signal); /* v-talkchar-confirm: السعر قبل الكرتنة المدفوعة */
+        if(__alreadyCartoon){
+          // الشخصية الجاهزة كرتونية أصلًا — نستخدمها مباشرة بدون تحويل
+          __cartoonB64 = __charImg.b64; __cartoonMime = __charImg.mime || 'image/png';
+        } else {
+          // ① تحويل الصورة لشخصية كرتونية عبر Gemini
+          chatPhase('🎨', omranAttachT('axAttachTcCartoonizing', 'جاري تحويل صورتك لشخصية كرتونية…', 'Turning your photo into a cartoon character…'), thinkingDiv);
+          const __cartoonPrompt = 'Transform this photo into a cute chibi-style 3D animated character: big adorable head, small short body, FULL BODY standing pose facing the camera, happy friendly expression, clean modern Pixar-like rendering. Keep the SAME face features, hairstyle, beard/facial hair, skin tone and the same clothing style and colors as the person in the photo (including traditional dress if worn). Soft simple pastel studio background, vertical 9:16 composition with the whole character visible from head to feet.';
+          for(let __ct = 0; __ct < 2 && !__cartoonB64; __ct++){
+            if(__ct) await new Promise(r=>setTimeout(r,1500));
+            const __cr = await fetch('/api/maha-image', {
+              method:'POST', headers:{'Content-Type':'application/json'}, signal: __runCtl.signal,
+              body: JSON.stringify({ prompt: __cartoonPrompt, editImageBase64: __charImg.b64, editMimeType: __charImg.mime, token: authGet('aiapp_auth_token'), guestId: window.getGuestId() })
+            });
+            const __cd = await __cr.json().catch(()=>({}));
+            if(__cr.ok && __cd.imageBase64){ __cartoonB64 = __cd.imageBase64; __cartoonMime = __cd.mimeType || 'image/png'; } else if((__cartoonErr = __cd) && __cd.error === 'unavailable') throw new Error(t('svcPaused')); // v-credit-out: رصيد المزوّد نفد — لا «جرّب صورة أوضح» ولا إعادة
+            else if(__cr.status === 402 || (__cr.status === 422 && __cd.retryable === false) || __cd.billed === true) break; // v-unchanged-cap: ردّ نهائيّ (الخصم باقٍ أو الرصيد نفد) — الإعادة التلقائيّة تخصم مرّة ثانية بلا صورة؛ عطل الشبكة المردود يُعاد كما كان
+          }
+          if(!__cartoonB64) throw new Error(imgErrFriendly(__cartoonErr && __cartoonErr.error, lang==='ar', __cartoonErr) || omranAttachT('axAttachTcCartoonFail', 'تعذر تحويل الصورة لكرتون، جرّب صورة أوضح.', 'Could not cartoonize the image, try a clearer photo.')); /* v-rest-fixes: «جرّب صورة أوضح» كان لكلّ فشل — زحام ونقاط وسقف الساعة */
+          cur.messages.push({ role:'assistant', content:'🎨 ' + omranAttachT('axAttachTcCartoonReady', 'صارت شخصية كرتونية ✅ الحين أحرّكها تتكلم…', 'Cartoon character ready ✅ now animating it to talk…'), attachments:[{ name:'cartoon.png', isImage:true, mime:__cartoonMime, dataUrl:'data:'+__cartoonMime+';base64,'+__cartoonB64 }] });
+          cur.lastEditedImage = { b64: __cartoonB64, mime: __cartoonMime };
+        }
+        // ② تحريكها لفيديو ناطق بصوت مسموع عبر Veo 3 (image-to-video + صوت أصلي)
+        //    Runway يطلّع فيديو صامت، فالصوت المنطوق يحتاج Veo 3 — عمودي 9:16.
+        chatPhase('🎬', omranAttachT('axAttachTcAnimating', 'جاري تحريك الشخصية لتتكلم بصوت… قد يستغرق ١–٣ دقائق', 'Animating the character to talk with voice… 1–3 minutes'), thinkingDiv);
+        const __voiceLang = /[\u0600-\u06FF]/.test((__dialogue || '') + ' ' + (text || '')) ? 'Arabic' : 'the same language as the line';
+        const __motionDesc = __tcMotion === 'static'
+          ? 'The character stands still in place, only the head and mouth move naturally while talking (minimal body motion)'
+          : 'The character is lively and animated: gentle body movement, waving hand gestures and expressive motion while talking';
+        const __talkPrompt = 'A cute chibi 3D cartoon character standing and talking directly to the camera, with natural mouth movement and accurate lip-sync, lively friendly facial expression. ' + __motionDesc + '. The character speaks out loud in ' + __voiceLang + (__dialogue ? (', clearly saying: "' + __dialogue.slice(0,300) + '"') : '') + '. Clear spoken voice audio, no background music. Keep the character exactly as in the provided image.';
+        /* v-video-first-frame: الشخصيّة الكرتونيّة رُسمت للتوّ لتكون أوّل إطار — keepPhoto يمنع الخادم من رسم إطار ثانٍ فوقها */
+        const __vp = { promptText: __talkPrompt.slice(0,1400), ratio: '720:1280', quality: 'fast', durationSeconds: __tcDur, token: authGet('aiapp_auth_token'), imageBase64: __cartoonB64, imageMime: __cartoonMime, keepPhoto: true, confirmed: true }; /* v-talkchar-confirm: الموافقة سبقت (omranTalkPriceCheck) فلا سؤال ثانٍ ولا عند الإعادة */
+        let __op = null, __verr = '', __vra = 0;
+        for(let __a = 0; __a < 2 && !__op; __a++){
+          const __r = await postWithConfirm('/api/video?action=veo-create', __vp, __runCtl.signal); /* v-talkchar-confirm: 428 = سؤال الخصم مرّة ثمّ confirmed:true (كان fetch خامًا فـ«⚠️ confirm_required» لكلّ غير المالك) */
+          const __d = await __r.json().catch(()=>({}));
+          if(__r.ok && __d.op){ __op = __d.op; }
+          else { omranChatVidNoRetry(__runCtl, __r); __verr = (__d && __d.error) || ('HTTP ' + __r.status); __vra = (__d && __d.retryAfter) || 0; if(__verr === 'auth_required' || __verr === 'points_insufficient' || __verr === 'video_cooldown' || __r.status === 428 || __d.retryable === false) break; if(__a === 0){ await new Promise(r=>setTimeout(r,6000)); omranChatVidNoRetry(__runCtl); } } /* المهلة والنقاط والإلغاء بلا إعادة (ولا تأكيد ثانٍ). v-lock-chatvid (المراجعة الثانية): ولا 2xx بلا op (مهمّة قُبلت وخُصمت) ولا دور مقطوع */
+        }
+        if(!__op){
+          if(__verr === 'auth_required') throw new Error(omranAttachT('axAttachVidLogin', 'سجّل الدخول أولًا عشان أسوي لك الفيديو.', 'Please log in first to create videos.'));
+          if(__verr === 'points_insufficient') throw new Error(omranVideoCodeText(__verr) || omranAttachT('axAttachTcNoBalance', 'رصيدك غير كافٍ لإنشاء فيديو ناطق.', 'Not enough balance for a talking video.'));
+          if(__verr === 'HTTP 428') throw Object.assign(new Error(t('vidCancelled')), { __note: true }); throw new Error(omranVideoCodeText(__verr, __vra) || __verr);
+        }
+        let __vurl = null; const __vt0 = Date.now();
+        while(!__vurl){
+          const __sd = await omranChatVidPoll(__run, '/api/video?action=veo-status&op=' + encodeURIComponent(__op), 6000, __vt0, 6*60*1000); /* v-lock-chatvid (cli-chat-attach-1): الحارسان لا يقطعان الفيديو المخصوم، والعثرة تُعاد */
+          if(__sd.status === 'SUCCEEDED'){ __vurl = Array.isArray(__sd.output) ? __sd.output[0] : __sd.output; } else if(__sd.error === 'unavailable') throw new Error(t('svcPaused')); // v-credit-out: الخادم سوّى التذكرة وردّ النقاط — لا انتظار ٦ دقائق
+          else if(__sd.status === 'FAILED'){ let __fr = __sd.failure || ''; if(__sd.failureCode === 'safety' || /moderation|SAFETY|filtered|content did not pass/i.test(__fr)){ __fr = omranAttachT('axAttachTcSafety', 'الرقابة رفضت المحتوى — جرّب صورة ثانية', 'Content rejected by safety filters — try another photo'); } throw new Error(omranAttachT('axAttachVidFailed', 'فشل إنشاء الفيديو', 'Video generation failed') + (__fr?(' — '+__fr):'')); }
+          else { chatPhase('🎬', omranAttachT('axAttachTcAnimatingShort', 'جاري تحريك الشخصية بصوت…', 'Animating with voice…') + ' ' + (__sd.status || ''), thinkingDiv); }
+        }
+        cur.messages.push({ role:'assistant', content:'🎬 ' + omranAttachT('axAttachTcReady', 'شخصيتك الكرتونية تتكلم بصوت جاهزة ✅ (الرابط صالح ٢٤ ساعة — نزّله عشان يظل عندك)', 'Your talking cartoon character (with voice) is ready ✅ (link valid 24h — download it to keep it)'), attachments:[{ name:'talking-character.mp4', isVideo:true, url:__vurl }] });
+        if(window.autoSaveVideo) window.autoSaveVideo(__vurl);
+      }catch(e){
+        if(e && e.name === 'AbortError'){ if(__run.timedOut || e.__cut) cur.messages.push(omranStopMsg('', true)); } else { cur.messages.push({ role:'assistant', content:(e && e.__note) ? String(e.message) : '⚠️ ' + __friendlyErr(e) }); } /* v-lock-chatvid (cli-chat-attach-1): قطع الحارس (لا زرّ الإيقاف) أو 2xx بلا op (__cut، omranChatVidNoRetry) = سطر المهلة لا صمت */
+      }
+      cur.lastMsgWasImageEdit = false;
+      renderAll(); saveState();
+      return;
+    
+}
+/* v-send-split: فيديو من المحادثة — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRouteVideo({ __animateRe, __explodedTurn, __friendlyErr, __run, __runCtl, __srcImg, __vidSrc, cur, renderAll, text, thinkingDiv }){
+      chatPhase('🎬', omranAttachT('axAttachVidCreating', 'جاري إنشاء الفيديو… قد يستغرق ١–٣ دقائق', 'Creating video… this can take 1–3 minutes'), thinkingDiv);
+      try{
+        const __vp = { promptText: text.slice(0, 900), duration: 5, ratio: '1280:720', token: authGet('aiapp_auth_token') }; if(__explodedTurn) __vp.fx = 'exploded'; /* v-chat-exploded: بلا صورة تصل يرفضه الخادم قبل الخصم — لا فيديو نصّيّ لكلمة «فكّكه» */
+        if(__vidSrc && __vidSrc.b64 && (__srcImg || __explodedTurn || __animateRe.test(text) || /منها|عليها|الصورة|صورتي|this image|the image|it/i.test(text))){
+          // Runway requires w/h ratio 0.5–2: pad the image if needed
+          try{
+            const __fixed = await new Promise((resolve) => {
+              const __im = new Image();
+              __im.onload = () => {
+                /* v-video-photo-identity: النسبة كانت عرضيّة ثابتة، فالمحرّك يقصّ صورة الجوّال الطوليّة من
+                   وسطها ويضيع الرأس — الطوليّة والمربّعة ⇒ ٩:١٦، والعرضيّة ⇒ ١٦:٩. */
+                __vp.ratio = (__im.height >= __im.width) ? '720:1280' : '1280:720';
+                const __r2 = __im.width / __im.height;
+                if(__r2 >= 0.5 && __r2 <= 2) return resolve(null);
+                let __cw = __im.width, __ch = __im.height;
+                if(__r2 < 0.5) __cw = Math.ceil(__im.height * 0.52); else __ch = Math.ceil(__im.width * 0.52);
+                const __c = document.createElement('canvas');
+                __c.width = __cw; __c.height = __ch;
+                const __x = __c.getContext('2d');
+                __x.fillStyle = '#000'; __x.fillRect(0, 0, __cw, __ch);
+                __x.drawImage(__im, Math.round((__cw - __im.width) / 2), Math.round((__ch - __im.height) / 2));
+                resolve(__c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+              };
+              __im.onerror = () => resolve(null);
+              __im.src = 'data:' + (__vidSrc.mime || 'image/png') + ';base64,' + __vidSrc.b64;
+            });
+            if(__fixed){ __vidSrc.b64 = __fixed; __vidSrc.mime = 'image/jpeg'; }
+          }catch(e){ __swallow(e, "misc:app-09-attach#17"); }
+          __vp.imageBase64 = __vidSrc.b64;
+          __vp.imageMime = __vidSrc.mime;
+          /* v-video-first-frame: «حرّكها» وحدها (بلا مشهد ولا وصف) = حرّك الصورة كما هي — صورتك نفسها أوّل إطار، لا إطار
+             مرسوم (أدقّ ما يكون وبلا كلفة). كلمة مشهد واحدة («حرّكها وهي ترقص في السوق») = يُبنى أوّل إطار بوجهك فيه. */
+          const __ANIM_ONLY_RE = /^(?:[وف]?(?:حرك|حرّك)\S*|animate\S*|خل|خلي|خلّي|خلها|خلّها|خليها|خلّيها|خله|خليه|ابيها|أبيها|ابغاها|أبغاها|اريدها|أريدها|اجعلها|سوها|سوّها|سويها|سوّيها|حولها|حوّلها|تتحرك|تتحرّك|يتحرك|متحرك[ةه]?|متحرّك[ةه]?|مقطع|كليب|لفيديو|شوي|شوية|سوي|سوّي|سويلي|سوّيلي|سولي|اعمل|اصنع|فيديو|ڤيديو|video|لي|منها|من|هذي|هذه|هذا|هاي|الصور[ةه]|صورتي|هالصور[ةه]|this|the|image|photo|picture|it|please|لو|سمحت|ممكن|تكفى|بليز)$/i;
+          __vp.keepPhoto = String(text || '').split(/[\s،,.!؟?()"'«»:؛\-]+/).filter(Boolean).every(function(w){ return __ANIM_ONLY_RE.test(w); }); if(__explodedTurn) __vp.keepPhoto = true; /* v-chat-exploded: صورته نفسها أوّل إطار بلا رسم ولا صورة وسيطة؛ الأمر والمدّة (٥ث) على الخادم، وسؤال الخصم نفسه */
+        }
+        let __vid = null, __verr = '', __vra = 0;
+        for(let __a = 0; __a < 2 && !__vid; __a++){
+          // v405: postWithConfirm يتعامل مع 428 confirm_required (تأكيد التكلفة) بدل خطأ خام
+          const __r = await postWithConfirm('/api/video-create', __vp);
+          const __d = await __r.json().catch(() => ({}));
+          if(__r.ok && __d.id){ __vid = __d.id; }
+          else {
+            omranChatVidNoRetry(__runCtl, __r); __verr = (__d && __d.error) || ('HTTP ' + __r.status); __vra = (__d && __d.retryAfter) || 0; /* v-lock-chatvid (cli-chat-attach-1، المراجعة الثانية): دور مقطوع أو 2xx بلا معرّف (مهمّة قُبلت وخُصمت) = لا إعادة عمياء */
+            if(__verr === 'auth_required' || __verr === 'daily_limit_reached' || __verr === 'video_cooldown' || __verr === 'points_insufficient' || __r.status === 428 || __d.retryable === false) break; if(__r.__omApproved) __vp.confirmed = true; /* v-chat-video-cooldown: المهلة والنقاط وإلغاء التأكيد والرفض الدائم لا يُعاد طلبها بعد ٦ ث؛ والإعادة بالموافقة نفسها (v-talkchar-confirm: كانت تفتح نافذة السعر ثانيةً). v-lock-chatvid (cli-chat-attach-5): الموافقة إن وُجدت فقط — فشل قبل سؤال السعر (500 retryable، 502/504) كان يُعاد بـconfirmed:true فيخصم الخادم بلا أن يرى المستخدم السعر */
+            if(__a === 0){ await new Promise(r => setTimeout(r, 6000)); omranChatVidNoRetry(__runCtl); } // v-lock-chatvid: قطعٌ أثناء الانتظار = لا إعادة بلا إشارة
+          }
+        }
+        if(!__vid){
+          if(__verr === 'auth_required') throw new Error(omranAttachT('axAttachVidLogin', 'سجّل الدخول أولًا عشان أسوي لك الفيديو.', 'Please log in first to create videos.'));
+          if(__verr === 'daily_limit_reached') throw new Error(omranAttachT('axAttachVidDaily', 'وصلت حد الفيديوهات اليومي، جرّب بكرة.', 'Daily video limit reached, try again tomorrow.'));
+          if(__verr === 'HTTP 428') throw Object.assign(new Error(t('vidCancelled')), { __note: true }); throw new Error(omranVideoCodeText(__verr, __vra) || __verr); /* v-chat-video-cooldown: ألغى المستخدم التأكيد = سطر «أُلغي — لم تُخصم نقاط» بلا ⚠️ (بلا ردّ = فقاعة تشخيص finally) */
+        }
+        let __vurl = null;
+        const __vt0 = Date.now();
+        while(!__vurl){
+          const __sd = await omranChatVidPoll(__run, '/api/video-status?id=' + encodeURIComponent(__vid), 5000, __vt0, 6 * 60 * 1000); /* v-lock-chatvid (cli-chat-attach-1): الحارسان لا يقطعان الفيديو المخصوم، والعثرة تُعاد */
+          if(__sd.status === 'SUCCEEDED'){ __vurl = Array.isArray(__sd.output) ? __sd.output[0] : __sd.output; } else if(__sd.error === 'unavailable') throw new Error(t('svcPaused')); // v-credit-out: الخادم سوّى التذكرة وردّ النقاط — لا انتظار ٦ دقائق
+          else if(__sd.status === 'FAILED'){ let __fr = __sd.failure || ''; if(/moderation|SAFETY|content did not pass/i.test(__fr)){ __fr = omranAttachT('axAttachVidSafety', 'الرقابة رفضت المحتوى — جرّب وصفًا أهدأ أو شِل صورة الشخص', 'Content rejected by safety filters — try a calmer description or remove the person photo'); } throw new Error(omranAttachT('axAttachVidFailed', 'فشل إنشاء الفيديو', 'Video generation failed') + (__fr ? (' — ' + __fr) : '')); }
+          else { chatPhase('🎬', omranAttachT('axAttachVidCreatingShort', 'جاري إنشاء الفيديو…', 'Creating video…') + ' ' + (__sd.status || ''), thinkingDiv); }
+        }
+        cur.messages.push({ role: 'assistant', content: '🎬 ' + omranAttachT('axAttachVidReady', 'فيديوك جاهز ✅ (الرابط صالح ٢٤ ساعة — نزّله عشان يظل عندك)', 'Your video is ready ✅ (link valid 24h — download it to keep it)'), attachments: [{ name: 'video.mp4', isVideo: true, url: __vurl }] });
+        if(window.autoSaveVideo) window.autoSaveVideo(__vurl);
+      }catch(e){
+        if(e && e.name === 'AbortError'){ if(__run.timedOut || e.__cut) cur.messages.push(omranStopMsg('', true)); } else { /* v-lock-chatvid (cli-chat-attach-1): قطع الحارس (لا زرّ الإيقاف) أو 2xx بلا معرّف (__cut، omranChatVidNoRetry) = سطر المهلة لا صمت */
+          cur.messages.push({ role: 'assistant', content: (e && e.__note) ? String(e.message) : '⚠️ ' + __friendlyErr(e) });
+        }
+      }
+      cur.lastMsgWasImageEdit = false;
+      renderAll(); saveState();
+      return;
+    
+}
+/* v-send-split: تعديل صورة أو تطويرها — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRouteImageEdit({ __IMG_ELEVATE, __IMG_UPGRADE, __IMG_UPGRADE_SRC, __friendlyErr, __runCtl, __showImgLoading, __srcImg, chatStatus, cur, imageAttachments, renderAll, text, thinkingDiv }){
+      __showImgLoading(thinkingDiv, (__IMG_UPGRADE || __IMG_ELEVATE) ? 'جاري تطوير الصورة…' : 'جاري تعديل الصورة…', (__IMG_UPGRADE || __IMG_ELEVATE) ? 'Improving the image…' : 'Editing image…', 'stEditImage');
+      const __upgSrc = (!__srcImg && (__IMG_UPGRADE || __IMG_ELEVATE) && !(cur.lastEditedImage && cur.lastEditedImage.b64)) ? __IMG_UPGRADE_SRC : null;
+      const __b64 = __srcImg ? ((__srcImg.dataUrl || '').split(',')[1] || '') : (__upgSrc ? ((__upgSrc.dataUrl || '').split(',')[1] || '') : ((cur.lastEditedImage && cur.lastEditedImage.b64) || ''));
+      const __mime = __srcImg ? (__srcImg.mime || 'image/png') : (__upgSrc ? (__upgSrc.mime || 'image/png') : ((cur.lastEditedImage && cur.lastEditedImage.mime) || 'image/png'));
+      const __isNewImageSource = !!(__srcImg && !__srcImg._fromMemory);
+      /* 🖼️ v-img-format: تحويل الصيغة محلّيًّا قبل أيّ محرّك — الصورة نفسها بلا تغيير، وتصير مصدر التعديل التالي */
+      const __fmtReq = __b64 ? __imgFormatIntent(text) : null;
+      if(__fmtReq){
+        const __fmtName = (f) => (f === 'jpeg' ? 'JPG' : String(f || '').toUpperCase());
+        const __fmtExt = (f) => (f === 'jpeg' ? 'jpg' : f);
+        const __guessNote = (f) => (__fmtReq.guess && f ? '\n' + t('imgConvertGuess').replace('{word}', __fmtReq.guess).replace('{fmt}', __fmtName(f)) : '');
+        if(!__fmtReq.fmt){
+          cur.messages.push({ role:'assistant', content:t('imgConvertAsk') });
+        } else if(__mime === 'image/' + __fmtReq.fmt){
+          cur.messages.push({ role:'assistant', content:t('imgConvertSame').replace('{fmt}', __fmtName(__fmtReq.fmt)) + __guessNote(__fmtReq.fmt), attachments:[{ name:'image.' + __fmtExt(__fmtReq.fmt), isImage:true, mime:__mime, dataUrl:'data:' + __mime + ';base64,' + __b64 }] });
+        } else {
+          try{
+            const __cvUrl = await __omranConvertImageFormat(__b64, __mime, __fmtReq.fmt), __cvMime = 'image/' + __fmtReq.fmt;
+            cur.messages.push({ role:'assistant', content:t('imgConvertDone').replace('{fmt}', __fmtName(__fmtReq.fmt)) + __guessNote(__fmtReq.fmt), attachments:[{ name:'image.' + __fmtExt(__fmtReq.fmt), isImage:true, mime:__cvMime, dataUrl:__cvUrl }] });
+            cur.lastEditedImage = { b64:__cvUrl.split(',')[1] || '', mime:__cvMime };
+          }catch(e){ __swallow(e, 'img:format'); cur.messages.push({ role:'assistant', content:t('imgConvertFail') }); }
+        }
+        cur.lastMsgWasImageEdit = true;
+        thinkingDiv && thinkingDiv.remove();
+        renderAll(); saveState(); return;
+      }
+      // 🏠 v682: مسار الديكور — صوّر غرفتك والذكاء يولّد ٤ أساليب مختلفة
+      const __decorRe = /(?:ديكور|ديكو|décor|decor|تصميم\s*داخلي|interior\s*design|غير\s*(?:شكل|الشكل|الغرفة|البيت|المكان|الطابع)|حسّن\s*(?:الغرفة|البيت|المكان|الديكور)|رتّب\s*الغرفة|تزيين|أثاث\s*جديد|اقتراح\s*(?:ديكور|أثاث)|غرفتي\s*(?:غير|حسّن|بدّل)|بيتي\s*(?:غير|حسّن))/i;
+      if(__decorRe.test(text) && __b64){
+        // v684: أساليب ذكية تتغير حسب نوع المكان — مطعم، كوفي، محل، غرفة، مكتب، إلخ
+        const __spaceStyles = {
+          restaurant: [
+            { ar:'عصري راقي',    en:'Modern Fine Dining', prompt:'Redesign this restaurant interior in a sleek MODERN FINE DINING style: dark moody palette, statement lighting pendants, marble tables, upholstered chairs, dramatic wall art. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'شعبي أصيل',   en:'Traditional Folk',   prompt:'Redesign this restaurant interior in a warm TRADITIONAL FOLK style: exposed brick walls, wooden beams, lanterns, arabesque tiles, rich rugs, authentic regional crafts. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'مفهومي فني',  en:'Artistic Concept',   prompt:'Redesign this restaurant as an ARTISTIC CONCEPT space: bold accent wall mural, eclectic art pieces, industrial metal + reclaimed wood, Edison-bulb pendants, vibrant color pops. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'فاخر رسمي',   en:'Luxury Formal',      prompt:'Redesign this restaurant in a LUXURY FORMAL style: gold-framed panels, crystal chandeliers, velvet booth seating, marble floors, fresh flowers, white-tablecloth ambiance. Keep layout identical. Photorealistic architectural render.' },
+          ],
+          cafe: [
+            { ar:'صناعي دافئ',   en:'Industrial Warm',    prompt:'Redesign this cafe in an INDUSTRIAL WARM style: exposed brick, steel pipes, Edison bulbs, reclaimed wood bar, chalkboard menu, leather stools, earthy tones. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'بوهيمي نباتي', en:'Boho Botanical',     prompt:'Redesign this cafe in a BOHEMIAN BOTANICAL style: lush hanging plants, rattan furniture, macramé wall art, terracotta pots, warm earth palette, cozy nooks with cushions. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'اسكندنافي',    en:'Scandinavian',       prompt:'Redesign this cafe in a SCANDINAVIAN style: white walls, light birch wood, minimalist furniture, hygge warmth, simple pendant lights, functional beauty. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'كلاسيك فرنسي','en':'French Classic',    prompt:'Redesign this cafe in a FRENCH CLASSIC style: marble bistro tables, bentwood chairs, brass fixtures, mint-green accents, vintage posters, parisian charm. Keep layout identical. Photorealistic architectural render.' },
+          ],
+          clothing: [
+            { ar:'بوتيك فاخر',   en:'Luxury Boutique',   prompt:'Redesign this clothing store as a LUXURY BOUTIQUE: ivory walls with gold trim, crystal display fixtures, velvet hangers, dramatic accent lighting, marble floors, elegant minimalism. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'عصري شبابي',  en:'Modern Youth',       prompt:'Redesign this clothing store in a MODERN YOUTH style: bold graphic murals, industrial pipe racks, neon accents, poured concrete floors, street-art vibes, social-media-worthy displays. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'بسيط أنيق',   en:'Clean Chic',         prompt:'Redesign this clothing store in a CLEAN CHIC style: all-white display walls, floating racks, spotlighting, neutral warm wood floors, glass display cases, uncluttered premium feel. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'تراثي حرفي',  en:'Heritage Artisan',   prompt:'Redesign this clothing store in a HERITAGE ARTISAN style: warm aged wood shelving, brass fixtures, embroidered display fabrics, traditional patterns as wall art, warm amber lighting. Keep layout identical. Photorealistic architectural render.' },
+          ],
+          bedroom: [
+            { ar:'رومانسي',     en:'Romantic',           prompt:'Redesign this bedroom in a ROMANTIC style: soft pink/blush tones, draped canopy bed, plush pillows, warm fairy lights, floral wallpaper accent wall, velvet textures. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'فاخر',        en:'Luxury',             prompt:'Redesign this bedroom in a LUXURY style: upholstered headboard, silk bedding, crystal chandelier, mirrored wardrobe, thick carpet, rich cream and gold palette. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'اسكندنافي',   en:'Scandinavian',       prompt:'Redesign this bedroom in a SCANDINAVIAN style: white and light wood, linen bedding, simple pendant lights, plants, hygge warmth, clean uncluttered surfaces. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'صناعي عصري', en:'Industrial Modern',   prompt:'Redesign this bedroom in an INDUSTRIAL MODERN style: exposed concrete, steel frame bed, dark palette with warm wood accents, Edison bulbs, bold abstract art. Keep layout identical. Photorealistic architectural render.' },
+          ],
+          office: [
+            { ar:'إبداعي ملوّن', en:'Creative Colorful',  prompt:'Redesign this office in a CREATIVE COLORFUL style: accent walls in bold colors, collaborative open zones, art-filled walls, mix of seating types, energizing vibrant palette. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'تنفيذي فاخر', en:'Executive Luxury',    prompt:'Redesign this office in an EXECUTIVE LUXURY style: dark wood paneling, leather furniture, statement desk, brass fixtures, library shelves, commanding authoritative feel. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'بيوفيليك',    en:'Biophilic',           prompt:'Redesign this office in a BIOPHILIC style: abundant indoor plants, natural wood, green living wall, natural light maximized, calming earth tones, nature-inspired textures. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'بسيط مركّز', en:'Minimalist Focus',    prompt:'Redesign this office in a MINIMALIST FOCUS style: white walls, sleek standing desks, hidden cables, acoustic panels, distraction-free environment, monochrome with one accent color. Keep layout identical. Photorealistic architectural render.' },
+          ],
+          living: [
+            { ar:'عصري',        en:'Modern',             prompt:'Redesign this living room in a MODERN style: sectional sofa, geometric rug, statement pendant light, clean lines, neutral palette with one bold accent, gallery wall. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'فاخر',        en:'Luxury',             prompt:'Redesign this living room in a LUXURY style: velvet sofa, crystal chandelier, marble coffee table, gold accents, large artwork, layered textures, sophisticated palette. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'عربي خليجي', en:'Gulf Arabic',         prompt:'Redesign this living room in a GULF ARABIC style: ornate carved plasterwork, majlis floor seating with cushions, Persian rug, brass lanterns, warm jewel tones, arabesque patterns. Keep layout identical. Photorealistic architectural render.' },
+            { ar:'اسكندنافي',   en:'Scandinavian',       prompt:'Redesign this living room in a SCANDINAVIAN style: white walls, light oak flooring, hygge cozy textiles, simple sofa, floor lamp, plants, calm natural palette. Keep layout identical. Photorealistic architectural render.' },
+          ],
+        };
+        // كشف نوع المكان من النص
+        const __spaceMap = [
+          [/مطعم|restaurant|dining|مأكل|أكل/i, 'restaurant'],
+          [/كوفي|قهوه|قهوة|كافيه|café|cafe|coffee/i, 'cafe'],
+          [/محل\s*ملابس|بوتيك|ملابس|boutique|cloth|fashion|store/i, 'clothing'],
+          [/غرفة\s*نوم|نوم|bedroom|sleeping/i, 'bedroom'],
+          [/مكتب|office|عمل|work/i, 'office'],
+          [/غرفة\s*(?:جلوس|معيشة|استقبال)|صالة|living|salon/i, 'living'],
+        ];
+        let __spaceKey = null;
+        for(const __sm of __spaceMap){ if(__sm[0].test(text)){ __spaceKey = __sm[1]; break; } }
+        const __decorStyles = __spaceKey ? __spaceStyles[__spaceKey] : [
+          { ar:'عصري',        en:'Modern',         prompt:'Redesign this space with MODERN interior design: clean lines, neutral palette, contemporary furniture, ambient lighting. Keep layout identical. Photorealistic architectural render.' },
+          { ar:'فاخر',        en:'Luxury',         prompt:'Redesign this space with LUXURY interior design: rich marble, gold accents, velvet, crystal lighting, jewel tones. Keep layout identical. Photorealistic architectural render.' },
+          { ar:'بسيط',        en:'Minimalist',     prompt:'Redesign this space with MINIMALIST interior design: white walls, essential furniture, natural light, wood tones, zero clutter. Keep layout identical. Photorealistic architectural render.' },
+          { ar:'عربي كلاسيك','en':'Classic Arabic', prompt:'Redesign this space with CLASSIC ARABIC interior design: mashrabiya patterns, mosaic tiles, lanterns, arabesque details, warm jewel colors. Keep layout identical. Photorealistic architectural render.' },
+        ];
+        const __spaceName = __spaceKey ? ({restaurant:'المطعم',cafe:'الكوفي',clothing:'المحل',bedroom:'غرفة النوم',office:'المكتب',living:'الصالة'}[__spaceKey]||'المكان') : 'المكان';
+        // ضغط الصورة لـ 800px مرة واحدة
+        const __decCmp = await new Promise(function(r4){
+          const __di = new Image();
+          __di.onload = function(){
+            const __ms = 800, __sc = Math.min(1, __ms / Math.max(__di.naturalWidth||1, __di.naturalHeight||1));
+            const __dc = document.createElement('canvas');
+            __dc.width = Math.round((__di.naturalWidth||__ms)*__sc);
+            __dc.height = Math.round((__di.naturalHeight||__ms)*__sc);
+            __dc.getContext('2d').drawImage(__di,0,0,__dc.width,__dc.height);
+            r4({ b64: __dc.toDataURL('image/jpeg',0.82).split(',')[1], mime:'image/jpeg' });
+          };
+          __di.onerror = function(){ r4({ b64:__b64, mime:__mime }); };
+          __di.src = 'data:' + __mime + ';base64,' + __b64;
+        });
+        const __decorLabel = lang==='ar' ? ('🏠 أولّد لك ٤ أساليب لـ'+__spaceName+' — انتظر لحظة…') : '🏠 Generating 4 tailored decor styles — please wait…';
+        if(thinkingDiv) thinkingDiv.querySelector && (thinkingDiv.querySelector('[data-phase]') || thinkingDiv).textContent !== undefined && chatPhase('🏠', lang==='ar' ? __decorLabel : __decorLabel, thinkingDiv);
+        let __dOk = 0, __dErr = ''; for(let __di2 = 0; __di2 < __decorStyles.length; __di2++){ /* v-img-fail-say: عدّاد النجاح وآخر رمز فشل */
+          const __ds = __decorStyles[__di2];
+          chatPhase('🏠', (lang==='ar' ? ('جاري توليد النمط ' + __ds.ar + ' (' + (__di2+1) + '/4)…') : ('Generating ' + __ds.en + ' style (' + (__di2+1) + '/4)…')), thinkingDiv);
+          try{
+            const __dRes = await fetch('/api/maha-image', {
+              method:'POST', headers:{'Content-Type':'application/json'},
+              signal: __runCtl.signal,
+              body: JSON.stringify({ prompt: __ds.prompt, editImageBase64: __decCmp.b64, editMimeType: __decCmp.mime, token: authGet('aiapp_auth_token'), guestId: window.getGuestId() })
+            });
+            const __dData = await __dRes.json().catch(()=>({}));
+            if(!__dRes.ok || !__dData.imageBase64){ __dErr = __dData.error || __dRes.status; if(__dRes.status === 402 || (__dData.retryable === false && __dRes.status !== 422)) break; } else { /* v-img-fail-say: ردّ نهائيّ (النقاط، أو فشل بلا إعادة) لا يُكرَّر مع الأنماط الباقية؛ 422 «لم تتغيّر» تخصّ نمطها */
+              const __dMime = __dData.mimeType || 'image/jpeg'; __dOk++;
+              cur.messages.push({ role:'assistant', content: (lang==='ar' ? ('نمط ' + __ds.ar) : (__ds.en + ' Style')), attachments:[{ name:'decor-'+__ds.en.toLowerCase()+'.jpg', isImage:true, mime:__dMime, dataUrl:'data:'+__dMime+';base64,'+__dData.imageBase64 }] });
+              cur.lastEditedImage = { b64: __dData.imageBase64, mime: __dMime };
+              // v683: احفظ كل أسلوب حتى يقدر المستخدم يعدّل على أي واحد منها لاحقاً
+              if(!cur.decorHistory) cur.decorHistory = {};
+              cur.decorHistory[__ds.ar] = { b64: __dData.imageBase64, mime: __dMime };
+              renderAll(); saveState();
+            }
+          }catch(e){ if(e && e.name === 'AbortError') return; __swallow(e, 'decor:'+__ds.en); }
+        }
+        if(!__dOk){ cur.messages.push({ role:'assistant', content: omranImgFailLine(__dErr) }); renderAll(); saveState(); return; } cur.lastMsgWasImageEdit = true; /* v-img-fail-say: بلا صورة لا «اختر النمط» */
+        // تلميح للمستخدم بعد الانتهاء
+        cur.messages.push({ role:'assistant', content: lang==='ar'
+          ? 'اختر النمط الي أعجبك واكتب مثلاً: «عدّل النمط الفاخر وخلّ الأرضية بيج» — وسأطبّق تعديلك عليه فوراً.'
+          : 'Pick a style and say e.g. "refine the luxury style with beige floors" — I will apply your changes to that exact result.' });
+        renderAll(); saveState();
+        return;
+      }
+      // 🏠 v683: تعديل على أسلوب ديكور محدد من النتائج السابقة
+      if(cur.decorHistory && text){
+        const __styleNames = { 'عصري':'عصري','عصرى':'عصري','فاخر':'فاخر','بسيط':'بسيط','عربي':'عربي كلاسيك','عربي كلاسيك':'عربي كلاسيك','classic':'عربي كلاسيك','modern':'عصري','luxury':'فاخر','minimalist':'بسيط' };
+        const __refineRe = /(?:عدّل|عدل|غيّر|غير|حسّن|حسن|طوّر|طور|خذ|اشتغل\s+على|استخدم)\s+(?:ال)?نمط\s+(\S+)|(?:النمط|الأسلوب|الستايل)\s+ال?(\S+)\s+(?:عدّل|غيّر|حسّن)/i;
+        const __rm = __refineRe.exec(text);
+        const __rawStyle = __rm ? (__rm[1]||__rm[2]||'').replace(/[،,.؟?!]/g,'').trim().toLowerCase() : '';
+        const __mappedStyle = __rawStyle ? (__styleNames[__rawStyle] || Object.keys(cur.decorHistory).find(k => k.includes(__rawStyle) || __rawStyle.includes(k.replace(' كلاسيك',''))) || '') : '';
+        const __refSrc = __mappedStyle ? cur.decorHistory[__mappedStyle] : null;
+        if(__refSrc){
+          chatPhase('🏠', lang==='ar' ? ('جاري تعديل النمط '+__mappedStyle+'…') : 'Refining decor style…', thinkingDiv);
+          const __refCmp = await new Promise(function(r5){
+            const __ri = new Image();
+            __ri.onload = function(){
+              const __ms5=800,__sc5=Math.min(1,__ms5/Math.max(__ri.naturalWidth||1,__ri.naturalHeight||1));
+              const __rc=document.createElement('canvas');__rc.width=Math.round((__ri.naturalWidth||__ms5)*__sc5);__rc.height=Math.round((__ri.naturalHeight||__ms5)*__sc5);
+              __rc.getContext('2d').drawImage(__ri,0,0,__rc.width,__rc.height);r5({b64:__rc.toDataURL('image/jpeg',0.82).split(',')[1],mime:'image/jpeg'});
+            };__ri.onerror=function(){r5(__refSrc);}; __ri.src='data:'+__refSrc.mime+';base64,'+__refSrc.b64;
+          });
+          try{
+            const __refEdit = text.replace(__refineRe,'').trim() || text;
+            const __refRes = await fetch('/api/maha-image',{method:'POST',headers:{'Content-Type':'application/json'},signal:__runCtl.signal,
+              body:JSON.stringify({prompt:'Apply this change to the room decor: '+__refEdit+'. Keep the same overall style and room layout, only apply the specific requested change.',editImageBase64:__refCmp.b64,editMimeType:__refCmp.mime,token:authGet('aiapp_auth_token'),guestId:window.getGuestId()})});
+            const __refData=await __refRes.json().catch(()=>({}));
+            if(__refRes.ok&&__refData.imageBase64){
+              const __refMime=__refData.mimeType||'image/jpeg';
+              cur.decorHistory[__mappedStyle]={b64:__refData.imageBase64,mime:__refMime};
+              cur.lastEditedImage={b64:__refData.imageBase64,mime:__refMime};
+              cur.lastMsgWasImageEdit=true;
+              cur.messages.push({role:'assistant',content:(lang==='ar'?'نمط '+__mappedStyle+' — بعد التعديل':'After edit — '+__mappedStyle),attachments:[{name:'decor-refined.jpg',isImage:true,mime:__refMime,dataUrl:'data:'+__refMime+';base64,'+__refData.imageBase64}]});
+              renderAll();saveState();return;
+            }
+          }catch(e){if(e&&e.name==='AbortError')return;__swallow(e,'decor:refine');}
+        }
+      }
+      // 🪪 v-tidy-card: صورة نموذج/بطاقة + «نفس المكتوب بس مرتب» → قراءة ثم رسم محلي مرتب
+      if(__isNewImageSource && __b64 && __cardTidyIntent(text)){
+        try{
+          __showImgLoading(thinkingDiv, 'جاري قراءة النموذج…', 'Reading the card…');
+          const __ceShr = await omranShrinkForEdit(__b64, __mime); /* v-edit-shrink */
+          const __ceRes = await fetch('/api/tools?action=card-extract', {
+            method:'POST', headers:{ 'Content-Type':'application/json' }, signal: __runCtl.signal,
+            body: JSON.stringify({ imageBase64:__ceShr.b64, mimeType:__ceShr.mime, hint:String(text || '').slice(0, 300), token:authGet('aiapp_auth_token'), guestId:window.getGuestId() })
+          });
+          const __ceSpec = await __ceRes.json().catch(() => ({}));
+          if(!__ceRes.ok || !Array.isArray(__ceSpec.rows) || !__ceSpec.rows.length){
+            throw new Error(__ceSpec.error === 'unavailable' ? t('svcPaused') : (__ceSpec.message_ar || (__ceSpec.error === 'failed' ? imgErrFriendly('image_generation_failed', lang === 'ar') : '') || __ceSpec.error || ('HTTP ' + __ceRes.status))); /* v-provider-fail: رمز المزوّد بنصّ الواجهة لا نصّه الخام (سطر واحد: سقف __sendPromptCore) */
+          }
+          chatPhase('🪪', lang === 'ar' ? 'جاري رسم النموذج بخط مرتب…' : 'Redrawing the card neatly…', thinkingDiv);
+          const __cardB64 = await renderTidyCardCanvas(__ceSpec, 'data:' + __mime + ';base64,' + __b64);
+          cur.lastEditedImage = { b64: __cardB64, mime: 'image/png' };
+          cur.lastMsgWasImageEdit = true;
+          cur.messages.push({ role:'assistant', content:'', attachments:[{ name:'tidy-card.png', isImage:true, mime:'image/png', dataUrl:'data:image/png;base64,' + __cardB64 }] });
+          renderAll(); saveState(); return;
+        }catch(e){
+          if(e && e.name === 'AbortError') return;
+          cur.messages.push({ role:'assistant', content:'⚠️ ' + __friendlyErr(e) });
+          renderAll(); saveState(); return;
+        }
+      }
+      // ✍️ إذا الطلب كتابة نص/اسم على الصورة → نرسمه محليًا بخط سليم (بدون Gemini)
+      const __writeIntentRe = /(اكتب|أكتب|حط\s+(?:لي\s+)?(?:اسمي|اسم|كلمة|نص)|(?:ضيف|أضف|اضف)\s+(?:لي\s+)?(?:اسمي|اسم|كلمة|نص)|write|put\s+(?:my\s+)?name|add\s+(?:the\s+)?text)/i;
+      let __textSpec = window.__parseImageTextSpec ? window.__parseImageTextSpec(text) : { wantsText:__writeIntentRe.test(text), exactText:extractOverlayText(text), fontKey:'modern', color:'#ffffff', position:'bottom' };
+      /* v-text-replace: «غير الكلام الى مبروك» / «خلي الكتابه مبروك» على صورة كتبنا عليها = نصّ جديد يحلّ محلّ القديم.
+         على صورة المستخدم نفسها يبقى الطلب لمسار تبديل النصّ داخل التصميم. */
+      if(!__textSpec.wantsText && !__textSpec.styleEdit && !__isNewImageSource && __textLayerOwnsImage(cur) && window.__imageTextReplace){
+        const __rt = (window.__layerWordSwap && window.__layerWordSwap(text, cur.imageTextLayer.text)) || window.__imageTextReplace(text);
+        if(__rt) __textSpec = window.__parseImageTextSpec('اكتب «' + __rt + '»');
+      }
+      const __styleOnly = __textSpec.styleEdit || (cur.imageTextLayer ? __textSpec.styleEditLoose : null);
+      if(__styleOnly && cur.imageTextLayer){ __textSpec = Object.assign({}, __textSpec, { styleEdit: __styleOnly }); }
+      /* v-merge-image-repair: main أضاف «احذف هذا الشي» لطبقة النصّ الوحيدة،
+         وحلّ تعارض #798 أسقط منفّذه. لا نحذف بالتخمين: يعمل فقط إن كانت آخر
+         صورة بالبصمة هي طبقتنا، فيرجع للأساس النظيف حرفيًّا. */
+      if(__textSpec.removeText && __textLayerOwnsImage(cur)){
+        const __l = cur.imageTextLayer, __lm = __l.baseMime || 'image/png';
+        cur.lastEditedImage = { b64:__l.baseB64, mime:__lm };
+        cur.imageTextLayer = null; cur.lastMsgWasImageEdit = true;
+        cur.messages.push({ role:'assistant', content:'', attachments:[{ name:'edited.png', isImage:true, mime:__lm, dataUrl:'data:' + __lm + ';base64,' + __l.baseB64 }] });
+        renderAll(); saveState(); return;
+      }
+      if(__textSpec.styleEdit && cur.imageTextLayer){ const __l=Object.assign({},cur.imageTextLayer); Object.keys(__textSpec.styleEdit).forEach(k=>{if(k!=='size'&&k!=='positionFlex'&&__textSpec.styleEdit[k])__l[k]=k==='position'?__textStylePos(__textSpec,text):__textSpec.styleEdit[k]}); /* v-text-flex: علَم المرونة من المحلّل، وإن غاب فالجانب بلا «وسط» مرن */ if(__textSpec.styleEdit.size) __l.scale=__textScale(__l.scale,__textSpec.styleEdit.size); try{const __outB64=await overlayTextOnImage(__l.baseB64,__l.baseMime,__l.text,__l.fontKey,__l.color,__l.position,__l.scale,__l.avoid);__l.outTail=__outB64.slice(-64);cur.imageTextLayer=__l;cur.lastEditedImage={b64:__outB64,mime:'image/png'};cur.lastMsgWasImageEdit=true;const __blk=/^(?:larger|large)$/.test(String(__textSpec.styleEdit.size||''))&&window.__textGrowBlocked; /* الجولة ٣: لا تكبير بلا تغطية وجه = مصارحة لا صورة صامتة */ cur.messages.push({role:'assistant',content:__blk?(omranAttachT('axAttachTextNoRoom', 'ما في مساحة أكبر هنا بدون ما يغطي الوجوه — تبيني أنقل الكتابة فوق أو تحت؟', 'There is no room to make it bigger here without covering faces — want me to move the text up or down?')):'' /* v671: بلا جملة فوق الصورة */,attachments:[{name:'edited.png',isImage:true,mime:'image/png',dataUrl:'data:image/png;base64,'+__outB64}]})}catch(e){cur.messages.push({role:'assistant',content:omranAttachT('axAttachTextStyleFail', 'تعذّر تعديل تنسيق الكتابة.', 'Could not update the text styling.')})} renderAll();saveState();return; }
+      /* v-text-colors: «اكتب بخط صغير ومزخرف» بلا كتابة سابقة = لا نصّ نطبعه ولا تعديل نرسله للمولّد — نطلب النصّ نفسه. */
+      if(__textSpec.styleOnlyWrite && !cur.imageTextLayer){
+        cur.messages.push({ role:'assistant', content:(lang === 'ar'
+          ? 'أكتبه لك على نفس الصورة بدون أي تغيير فيها — بس حدّد النص بين علامتي تنصيص، مثل: اكتب «عمران» بالأصفر في الأعلى.'
+          : 'I will write it on the same image without altering it — put the exact text in quotes, e.g. write «Omran» in yellow at the top.') });
+        cur.lastMsgWasImageEdit = true;
+        renderAll(); saveState(); return;
+      }
+      if(__textSpec.wantsText){
+        /* v-text-design: الذكاء يرى الصورة نفسها — مصغّرها يذهب مع طلب التأليف (عنوان + أسطر مشكولة عنها) أو وحده لكشف
+           الوجوه والأشخاص فتبتعد عنها الكتابة. الصناديق تُحفظ في الطبقة فلا يُعاد النداء عند التنسيق أو الاستبدال. */
+        const __layer0 = (!__isNewImageSource && __textLayerOwnsImage(cur)) ? cur.imageTextLayer : null;
+        let __thumb = null;
+        try{ __thumb = await omranShrinkForEdit(__layer0 ? __layer0.baseB64 : __b64, __layer0 ? (__layer0.baseMime || 'image/png') : __mime, 640, true); }catch(e){ __swallow(e, 'img:design-thumb'); }
+        let __avoid = __layer0 && Array.isArray(__layer0.avoid) ? __layer0.avoid : null;
+        const __layoutFetch = () => omranLayoutFetch(__runCtl.signal, { layoutOnly:true, imageBase64:__thumb.b64, imageMime:__thumb.mime, token:authGet('aiapp_auth_token'), guestId:window.getGuestId() })
+          .then((d) => Array.isArray(d && d.avoid) ? d.avoid : []).catch((e) => { __swallow(e, 'img:design-layout'); return []; }); /* v-layout-timeout */
+        /* مراجعة #805: الدعاء لا يمرّ بالتصميم فلا صناديق معه — يُكشف بالتوازي كالنصّ الحرفيّ */
+        let __avoidP = (!__avoid && __thumb && (!__textSpec.autoAuthored || __textSpec.kind === 'prayer')) ? __layoutFetch() : Promise.resolve(__avoid);
+        let __resolvedText = __textSpec.exactText;
+        if(__resolvedText) __resolvedText = await omranSpellFix(__resolvedText); /* v-spell-quran */
+        let __planVisual = ''; /* فكرة المشهد من مخطّط الدعاء — هدفٌ لـ«غير الخلفية» حين لا يسمّي المستخدم هدفًا */
+        if(!__resolvedText && __textSpec.autoAuthored){
+          try{
+            const __planRes = await fetch('/api/maha-image', { method:'POST', headers:{'Content-Type':'application/json'}, signal:__runCtl.signal, body:JSON.stringify({ prayerRequest:String(__textSpec.prayerRequest || text).slice(0,800), textKind:__textSpec.kind, planPrayerOnly:true, wantDesign:true, designImageBase64:__thumb ? __thumb.b64 : undefined, designImageMime:__thumb ? __thumb.mime : undefined, textPosition:__textSpec.position, token:authGet('aiapp_auth_token'), guestId:window.getGuestId() }) });
+            const __planData = await __planRes.json().catch(() => ({}));
+            if(__planRes.ok && typeof __planData.authoredText === 'string') __resolvedText = __planData.authoredText.trim();
+            if(__planRes.ok && typeof __planData.visualPrompt === 'string') __planVisual = __planData.visualPrompt.trim().slice(0, 300);
+            if(__planRes.ok && Array.isArray(__planData.avoid)){ if(!__avoid) __avoid = __planData.avoid; }
+            else if(__planRes.ok && !__avoid && __thumb && __textSpec.kind !== 'prayer') __avoidP = __layoutFetch(); /* تصميم فشل فرجع المخطّط الكلاسيكيّ بلا صناديق */
+          }catch(e){ if(e && e.name === 'AbortError'){ __imgAbortNote(cur); renderAll(); saveState(); return; } }
+        }
+        try{ const __av = await __avoidP; if(!__avoid) __avoid = __av; }catch(e){ __swallow(e, 'img:design-layout-wait'); } if(__runCtl.signal.aborted){ __imgAbortNote(cur); renderAll(); saveState(); return; } /* v-layout-timeout: الإيقاف يوقف فعلًا */
+        if(!__resolvedText){
+          cur.messages.push({ role:'assistant', content:__textSpec.autoAuthored ? omranAttachT('axAttachPrayerFail', 'تعذّر تأليف الدعاء بدقة الآن. جرّب مرة أخرى.', 'Could not author the prayer accurately. Please try again.') : (omranAttachT('axAttachExactWording', 'أرسل النص نفسه الذي تريده على الصورة، وسأكتبه حرفيًا بلا تغيير.', 'Send the exact wording you want on the image, and I will reproduce it verbatim.')) });
+          renderAll(); saveState();
+          return;
+        }
+        try{
+          /* v-text-replace (لقطات المالك: «لا… بس مكتوب فيها…» و«اكتب قوف شكراً اخوي» أبقت النصّ القديم تحت الجديد):
+             نصّ جديد على صورة كتبنا عليها = استبدال — يُكتب على الأساس النظيف وبنفس الخط واللون والموضع ما لم يُطلب غيرها. */
+          const __prevLayer = (!__isNewImageSource && __textLayerOwnsImage(cur)) ? cur.imageTextLayer : null;
+          if(__prevLayer){
+            __textSpec = Object.assign({}, __textSpec, {
+              fontKey: __textSpec.fontKey === 'default' ? (__prevLayer.fontKey || 'default') : __textSpec.fontKey,
+              color: (__textSpec.colorSet === undefined ? __textSpec.color !== '#ffffff' : __textSpec.colorSet) ? __textSpec.color : (__prevLayer.color || '#ffffff'),
+              positionAuto: __textSpec.positionAuto && __prevLayer.position === 'auto',
+              position: __textSpec.positionAuto && __prevLayer.position && __prevLayer.position !== 'auto' ? __prevLayer.position : __textSpec.position
+            });
+          }
+          const __pos = __textPosArg(__textSpec.position, __textSpec.positionAuto, __textSpec.positionFlex); /* v-text-layout: الجانب وحده = «right»/«left» */
+          const __scale = __textScale(__prevLayer ? __prevLayer.scale : 1, __textSpec.size);
+          // 🎨 v576: طلب مركّب (تعديل بصريّ + كتابة) = مرحلتان — المولّد يعدّل الصورة أولًا،
+          // ثم نكتب النصّ فوق ناتجه. حاجز v574 محفوظ: بلا visualEdit صريح لا يلمس المولّد الصورة.
+          let __wb64 = __prevLayer ? __prevLayer.baseB64 : __b64, __wmime = __prevLayer ? (__prevLayer.baseMime || 'image/png') : __mime;
+          /* الجولة ٣: «ارسم قمر وتكتب تحته مبروك» على صورة مرفوعة كان يكتب «مبروك» ويُسقط القمر — أفعال الرسم كلمةً كاملة تعديلُ مشهد */
+          const __visRe = /(?:خلفية|خلفيه|background|لون|لوّن|غير|غيّر|بدل|بدّل|حول|حوّل|امسح|احذف|ازل|أزل|اضف|أضف|ضيف|اجعل|خل|صحراء|بحر|سماء|ورد|زهور|ليل|غروب|blur)|(?:^|\s)(?:ارسم|ارسمي|سو|سوي|سوّي|حط|حطي|ركب|ركّب|draw|add)(?=\s|$)/i;
+          const __noTouchRe = /(?:بدون|بلا|دون|من\s+غير)\s*(?:أي\s*)?(?:تغيير|تغير|تعديل|مساس|لمس)|لا\s*(?:تغير|تغيّر|تعدل|تلمس)|without\s+(?:any\s+)?(?:change|edit|alter)/i;
+          let __visEdit = (__textSpec.visualEdit && __visRe.test(__textSpec.visualEdit) && !__noTouchRe.test(text)) ? String(__textSpec.visualEdit).slice(0, 600) : '';
+          /* لقطة المالك «غيرالخلفيه واكتب دعاء الاولاد» (الخلفيّة لم تتغيّر والدعاء كُتب بصمت): «غير الخلفية» بلا هدف كان يصل المحرّر
+             كما هو فيعيد الصورة نفسها. الآن أمر صريح بهدف — فكرة مشهد المخطّط أو مكان جميل مختلف — والأشخاص كما هم. */
+          if(__visEdit && /(?:خلفي[ةه]|background)[\s،,.!؟?]*$/i.test(__visEdit)) __visEdit = 'غيّر الخلفية بالكامل وراء الأشخاص إلى ' + (__planVisual || 'مكان مختلف تمامًا وجميل يناسب الصورة والمناسبة') + '، وأبقِ الأشخاص كما هم تمامًا بوجوههم وملابسهم ووقفتهم.';
+          let __visFailed = false;
+          if(__visEdit){
+            chatPhase('🎨', omranAttachT('axAttachEditingBg', 'جاري تعديل الخلفية…', 'Editing background…'), thinkingDiv);
+            try{
+              const __wShr = await omranShrinkForEdit(__wb64, __wmime); /* v-edit-shrink */
+              __wb64 = __wShr.b64; __wmime = __wShr.mime;
+              const __vRes = await fetch('/api/maha-image', {
+                method:'POST', headers:{ 'Content-Type':'application/json' },
+                signal: __runCtl.signal,
+                body: JSON.stringify({ prompt:__visEdit, editImageBase64:__wb64, editMimeType:__wmime, reserveTextArea:true, textPosition:__textSpec.position, token: authGet('aiapp_auth_token'), guestId: window.getGuestId() }) /* v-vis-edit-auth: كان بلا جلسة فيُرفض 401 دائمًا */
+              });
+              const __vData = await __vRes.json().catch(() => ({}));
+              if(__vRes.ok && __vData.imageBase64){ __wb64 = __vData.imageBase64; __wmime = __vData.mimeType || 'image/png'; } else __visFailed = true;
+            }catch(e){ if(e && e.name === 'AbortError'){ __imgAbortNote(cur); renderAll(); saveState(); return; } __visFailed = true; __swallow(e, "img:visualEdit-v576"); }
+            chatPhase('✍️', omranAttachT('axAttachWritingText', 'جاري كتابة النص…', 'Writing text…'), thinkingDiv);
+          }
+          // 🖌️ v681: الذكاء يرسم الخط أولاً (ضغط لـ800px يمنع 413) → كانفس كبديل احتياطي فقط
+          const __compressB64 = (b64, mime) => new Promise(function(res3){
+            const __ci2 = new Image();
+            __ci2.onload = function(){
+              /* v-hifi-edit: 800px كانت تمسح تفاصيل نصوص البطاقة فيعيد المحرك رسمها خربانة — 1600px تبقى تحت حد الطلب وتحفظ القراءة */
+              const __mxd2 = 1600, __sc2 = Math.min(1, __mxd2 / Math.max(__ci2.naturalWidth||1, __ci2.naturalHeight||1));
+              const __cc2 = document.createElement('canvas');
+              __cc2.width = Math.round((__ci2.naturalWidth||__mxd2) * __sc2);
+              __cc2.height = Math.round((__ci2.naturalHeight||__mxd2) * __sc2);
+              __cc2.getContext('2d').drawImage(__ci2, 0, 0, __cc2.width, __cc2.height);
+              res3({ b64: __cc2.toDataURL('image/jpeg', 0.88).split(',')[1], mime: 'image/jpeg' });
+            };
+            __ci2.onerror = function(){ res3({ b64, mime }); };
+            __ci2.src = 'data:' + mime + ';base64,' + b64;
+          });
+          let __finalB64 = null, __finalMime = 'image/png', __byCanvas = false;
+          /* v-named-font: المستخدم سمّى خطًا (رقعة/ديواني/ثلث…) = يريد ميزة
+             الخطوط المحلية بعينها — الكانفس يكتب بخطه المطلوب على صورته
+             نفسها بلا أي توليد (رسّام الذكاء يتجاهل اختيار الخط ويعيد رسم
+             المشهد أحيانًا — لقطة الطفل المستبدل). */
+          /* v-font-pretty: الكلمات الجمالية أيضًا = رسم محلي بخط مزخرف مضمون */
+          const __wantsNamedFont = /(ديواني|رقع[ةه]|كوفي|عثماني|نسخ|ثلث|فارسي|نستعليق|مصحف|قرآني|diwani|ruqaa|kufi|othmani|naskh|thuluth|farsi|nastaliq|quran|مزخرف|زخرف|بخط\s+(?:جميل|حلو|مرتب|أنيق|انيق|راقي|فخم|رائع|مميز|ملكي)|beautiful|fancy|elegant|ornate|decorated)/i.test(text || '');
+          /* v-name-swap (لقطة بطاقة التجنيد: «غيري الاسم واكتبي سيف» كتب الجملة
+             فوق البطاقة وترك «أحمد») — نية تغيير الاسم/النص الموجود = أمر
+             استبدال للرسّام: يمحو القديم ويكتب الجديد في مكانه بنفس الأسلوب. */
+          const __nameSwap = /(?:غير|غيّر|غيري|غيّري|بدل|بدّل|بدلي|بدّلي|استبدل|استبدلي)\s+(?:ال[إا]سم|اسم|النص|الكلمة|الكلمه|المكتوب)/i.test(text || '');
+          try{
+            /* v-style-honor (شكوى: «غير الخط واللون ووين مكانه — ما صار شي»):
+               رسّام الذكاء يتجاهل اللون والموضع المطلوبين — أي طلب فيه تنسيق
+               صريح (خط مسمّى أو لون أو موضع) يُرسم محليًا بالكانفس الذي يحترمه. */
+            /* v-exact-canvas (شكوى: «عبداله مران تيم — الأسامي ليس دقيقة»):
+               رسّام الذكاء يسقط حروفًا من الأسماء العربية. النص الحرفي يطبعه
+               الراسم المحلي دائمًا — حرفيًا بلا خطأ إملائي ممكن، وبخطوطه
+               المزخرفة الشغالة (v-font-real). الذكاء فقط لتبديل اسمٍ داخل
+               تصميم (الوحيد القادر على المحو). */
+            if(!__nameSwap || __prevLayer) throw { __localFont: true }; /* مباشرة للكانفس — والاسم القديم طبقتنا فالأساس النظيف يكفي */
+            const __cmp = await __compressB64(__wb64, __wmime);
+            const __aiTxtPrompt = __nameSwap
+              ? 'This image contains a personal name (or short text) written on it. REPLACE that existing name with the EXACT Arabic text \u00AB' + __resolvedText + '\u00BB: erase the old name completely and write the new one in its exact place, matching the original calligraphy style, size, color and orientation as closely as possible. The script MUST be classical ARABIC calligraphy (Thuluth or Diwani), upright and horizontal like the original \u2014 NEVER Urdu Nastaliq, never slanted Persian-style lettering. Do NOT change anything else \u2014 keep every other text, logo, decoration and layout identical.'
+              : 'Write this EXACT Arabic text verbatim onto the image — do NOT change, add, or remove any word or letter: \u00AB' + __resolvedText + '\u00BB. Use beautiful classical ARABIC calligraphy (Thuluth or Diwani \u2014 NEVER Urdu Nastaliq or slanted Persian lettering) with full diacritics (tashkeel) harmonizing with the scene palette and lighting. Place it ONLY in a clean empty area (sky, wall, margins) — NEVER over faces or the main subject. Do not alter anything else.';
+            const __aiTRes = await fetch('/api/maha-image', {
+              method:'POST', headers:{ 'Content-Type':'application/json' },
+              signal: __runCtl.signal,
+              body: JSON.stringify({ prompt: __aiTxtPrompt, editImageBase64: __cmp.b64, editMimeType: __cmp.mime, token: authGet('aiapp_auth_token'), guestId: window.getGuestId() })
+            });
+            const __aiTData = await __aiTRes.json().catch(() => ({}));
+            if(__aiTRes.ok && __aiTData.imageBase64){ __finalB64 = __aiTData.imageBase64; __finalMime = __aiTData.mimeType || 'image/jpeg'; }
+          }catch(e){ if(e && e.name === 'AbortError'){ __imgAbortNote(cur); renderAll(); saveState(); return; } __swallow(e, 'img:aiText-v681'); }
+          /* v-edit-honest: في الاستبدال، الكانفس لا يمحو الاسم القديم —
+             الكتابة فوق البطاقة «غش» (كلمة عمران). فشل الرسّام = مصارحة. */
+          if(!__finalB64 && __nameSwap && !__prevLayer){
+            cur.messages.push({ role:'assistant', content: lang==='ar'
+              ? 'ما قدرت أبدّل الاسم داخل التصميم هالمرة — محرك تعديل الصور مشغول أو رفض هذا التصميم. أعد المحاولة بعد دقيقة، وإذا تكررت جرّب صورة أوضح.'
+              : 'I could not replace the name inside the design this time — the image editor is busy or declined this design. Try again in a minute.' });
+            renderAll(); saveState();
+            return;
+          }
+          // احتياطي: كانفس إذا فشل الذكاء
+          if(!__finalB64){
+            try{ __finalB64 = await overlayTextOnImage(__wb64, __wmime, __resolvedText, __textSpec.fontKey, __textSpec.color, __pos, __scale, __avoid); __finalMime = 'image/png'; __byCanvas = true; }
+            catch(e2){ cur.messages.push({ role:'assistant', content:omranAttachT('axAttachTextAddFail', 'تعذّرت كتابة النص على الصورة.', 'Could not add text to image.') }); renderAll(); saveState(); return; }
+          }
+          cur.imageTextLayer = __byCanvas ? { baseB64:__wb64, baseMime:__wmime, text:__resolvedText, fontKey:__textSpec.fontKey, color:__textSpec.color, position:__pos, scale:__scale, avoid:__avoid || undefined, outTail:String(__finalB64).slice(-64) } : null;
+          /* لا صمت: تعديل الخلفيّة لم ينجح = نقولها بدل أن تبدو الصورة كأنّها المطلوب */
+          cur.messages.push({ role: 'assistant', content: __visFailed ? omranAttachT('axAttachBgChangeFail', 'كتبت على صورتك، بس تغيير الخلفية ما نجح هالمرة — تبيني أحاول مرة ثانية؟', 'I wrote it on your photo, but the background change did not work this time — want me to try again?') : '', attachments: [{ name: 'edited.png', isImage: true, mime: __finalMime, dataUrl: 'data:' + __finalMime + ';base64,' + __finalB64 }] });
+          cur.lastEditedImage = { b64: __finalB64, mime: __finalMime };
+          cur.lastMsgWasImageEdit = true;
+          renderAll(); saveState();
+          return;
+        }catch(e){
+          cur.messages.push({ role:'assistant', content:omranAttachT('axAttachTextAddFail', 'تعذّرت كتابة النص على الصورة.', 'Could not add text to image.') });
+          renderAll(); saveState();
+          return;
+        }
+      }
+      // 🛡️ v574: نيّة كتابة صريحة بلا نصّ مفهوم → نطلب النصّ ولا نمسّ الصورة.
+      // ممنوع منعًا باتًا أن يعيد مولّد الصور رسمها في شؤون الكتابة.
+      /* v-swap-before-ask (لقطة المالك ١١ أكتوبر: «بدل بليدر حط om ai» على لقطة → «حدّد النص بين علامتي تنصيص» مرّتين): «بدل X حط Y»
+         تبديل نصّ مكتوب، ومساره (v-text-swap) بعد هذا الحارس مباشرةً — كان الحارس يردّ قبله لأنّ «حط» نيّة كتابة. */
+      if(!__textSpec.wantsText && !__textSpec.styleEdit && window.__imageWriteIntent && window.__imageWriteIntent(text) && !(__b64 && __textSwapIntent(text))){
+        cur.messages.push({ role:'assistant', content:(lang === 'ar'
+          ? 'أكتبه لك على نفس الصورة بدون أي تغيير فيها — بس حدّد النص بين علامتي تنصيص، مثل: اكتب «عمران» بالأصفر في الأعلى.'
+          : 'I will write it on the same image without altering it — put the exact text in quotes, e.g. write «Omran» in yellow at the top.') });
+        cur.lastMsgWasImageEdit = true;
+        renderAll(); saveState();
+        return;
+      }
+      /* 🔤 v-text-swap: تغيير نص مكتوب (تاريخ/اسم/رقم) → قراءة بالرؤية وتبديل محلي
+         دقيق؛ إن لم تجد الرؤية سطرًا نصيًا يسقط الطلب لمسار المولّد كالسابق. */
+      if(__b64 && __textSwapIntent(text)){
+        /* v-letter-swap (لقطة المالك: «غير حرف م حط ع» رجّعت الصورة نفسها بينما Gemini بدّل الحرف): أولًا نانو بنانا
+           برو على الصورة كاملة بتعليمة قصيرة كتطبيق Gemini (الخادم يقرأ textSwap ويوجّه لبرو، وgpt-image ينافس بالحكم)؛
+           مسار «حدّد الموضع ثم قناع gpt-image» يبقى احتياطًا عند فشل الخادم فقط. */
+        try{
+          __showImgLoading(thinkingDiv, 'جاري تبديل الحرف في مكانه…', 'Swapping the letter in place…');
+          const __lsShr = await omranShrinkForEdit(__b64, __mime);
+          const __lsBody = { prompt: String(text || '').slice(0, 600), userText: String(text || '').slice(0, 600), textSwap: true, editImageBase64: __lsShr.b64, editMimeType: __lsShr.mime, engineMix: (window.__omMode === 'image_mix') || undefined };
+          const __lsRes = await fetch('/api/maha-image', { method:'POST', headers:{ 'Content-Type':'application/json' }, signal: __runCtl.signal, body: JSON.stringify(Object.assign({}, __lsBody, { token: authGet('aiapp_auth_token'), guestId: window.getGuestId() })) });
+          const __lsData = await __lsRes.json().catch(() => ({}));
+          if(__lsRes.ok && __lsData.imageBase64){
+            const __lsMime = __lsData.mimeType || 'image/png';
+            let __lsUrl = 'data:' + __lsMime + ';base64,' + __lsData.imageBase64;
+            try{ __lsUrl = await omranSharpenImage(__lsUrl); }catch(e){ __swallow(e, 'img:sharpen-swap'); }
+            cur.messages.push({ role:'assistant', content:(typeof __lsData.caption === 'string' ? __lsData.caption : '') + __imgEngineLine(__lsData.engine, __lsData), attachments:[{ name:'edited.png', isImage:true, mime:(__lsUrl.slice(5).split(';')[0] || __lsMime), dataUrl:__lsUrl }] });
+            /* v-img-engine-tag-owner: المحرّك الحقيقيّ للمالك وحده. */
+            try{ if(chatStatus && String(authGet('aiapp_username') || '').trim().toLowerCase() === 'omran') chatStatus.note('🎨', String(__lsData.engine || '?')); }catch(e){ __swallow(e, 'ui:img-engine-swap'); }
+            cur.lastEditedImage = { b64: __lsData.imageBase64, mime: __lsMime };
+            cur.imageEditSource = { b64:__b64, mime:__mime };
+            cur.imageEditInstructions = [String(text || '').trim()];
+            cur.imageTextLayer = null;
+            cur.lastMsgWasImageEdit = true;
+            try{ window.__omranLastImageReq = { kind:'edit', url:'/api/maha-image', body: __lsBody }; }catch(e){ __swallow(e, 'img:save-req'); }
+            renderAll(); saveState(); return;
+          }
+        }catch(e){
+          if(e && e.name === 'AbortError') return;
+          __swallow(e, 'img:letter-swap'); /* يسقط بهدوء لمسار القناع الاحتياطي */
+        }
+        /* v-lanes (قرار المالك ٢٠ سبتمبر «التعديل مرّة وحدة»): تبديل الحرف ضربة واحدة عند الخادم (مسار النصّ → GPT).
+           مرحلتا «قراءة الموضع بالرؤية ثمّ قناع» الاحتياطيّتان أُزيلتا — فشل الخادم = مصارحة لا محاولة ثالثة. */
+        cur.messages.push({ role:'assistant', content:omranAttachT('axAttachTextSwapFail', 'تعذّر تبديل النصّ هذه المرّة — أعد المحاولة أو صِف الكلمة المطلوبة بوضوح أكثر.', 'Could not swap the text this time — retry or describe the target word more clearly.') });
+        cur.lastMsgWasImageEdit = true;
+        renderAll(); saveState(); return;
+      }
+      const __continuesEditChain = !__isNewImageSource && cur.lastEditedImage && cur.lastEditedImage.b64 === __b64;
+      const __original = latestOriginalUserImage(cur);
+      /* v-text-keep: تعديل بصريّ («غير الخلفية») على صورة كتبنا عليها — المحرّك يأخذ الأساس بلا كتابة (كان يعيد رسم
+         الحروف العربيّة المحروقة فتتشوّه وتضيع الطبقة)، ثمّ يُعاد رسم النصّ نفسه فوق الناتج. طلبٌ يذكر الكتابة نفسها يبقى كالسابق. */
+      const __keepLayer = (!__isNewImageSource && __textLayerOwnsImage(cur) && !/(?:كلام|كتاب|النص|نص\s|الخط|خط\s|مكتوب|عبار|حروف|حرف|كلم[ةه]|كلمات|text|font|writing|letter|word)/i.test(text || '')) ? cur.imageTextLayer : null;
+      const __pendingImageEditSource = __keepLayer ? { b64:__keepLayer.baseB64, mime:__keepLayer.baseMime || 'image/png' } : { b64:__b64, mime:__mime };
+      const __combinedEdit = cumulativeImageEditPrompt(cur, text, true);
+      const __editShr = await omranShrinkForEdit(__pendingImageEditSource.b64, __pendingImageEditSource.mime); /* v-edit-shrink */
+      const __editB64 = __editShr.b64;
+      const __editMime = __editShr.mime;
+      const __editPrompt = __combinedEdit.prompt;
+      const __pendingImageEditInstructions = __combinedEdit.edits;
+      let __extraImgs;
+      if(imageAttachments.length > 1){
+        __extraImgs = [];
+        for(const __xa of imageAttachments.slice(0, -1)){
+          const __xs = await omranShrinkForEdit((__xa.dataUrl || '').split(',')[1] || '', __xa.mime || 'image/png', 1280);
+          __extraImgs.push({ data: __xs.b64, mime: __xs.mime });
+        }
+      }
+      const __res = await fetch('/api/maha-image', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        signal: __runCtl.signal,
+        body: JSON.stringify({ prompt: __editPrompt, userText: String(text || '').slice(0, 600) /* v-nano-pro-edit: كلمات المستخدم نفسها للنيّة */, editImageBase64: __editB64, editMimeType: __editMime, sceneUpgrade: __IMG_UPGRADE || undefined, extraImages: __extraImgs, history: (__continuesEditChain && Array.isArray(cur.imageTurns) && cur.imageTurns.length) ? cur.imageTurns.slice(-3) : undefined /* v-image-memory */, engineMix: (window.__omMode === 'image_mix') || undefined /* v-img-mix (الخادم يقبله للمالك وحده) */, token: authGet('aiapp_auth_token'), guestId: window.getGuestId() }),
+      });
+      const __data = await __res.json().catch(() => ({}));
+      const __ok = __res.ok && !!__data.imageBase64;
+      if(!__ok) __data.__status = __res.status;
+      if(__ok){
+        const __outMime = __data.mimeType || 'image/png';
+        let __editUrl = 'data:' + __outMime + ';base64,' + __data.imageBase64;
+        try{ __editUrl = await omranSharpenImage(__editUrl); }catch(e){ __swallow(e, 'img:sharpen-edit'); }
+        let __keptLayer = null;
+        if(__keepLayer){
+          try{
+            const __kBase = __editUrl.split(',')[1] || __data.imageBase64, __kMime = __editUrl.slice(5).split(';')[0] || __outMime;
+            const __kOut = await overlayTextOnImage(__kBase, __kMime, __keepLayer.text, __keepLayer.fontKey, __keepLayer.color, __keepLayer.position, __keepLayer.scale, __keepLayer.avoid);
+            __editUrl = 'data:image/png;base64,' + __kOut;
+            __keptLayer = Object.assign({}, __keepLayer, { baseB64:__kBase, baseMime:__kMime, outTail:__kOut.slice(-64) });
+          }catch(e){ __swallow(e, 'img:text-keep'); }
+        }
+        cur.messages.push({ role: 'assistant', content: (typeof __data.caption === 'string' ? __data.caption : '') /* v-nano-chat: جملة قصيرة مع الصورة */ + __imgEngineLine(__data.engine, __data), attachments: [{ name: 'edited.png', isImage: true, mime: (__editUrl.slice(5).split(';')[0] || __outMime), dataUrl: __editUrl }] });
+        { const __nt = __omranNoToolsImgNote(__data.engine); if(__nt) cur.messages.push({ role: 'assistant', content: __nt }); } /* v-prov-self */
+        // v-img-engine-tag-owner: بصمة المحرك الحرفيّة في شريط الحالة — للمالك وحده (باب مقفل: لا اسم مزوّد لأيّ مستخدم).
+        try{ if(chatStatus && String(authGet('aiapp_username') || '').trim().toLowerCase() === 'omran') chatStatus.note('🎨', String(__data.engine || '?')); }catch(e){ __swallow(e, 'ui:img-engine'); }
+        cur.lastEditedImage = __keptLayer ? { b64: __editUrl.split(',')[1], mime: 'image/png' } : { b64: __data.imageBase64, mime: __outMime };
+        /* v-image-memory: نحفظ الدور (كلمات المستخدم + مصغّر النتيجة 768px، ومصغّر المصدر الأصلي في أول دور) ليراه النموذج في الدور القادم */
+        try{
+          if(!__continuesEditChain || !Array.isArray(cur.imageTurns)) cur.imageTurns = [];
+          const __tRes = await omranShrinkForEdit(__data.imageBase64, __outMime, 768, true);
+          const __turn = { text: String(text || '').slice(0, 400), resultBase64: __tRes.b64, resultMime: __tRes.mime };
+          if(!cur.imageTurns.length){ const __tSrc = await omranShrinkForEdit(__pendingImageEditSource.b64, __pendingImageEditSource.mime, 768, true); __turn.sourceBase64 = __tSrc.b64; __turn.sourceMime = __tSrc.mime; }
+          cur.imageTurns = cur.imageTurns.concat([__turn]).slice(-4);
+        }catch(e){ __swallow(e, 'img:memory-turn'); }
+        cur.imageEditSource = __pendingImageEditSource;
+        cur.imageEditInstructions = __pendingImageEditInstructions;
+        cur.imageTextLayer = __keptLayer;
+        cur.lastMsgWasImageEdit = true;
+        // 🔄 نحفظ الطلب كما هو ليعيده زر «نسخة ثانية» بتنويعة جديدة
+        try{ window.__omranLastImageReq = { kind:'edit', url:'/api/maha-image', body: { prompt: __editPrompt, userText: String(text || '').slice(0, 600), editImageBase64: __editB64, editMimeType: __editMime, sceneUpgrade: __IMG_UPGRADE || undefined, extraImages: __extraImgs } }; }catch(e){ __swallow(e, 'img:save-req'); }
+      } else {
+        /* v-img-diag-owner: نفس منطق التوليد العاديّ — السبب الحقيقيّ (__diag) يظهر للمالك وحده */
+        var __whyE = (String(authGet('aiapp_username') || '').trim().toLowerCase() === 'omran' && __data && __data.__diag)
+          ? (' [' + (__data.__diag.gErr || __data.__diag.openai || __data.__diag.nano || __data.__diag.free || __data.__diag.tried || '?') + ']') : '';
+        cur.messages.push({ role: 'assistant', content: (imgErrFriendly(__data && __data.error, lang === 'ar', __data) || (('⚠️ ' + omranAttachT('axAttachImgEditFailed', 'تعذر تعديل الصورة', 'Image edit failed') + ': ') + ((__data && __data.error) || ('HTTP ' + (__data.__status || '?'))))) + __whyE });
+        cur.lastMsgWasImageEdit = true;
+      }
+      renderAll(); saveState();
+      return;
+    
+}
+/* v-send-split: توليد صورة جديدة من النصّ — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRouteImageGen({ __isVagueMediaRequest, __runCtl, __showImgLoading, cur, renderAll, text, thinkingDiv }){
+      /* v-img-bare (مسبار الصور ٢٣ سبتمبر): «ارسم» وحدها كانت تُرسل للمولّد بلا موضوع فترسم شيئًا عشوائيًّا —
+         فعل رسم بلا موضوع يُسأل عنه كالطلب المبهم. */
+      const __bareDraw = /^\s*(?:ارسم|أرسم|ارسمي|ارسم\s*لي|ارسملي|رسمة|رسمه|صمم|صمّم|draw|imagine)\s*[.!؟?]*\s*$/i.test(text);
+      if(__bareDraw || __isVagueMediaRequest(text)){ /* v-vague-guard: «ارسم لي شي» كان يتخطّى الفحص لأنّ __txtOnlyImgRe يطابق «ارسم» */
+        cur.messages.push({ role: 'assistant', content: omranAttachT('axAttachImgAskWhat', 'صورة عن شو؟ وصفلي اللي تبيه', 'An image of what? Describe what you want') + ' 🖼️' });
+        renderAll(); saveState();
+        thinkingDiv && thinkingDiv.remove();
+        return;
+      }
+      const __genTextSpec = window.__parseImageTextSpec ? window.__parseImageTextSpec(text) : { wantsText:false, exactText:null, visualPrompt:text };
+      if(__genTextSpec.wantsText && !__genTextSpec.exactText && !__genTextSpec.autoAuthored){
+        cur.messages.push({ role:'assistant', content:omranAttachT('axAttachExactWording', 'أرسل النص نفسه الذي تريده على الصورة، وسأكتبه حرفيًا بلا تغيير.', 'Send the exact wording you want on the image, and I will reproduce it verbatim.') });
+        renderAll(); saveState();
+        thinkingDiv && thinkingDiv.remove();
+        return;
+      }
+      __showImgLoading(thinkingDiv, 'جاري إنشاء الصورة…', 'Generating image…');
+      let __gData = {}; let __gOk = false;
+      try{
+        const __gT0 = Date.now();
+        for(let __t2 = 0; __t2 < 2 && !__gOk; __t2++){
+          /* v-img-silent-abort: إعادة المحاولة للعطل السريع فقط — بعد محاولة طويلة كانت الثانية تمدّ «جارٍ إنشاء الصورة» لعشر دقائق */
+          if(__t2 && Date.now() - __gT0 > 45000) break;
+          const __gRes = await fetch('/api/maha-image', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            signal: __runCtl.signal,
+            body: JSON.stringify({ prompt: String(__genTextSpec.visualPrompt || text).slice(0,1200), reserveTextArea:!!__genTextSpec.wantsText, textPosition:__genTextSpec.position, prayerRequest:__genTextSpec.autoAuthored ? String(__genTextSpec.prayerRequest || text).slice(0,800) : undefined, textKind:__genTextSpec.kind, token: authGet('aiapp_auth_token'), guestId: window.getGuestId() }),
+          });
+          __gData = await __gRes.json().catch(() => ({}));
+          __gOk = __gRes.ok && !!__gData.imageBase64;
+          if(!__gOk){ if(!__gData) __gData = {}; __gData.__status = __gRes.status; }
+          if(!__gOk && (__gRes.status === 402 || (__gRes.status === 422 && __gData.retryable === false) || __gData.billed === true || __gData.error === 'unavailable')) break; // v-unchanged-cap: ردّ نهائيّ — لا خصم ثانٍ بلا صورة
+        }
+        if(__gOk){
+          let __resolvedText = __genTextSpec.exactText ? await omranSpellFix(__genTextSpec.exactText) : ((__genTextSpec.autoAuthored && typeof __gData.authoredText === 'string') ? __gData.authoredText.trim() : ''); /* v-spell-quran */
+          if(__genTextSpec.wantsText && !__resolvedText) throw new Error('missing_authored_prayer');
+          cur.imageTextLayer = null;
+          if(__resolvedText){
+            cur.imageTextLayer = { baseB64:__gData.imageBase64, baseMime:__gData.mimeType||'image/png', text:__resolvedText, fontKey:__genTextSpec.fontKey, color:__genTextSpec.color, position:__textPosArg(__genTextSpec.position, __genTextSpec.positionAuto, __genTextSpec.positionFlex), scale:__textScale(1, __genTextSpec.size) }; /* v-text-layout: بلا موضع مسمّى = الأهدأ لا الأسفل دائمًا */
+            __gData.imageBase64 = await overlayTextOnImage(__gData.imageBase64, __gData.mimeType || 'image/png', __resolvedText, __genTextSpec.fontKey, __genTextSpec.color, cur.imageTextLayer.position, cur.imageTextLayer.scale);
+            __gData.mimeType = 'image/png';
+            cur.imageTextLayer.outTail = String(__gData.imageBase64).slice(-64);
+          }
+        }
+      }catch(e){
+        if(e && e.name === 'AbortError'){ __imgAbortNote(cur); renderAll(); saveState(); return; } /* v-img-silent-abort: كان المربّع يختفي بلا أيّ ردّ */
+        __gOk = false;
+        __gData = { error: (e && e.message) ? e.message : String(e) };
+      }
+      if(__gOk){
+        const __gm = __gData.mimeType || 'image/png';
+        cur.messages.push({ role: 'assistant', content: '' /* v666: بلا جملة فوق الصورة — طلب عمران */, attachments: [{ name: 'generated.png', isImage: true, mime: __gm, dataUrl: 'data:' + __gm + ';base64,' + __gData.imageBase64 }] });
+        { const __nt = __omranNoToolsImgNote(__gData.engine); if(__nt) cur.messages.push({ role: 'assistant', content: __nt }); } /* v-prov-self */
+        // v-img-tafsir: «تفسير بعد الصورة» — تقرير قصير أسفل الصورة (لا فوقها).
+        if(typeof __gData.caption === 'string' && __gData.caption.trim()){
+          cur.messages.push({ role: 'assistant', content: __gData.caption.trim() });
+        }
+        cur.lastEditedImage = { b64: __gData.imageBase64, mime: __gm };
+        cur.lastMsgWasImageEdit = true;
+      } else {
+        cur.messages.push({ role: 'assistant', content: imgErrFriendly(__gData && __gData.error, lang === 'ar', __gData) || (('⚠️ ' + omranAttachT('axAttachImgGenFailed', 'تعذر إنشاء الصورة', 'Image generation failed') + ': ') + ((__gData && __gData.error) || ('HTTP ' + (__gData.__status || '?')))) });
+        cur.lastMsgWasImageEdit = false;
+      }
+      renderAll(); saveState();
+      return;
+    
+}
+/* v-send-split: «اسأل الكلّ»: عدّة مزوّدين ثمّ دمج الإجابات — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRouteAskAll({ __askAllExplicit, __fileAnalyze, __friendlyErr, __gateNoBuild, __histOffset, __planMsg, __runCtl, __searchData, __sigFn, __siteGuideTurn, __staticSys, __strongBuildRe, __taskPlan, apiMessages, cur, customProviders, renderAll, renderMessages, text }){
+      // v426 — الأربعة المعتمدون فقط يعملون بمفاتيح المالك (قرار عمران ٦ أغسطس).
+      const hasClaude = localStorage.getItem('aiapp_include_claude') !== 'false';
+      const hasGemini = localStorage.getItem('aiapp_include_gemini') !== 'false';
+      const hasOpenAI = localStorage.getItem('aiapp_include_openai') !== 'false';
+      const hasGroq = localStorage.getItem('aiapp_include_groq') !== 'false';
+      const keyCount = [hasClaude, hasGemini, hasOpenAI, hasGroq].filter(Boolean).length;
+      if(!customProviders && keyCount < 2){
+        throw new Error(t('missingKeysAskAll'));
+      }
+      let providers = [];
+      if(hasClaude) providers.push({ key: 'claude', label: 'Anthropic Claude' });
+      if(hasGemini) providers.push({ key: 'gemini', label: 'Google Gemini' });
+      if(hasOpenAI) providers.push({ key: 'openai', label: 'OpenAI' });
+      if(hasGroq) providers.push({ key: 'groq', label: 'Groq' });
+      const trueFullPoolKeys = providers.map(p => p.key);
+      // قرار نهائي: أي بناء أو "اسأل الكل" يستخدم كل المزودين دائمًا.
+      // اختيار ○/✅ الجانبي ما يقلّص القائمة أبدًا.
+      // "isBuildTask" must stay in the outer function scope (not just this
+      // block) because it's also used further below to decide whether any
+      // code block a provider happens to return should actually replace the
+      // live preview - a plain question should never touch the preview/app,
+      // even if a provider's answer happens to contain a stray ``` block.
+      let isBuildTask = false;
+      {
+        // "المدرب" smart router: silently narrow the eligible pool down to the
+        // best-suited providers for this specific message. Falls back to the
+        // full pool automatically on any failure - never blocks sending.
+        // Any request that's clearly "build me a full app/bot/page/site" is
+        // always treated as complex, regardless of what the classifier says
+        // AND regardless of any earlier "continue with this provider only"
+        // pin - a pin from a past simple reply should never lock a later
+        // full-app request down to a single provider.
+        const BUILD_TASK_RE = /بوت|تطبيق|برنامج|موقع|صفحة|لعبة|لعبه|العاب|ألعاب|أداة|اداة|نسخة|نسخه|شهادة|شهاده|بطاقة|بطاقه|دعوة|دعوه|بوستر|شعار|لوجو|تهنئة|تهنئه|\bapp\b|\bwebsite\b|\bpage\b|\bbot\b|\bgame\b|\btool\b|\bclone\b|\bcertificate\b|\bcard\b|\binvitation\b|\bposter\b|\blogo\b/i;
+        isBuildTask = !__gateNoBuild && !__fileAnalyze && (BUILD_TASK_RE.test(text) || __strongBuildRe.test(text));
+        if(__gateNoBuild){
+          apiMessages.push({ role: 'system', content: 'المستخدم طلب بناء شيء. ممنوع أن تبنيه الآن. ردّ بنصّ محادثة فقط بلا أيّ كتلة كود: اذكر في سطرين إلى ثلاثة ماذا ستبني بالضبط (الأقسام الرئيسية + أنّك سترسم الصور بنفسك)، ثمّ اختم بسؤال واحد فقط: «تبيني أبدأ البناء الحين؟». لا تبدأ البناء حتّى يوافق المستخدم في رسالته التالية.' });
+          // 💰 دور البوابة = وصف قصير فقط — مزود واحد يكفي بدل التسعة (توفير).
+          const __gateOne = ['claude', 'gemini', 'groq'].find(k => providers.some(p => p.key === k));
+          if(__gateOne) providers = providers.filter(p => p.key === __gateOne);
+        }
+        if(isBuildTask){
+          // Hard rule: in a build turn every provider must BUILD immediately -
+          // never reply with just an idea/plan or ask "shall I start?".
+          apiMessages.push({ role: 'system', content: 'This turn is a BUILD request. You MUST return the complete, fully working app NOW as one single ```html code block in this same reply. Never reply with only an idea, a plan, or a question like "shall I start building?" - build it immediately and completely.' });
+        }
+        const fullPoolKeys = isBuildTask ? trueFullPoolKeys : providers.map(p => p.key);
+        if(fullPoolKeys.length > 1){
+          if(isBuildTask){
+            // البناء الافتراضي: Claude Sonnet 4 بكامل قوته لوحده — نفس نموذج claude.ai
+            // بالضبط، بدون دمج يخفف الجودة. كتابة "اسأل الكل" صراحةً ترجع دمج الكل.
+            let forced;
+            if(__askAllExplicit){
+              // 🎯 "كل واحد ودوره": بدل ما التسعة يبنون نفس الشي، نختار فرقة
+              // المتخصصين حسب نوع الطلب — أسرع وأرخص وأجود. Groq يظل المخطط
+              // (planBuildSteps) وClaude يظل المهندس الرئيسي للدمج.
+              const __DESIGN_RE = /شهادة|شهاده|بطاقة|بطاقه|دعوة|دعوه|بوستر|لوجو|شعار|بنر|غلاف|إعلان|اعلان|تهنئة|تهنئه|منشور|certificate|card|invitation|poster|logo|banner|cover|flyer/i;
+              const __GAME_RE = /لعبة|لعبه|العاب|ألعاب|\bgame\b/i;
+              let squad;
+              if(__DESIGN_RE.test(text)){
+                // فرقة التصميم: الأقوى بصريًا
+                squad = ['gemini', 'claude', 'openai'];
+              } else if(__GAME_RE.test(text)){
+                // فرقة الألعاب: منطق + رسوميات
+                squad = ['claude', 'openai', 'gemini'];
+              } else {
+                // فرقة التطبيقات والمواقع
+                squad = ['claude', 'openai', 'gemini', 'groq'];
+              }
+              forced = squad.filter(k => fullPoolKeys.includes(k));
+              if(forced.length < 2) forced = fullPoolKeys.slice();
+            } else if(customProviders && customProviders.length && customProviders.some(k => fullPoolKeys.includes(k))){
+              // المستخدم اختار ✅ مزودًا معيّنًا → طلبات البناء التالية تروح له هو
+              // (وليس Claude الافتراضي) حتى يلغي الاختيار أو يكتب "اسأل الكل".
+              forced = customProviders.filter(k => fullPoolKeys.includes(k));
+            } else if(fullPoolKeys.includes('claude')){
+              forced = ['claude'];
+            } else {
+              forced = ['claude', 'openai', 'gemini'].filter(k => fullPoolKeys.includes(k)).slice(0, 1);
+            }
+            if(forced.length >= 1){
+              providers = forced.map(k => ({ key: k, label: functionalLabel(k) }));
+            }
+          } else if(customProviders && customProviders.length){
+            // "أكمل مع هذا المزود" — للسؤال العادي فقط: نستخدم المزودين
+            // المختارين ✅ فقط بدل الكل. البناء الكامل ما يتأثر بالاختيار.
+            const picked = providers.filter(p => customProviders.includes(p.key));
+            if(picked.length) providers = picked;
+          }
+        }
+      }
+
+      // Show every provider's bubble immediately (no waiting for the slowest
+      // one) and stream each provider's text into its own bubble live, word
+      // by word, as soon as it arrives - same spirit as single-provider mode.
+      // ✏️ مزود واحد مختار ✅ + طلب تعديل → الكود الراجع يُطبَّق مباشرة على
+      // المعاينة (مثل وضع المزود الواحد العادي) بدل أن يبقى حبيس الفقاعة.
+      const __pinEditRe = /(عدل|عدّل|غير|غيّر|ضيف|أضف|اضف|حط|زيد|زد|كبر|كبّر|صغر|صغّر|لون|لوّن|بدل|بدّل|احذف|امسح|ازل|أزل|صلح|أصلح|اصلح|طور|طوّر|حدث|حدّث|كمل|أكمل|اكمل|خل|اجعل|رتب|حسن|حسّن|\badd\b|\bchange\b|\bedit\b|\bfix\b|\bupdate\b|\bimprove\b|\bremove\b|\bmake\b|\bset\b)/i;
+      const __applyCode = isBuildTask || (providers.length === 1 && !!cur.code && __pinEditRe.test(text));
+      const askAllBatchId = 'batch' + (++askAllUidCounter);
+      const placeholders = providers.map(p => {
+        /* v665 — احتياط: بطاقة المزوّد ووسمه («الكينج») للمقارنة بين مزوّدين.
+           مع مزوّد واحد لا مقارنة، فكانت تطلع بطاقة ضيّقة موسومة بدل فقاعة
+           عاديّة. askAllReply=false للمزوّد الواحد → فقاعة عاديّة بلا وسم؛
+           data-askuid يبقى مضبوطًا فالتحديث الحيّ للنصّ كما هو. */
+        const msg = {role: 'assistant', content: '', providerLabel: p.label, providerKey: p.key, askAllReply: providers.length > 1, code: null, _loading: true, _uid: ++askAllUidCounter, batchId: askAllBatchId};
+        cur.messages.push(msg);
+        return msg;
+      });
+      // Show one visible "preparing best result" bubble immediately so the
+      // user always sees feedback while the 9 providers work silently in the
+      // background - it's removed the instant the real merge bubble appears.
+      // 🎯 مزود واحد فقط (اختيار ✅) → رده يظهر مباشرة بدون فقاعة تجهيز ولا دمج.
+      const prepMsg = { role: 'assistant', content: '🧠 ' + t('preparingBestResult'), providerLabel: '', code: null, _loading: true, _uid: ++askAllUidCounter, isAskAllPrep: true, batchId: askAllBatchId };
+      if(providers.length > 1) cur.messages.push(prepMsg);
+      renderMessages(true);
+
+      let autoApplied = false;
+      // Gently smooth out how fast each Ask-All bubble's text appears, so it
+      // doesn't all pop in at once - a light typewriter feel rather than a
+      // raw network-speed dump.
+      const revealStates = new Map();
+      /* v-reveal-slow (طلب عمران ٣١ أغسطس: «اريد سرعة المحادثة بطيئة»):
+         الوتيرة المتسارعة السابقة (v-reveal-fast) كانت تلحق البث خلال نصف
+         ثانية فيظهر الرد دفعة واحدة تقريبًا. رجعنا لإحساس الكتابة الهادئ
+         ~66 حرفًا بالثانية، مع تسريع فقط عند تراكم يفوق 1200 حرف حتى لا
+         يقضي ردٌّ طويل جدًا دقيقة كاملة «يتكتب» بعد اكتماله. */
+      const REVEAL_TICK_MS = 30;
+      /* v-askall-fast (المالك ٢٣ سبتمبر «المزوّد بطيء وهو يكتب — كلّ المزوّدين»): فقاعات «اسأل الكل»
+         بقيت على وتيرة v-reveal-slow (حرفان كلّ ٣٠مل ≈ ٦٦ حرفًا/ث) بعد أن ألغتها v-chat-fast في المحادثة
+         العاديّة — فكلّ مزوّد يبدو بطيئًا مهما كانت سرعته. الآن كلّ نبضة تعرض كلّ ما وصل: سرعة المزوّد نفسه. */
+      const __revealStep = (st) => st.target.length - st.shown;
+      const ensureRevealTimer = (msg) => {
+        let st = revealStates.get(msg._uid);
+        if(!st){
+          st = { target: '', shown: 0, done: false, timer: null };
+          revealStates.set(msg._uid, st);
+        }
+        if(!st.timer){
+          st.timer = setInterval(() => {
+            if(st.shown < st.target.length){
+              st.shown = Math.min(st.target.length, st.shown + __revealStep(st));
+              // v310: msg.content يحمل النص الكامل دائمًا — الحركة عرض فقط.
+              // قبل: كان يُحفظ المقطع الجزئي، ولو سُكِّر التطبيق قبل نهاية
+              // الحركة ينحفظ الرد مقطوعًا للأبد (سبب الردود الناقصة بالآيفون).
+              msg.content = st.target;
+              const el = messagesEl.querySelector('[data-askuid="' + msg._uid + '"]');
+              // strip ** أثناء الحركة حتى لا يظهر الماركداون خامًا للمستخدم
+              // v-askall-fast: المنسّق الحيّ نفسه الذي تستعمله المحادثة (أسطر مرتّبة، روابط، عناوين) بدل نصّ خام
+              if(el) renderStreamingAssistant(el, st.target.slice(0, st.shown));
+              // v610 — الحركة تكتب النصّ خامًّا بـtextContent، فروابط الماركداون
+              // تبقى عارية حتّى الرسم النهائيّ. ولو بُتر الردّ أو تعطّل الإنهاء
+              // لم يأتِ ذلك الرسم أبدًا فبقيت خامًا (عيب رآه عمران). عند لحاق
+              // الحركة نعيد الرسم المصيَّر مرّة واحدة، ونعيده متى زاد النصّ.
+              if(st.shown >= st.target.length && !st._flushed){ st._flushed = 1; renderMessages(true); }
+            } else if(st.done){
+              clearInterval(st.timer);
+              st.timer = null;
+              revealStates.delete(msg._uid);
+              renderMessages(true);
+              saveState();
+            }
+          }, REVEAL_TICK_MS);
+        }
+        return st;
+      };
+      // 📊 عداد تقدم حي على فقاعة التحضير: المستخدم يشوف (4/9) بدل فقاعة
+      // صامتة تبدو معلقة — يعرف أن المزودين يشتغلون فعلًا.
+      const __prepStartTs = Date.now();
+      const __updatePrepCounter = () => {
+        if(providers.length > 1 && cur.messages.includes(prepMsg) && prepMsg._loading){
+          const doneCount = placeholders.filter(m => !m._loading).length;
+          const __el = Math.floor((Date.now() - __prepStartTs) / 1000);
+          const __mm = Math.floor(__el / 60), __ss = String(__el % 60).padStart(2, '0');
+          prepMsg.content = '🧠 ' + t('preparingBestResult') + ' (' + doneCount + '/' + providers.length + ') ⏱️ ' + __mm + ':' + __ss;
+          renderMessages(true);
+        }
+      };
+      // ⏱️ مؤقت مباشر كل ثانيتين حتى يعرف المستخدم أن العملية حية وليست معلقة.
+      const __prepTicker = setInterval(() => {
+        try{
+          if(!prepMsg._loading || !cur.messages.includes(prepMsg)){ clearInterval(__prepTicker); return; }
+          __updatePrepCounter();
+        }catch(e){ clearInterval(__prepTicker); }
+      }, 2000);
+      const finalizeOne = (msg) => {
+        msg._loading = false;
+        if(isBuildTask && !__gateNoBuild && !msg.code && !msg._failed && !msg._noCode){ msg._noCode = 1; msg.content = (msg.content ? msg.content + '\n\n' : '') + t('buildNoCode'); }
+        try{ __updatePrepCounter(); }catch(e){ __swallow(e, "misc:app-09-attach#21"); }
+        const st = revealStates.get(msg._uid);
+        if(st){
+          st.target = msg.content;
+          st._flushed = 0; // v610 — نصّ جديد يستحقّ رسمًا مصيَّرًا جديدًا
+          st.done = true;
+          ensureRevealTimer(msg);
+          // v310: حفظ فوري للرد الكامل — لا ننتظر نهاية حركة الكتابة.
+          try{ saveState(); }catch(e){ __swallow(e, "save:app-09-attach#22"); }
+        } else {
+          renderMessages(true);
+          saveState();
+        }
+      };
+      // ⏱️ حارس التعليق: أي نداء ما يرسل ولا حرف جديد خلال stallMs، أو يتجاوز
+      // hardMs بالكامل، يُعتبر فاشلًا فورًا بدل ما يعلّق الصفحة إلى ما لا نهاية.
+      const callWithWatchdog = (key, msgs, onDelta, stallMs, hardMs) => new Promise((resolve, reject) => {
+        let done = false, lastTick = Date.now();
+        const start = Date.now();
+        const iv = setInterval(() => {
+          if(done) { clearInterval(iv); return; }
+          if(Date.now() - lastTick > stallMs || Date.now() - start > hardMs){
+            done = true; clearInterval(iv);
+            const e = new Error('انتهت مهلة المزود (توقف عن الرد)'); e.status = 408;
+            reject(e);
+          }
+        }, 5000);
+        callProviderAI(key, msgs, __sigFn((t) => { lastTick = Date.now(); if(!done && onDelta) onDelta(t); }))
+          .then(v => { if(!done){ done = true; clearInterval(iv); resolve(v); } },
+                e => { if(!done){ done = true; clearInterval(iv); reject(e); } });
+      });
+      const streamOne = async (p, msg) => {
+        const onDelta = (partial) => {
+          const st = ensureRevealTimer(msg);
+          // ✂️ لا يظهر الكود الخام في فقاعة المحادثة أثناء البث أبدًا
+          const stripped = liveStripCode(partial);
+          if(st.target && stripped.length < st.target.length) st.shown = Math.min(st.shown, Math.max(0, stripped.length - 1));
+          st.target = stripped;
+          st._flushed = 0; // v610 — نصّ جديد يستحقّ رسمًا مصيَّرًا جديدًا
+        };
+        try{
+          /* v-site-guide3: «اسأل الكل» يستدعي كلّ مزوّد مباشرةً بلا بحث — فلا روابط صفحات. في دور الإرشاد يمرّ
+             مزوّدو الأدوات بمسار الأدوات نفسه (بحث + قراءة صفحة) كالمحادثة العاديّة؛ أيّ عثرة تهبط للمباشر. */
+          let reply = null;
+          if(__siteGuideTurn && TOOL_PROVIDERS.indexOf(p.key) !== -1 && typeof window.callChatWithTools === 'function'){
+            try{ const __gr = await window.callChatWithTools(apiMessages.filter(m => m !== __staticSys), __sigFn(onDelta), p.key, { histOffset: __histOffset }); if(__gr && __gr.reply) reply = __gr.reply; }
+            catch(e){ if(e && e.name === 'AbortError') throw e; __swallow(e, 'askall:site-guide-tools'); }
+          }
+          if(reply === null) reply = await callWithWatchdog(p.key, apiMessages, onDelta, 75000, 360000);
+          var __chatVideo = (window.__chatVideoByChat && window.__chatVideoByChat[cur.id]) || window.__chatVideoResult; /* v-audit-chatcli: فيديو محادثة هذا الطلب */
+          if (__chatVideo && __chatVideo.url) {
+            msg.attachments = (msg.attachments || []).concat([{ isVideo: true, url: __chatVideo.url, name: __chatVideo.name || 'chat-video.mp4', mime: 'video/mp4' }]);
+            if (window.__chatVideoByChat && window.__chatVideoByChat[cur.id] === __chatVideo) delete window.__chatVideoByChat[cur.id]; else window.__chatVideoResult = null;
+          }
+          let { code, explanation, edits: __edits } = extractReply(reply, cur.code); // v-chat-edit
+          // 🔁 v326: مهمة بناء/تصميم رجعت نصًا بلا أي كود (مثل «تمام، هذا
+          // لوجو دعائي كامل» والمعاينة فاضية) → إعادة الطلب مرة وحدة بأمر
+          // صارم يلزم المزود يرجع الملف الكامل.
+          if(!code && !__edits && isBuildTask && !__gateNoBuild){ // v-chat-edit: رقعة لم تُطبَّق ليست «ردًّا بلا كود» — لا يُطلب الملفّ كاملًا
+            try{
+              msg.content = '';
+              const __strictMsgs = apiMessages.concat([{ role: 'system', content: omranEditBigOpen(cur)
+                ? 'FINAL STRICT ORDER: your previous reply changed NOTHING. Apply the requested change NOW to the CURRENT project as ```patch blocks (@@PATCH/@@OLD/@@NEW/@@END) exactly as instructed in the user turn — never the full file. Text-only replies are FORBIDDEN.' // v-chat-edit
+                : 'FINAL STRICT ORDER: your previous reply contained NO code block — that counts as a FAILED answer. Reply NOW with the COMPLETE finished design/app as ONE single ```html code block (the full file from <!DOCTYPE html> to </html>, nothing omitted). Claiming it is done without code is FORBIDDEN. Text-only replies are FORBIDDEN.' }]);
+              const __strictReply = await callWithWatchdog(p.key, __strictMsgs, onDelta, 75000, 180000);
+              const __r2 = extractReply(__strictReply, cur.code); // v-chat-edit
+              if(__r2.code){ code = __r2.code; explanation = __r2.explanation; } else if(__r2.edits){ explanation = __r2.explanation; }
+            }catch(e){ __swallow(e, "misc:app-09-attach#23"); }
+          }
+          msg.content = (__applyCode ? stripCodeFromChat(explanation) : explanation) || (code ? t('buildSuccess') : '');
+          msg.code = code || null;
+          if(code && __applyCode && !autoApplied){
+            cur.code = code;
+            msg.autoApplied = true;
+            autoApplied = true;
+          }
+          finalizeOne(msg);
+        }catch(err){
+          if(err && err.name === 'AbortError') throw err;
+          // In "Ask All" mode every provider is already being tried in parallel,
+          // so there is no other provider left to fall back to. Instead, a 429
+          // (rate limit) is very often transient - especially for shared
+          // free-tier keys like OpenRouter's - so retry the *same* provider a
+          // couple of times with a short backoff before giving up.
+          if(err && (err.status === 429 || err.status === 402)){
+            // OpenRouter's free tier is rate-limited per-minute (not a hard
+            // daily quota), and in "Ask All" mode every other provider key is
+            // already in use, so there is no alternate provider to fall back
+            // to. Use a longer backoff instead of giving up immediately.
+            const delays = (p.key === 'openrouter') ? [15000, 30000] : [2500, 5000];
+            for(const delay of delays){
+              await new Promise(r => setTimeout(r, delay));
+              try{
+                msg.content = '';
+                const retryReply = await callWithWatchdog(p.key, apiMessages, onDelta, 60000, 150000);
+                const { code, explanation } = extractReply(retryReply, cur.code);
+                msg.content = (__applyCode ? stripCodeFromChat(explanation) : explanation) || (code ? t('buildSuccess') : '');
+                msg.code = code || null;
+                if(code && __applyCode && !autoApplied){
+                  cur.code = code;
+                  msg.autoApplied = true;
+                  autoApplied = true;
+                }
+                finalizeOne(msg);
+                return;
+              }catch(retryErr){
+                if(retryErr && retryErr.name === 'AbortError') throw retryErr;
+                err = retryErr;
+                if(!(retryErr && (retryErr.status === 429 || retryErr.status === 402))) break;
+              }
+            }
+            // Still failing after retries - try ONE different provider not
+            // already included in this "Ask All" batch (single attempt only;
+            // do NOT chain through the whole fallback order, since if the
+            // account is rate-limited across the board that turns into a
+            // multi-minute cascade of 429s).
+            const triedKeys = new Set(providers.map(pp => pp.key));
+            const altKey = AUTO_FALLBACK_ORDER.find(k => !triedKeys.has(k));
+            if(altKey){
+              try{
+                msg.content = '';
+                const altReply = await callWithWatchdog(altKey, apiMessages, onDelta, 60000, 120000);
+                const { code, explanation } = extractReply(altReply, cur.code);
+                msg.content = (__applyCode ? stripCodeFromChat(explanation) : explanation) || (code ? t('buildSuccess') : '');
+                msg.code = code || null;
+                msg.providerLabel = '🔄 ' + functionalLabel(altKey);
+                msg.providerKey = altKey;
+                if(code && __applyCode && !autoApplied){
+                  cur.code = code;
+                  msg.autoApplied = true;
+                  autoApplied = true;
+                }
+                finalizeOne(msg);
+                return;
+              }catch(altErr){
+                if(altErr && altErr.name === 'AbortError') throw altErr;
+                if(!(altErr && (altErr.status === 429 || altErr.status === 402))) err = altErr;
+              }
+            }
+          }
+          msg._failed = true;
+          msg.content = '⚠️ ' + msg.providerLabel + ': ' + __friendlyErr(err);
+          finalizeOne(msg);
+        }
+      };
+
+      // 🚦 حد التزاحم: المتصفح يسمح بـ~6 اتصالات متزامنة لنفس النطاق فقط.
+      // إطلاق 9 بثوث دفعة واحدة كان يخنق الزائد عن الحد (يفشل بـ"توقف عن
+      // الرد") ويحشر نداء الدمج النهائي خلفهم. التشغيل بمجموعات من 5 يضمن
+      // اتصالًا حقيقيًا لكل مزود وطريقًا فاضيًا للمهندس الرئيسي بعدهم.
+      let __poolIdx = 0;
+      const __poolWorker = async () => {
+        while(__poolIdx < providers.length){
+          const __i = __poolIdx++;
+          try{ await streamOne(providers[__i], placeholders[__i]); }
+          catch(e){ if(e && e.name === 'AbortError') throw e; }
+        }
+      };
+      const settled = await Promise.allSettled(Array.from({ length: Math.min(5, providers.length) }, () => __poolWorker()));
+      if(__runCtl.signal.aborted){ omranAskAllSealStop(cur, placeholders, prepMsg, revealStates); // v-audit-attach (cli-chat-attach-6): لا ⏳ عالقة ولا مؤقّت حيّ
+        // User cancelled while "ask all" was mid-flight: skip showing any of
+        // these results and let the outer catch restore the message for editing.
+        const abortErr = new Error('aborted');
+        abortErr.name = 'AbortError';
+        throw abortErr;
+      }
+      // If any provider genuinely rejected for a reason other than abort
+      // (already handled/logged inline above), nothing further to do here -
+      // each bubble already shows its own success/error text.
+      void settled;
+
+      // إخفاء المزودين الفاشلين بهدوء: إذا نجح مزوّد واحد على الأقل، تُحذف
+      // فقاعات الأخطاء (429/422/...) نهائيًا بدل إزعاج المستخدم برسائل تحذير.
+      {
+        const __okCount = placeholders.filter(m => !m._failed).length;
+        if(__okCount > 0){
+          let __removed = false;
+          for(const m of placeholders){
+            if(m._failed){
+              const i = cur.messages.indexOf(m);
+              if(i !== -1){ cur.messages.splice(i, 1); __removed = true; }
+            }
+          }
+          if(__removed){ renderMessages(true); saveState(); }
+        }
+      }
+
+      // After every provider has answered, synthesize all the successful
+      // replies into one unified, de-duplicated answer using a single
+      // strong provider - so the user gets one clean final answer in
+      // addition to the individual per-provider bubbles above.
+      const usableAnswers = placeholders
+        .filter(m => m.content && !m.content.startsWith('⚠️'))
+        .map(m => ({ label: m.providerLabel, text: m.content, code: m.code, codeType: m.codeType }));
+      {
+        const prepIdx = cur.messages.indexOf(prepMsg);
+        if(prepIdx !== -1) cur.messages.splice(prepIdx, 1);
+      }
+      if(providers.length > 1 && (usableAnswers.length >= 2 || (isBuildTask && usableAnswers.length === 1 && usableAnswers[0].code))){
+        const mergeMsg = { role: 'assistant', content: '', providerLabel: '🧠 ' + t('mergedAnswerLabel'), code: null, _loading: true, _uid: ++askAllUidCounter, isMergeHeader: true, batchId: askAllBatchId, batchCount: usableAnswers.length,
+          // ✅ v535: عادت المصادر والصور إلى المحادثة. إطفاء v368 كان مؤقّتًا
+          // بانتظار «المتصفح» — وقد أُلغي المتصفح نهائيًّا، فلا سبب للإخفاء.
+          sources: (__searchData && __searchData.sources) || undefined,
+          searchImages: (__searchData && __searchData.images) || undefined };
+        cur.messages.push(mergeMsg);
+        renderMessages(true);
+        // Only treat this as a code-merge (which would overwrite the live
+        // preview/app) when the user actually asked to build something this
+        // turn. A provider occasionally echoes a stray ``` code block inside
+        // an otherwise plain answer - that must never hijack the preview.
+        const hasAnyCode = usableAnswers.length >= 2 && usableAnswers.some(a => a.code);
+        const mergeOrder = ['claude', 'openai', 'gemini', ...AUTO_FALLBACK_ORDER];
+        let mergeDone = false;
+        try{
+        if(hasAnyCode){
+          // 🧩 نهج جديد (أساس + تعزيز): بدل خلط 4 أكواد كاملة (كان يفشل دائمًا)،
+          // نأخذ أفضل نسخة كاملة كأساس، نستخرج المميزات التي انفردت بها النسخ
+          // الأخرى، ثم نطلب من نموذج قوي إضافتها على الأساس - فتكون النتيجة
+          // فعليًا أقوى من أي مزود منفرد.
+          const looksCompleteCode = (code, type) => {
+            if(!code) return false;
+            const ty = (type || '').toLowerCase();
+            if(ty.includes('html') || /<html[\s>]/i.test(code)) return /<\/html>\s*$/i.test(code.trim());
+            return true;
+          };
+          const __rankScore = (a) => {
+            if(!a.code) return -1;
+            let s = a.code.length;
+            try{ if(looksCompleteCode(a.code, a.codeType)) s += 1000000; }catch(e){ __swallow(e, "misc:app-09-attach#24"); }
+            return s;
+          };
+          const __cands = usableAnswers.filter(a => a.code).sort((x, y) => __rankScore(y) - __rankScore(x));
+          const __base = __cands[0];
+          const __others = __cands.slice(1, 5);
+          const __useBaseAsIs = () => {
+            mergeMsg.providerLabel = '🏆 أفضل نسخة (' + (__base.label || '') + ')';
+            mergeMsg.content = t('buildSuccess');
+            mergeMsg.code = __base.code;
+            mergeMsg.codeType = __base.codeType;
+            cur.code = __base.code;
+            cur.codeType = __base.codeType;
+            mergeDone = true;
+          };
+          // 🧠 نهج Mixture of Agents: "المهندس الرئيسي" يقرأ أفضل المقترحات
+          // كاملة + مقتطفات أفكار من الباقين، ثم يعيد كتابة نسخة نهائية
+          // واحدة متفوقة من الصفر — مو لصق ميزات، إعادة بناء واعية.
+          if(__cands.length < 2){
+            __useBaseAsIs();
+          } else {
+            const __top = __cands.slice(0, 3);
+            const __rest = __cands.slice(3, 8);
+            const __budget = 110000;
+            let __used = 0;
+            const __parts = [];
+            for(const a of __top){
+              const __cap = Math.min(a.code.length, 40000, Math.max(0, __budget - __used));
+              if(__cap <= 0) break;
+              const chunk = a.code.slice(0, __cap);
+              __used += chunk.length;
+              __parts.push('### مقترح كامل (' + a.label + ')' + (chunk.length < a.code.length ? ' — (مقتطع)' : '') + '\n```' + (a.codeType || '') + '\n' + chunk + '\n```');
+            }
+            for(const a of __rest){
+              if(__used > __budget) break;
+              const chunk = a.code.slice(0, 3000);
+              __used += chunk.length;
+              __parts.push('### مقتطف أفكار إضافية (' + a.label + ')\n```\n' + chunk + '\n```');
+            }
+            const __lastUserMsg = (apiMessages.filter(m => m.role === 'user').slice(-1)[0] || {}).content || '';
+            const __moaSystem = APP_IDENTITY_NOTE + BUILD_COMPLETENESS_RULE + DESIGN_POSTER_RULE + NO_FAKE_EDIT_RULE + CHAT_STYLE_RULE +
+              '\n\nأنت المهندس الرئيسي والمدمج الذكي لفريق من نماذج ذكاء اصطناعي متعددة. أمامك مقترحات متعددة لنفس طلب المستخدم. مهمتك: حلّل المقترحات، وخذ أجمل تصميم وأقوى منطق وكل ميزة مفيدة ظهرت في أي مقترح، وتخلّص من الأخطاء والتكرار، ثم اكتب النسخة النهائية الواحدة فائقة الجودة كاملة من أول سطر إلى آخر سطر. يجب أن تكون النتيجة أفضل وأكمل من أي مقترح منفرد. أعد كودًا واحدًا كاملًا قابلًا للتشغيل داخل fence واحد، بدون شرح خارج الصندوق، وبدون اختصار أو وضع تعليقات بدل الكود.';
+            const __moaUser = 'طلب المستخدم الأصلي: "' + String(__lastUserMsg).slice(0, 2000) + '"\n\n' + __parts.join('\n\n') + '\n\nاكتب الآن النسخة النهائية الكاملة المتفوقة.';
+            const __mergePhaseStart = Date.now();
+            for(const mKey of ['gemini', 'claude', 'openai']){
+              if(mergeDone) break;
+              if(Date.now() - __mergePhaseStart > 480000) break;
+              try{
+                const __reply = await callWithWatchdog(mKey, [
+                  { role: 'system', content: __moaSystem },
+                  { role: 'user', content: __moaUser }
+                ], () => {}, 60000, 240000);
+                const { code: __mc, codeType: __mct, explanation: __mex } = extractReply(__reply || '');
+                if(!(__mc && looksCompleteCode(__mc, __mct) && __mc.length >= __base.code.length * 0.75)){
+                  console.warn('[MoA] rejected from ' + mKey + ': len=' + (__mc ? __mc.length : 0) + ' base=' + __base.code.length + ' complete=' + (__mc ? looksCompleteCode(__mc, __mct) : false));
+                }
+                if(__mc && looksCompleteCode(__mc, __mct) && __mc.length >= __base.code.length * 0.75){
+                  mergeMsg.providerLabel = '🧠 نسخة الفريق النهائية';
+                  mergeMsg.content = stripCodeFromChat(__mex) || t('buildSuccess');
+                  mergeMsg.code = __mc;
+                  mergeMsg.codeType = __mct || __base.codeType;
+                  cur.code = __mc;
+                  cur.codeType = mergeMsg.codeType;
+                  mergeDone = true;
+                }
+              }catch(mergeErr){ console.warn('[MoA] master ' + mKey + ' failed:', mergeErr && mergeErr.message); if(mergeErr && mergeErr.name === 'AbortError') break; }
+            }
+            if(!mergeDone) __useBaseAsIs();
+          }
+        } else {
+          const mergePrompt = usableAnswers.map((a, i) => '### ' + t('mergedAnswerSourceLabel') + ' ' + (i + 1) + ' (' + a.label + ')\n' + a.text).join('\n\n');
+          const mergeMessages = [
+            { role: 'system', content: t('mergedAnswerSystemPrompt') + '\n[قاعدة إلزامية]: أثناء الدمج ممنوع حذف أي بيانات ملموسة وردت في الإجابات: روابط الإعلانات المباشرة، الأسعار، أرقام الهواتف، أسماء المناطق. إذا احتوت الإجابات على إعلانات حقيقية (عقارات/سيارات/وظائف) بروابط، اعرضها في الإجابة النهائية كقائمة منظمة: العنوان + السعر + المنطقة + الرابط المباشر — ممنوع استبدالها بنصيحة عامة مثل "ادخل الموقع وابحث".' + APP_IDENTITY_NOTE + CONVERSATION_QUALITY_RULE + CHAT_STYLE_RULE },
+            ...apiMessages.filter(m => m.role !== 'system'),
+            { role: 'user', content: mergePrompt }
+          ];
+          for(const mKey of mergeOrder){
+            if(mergeDone) break;
+            try{
+              const mergedReply = await callProviderAI(mKey, mergeMessages, __sigFn(() => {}));
+              // This branch is for plain Q&A merging (not a build task), so
+              // even if a provider slipped a ```code``` fence into its
+              // answer, we must never show raw code in the chat bubble here
+              // - strip it out and keep only the natural-language explanation.
+              const { explanation: mergedExplanation } = extractReply(mergedReply || '');
+              mergeMsg.content = (mergedExplanation && mergedExplanation.trim()) ? mergedExplanation : mergedReply;
+              mergeDone = true;
+            }catch(mergeErr){
+              if(mergeErr && mergeErr.name === 'AbortError') break;
+            }
+          }
+        }
+        }catch(outerMergeErr){
+          console.error('[askAll merge] unexpected error:', outerMergeErr);
+        }
+        // Safety net: no matter what happened above (success, checklist
+        // rejection, or an unexpected error we didn't anticipate), the user
+        // must always see a concrete final state here - never a failure
+        // message. If a real merge never completed, fall back to the
+        // strongest individual answer already collected above instead of
+        // showing an error - the user always gets a usable final result.
+        mergeMsg._loading = false;
+        // 🔒 ضمانة: في مهمة بناء، الرسالة النهائية لازم يظهر معها زر
+        // "استخدم هذا الإصدار" دائمًا - حتى لو الدمج رجع نصًا بدون كود
+        // مرفق، نربط أفضل كود متاح (المطبّق حاليًا أو أول نسخة ناجحة).
+        if(!mergeMsg.code && (isBuildTask || usableAnswers.some(a => a.code))){
+          const bestCodeAns = usableAnswers.find(a => a.code);
+          const fallbackCode = (bestCodeAns && bestCodeAns.code) || cur.code;
+          if(fallbackCode){
+            mergeMsg.code = fallbackCode;
+            mergeMsg.codeType = cur.codeType || (bestCodeAns && bestCodeAns.codeType) || 'html';
+            if(!cur.code){ cur.code = fallbackCode; cur.codeType = mergeMsg.codeType; }
+          }
+        }
+        if(!mergeMsg.code && !(mergeMsg.content && mergeMsg.content.trim())){
+          const bestText = usableAnswers.filter(a => !a.code).sort((a, b) => (b.text || '').length - (a.text || '').length)[0];
+          if(bestText && bestText.text){
+            mergeMsg.content = bestText.text;
+          } else {
+            const bestCodeAns = usableAnswers.find(a => a.code) || null;
+            if(bestCodeAns){
+              mergeMsg.content = t('buildSuccess');
+              mergeMsg.code = bestCodeAns.code;
+              mergeMsg.codeType = bestCodeAns.codeType;
+              cur.code = bestCodeAns.code;
+              cur.codeType = bestCodeAns.codeType;
+            } else {
+              mergeMsg.content = '⚠️ ' + t('mergedAnswerFailed');
+            }
+          }
+        }
+        if(mergeMsg.code){
+          // 🔁 التصحيح الذاتي: فحص الكود المدموج وإصلاح أخطائه قبل العرض
+          try{
+            // ⏱️ سقف زمني: الإصلاح الذاتي ما يحبس النتيجة النهائية أبدًا —
+            // إذا تجاوز 120 ثانية نعرض الكود كما هو (وهو أصلًا كامل وصالح).
+            const healed = await Promise.race([
+              selfHealCode(mergeMsg.code, mergeMsg.codeType, () => {
+                mergeMsg.content = t('selfHealing');
+                renderMessages(true);
+              }),
+              new Promise(res => setTimeout(() => res(null), 120000))
+            ]);
+            if(healed && healed !== mergeMsg.code){
+              mergeMsg.code = healed;
+              cur.code = healed;
+            }
+            if(mergeMsg.content === t('selfHealing')) mergeMsg.content = t('buildSuccess');
+          }catch(healErr){ console.warn('[selfHeal] skipped:', healErr); }
+          // 📋 تقسيم المهام: التحقق من إنجاز كل خطوة، وإكمال الناقص تلقائيًا
+          if(__taskPlan && __planMsg){
+            try{
+              __planMsg.content = formatTaskPlan(__taskPlan, null) + '\n\n' + taskTxt('verifying');
+              renderMessages(true);
+              let done = await verifyBuildSteps(mergeMsg.code, __taskPlan);
+              // بناء متعدد المراحل حقيقي: كل شاشة/ميزة ناقصة تُبنى في نداء مستقل
+              // فوق الكود الحالي، مع تحديث ⬜→✅ مباشرة أمام المستخدم.
+              let __refineBudget = 6;
+              if(done && done.some(d => !d)){
+                for(let i = 0; i < __taskPlan.length && __refineBudget > 0; i++){
+                  if(done[i]) continue;
+                  __planMsg.content = formatTaskPlan(__taskPlan, done) + '\n\n' + taskTxt('refining') + ' — ' + __taskPlan[i];
+                  renderMessages(true);
+                  __refineBudget--;
+                  try{
+                    const refMsgs = [
+                      { role: 'system', content: 'You are a senior developer. You receive a complete single-file HTML app and ONE missing feature/screen to add. Return the FULL updated HTML file inside a single ```html fence. Keep all existing code exactly the same - only ADD the missing feature as a beautiful, fully working screen with realistic demo data and working navigation to/from it. No explanations outside the fence.' },
+                      { role: 'user', content: 'Missing feature/screen to add now:\n' + __taskPlan[i] + '\n\nCode:\n```html\n' + mergeMsg.code + '\n```' }
+                    ];
+                    const r = await callAIWithFallback(refMsgs, __sigFn(() => {}));
+                    const ref = extractReply((r && r.reply) || '');
+                    if(ref.code && ref.code.length > mergeMsg.code.length * 0.7){
+                      mergeMsg.code = ref.code;
+                      cur.code = ref.code;
+                      done[i] = true;
+                      renderAll(true);
+                    }
+                  }catch(refErr){ console.warn('[taskPlan refine] step failed:', refErr); }
+                }
+                // تحقق نهائي صادق: ما نعلّم ✅ إلا المنجز فعلاً
+                try{
+                  const recheck = await verifyBuildSteps(mergeMsg.code, __taskPlan);
+                  if(recheck) done = done.map((d, i) => d || recheck[i]);
+                }catch(e){ __swallow(e, "misc:app-09-attach#25"); }
+              }
+              __planMsg.content = formatTaskPlan(__taskPlan, done);
+            }catch(taskErr){
+              console.warn('[taskPlan verify] skipped:', taskErr);
+              __planMsg.content = formatTaskPlan(__taskPlan, null);
+            }
+          }
+          renderAll(true);
+          if(window.innerWidth <= 860 && localStorage.getItem('previewEnabled') !== 'off'){
+            switchWorkTab('preview');
+            setTimeout(() => openDrawer($('#workarea')), 200);
+          }
+        } else {
+          renderMessages(true);
+        }
+        saveState();
+      } else {
+        // Fewer than 2 usable answers - merging isn't useful, so just reveal
+        // whichever individual bubble(s) came back instead of showing nothing.
+        if(!cur.expandedAskAllBatches.includes(askAllBatchId)) cur.expandedAskAllBatches.push(askAllBatchId);
+        renderMessages(true);
+        saveState();
+      }
+    
+  return __SEND_FALLTHRU;
+}
 async function __sendPromptCore(){
   /* v-parallel-chats: هذا الطلب يخصّ المحادثة التي بدأ فيها. الرسم باسمَي renderAll/renderMessages مظلَّل هنا:
      يرسم فقط إن كانت محادثته هي المعروضة، وإلّا يحدّث القائمة الجانبيّة وحدها — فلا يكتب طلب في الخلفيّة
@@ -5232,173 +6784,8 @@ function __friendlyErr(e){
       renderAll(); saveState();
       return;
     } else if(text && !__ownerProvTurn /* v-owner-solo-all: مزوّد المالك يرسمها بأداته (وبوّابة الرسم المدفوع) لا محرّك الطوابع الثابت */ && /(?:^|[\s،,.])(طوابع|ملصقات|ستيكرات|استيكرات)|\b(?:(?:name|school)\s+)?(?:stamps|stickers)\b|\b(?:name|school)\s+labels\b/i.test(text) /* v-stamps-i18n: والإنجليزيّ */ && !cur.adMode && !cur.awaitingAdMode && !__codeWordRe.test(text) && !__IMG_EDIT_VERB_RE.test(text) && !__IMGF_NOT_RE.test(text) && !__adIntentRe.test(text)){
-      // 🏷️ v725: طوابع المدرسة — صورة الطفل + اسمه → ورقة طوابع جاهزة للطباعة والقص
-      // الصورة: إما مرفقة حالاً (__srcImg) أو آخر صورة معدّلة (cur.lastEditedImage)
-      const __stSrcB64   = (__srcImg && __srcImg.dataUrl) ? __srcImg.dataUrl.split(',')[1] : (cur.lastEditedImage && cur.lastEditedImage.b64 ? cur.lastEditedImage.b64 : '');
-      const __stSrcMime  = (__srcImg && __srcImg.mime) ? __srcImg.mime : (cur.lastEditedImage && cur.lastEditedImage.mime ? cur.lastEditedImage.mime : 'image/jpeg');
-      if(!__stSrcB64){
-        cur.messages.push({role:'assistant',content: t('stampNeedPhoto')}); /* v-stamps-i18n */
-        renderAll(); saveState();
-        return;
-      }
-      /* v-stamps-plus (طلب عمران ٢٥ سبتمبر): حتّى ٣ صور (إخوان) بالترتيب، والخيارات من الكتابة أو من لوحة الثيمات:
-         العدد ٦/١٢/٢٤، الشكل منوّع/دائري/مربّع/قلب، الوجه حقيقيّ/كرتونيّ. المحفوظ آخر مرّة هو الافتراضيّ. */
-      const __stImgs = imageAttachments.filter(function(a){ return a && a.dataUrl; }).slice(-3).map(function(a){ return { b64:a.dataUrl.split(',')[1], mime:a.mime||'image/jpeg' }; });
-      if(!__stImgs.length) __stImgs.push({ b64:__stSrcB64, mime:__stSrcMime });
-      window.__stOpts = (function(){
-        var o = { count:12, shape:'mixed', style:'real' };
-        try{ var sv = JSON.parse(localStorage.getItem('omStampOpts') || '{}'); if([6,12,24].indexOf(sv.count) !== -1) o.count = sv.count; if(['mixed','circle','square','heart'].indexOf(sv.shape) !== -1) o.shape = sv.shape; if(sv.style === 'cartoon') o.style = 'cartoon'; }catch(e){ __swallow(e, 'stamps:opts-read'); }
-        var n = text.match(/(?:^|\s)(6|٦|12|١٢|24|٢٤)\s*(?:طابع|طوابع|ملصق|ستيكر)/); if(n) o.count = { '6':6,'٦':6,'12':12,'١٢':12,'24':24,'٢٤':24 }[n[1]];
-        if(/دائري|دائريه|دائرية|دوائر/.test(text)) o.shape = 'circle'; else if(/مربع|مربعات/.test(text)) o.shape = 'square'; else if(/قلب|قلوب/.test(text)) o.shape = 'heart';
-        if(/كرتون|كرتوني|كرتونيه|كرتونية/.test(text)) o.style = 'cartoon'; else if(/حقيقي|حقيقيه|حقيقية/.test(text)) o.style = 'real';
-        return o;
-      })();
-      const __stNameM = text.match(/(?:باسم|بأسم|اسمه|اسمها|اسم|إسم|بي\s*اسم|\bfor\s)\s*([^\n.،,؟!?]{2,25})/i);
-      let __stName = __stNameM ? __stNameM[1].trim() : '';
-      // 🏫 v729: المدرسة والمادة اختياريتان — «مدرسة كذا» و«مادة كذا»
-      const __stSchM = text.match(/(?:مدرسته|مدرستها|مدرسة|مدرسه|المدرسة|المدرسه)\s*[:：]?\s*([^\n.،,؟!]{2,35})/);
-      const __stSubM = text.match(/(?:مادته|مادتها|مادة|ماده|المادة|الماده)\s*[:：]?\s*([^\n.،,؟!]{2,25})/);
-      let __stSchool = __stSchM ? __stSchM[1].trim() : '';
-      let __stSubject = __stSubM ? __stSubM[1].trim() : '';
-      // نظّف تداخل الحقول: الاسم قد يبتلع «مدرسة...» أو «مادة...» لأنه يلتقط حتى نهاية الجملة
-      const __stCutRe = /\s*(?:و\s*)?(?:مدرسته|مدرستها|مدرسة|مدرسه|المدرسة|المدرسه|مادته|مادتها|مادة|ماده|المادة|الماده)(?=\s|$)[\s\S]*$/;
-      __stName = __stName.replace(__stCutRe,'').trim();
-      __stSchool = __stSchool.replace(/\s*(?:و\s*)?(?:مادته|مادتها|مادة|ماده|المادة|الماده)(?=\s|$)[\s\S]*$/,'').trim();
-      __stSubject = __stSubject.replace(/\s*(?:و\s*)?(?:مدرسته|مدرستها|مدرسة|مدرسه|المدرسة|المدرسه)(?=\s|$)[\s\S]*$/,'').trim();
-      /* v-stamps-plus: «باسم أحمد وسارة» مع صورتين = اسم لكلّ صورة بالترتيب */
-      const __stNames = __stImgs.length > 1 ? __stName.split(/\s+و\s*|\s*[،,]\s*/).map(function(x){ return x.trim(); }).filter(Boolean).slice(0, 3) : [];
-      if(!/فضاء|كواكب|صاروخ|ديناصور|دايناصور|أميرة|اميرة|برنسيس|ملكة|كرة|كوره|رياضة|رياضه|بحر|سمك|قرش|شاطئ|سيار|سباق|يونيكورن|قوس قزح|حيوان|غابة|باندا|ورد|زهور|فراش|تراث|صقر|روبوت|حلوى|حلويات|كيك|دونات|كلاسيكي|مدرسي كلاسيكي|كرومي|ماي ملدي|ميلودي|هالو كاتي|هيلو كيتي|كيتي|الدبب|دببة|قيمنق|قيمنج|جيمنج|جيمر|بلايستيشن|أنمي|انمي|مانجا|ستريت|سكيت|قرافيتي|جرافيتي|مغامر|طعوس|دباب|اوف رود|أوف رود|أساطير|اساطير|ذئب|تنين|بناتي|استاتيك|اسثتيك|فاشن|موضة|موضه|مكياج|سبونج|توم وجيري|ميكي|ميني|فروزن|إلسا|سبايدر|باو باترول|بيبا|بوكيمون|بيكاتشو|ماريو|مينيون|باربي|كارز|ماكوين|فاجئني|عشوائي/i.test(text)){
-        // 🎨 v734: ورقة ثيمات كاملة — overlay picker بدل نص مرقّم
-        window.__stPickTheme = window.__stPickTheme || function(){
-          return new Promise(function(rs){
-            /* v735 (طلب عمران): أقسام بالعمر والجنس — صغار / شباب +12 / بنات. v-stamps-i18n: k يبقى عربيًّا (ما يُرسل للخادم hint)، والمعروض n بالـ١٤ لغة */
-            var __groups=(typeof omranHwStampGroups==='function'?omranHwStampGroups:function(g){return g;})([
-              { t:t('stampGrpKids'), th:[
-                {k:'فضاء',e:'🚀',n:t('stampThSpace')},{k:'ديناصور',e:'🦖',n:t('stampThDino')},{k:'أميرة',e:'👑',n:t('stampThPrincess')},
-                {k:'رياضة',e:'⚽',n:t('stampThSports')},{k:'بحر',e:'🌊',n:t('stampThSea')},{k:'سيارة سباق',e:'🏎️',n:t('stampThRaceCar')},
-                {k:'يونيكورن',e:'🦄',n:t('stampThUnicorn')},{k:'حيوانات',e:'🐼',n:t('stampThAnimals')},{k:'ورود',e:'🌸',n:t('stampThFlowers')},
-                {k:'تراث صقر',e:'🦅',n:t('stampThFalcon')},{k:'روبوتات',e:'🤖',n:t('stampThRobots')},{k:'حلويات',e:'🍩',n:t('stampThSweets')},
-                {k:'فراشات',e:'🦋',n:t('stampThButterflies')},{k:'مدرسي كلاسيكي',e:'📚',n:t('stampThSchool')},
-                {k:'كرومي',e:'🎨',n:t('stampThKuromi')},{k:'ماي ملدي',e:'🐰',n:t('stampThMelody')},{k:'هالو كاتي',e:'🎀',n:t('stampThKitty')},{k:'الدببة الثلاثة',e:'🐻',n:t('stampThBears')}
-              ]},
-              /* v-stamps-plus: شخصيات الكرتون المشهورة — t.img (صورة البطاقة من assets/stamps/) تظهر متى أُضيفت، وإلّا الإيموجي */
-              { t:t('stampGrpCartoon'), th:[
-                {k:'سبونج بوب',e:'🧽',n:t('stampThSponge')},{k:'توم وجيري',e:'🧀',n:t('stampThTomJerry')},{k:'ميكي ماوس',e:'🐭',n:t('stampThMickey')},
-                {k:'فروزن',e:'❄️',n:t('stampThFrozen')},{k:'سبايدرمان',e:'🕷️',n:t('stampThSpider')},{k:'باو باترول',e:'🐶',n:t('stampThPaw')},
-                {k:'بيبا',e:'🐷',n:t('stampThPeppa')},{k:'بوكيمون',e:'⚡',n:t('stampThPokemon')},{k:'ماريو',e:'🍄',n:t('stampThMario')},
-                {k:'مينيونز',e:'💛',n:t('stampThMinions')},{k:'باربي',e:'💖',n:t('stampThBarbie')},{k:'كارز',e:'🏎️',n:t('stampThCars')}
-              ]},
-              { t:t('stampGrpTeens'), th:[
-                {k:'قيمنق',e:'🎮',n:t('stampThGaming')},{k:'أنمي',e:'⚔️',n:t('stampThAnime')},{k:'ستريت',e:'🛹',n:t('stampThStreet')},
-                {k:'مغامرات وطعوس',e:'🏜️',n:t('stampThDesert')},{k:'أساطير',e:'🐺',n:t('stampThLegends')}
-              ]},
-              { t:t('stampGrpGirls'), th:[
-                {k:'بناتي راقي',e:'🎀',n:t('stampThGirly')},{k:'فاشن',e:'👜',n:t('stampThFashion')}
-              ]}
-            ]);
-            var ov=document.createElement('div');
-            ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.76);backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;padding:12px;';
-            var cards='';
-            __groups.forEach(function(g){
-              cards+='<div style="font-size:12.5px;font-weight:700;color:#c9b3ff;margin:4px 2px 8px;text-align:start;">'+g.t+'</div>'
-                +'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:13px;">';
-              g.th.forEach(function(th){
-                cards+='<button class="__stCard" data-k="'+th.k+'" style="border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);border-radius:16px;padding:13px 6px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;">'
-                  +(th.img ? '<img src="'+th.img+'" alt="" loading="lazy" style="width:56px;height:56px;object-fit:cover;border-radius:12px" onerror="this.outerHTML=\'<span style=&quot;font-size:34px;line-height:1.1&quot;>'+th.e+'</span>\'">' : '<span style="font-size:34px;line-height:1.1">'+th.e+'</span>')
-                  +'<span style="font-size:11px;color:#ddd;font-weight:600;text-align:center;line-height:1.3">'+th.n+'</span>'
-                  +'</button>';
-              });
-              cards+='</div>';
-            });
-            ov.innerHTML='<div dir="'+(document.documentElement.dir||'rtl')+'" style="width:100%;max-width:430px;max-height:87vh;overflow-y:auto;background:#18181f;border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:18px;color:#fff;font-family:inherit;box-shadow:0 24px 70px rgba(0,0,0,.7);">'
-              +'<div style="font-size:17px;font-weight:700;margin-bottom:3px;text-align:center;">'+t('stampTitle')+'</div>'
-              +'<div style="font-size:12px;opacity:.55;margin-bottom:14px;text-align:center;">'+t('stampHint')+'</div>'
-              +(function(){ /* v-stamps-plus: خيارات الورقة */
-                var O = window.__stOpts || { count:12, shape:'mixed', style:'real' };
-                var row = function(label, key, items){
-                  return '<div style="margin-bottom:10px;"><div style="font-size:12px;color:#aaa;margin:0 2px 6px;text-align:start;">'+label+'</div><div style="display:flex;gap:6px;">'
-                    + items.map(function(it){ var on = String(O[key]) === String(it[0]);
-                      return '<button class="__stOpt" data-key="'+key+'" data-v="'+it[0]+'" style="flex:1;padding:8px 4px;border-radius:12px;font-size:12px;font-weight:600;cursor:pointer;touch-action:manipulation;border:1px solid '+(on?'rgba(168,130,255,.8)':'rgba(255,255,255,.12)')+';background:'+(on?'rgba(168,130,255,.22)':'rgba(255,255,255,.04)')+';color:'+(on?'#e6dcff':'#ccc')+';">'+it[1]+'</button>'; }).join('')
-                    + '</div></div>';
-                };
-                var nImg = window.__stImgCount || 1;
-                return '<div style="border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:12px 10px 4px;margin-bottom:14px;background:rgba(255,255,255,.02);">'
-                  + '<div style="font-size:12px;color:#c9b3ff;margin:0 2px 10px;text-align:start;">📸 '+(nImg > 1 ? t('stampImgMany').replace('{n}', nImg) : t('stampImgOne'))+'</div>'
-                  + row(t('stampSecCount'), 'count', [[6,t('stampCountBig')],[12,'12'],[24,t('stampCountSmall')]])
-                  + row(t('stampSecShape'), 'shape', [['mixed',t('stampShapeMixed')],['circle',t('stampShapeCircle')],['square',t('stampShapeSquare')],['heart',t('stampShapeHeart')]])
-                  + row(t('stampSecFace'), 'style', [['real',t('stampFaceReal')],['cartoon',t('stampFaceCartoon')]])
-                  + '</div>';
-              })()
-              +cards
-              +'<button id="__stSurp" style="width:100%;padding:13px;border-radius:14px;border:1px solid rgba(168,130,255,.4);background:rgba(168,130,255,.1);color:#c9b3ff;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:9px;touch-action:manipulation;">'+t('stampSurprise')+'</button>'
-              +'<button id="__stCnc" style="width:100%;padding:10px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#777;font-size:13px;cursor:pointer;touch-action:manipulation;">'+t('cancel')+'</button>'
-              +'</div>';
-            document.body.appendChild(ov);
-            function done(v){try{document.body.removeChild(ov);}catch(_){ typeof __swallow === 'function' && __swallow(_, 'app-09-attach:5137'); /* guard-ok — cleanup, intentional */ }rs(v);}
-            ov.querySelectorAll('.__stCard').forEach(function(b){b.onclick=function(){done(b.getAttribute('data-k'));};});
-            ov.querySelectorAll('.__stOpt').forEach(function(b){b.onclick=function(){
-              var key = b.getAttribute('data-key'), v = b.getAttribute('data-v');
-              window.__stOpts = window.__stOpts || { count:12, shape:'mixed', style:'real' };
-              window.__stOpts[key] = key === 'count' ? Number(v) : v;
-              try{ localStorage.setItem('omStampOpts', JSON.stringify(window.__stOpts)); }catch(e){ __swallow(e, 'stamps:opts-save'); }
-              ov.querySelectorAll('.__stOpt[data-key="'+key+'"]').forEach(function(x){ var on = x === b;
-                x.style.borderColor = on ? 'rgba(168,130,255,.8)' : 'rgba(255,255,255,.12)'; x.style.background = on ? 'rgba(168,130,255,.22)' : 'rgba(255,255,255,.04)'; x.style.color = on ? '#e6dcff' : '#ccc'; });
-            };});
-            ov.querySelector('#__stSurp').onclick=function(){done('فاجئني');};
-            ov.querySelector('#__stCnc').onclick=function(){done(null);};
-            ov.addEventListener('click',function(e){if(e.target===ov)done(null);});
-          });
-        };
-        window.__stImgCount = __stImgs.length;
-        var __stHint = await window.__stPickTheme();
-        if(!__stHint){ __run.localDone = true; thinkingDiv.remove(); renderAll(); saveState(); return; } // v-chat-sys-msg: الإلغاء بلا تشخيص
-        // فاجئني → أرسل hint فارغ عشان السيرفر يختار عشوائياً
-        var __stFinalHint = __stHint === 'فاجئني' ? '' : __stHint;
-        __showImgLoading(thinkingDiv, 'جارٍ تصميم الطوابع', 'Designing stamps');
-        try{
-          var __stBodyOv = { name:__stName, names:__stNames, school:__stSchool, subject:__stSubject, hint:__stFinalHint, imageBase64:__stSrcB64, mimeType:__stSrcMime, images:__stImgs, count:window.__stOpts.count, shape:window.__stOpts.shape, style:window.__stOpts.style, token:authGet('aiapp_auth_token'), guestId:window.getGuestId(), noBrands:(typeof omranHwPackage==='function' && omranHwPackage()) };
-          var __stResOv = await fetch('/api/tools?action=stamps',{method:'POST',headers:{'Content-Type':'application/json'},signal:__runCtl.signal,body:JSON.stringify(__stBodyOv)});
-          var __stDataOv = await __stResOv.json().catch(()=>({}));
-          if(!__stResOv.ok || !__stDataOv.imageBase64){
-            thinkingDiv.remove();
-            cur.messages.push({role:'assistant',content:omranStampFailText(__stDataOv)});
-          } else {
-            thinkingDiv.remove();
-            var __stMimeOv = __stDataOv.mimeType||'image/webp';
-            cur.lastEditedImage={b64:__stDataOv.imageBase64,mime:__stMimeOv};
-            cur.lastMsgWasImageEdit=true;
-            cur.messages.push({role:'assistant',content:'',attachments:[{name:'stamps.webp',isImage:true,mime:__stMimeOv,dataUrl:'data:'+__stMimeOv+';base64,'+__stDataOv.imageBase64}]});
-          }
-        }catch(__eOv){
-          if(__eOv&&__eOv.name==='AbortError') return;
-          thinkingDiv.remove();
-          cur.messages.push({role:'assistant',content:omranStampFailText(null)});
-        }
-        renderAll(); saveState();
-        return;
-      }
-      __showImgLoading(thinkingDiv, 'جارٍ تصميم الطوابع', 'Designing stamps');
-      try{
-        const __stBody = { name:__stName, names:__stNames, school:__stSchool, subject:__stSubject, hint:text, imageBase64:__stSrcB64, mimeType:__stSrcMime, images:__stImgs, count:window.__stOpts.count, shape:window.__stOpts.shape, style:window.__stOpts.style, token:authGet('aiapp_auth_token'), guestId:window.getGuestId(), noBrands:(typeof omranHwPackage==='function' && omranHwPackage()) };
-        const __stRes = await fetch('/api/tools?action=stamps',{method:'POST',headers:{'Content-Type':'application/json'},signal:__runCtl.signal,body:JSON.stringify(__stBody)});
-        const __stData = await __stRes.json().catch(()=>({}));
-        if(!__stRes.ok || !__stData.imageBase64){
-          thinkingDiv.remove();
-          cur.messages.push({role:'assistant',content:omranStampFailText(__stData)});
-        } else {
-          thinkingDiv.remove();
-          const __stMime = __stData.mimeType||'image/webp';
-          cur.lastEditedImage={b64:__stData.imageBase64,mime:__stMime};
-          cur.lastMsgWasImageEdit=true;
-          cur.messages.push({role:'assistant',content:'',attachments:[{name:'stamps.webp',isImage:true,mime:__stMime,dataUrl:'data:'+__stMime+';base64,'+__stData.imageBase64}]});
-        }
-      }catch(__e){
-        if(__e&&__e.name==='AbortError') return;
-        thinkingDiv.remove();
-        cur.messages.push({role:'assistant',content:omranStampFailText(null)});
-      }
-      renderAll(); saveState();
-      return;
+      const __r = await __sendRouteStamps({ __run, __runCtl, __showImgLoading, __srcImg, cur, imageAttachments, renderAll, text, thinkingDiv });
+      if(__r !== __SEND_FALLTHRU) return __r;
     } else if(text && __adIntentRe.test(text) && !__blockAutoImage && __mediaLane !== 'none' /* v-media-gate */ && !(__mediaLane === 'video' || /(?:إعلان|اعلان)\s*(?:فيديو|ڤيديو)|(?:فيديو|ڤيديو)\s*(?:إعلان|اعلان|إعلاني|اعلاني|دعائي|ترويجي)|\bvideo\s+ad\b|\bad\s+video\b/i.test(text)) /* v-video-ad-route: «إعلان فيديو» ليس صورة إعلان؛ «للبيع ايفون يصور فيديو 4K» تبقى إعلانًا */ && __rtAdOk /* v-route-ad */ && !__explodedTurn /* v-chat-exploded */ && !cur.adMode && !cur.awaitingAdMode && !__codeWordRe.test(text) && !/(داخل|خارج)/i.test(text)){
       // v695: إعلان → /api/tools?action=adimage (gpt-image-2) بجودة احترافية حقيقية
       const __wM  = text.match(/(?:مطلوب|السعر|ب\s*(?:فقط)?)\s*([\d,،\s]+(?:الف|ألف|k)?)/i);
@@ -5543,116 +6930,8 @@ function __friendlyErr(e){
     }
     const __wantsTalkChar = __talkCharIntent && !!(__charImg && __charImg.b64);
     if(__wantsTalkChar){
-      let __dialogue = '';
-      const __dm = text.match(/(?:يقول|تقول|قول(?:ي|ه|ها)?|says?|:|：)\s*[:：]?\s*(.+)$/i);
-      if(__dm && __dm[1]) __dialogue = __dm[1].trim().replace(/^["'«»\s]+|["'«»\s]+$/g,'');
-      // 🎬 v366: نافذة سؤالين سريعة عشان المستخدم يكون على بيّنة — حركة الشخصية + مدة الفيديو
-      window.askTalkCharOpts = window.askTalkCharOpts || function(isAr){
-        return new Promise(function(resolve){
-          const ov = document.createElement('div');
-          ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:18px;';
-          const dir = (isAr || (typeof lang !== 'undefined' && lang === 'ur')) ? 'rtl' : 'ltr'; const __tcSec = (n) => { let d = String(n); try{ d = new Intl.NumberFormat((typeof lang !== 'undefined' && lang) || 'ar').format(n); }catch(e){ __swallow(e, 'talkchar:num'); } return omranAttachT('axAttachTcSeconds', '{n} ثواني', '{n}s').replace('{n}', d); }; /* v-audit-attach: الأورديّة من اليمين، والثواني بأرقام اللغة */
-          ov.innerHTML = '<div dir="'+dir+'" style="width:100%;max-width:340px;background:#1c1c24;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:20px;color:#fff;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,.5);">'
-            + '<div style="font-size:16px;font-weight:700;margin-bottom:14px;">'+omranAttachT('axAttachTcOptsTitle', 'إعدادات الشخصية المتكلمة', 'Talking character options')+' 🎬</div>'
-            + '<div style="font-size:13px;opacity:.75;margin-bottom:8px;">'+omranAttachT('axAttachTcMotion', 'حركة الشخصية:', 'Character motion:')+'</div>'
-            + '<div id="__tcMotion" style="display:flex;gap:8px;margin-bottom:16px;">'
-            +   '<button data-v="static" class="__tcOpt" style="flex:1;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#fff;font-size:13px;cursor:pointer;">'+omranAttachT('axAttachTcStatic', 'ثابتة (تتكلم فقط)', 'Static (talk only)')+'</button>'
-            +   '<button data-v="moving" class="__tcOpt" style="flex:1;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#fff;font-size:13px;cursor:pointer;">'+omranAttachT('axAttachTcMoving', 'متحركة', 'Moving')+'</button>'
-            + '</div>'
-            + '<div style="font-size:13px;opacity:.75;margin-bottom:8px;">'+omranAttachT('axAttachTcDuration', 'مدة الفيديو:', 'Video duration:')+'</div>'
-            + '<div id="__tcDur" style="display:flex;gap:8px;margin-bottom:16px;">'
-            +   '<button data-v="4" class="__tcD" style="flex:1;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#fff;font-size:13px;cursor:pointer;">'+__tcSec(4)+'</button>'
-            +   '<button data-v="6" class="__tcD" style="flex:1;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#fff;font-size:13px;cursor:pointer;">'+__tcSec(6)+'</button>'
-            +   '<button data-v="8" class="__tcD" style="flex:1;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#fff;font-size:13px;cursor:pointer;">'+__tcSec(8)+'</button>'
-            + '</div>'
-            + '<button data-v="more" id="__tcMore" style="width:100%;padding:10px;border-radius:12px;border:1px dashed rgba(168,130,255,.5);background:rgba(168,130,255,.08);color:#c9b3ff;font-size:12.5px;cursor:pointer;margin-bottom:14px;">'+omranAttachT('axAttachTcMore', 'أبي فيديو أطول / أكثر', 'I want a longer / more video')+' ✨</button>'
-            + '<div style="display:flex;gap:8px;">'
-            +   '<button id="__tcCancel" style="flex:1;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:transparent;color:#aaa;font-size:13px;cursor:pointer;">'+omranAttachT('cancel', 'إلغاء', 'Cancel')+'</button>'
-            +   '<button id="__tcGo" style="flex:2;padding:11px;border-radius:12px;border:none;background:linear-gradient(135deg,#6b7280,#4b5563);color:#fff;font-weight:700;font-size:13px;cursor:pointer;">'+omranAttachT('axAttachTcStart', 'ابدأ', 'Start')+' 🎬</button>'
-            + '</div></div>';
-          document.body.appendChild(ov);
-          let motion = 'moving', dur = 6;
-          function paint(){
-            ov.querySelectorAll('.__tcOpt').forEach(b=>{ b.style.background = b.getAttribute('data-v')===motion ? 'linear-gradient(135deg,#6b7280,#4b5563)' : 'rgba(255,255,255,.05)'; b.style.borderColor = b.getAttribute('data-v')===motion ? 'transparent' : 'rgba(255,255,255,.15)'; });
-            ov.querySelectorAll('.__tcD').forEach(b=>{ b.style.background = parseInt(b.getAttribute('data-v'),10)===dur ? 'linear-gradient(135deg,#6b7280,#4b5563)' : 'rgba(255,255,255,.05)'; b.style.borderColor = parseInt(b.getAttribute('data-v'),10)===dur ? 'transparent' : 'rgba(255,255,255,.15)'; });
-          }
-          paint();
-          ov.querySelectorAll('.__tcOpt').forEach(b=> b.onclick = ()=>{ motion = b.getAttribute('data-v'); paint(); });
-          ov.querySelectorAll('.__tcD').forEach(b=> b.onclick = ()=>{ dur = parseInt(b.getAttribute('data-v'),10); paint(); });
-          function done(val){ try{ document.body.removeChild(ov); }catch(_){ __swallow(_, "misc:app-09-attach#16"); } resolve(val); }
-          ov.querySelector('#__tcMore').onclick = ()=> done('more');
-          ov.querySelector('#__tcCancel').onclick = ()=> done(null);
-          ov.querySelector('#__tcGo').onclick = ()=> done({ motion, duration: dur });
-          ov.addEventListener('click', e=>{ if(e.target===ov) done(null); });
-        });
-      };
-      const __tcChoice = await window.askTalkCharOpts(lang==='ar');
-      if(__tcChoice === null){ __run.localDone = true; thinkingDiv && thinkingDiv.remove(); return; } // v-chat-sys-msg: الإلغاء بلا تشخيص
-      if(__tcChoice === 'more'){
-        cur.messages.push({ role:'assistant', content:'✨ ' + omranAttachT('axAttachTcPaidMore', 'الفيديوهات الأطول والخيارات الإضافية متاحة في الباقات المدفوعة — افتح ⚙️ ← الاشتراك لترقية باقتك وتطلّع فيديوهات أطول بجودة أعلى.', 'Longer videos and extra options are available on paid plans — open ⚙️ → Subscription to upgrade and create longer, higher-quality videos.') });
-        thinkingDiv && thinkingDiv.remove(); renderAll(); saveState(); return;
-      }
-      const __tcMotion = __tcChoice.motion, __tcDur = __tcChoice.duration;
-      try{
-        let __cartoonB64 = '', __cartoonMime = 'image/png', __cartoonErr = null; await omranTalkPriceCheck(!__alreadyCartoon, __runCtl.signal); /* v-talkchar-confirm: السعر قبل الكرتنة المدفوعة */
-        if(__alreadyCartoon){
-          // الشخصية الجاهزة كرتونية أصلًا — نستخدمها مباشرة بدون تحويل
-          __cartoonB64 = __charImg.b64; __cartoonMime = __charImg.mime || 'image/png';
-        } else {
-          // ① تحويل الصورة لشخصية كرتونية عبر Gemini
-          chatPhase('🎨', omranAttachT('axAttachTcCartoonizing', 'جاري تحويل صورتك لشخصية كرتونية…', 'Turning your photo into a cartoon character…'), thinkingDiv);
-          const __cartoonPrompt = 'Transform this photo into a cute chibi-style 3D animated character: big adorable head, small short body, FULL BODY standing pose facing the camera, happy friendly expression, clean modern Pixar-like rendering. Keep the SAME face features, hairstyle, beard/facial hair, skin tone and the same clothing style and colors as the person in the photo (including traditional dress if worn). Soft simple pastel studio background, vertical 9:16 composition with the whole character visible from head to feet.';
-          for(let __ct = 0; __ct < 2 && !__cartoonB64; __ct++){
-            if(__ct) await new Promise(r=>setTimeout(r,1500));
-            const __cr = await fetch('/api/maha-image', {
-              method:'POST', headers:{'Content-Type':'application/json'}, signal: __runCtl.signal,
-              body: JSON.stringify({ prompt: __cartoonPrompt, editImageBase64: __charImg.b64, editMimeType: __charImg.mime, token: authGet('aiapp_auth_token'), guestId: window.getGuestId() })
-            });
-            const __cd = await __cr.json().catch(()=>({}));
-            if(__cr.ok && __cd.imageBase64){ __cartoonB64 = __cd.imageBase64; __cartoonMime = __cd.mimeType || 'image/png'; } else if((__cartoonErr = __cd) && __cd.error === 'unavailable') throw new Error(t('svcPaused')); // v-credit-out: رصيد المزوّد نفد — لا «جرّب صورة أوضح» ولا إعادة
-            else if(__cr.status === 402 || (__cr.status === 422 && __cd.retryable === false) || __cd.billed === true) break; // v-unchanged-cap: ردّ نهائيّ (الخصم باقٍ أو الرصيد نفد) — الإعادة التلقائيّة تخصم مرّة ثانية بلا صورة؛ عطل الشبكة المردود يُعاد كما كان
-          }
-          if(!__cartoonB64) throw new Error(imgErrFriendly(__cartoonErr && __cartoonErr.error, lang==='ar', __cartoonErr) || omranAttachT('axAttachTcCartoonFail', 'تعذر تحويل الصورة لكرتون، جرّب صورة أوضح.', 'Could not cartoonize the image, try a clearer photo.')); /* v-rest-fixes: «جرّب صورة أوضح» كان لكلّ فشل — زحام ونقاط وسقف الساعة */
-          cur.messages.push({ role:'assistant', content:'🎨 ' + omranAttachT('axAttachTcCartoonReady', 'صارت شخصية كرتونية ✅ الحين أحرّكها تتكلم…', 'Cartoon character ready ✅ now animating it to talk…'), attachments:[{ name:'cartoon.png', isImage:true, mime:__cartoonMime, dataUrl:'data:'+__cartoonMime+';base64,'+__cartoonB64 }] });
-          cur.lastEditedImage = { b64: __cartoonB64, mime: __cartoonMime };
-        }
-        // ② تحريكها لفيديو ناطق بصوت مسموع عبر Veo 3 (image-to-video + صوت أصلي)
-        //    Runway يطلّع فيديو صامت، فالصوت المنطوق يحتاج Veo 3 — عمودي 9:16.
-        chatPhase('🎬', omranAttachT('axAttachTcAnimating', 'جاري تحريك الشخصية لتتكلم بصوت… قد يستغرق ١–٣ دقائق', 'Animating the character to talk with voice… 1–3 minutes'), thinkingDiv);
-        const __voiceLang = /[\u0600-\u06FF]/.test((__dialogue || '') + ' ' + (text || '')) ? 'Arabic' : 'the same language as the line';
-        const __motionDesc = __tcMotion === 'static'
-          ? 'The character stands still in place, only the head and mouth move naturally while talking (minimal body motion)'
-          : 'The character is lively and animated: gentle body movement, waving hand gestures and expressive motion while talking';
-        const __talkPrompt = 'A cute chibi 3D cartoon character standing and talking directly to the camera, with natural mouth movement and accurate lip-sync, lively friendly facial expression. ' + __motionDesc + '. The character speaks out loud in ' + __voiceLang + (__dialogue ? (', clearly saying: "' + __dialogue.slice(0,300) + '"') : '') + '. Clear spoken voice audio, no background music. Keep the character exactly as in the provided image.';
-        /* v-video-first-frame: الشخصيّة الكرتونيّة رُسمت للتوّ لتكون أوّل إطار — keepPhoto يمنع الخادم من رسم إطار ثانٍ فوقها */
-        const __vp = { promptText: __talkPrompt.slice(0,1400), ratio: '720:1280', quality: 'fast', durationSeconds: __tcDur, token: authGet('aiapp_auth_token'), imageBase64: __cartoonB64, imageMime: __cartoonMime, keepPhoto: true, confirmed: true }; /* v-talkchar-confirm: الموافقة سبقت (omranTalkPriceCheck) فلا سؤال ثانٍ ولا عند الإعادة */
-        let __op = null, __verr = '', __vra = 0;
-        for(let __a = 0; __a < 2 && !__op; __a++){
-          const __r = await postWithConfirm('/api/video?action=veo-create', __vp, __runCtl.signal); /* v-talkchar-confirm: 428 = سؤال الخصم مرّة ثمّ confirmed:true (كان fetch خامًا فـ«⚠️ confirm_required» لكلّ غير المالك) */
-          const __d = await __r.json().catch(()=>({}));
-          if(__r.ok && __d.op){ __op = __d.op; }
-          else { omranChatVidNoRetry(__runCtl, __r); __verr = (__d && __d.error) || ('HTTP ' + __r.status); __vra = (__d && __d.retryAfter) || 0; if(__verr === 'auth_required' || __verr === 'points_insufficient' || __verr === 'video_cooldown' || __r.status === 428 || __d.retryable === false) break; if(__a === 0){ await new Promise(r=>setTimeout(r,6000)); omranChatVidNoRetry(__runCtl); } } /* المهلة والنقاط والإلغاء بلا إعادة (ولا تأكيد ثانٍ). v-lock-chatvid (المراجعة الثانية): ولا 2xx بلا op (مهمّة قُبلت وخُصمت) ولا دور مقطوع */
-        }
-        if(!__op){
-          if(__verr === 'auth_required') throw new Error(omranAttachT('axAttachVidLogin', 'سجّل الدخول أولًا عشان أسوي لك الفيديو.', 'Please log in first to create videos.'));
-          if(__verr === 'points_insufficient') throw new Error(omranVideoCodeText(__verr) || omranAttachT('axAttachTcNoBalance', 'رصيدك غير كافٍ لإنشاء فيديو ناطق.', 'Not enough balance for a talking video.'));
-          if(__verr === 'HTTP 428') throw Object.assign(new Error(t('vidCancelled')), { __note: true }); throw new Error(omranVideoCodeText(__verr, __vra) || __verr);
-        }
-        let __vurl = null; const __vt0 = Date.now();
-        while(!__vurl){
-          const __sd = await omranChatVidPoll(__run, '/api/video?action=veo-status&op=' + encodeURIComponent(__op), 6000, __vt0, 6*60*1000); /* v-lock-chatvid (cli-chat-attach-1): الحارسان لا يقطعان الفيديو المخصوم، والعثرة تُعاد */
-          if(__sd.status === 'SUCCEEDED'){ __vurl = Array.isArray(__sd.output) ? __sd.output[0] : __sd.output; } else if(__sd.error === 'unavailable') throw new Error(t('svcPaused')); // v-credit-out: الخادم سوّى التذكرة وردّ النقاط — لا انتظار ٦ دقائق
-          else if(__sd.status === 'FAILED'){ let __fr = __sd.failure || ''; if(__sd.failureCode === 'safety' || /moderation|SAFETY|filtered|content did not pass/i.test(__fr)){ __fr = omranAttachT('axAttachTcSafety', 'الرقابة رفضت المحتوى — جرّب صورة ثانية', 'Content rejected by safety filters — try another photo'); } throw new Error(omranAttachT('axAttachVidFailed', 'فشل إنشاء الفيديو', 'Video generation failed') + (__fr?(' — '+__fr):'')); }
-          else { chatPhase('🎬', omranAttachT('axAttachTcAnimatingShort', 'جاري تحريك الشخصية بصوت…', 'Animating with voice…') + ' ' + (__sd.status || ''), thinkingDiv); }
-        }
-        cur.messages.push({ role:'assistant', content:'🎬 ' + omranAttachT('axAttachTcReady', 'شخصيتك الكرتونية تتكلم بصوت جاهزة ✅ (الرابط صالح ٢٤ ساعة — نزّله عشان يظل عندك)', 'Your talking cartoon character (with voice) is ready ✅ (link valid 24h — download it to keep it)'), attachments:[{ name:'talking-character.mp4', isVideo:true, url:__vurl }] });
-        if(window.autoSaveVideo) window.autoSaveVideo(__vurl);
-      }catch(e){
-        if(e && e.name === 'AbortError'){ if(__run.timedOut || e.__cut) cur.messages.push(omranStopMsg('', true)); } else { cur.messages.push({ role:'assistant', content:(e && e.__note) ? String(e.message) : '⚠️ ' + __friendlyErr(e) }); } /* v-lock-chatvid (cli-chat-attach-1): قطع الحارس (لا زرّ الإيقاف) أو 2xx بلا op (__cut، omranChatVidNoRetry) = سطر المهلة لا صمت */
-      }
-      cur.lastMsgWasImageEdit = false;
-      renderAll(); saveState();
-      return;
+      const __r = await __sendRouteTalkChar({ __alreadyCartoon, __charImg, __friendlyErr, __run, __runCtl, cur, renderAll, text, thinkingDiv });
+      if(__r !== __SEND_FALLTHRU) return __r;
     }
     // 🏠 طلب توليد صورة جديدة انطلاقًا من صورة مرفقة (مثال: مخطط منزل + "عطني تصميم خارجي")
     const __imgGenIntentRe = /^\s*صور[هة]\s+\S|(?:^|[\s.,،!؟?])(?:صوّر|صور|صوره|صورة|تصور)\s?لي\s+\S|(?:^|[\s،,.!؟?()\"'«»:؛-])(عطني|أعطني|اعطني|هات|ابا|أبا|ابي|أبي|ابغي|أبغي|اريد|أريد|سو|سوي|سوّي|اعمل|أعمل|give me|make me|i want|show me)\s+(?:لي\s+)?.{0,20}?(تصميم|تصور|منظر|واجهة|صوره?|رسمة|شكل|design|render|view|image|picture|visual)/i;
@@ -5697,76 +6976,8 @@ function __friendlyErr(e){
       return;
     }
     if(__wantsVideo){
-      chatPhase('🎬', omranAttachT('axAttachVidCreating', 'جاري إنشاء الفيديو… قد يستغرق ١–٣ دقائق', 'Creating video… this can take 1–3 minutes'), thinkingDiv);
-      try{
-        const __vp = { promptText: text.slice(0, 900), duration: 5, ratio: '1280:720', token: authGet('aiapp_auth_token') }; if(__explodedTurn) __vp.fx = 'exploded'; /* v-chat-exploded: بلا صورة تصل يرفضه الخادم قبل الخصم — لا فيديو نصّيّ لكلمة «فكّكه» */
-        if(__vidSrc && __vidSrc.b64 && (__srcImg || __explodedTurn || __animateRe.test(text) || /منها|عليها|الصورة|صورتي|this image|the image|it/i.test(text))){
-          // Runway requires w/h ratio 0.5–2: pad the image if needed
-          try{
-            const __fixed = await new Promise((resolve) => {
-              const __im = new Image();
-              __im.onload = () => {
-                /* v-video-photo-identity: النسبة كانت عرضيّة ثابتة، فالمحرّك يقصّ صورة الجوّال الطوليّة من
-                   وسطها ويضيع الرأس — الطوليّة والمربّعة ⇒ ٩:١٦، والعرضيّة ⇒ ١٦:٩. */
-                __vp.ratio = (__im.height >= __im.width) ? '720:1280' : '1280:720';
-                const __r2 = __im.width / __im.height;
-                if(__r2 >= 0.5 && __r2 <= 2) return resolve(null);
-                let __cw = __im.width, __ch = __im.height;
-                if(__r2 < 0.5) __cw = Math.ceil(__im.height * 0.52); else __ch = Math.ceil(__im.width * 0.52);
-                const __c = document.createElement('canvas');
-                __c.width = __cw; __c.height = __ch;
-                const __x = __c.getContext('2d');
-                __x.fillStyle = '#000'; __x.fillRect(0, 0, __cw, __ch);
-                __x.drawImage(__im, Math.round((__cw - __im.width) / 2), Math.round((__ch - __im.height) / 2));
-                resolve(__c.toDataURL('image/jpeg', 0.85).split(',')[1]);
-              };
-              __im.onerror = () => resolve(null);
-              __im.src = 'data:' + (__vidSrc.mime || 'image/png') + ';base64,' + __vidSrc.b64;
-            });
-            if(__fixed){ __vidSrc.b64 = __fixed; __vidSrc.mime = 'image/jpeg'; }
-          }catch(e){ __swallow(e, "misc:app-09-attach#17"); }
-          __vp.imageBase64 = __vidSrc.b64;
-          __vp.imageMime = __vidSrc.mime;
-          /* v-video-first-frame: «حرّكها» وحدها (بلا مشهد ولا وصف) = حرّك الصورة كما هي — صورتك نفسها أوّل إطار، لا إطار
-             مرسوم (أدقّ ما يكون وبلا كلفة). كلمة مشهد واحدة («حرّكها وهي ترقص في السوق») = يُبنى أوّل إطار بوجهك فيه. */
-          const __ANIM_ONLY_RE = /^(?:[وف]?(?:حرك|حرّك)\S*|animate\S*|خل|خلي|خلّي|خلها|خلّها|خليها|خلّيها|خله|خليه|ابيها|أبيها|ابغاها|أبغاها|اريدها|أريدها|اجعلها|سوها|سوّها|سويها|سوّيها|حولها|حوّلها|تتحرك|تتحرّك|يتحرك|متحرك[ةه]?|متحرّك[ةه]?|مقطع|كليب|لفيديو|شوي|شوية|سوي|سوّي|سويلي|سوّيلي|سولي|اعمل|اصنع|فيديو|ڤيديو|video|لي|منها|من|هذي|هذه|هذا|هاي|الصور[ةه]|صورتي|هالصور[ةه]|this|the|image|photo|picture|it|please|لو|سمحت|ممكن|تكفى|بليز)$/i;
-          __vp.keepPhoto = String(text || '').split(/[\s،,.!؟?()"'«»:؛\-]+/).filter(Boolean).every(function(w){ return __ANIM_ONLY_RE.test(w); }); if(__explodedTurn) __vp.keepPhoto = true; /* v-chat-exploded: صورته نفسها أوّل إطار بلا رسم ولا صورة وسيطة؛ الأمر والمدّة (٥ث) على الخادم، وسؤال الخصم نفسه */
-        }
-        let __vid = null, __verr = '', __vra = 0;
-        for(let __a = 0; __a < 2 && !__vid; __a++){
-          // v405: postWithConfirm يتعامل مع 428 confirm_required (تأكيد التكلفة) بدل خطأ خام
-          const __r = await postWithConfirm('/api/video-create', __vp);
-          const __d = await __r.json().catch(() => ({}));
-          if(__r.ok && __d.id){ __vid = __d.id; }
-          else {
-            omranChatVidNoRetry(__runCtl, __r); __verr = (__d && __d.error) || ('HTTP ' + __r.status); __vra = (__d && __d.retryAfter) || 0; /* v-lock-chatvid (cli-chat-attach-1، المراجعة الثانية): دور مقطوع أو 2xx بلا معرّف (مهمّة قُبلت وخُصمت) = لا إعادة عمياء */
-            if(__verr === 'auth_required' || __verr === 'daily_limit_reached' || __verr === 'video_cooldown' || __verr === 'points_insufficient' || __r.status === 428 || __d.retryable === false) break; if(__r.__omApproved) __vp.confirmed = true; /* v-chat-video-cooldown: المهلة والنقاط وإلغاء التأكيد والرفض الدائم لا يُعاد طلبها بعد ٦ ث؛ والإعادة بالموافقة نفسها (v-talkchar-confirm: كانت تفتح نافذة السعر ثانيةً). v-lock-chatvid (cli-chat-attach-5): الموافقة إن وُجدت فقط — فشل قبل سؤال السعر (500 retryable، 502/504) كان يُعاد بـconfirmed:true فيخصم الخادم بلا أن يرى المستخدم السعر */
-            if(__a === 0){ await new Promise(r => setTimeout(r, 6000)); omranChatVidNoRetry(__runCtl); } // v-lock-chatvid: قطعٌ أثناء الانتظار = لا إعادة بلا إشارة
-          }
-        }
-        if(!__vid){
-          if(__verr === 'auth_required') throw new Error(omranAttachT('axAttachVidLogin', 'سجّل الدخول أولًا عشان أسوي لك الفيديو.', 'Please log in first to create videos.'));
-          if(__verr === 'daily_limit_reached') throw new Error(omranAttachT('axAttachVidDaily', 'وصلت حد الفيديوهات اليومي، جرّب بكرة.', 'Daily video limit reached, try again tomorrow.'));
-          if(__verr === 'HTTP 428') throw Object.assign(new Error(t('vidCancelled')), { __note: true }); throw new Error(omranVideoCodeText(__verr, __vra) || __verr); /* v-chat-video-cooldown: ألغى المستخدم التأكيد = سطر «أُلغي — لم تُخصم نقاط» بلا ⚠️ (بلا ردّ = فقاعة تشخيص finally) */
-        }
-        let __vurl = null;
-        const __vt0 = Date.now();
-        while(!__vurl){
-          const __sd = await omranChatVidPoll(__run, '/api/video-status?id=' + encodeURIComponent(__vid), 5000, __vt0, 6 * 60 * 1000); /* v-lock-chatvid (cli-chat-attach-1): الحارسان لا يقطعان الفيديو المخصوم، والعثرة تُعاد */
-          if(__sd.status === 'SUCCEEDED'){ __vurl = Array.isArray(__sd.output) ? __sd.output[0] : __sd.output; } else if(__sd.error === 'unavailable') throw new Error(t('svcPaused')); // v-credit-out: الخادم سوّى التذكرة وردّ النقاط — لا انتظار ٦ دقائق
-          else if(__sd.status === 'FAILED'){ let __fr = __sd.failure || ''; if(/moderation|SAFETY|content did not pass/i.test(__fr)){ __fr = omranAttachT('axAttachVidSafety', 'الرقابة رفضت المحتوى — جرّب وصفًا أهدأ أو شِل صورة الشخص', 'Content rejected by safety filters — try a calmer description or remove the person photo'); } throw new Error(omranAttachT('axAttachVidFailed', 'فشل إنشاء الفيديو', 'Video generation failed') + (__fr ? (' — ' + __fr) : '')); }
-          else { chatPhase('🎬', omranAttachT('axAttachVidCreatingShort', 'جاري إنشاء الفيديو…', 'Creating video…') + ' ' + (__sd.status || ''), thinkingDiv); }
-        }
-        cur.messages.push({ role: 'assistant', content: '🎬 ' + omranAttachT('axAttachVidReady', 'فيديوك جاهز ✅ (الرابط صالح ٢٤ ساعة — نزّله عشان يظل عندك)', 'Your video is ready ✅ (link valid 24h — download it to keep it)'), attachments: [{ name: 'video.mp4', isVideo: true, url: __vurl }] });
-        if(window.autoSaveVideo) window.autoSaveVideo(__vurl);
-      }catch(e){
-        if(e && e.name === 'AbortError'){ if(__run.timedOut || e.__cut) cur.messages.push(omranStopMsg('', true)); } else { /* v-lock-chatvid (cli-chat-attach-1): قطع الحارس (لا زرّ الإيقاف) أو 2xx بلا معرّف (__cut، omranChatVidNoRetry) = سطر المهلة لا صمت */
-          cur.messages.push({ role: 'assistant', content: (e && e.__note) ? String(e.message) : '⚠️ ' + __friendlyErr(e) });
-        }
-      }
-      cur.lastMsgWasImageEdit = false;
-      renderAll(); saveState();
-      return;
+      const __r = await __sendRouteVideo({ __animateRe, __explodedTurn, __friendlyErr, __run, __runCtl, __srcImg, __vidSrc, cur, renderAll, text, thinkingDiv });
+      if(__r !== __SEND_FALLTHRU) return __r;
     }
     
 // v660 + v-img-dots-plus: الرسم نفسه في __omranImgDots (خارج هذه الدالّة) ليبلغه كلّ مسار صورة
@@ -5847,489 +7058,8 @@ function __showImgLoading(el, ar, en, key){ /* v-img-edit-label: key = مفتا�
       }
     }
     if(!__freshGenWins && !__SHOT_ANALYZE && !(__srcImg && __srcImg._guide) && text && !__OMRAN_ACK_RE.test(text) /* v-ack-one: «خلاص بس» تطابق «خل» ومعها صورة الذاكرة */ && !cur.adMode && !__isSupportQ && !__blockAutoImage && __mediaLane !== 'none' /* v-media-gate */ && (__IMG_UPGRADE || __IMG_ELEVATE || __IMG_FOLLOW || __ATT_EDIT || __ATT_DEFAULT || __FOLLOW_DEFAULT || __ATT_STYLE || __STYLE_FOLLOW || (__srcImg && !__srcImg._fromMemory && __cardTidyIntent(text)) || (window.__omMode === 'image_mix' && __srcImg && !__srcImg._fromMemory) /* v-img-mix: الوضع الصريح + صورة مرفقة = تعديل عليها */ || __imgEditRe.test(text) || __imgGenIntentRe.test(text) || /(شهادة|بطاقة|دعوة|بوستر|إعلان|اعلان|لوجو|شعار|بنر|غلاف|تصميم|للتواصل|poster|logo|banner|design)/i.test(text)) && !__codeWordRe.test(text) && !omranOfficeFileAsk(text) && !__ATT_VISION_RE.test(text) && !/^(?:وش|شو|ايش|أيش|ليش|كيف|متى|وين|فين|هل|مين|كم|why|how|what|where|when|who)/i.test(text) /* v-arabic-wordb: «ما\b|من\b» لم تطابقا قطّ، وحُذفتا لا أُحييتا: «ما ابي الخلفية» و«من غير خلفية» تعديلان */ && !/[؟?]\s*$/.test(text) && (__srcImg || __followUp || __IMG_FOLLOW || __STYLE_FOLLOW || __FOLLOW_DEFAULT || ((__IMG_UPGRADE || __IMG_ELEVATE) && ((cur.lastEditedImage && cur.lastEditedImage.b64) || __IMG_UPGRADE_SRC)))){
-      __showImgLoading(thinkingDiv, (__IMG_UPGRADE || __IMG_ELEVATE) ? 'جاري تطوير الصورة…' : 'جاري تعديل الصورة…', (__IMG_UPGRADE || __IMG_ELEVATE) ? 'Improving the image…' : 'Editing image…', 'stEditImage');
-      const __upgSrc = (!__srcImg && (__IMG_UPGRADE || __IMG_ELEVATE) && !(cur.lastEditedImage && cur.lastEditedImage.b64)) ? __IMG_UPGRADE_SRC : null;
-      const __b64 = __srcImg ? ((__srcImg.dataUrl || '').split(',')[1] || '') : (__upgSrc ? ((__upgSrc.dataUrl || '').split(',')[1] || '') : ((cur.lastEditedImage && cur.lastEditedImage.b64) || ''));
-      const __mime = __srcImg ? (__srcImg.mime || 'image/png') : (__upgSrc ? (__upgSrc.mime || 'image/png') : ((cur.lastEditedImage && cur.lastEditedImage.mime) || 'image/png'));
-      const __isNewImageSource = !!(__srcImg && !__srcImg._fromMemory);
-      /* 🖼️ v-img-format: تحويل الصيغة محلّيًّا قبل أيّ محرّك — الصورة نفسها بلا تغيير، وتصير مصدر التعديل التالي */
-      const __fmtReq = __b64 ? __imgFormatIntent(text) : null;
-      if(__fmtReq){
-        const __fmtName = (f) => (f === 'jpeg' ? 'JPG' : String(f || '').toUpperCase());
-        const __fmtExt = (f) => (f === 'jpeg' ? 'jpg' : f);
-        const __guessNote = (f) => (__fmtReq.guess && f ? '\n' + t('imgConvertGuess').replace('{word}', __fmtReq.guess).replace('{fmt}', __fmtName(f)) : '');
-        if(!__fmtReq.fmt){
-          cur.messages.push({ role:'assistant', content:t('imgConvertAsk') });
-        } else if(__mime === 'image/' + __fmtReq.fmt){
-          cur.messages.push({ role:'assistant', content:t('imgConvertSame').replace('{fmt}', __fmtName(__fmtReq.fmt)) + __guessNote(__fmtReq.fmt), attachments:[{ name:'image.' + __fmtExt(__fmtReq.fmt), isImage:true, mime:__mime, dataUrl:'data:' + __mime + ';base64,' + __b64 }] });
-        } else {
-          try{
-            const __cvUrl = await __omranConvertImageFormat(__b64, __mime, __fmtReq.fmt), __cvMime = 'image/' + __fmtReq.fmt;
-            cur.messages.push({ role:'assistant', content:t('imgConvertDone').replace('{fmt}', __fmtName(__fmtReq.fmt)) + __guessNote(__fmtReq.fmt), attachments:[{ name:'image.' + __fmtExt(__fmtReq.fmt), isImage:true, mime:__cvMime, dataUrl:__cvUrl }] });
-            cur.lastEditedImage = { b64:__cvUrl.split(',')[1] || '', mime:__cvMime };
-          }catch(e){ __swallow(e, 'img:format'); cur.messages.push({ role:'assistant', content:t('imgConvertFail') }); }
-        }
-        cur.lastMsgWasImageEdit = true;
-        thinkingDiv && thinkingDiv.remove();
-        renderAll(); saveState(); return;
-      }
-      // 🏠 v682: مسار الديكور — صوّر غرفتك والذكاء يولّد ٤ أساليب مختلفة
-      const __decorRe = /(?:ديكور|ديكو|décor|decor|تصميم\s*داخلي|interior\s*design|غير\s*(?:شكل|الشكل|الغرفة|البيت|المكان|الطابع)|حسّن\s*(?:الغرفة|البيت|المكان|الديكور)|رتّب\s*الغرفة|تزيين|أثاث\s*جديد|اقتراح\s*(?:ديكور|أثاث)|غرفتي\s*(?:غير|حسّن|بدّل)|بيتي\s*(?:غير|حسّن))/i;
-      if(__decorRe.test(text) && __b64){
-        // v684: أساليب ذكية تتغير حسب نوع المكان — مطعم، كوفي، محل، غرفة، مكتب، إلخ
-        const __spaceStyles = {
-          restaurant: [
-            { ar:'عصري راقي',    en:'Modern Fine Dining', prompt:'Redesign this restaurant interior in a sleek MODERN FINE DINING style: dark moody palette, statement lighting pendants, marble tables, upholstered chairs, dramatic wall art. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'شعبي أصيل',   en:'Traditional Folk',   prompt:'Redesign this restaurant interior in a warm TRADITIONAL FOLK style: exposed brick walls, wooden beams, lanterns, arabesque tiles, rich rugs, authentic regional crafts. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'مفهومي فني',  en:'Artistic Concept',   prompt:'Redesign this restaurant as an ARTISTIC CONCEPT space: bold accent wall mural, eclectic art pieces, industrial metal + reclaimed wood, Edison-bulb pendants, vibrant color pops. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'فاخر رسمي',   en:'Luxury Formal',      prompt:'Redesign this restaurant in a LUXURY FORMAL style: gold-framed panels, crystal chandeliers, velvet booth seating, marble floors, fresh flowers, white-tablecloth ambiance. Keep layout identical. Photorealistic architectural render.' },
-          ],
-          cafe: [
-            { ar:'صناعي دافئ',   en:'Industrial Warm',    prompt:'Redesign this cafe in an INDUSTRIAL WARM style: exposed brick, steel pipes, Edison bulbs, reclaimed wood bar, chalkboard menu, leather stools, earthy tones. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'بوهيمي نباتي', en:'Boho Botanical',     prompt:'Redesign this cafe in a BOHEMIAN BOTANICAL style: lush hanging plants, rattan furniture, macramé wall art, terracotta pots, warm earth palette, cozy nooks with cushions. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'اسكندنافي',    en:'Scandinavian',       prompt:'Redesign this cafe in a SCANDINAVIAN style: white walls, light birch wood, minimalist furniture, hygge warmth, simple pendant lights, functional beauty. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'كلاسيك فرنسي','en':'French Classic',    prompt:'Redesign this cafe in a FRENCH CLASSIC style: marble bistro tables, bentwood chairs, brass fixtures, mint-green accents, vintage posters, parisian charm. Keep layout identical. Photorealistic architectural render.' },
-          ],
-          clothing: [
-            { ar:'بوتيك فاخر',   en:'Luxury Boutique',   prompt:'Redesign this clothing store as a LUXURY BOUTIQUE: ivory walls with gold trim, crystal display fixtures, velvet hangers, dramatic accent lighting, marble floors, elegant minimalism. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'عصري شبابي',  en:'Modern Youth',       prompt:'Redesign this clothing store in a MODERN YOUTH style: bold graphic murals, industrial pipe racks, neon accents, poured concrete floors, street-art vibes, social-media-worthy displays. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'بسيط أنيق',   en:'Clean Chic',         prompt:'Redesign this clothing store in a CLEAN CHIC style: all-white display walls, floating racks, spotlighting, neutral warm wood floors, glass display cases, uncluttered premium feel. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'تراثي حرفي',  en:'Heritage Artisan',   prompt:'Redesign this clothing store in a HERITAGE ARTISAN style: warm aged wood shelving, brass fixtures, embroidered display fabrics, traditional patterns as wall art, warm amber lighting. Keep layout identical. Photorealistic architectural render.' },
-          ],
-          bedroom: [
-            { ar:'رومانسي',     en:'Romantic',           prompt:'Redesign this bedroom in a ROMANTIC style: soft pink/blush tones, draped canopy bed, plush pillows, warm fairy lights, floral wallpaper accent wall, velvet textures. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'فاخر',        en:'Luxury',             prompt:'Redesign this bedroom in a LUXURY style: upholstered headboard, silk bedding, crystal chandelier, mirrored wardrobe, thick carpet, rich cream and gold palette. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'اسكندنافي',   en:'Scandinavian',       prompt:'Redesign this bedroom in a SCANDINAVIAN style: white and light wood, linen bedding, simple pendant lights, plants, hygge warmth, clean uncluttered surfaces. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'صناعي عصري', en:'Industrial Modern',   prompt:'Redesign this bedroom in an INDUSTRIAL MODERN style: exposed concrete, steel frame bed, dark palette with warm wood accents, Edison bulbs, bold abstract art. Keep layout identical. Photorealistic architectural render.' },
-          ],
-          office: [
-            { ar:'إبداعي ملوّن', en:'Creative Colorful',  prompt:'Redesign this office in a CREATIVE COLORFUL style: accent walls in bold colors, collaborative open zones, art-filled walls, mix of seating types, energizing vibrant palette. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'تنفيذي فاخر', en:'Executive Luxury',    prompt:'Redesign this office in an EXECUTIVE LUXURY style: dark wood paneling, leather furniture, statement desk, brass fixtures, library shelves, commanding authoritative feel. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'بيوفيليك',    en:'Biophilic',           prompt:'Redesign this office in a BIOPHILIC style: abundant indoor plants, natural wood, green living wall, natural light maximized, calming earth tones, nature-inspired textures. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'بسيط مركّز', en:'Minimalist Focus',    prompt:'Redesign this office in a MINIMALIST FOCUS style: white walls, sleek standing desks, hidden cables, acoustic panels, distraction-free environment, monochrome with one accent color. Keep layout identical. Photorealistic architectural render.' },
-          ],
-          living: [
-            { ar:'عصري',        en:'Modern',             prompt:'Redesign this living room in a MODERN style: sectional sofa, geometric rug, statement pendant light, clean lines, neutral palette with one bold accent, gallery wall. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'فاخر',        en:'Luxury',             prompt:'Redesign this living room in a LUXURY style: velvet sofa, crystal chandelier, marble coffee table, gold accents, large artwork, layered textures, sophisticated palette. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'عربي خليجي', en:'Gulf Arabic',         prompt:'Redesign this living room in a GULF ARABIC style: ornate carved plasterwork, majlis floor seating with cushions, Persian rug, brass lanterns, warm jewel tones, arabesque patterns. Keep layout identical. Photorealistic architectural render.' },
-            { ar:'اسكندنافي',   en:'Scandinavian',       prompt:'Redesign this living room in a SCANDINAVIAN style: white walls, light oak flooring, hygge cozy textiles, simple sofa, floor lamp, plants, calm natural palette. Keep layout identical. Photorealistic architectural render.' },
-          ],
-        };
-        // كشف نوع المكان من النص
-        const __spaceMap = [
-          [/مطعم|restaurant|dining|مأكل|أكل/i, 'restaurant'],
-          [/كوفي|قهوه|قهوة|كافيه|café|cafe|coffee/i, 'cafe'],
-          [/محل\s*ملابس|بوتيك|ملابس|boutique|cloth|fashion|store/i, 'clothing'],
-          [/غرفة\s*نوم|نوم|bedroom|sleeping/i, 'bedroom'],
-          [/مكتب|office|عمل|work/i, 'office'],
-          [/غرفة\s*(?:جلوس|معيشة|استقبال)|صالة|living|salon/i, 'living'],
-        ];
-        let __spaceKey = null;
-        for(const __sm of __spaceMap){ if(__sm[0].test(text)){ __spaceKey = __sm[1]; break; } }
-        const __decorStyles = __spaceKey ? __spaceStyles[__spaceKey] : [
-          { ar:'عصري',        en:'Modern',         prompt:'Redesign this space with MODERN interior design: clean lines, neutral palette, contemporary furniture, ambient lighting. Keep layout identical. Photorealistic architectural render.' },
-          { ar:'فاخر',        en:'Luxury',         prompt:'Redesign this space with LUXURY interior design: rich marble, gold accents, velvet, crystal lighting, jewel tones. Keep layout identical. Photorealistic architectural render.' },
-          { ar:'بسيط',        en:'Minimalist',     prompt:'Redesign this space with MINIMALIST interior design: white walls, essential furniture, natural light, wood tones, zero clutter. Keep layout identical. Photorealistic architectural render.' },
-          { ar:'عربي كلاسيك','en':'Classic Arabic', prompt:'Redesign this space with CLASSIC ARABIC interior design: mashrabiya patterns, mosaic tiles, lanterns, arabesque details, warm jewel colors. Keep layout identical. Photorealistic architectural render.' },
-        ];
-        const __spaceName = __spaceKey ? ({restaurant:'المطعم',cafe:'الكوفي',clothing:'المحل',bedroom:'غرفة النوم',office:'المكتب',living:'الصالة'}[__spaceKey]||'المكان') : 'المكان';
-        // ضغط الصورة لـ 800px مرة واحدة
-        const __decCmp = await new Promise(function(r4){
-          const __di = new Image();
-          __di.onload = function(){
-            const __ms = 800, __sc = Math.min(1, __ms / Math.max(__di.naturalWidth||1, __di.naturalHeight||1));
-            const __dc = document.createElement('canvas');
-            __dc.width = Math.round((__di.naturalWidth||__ms)*__sc);
-            __dc.height = Math.round((__di.naturalHeight||__ms)*__sc);
-            __dc.getContext('2d').drawImage(__di,0,0,__dc.width,__dc.height);
-            r4({ b64: __dc.toDataURL('image/jpeg',0.82).split(',')[1], mime:'image/jpeg' });
-          };
-          __di.onerror = function(){ r4({ b64:__b64, mime:__mime }); };
-          __di.src = 'data:' + __mime + ';base64,' + __b64;
-        });
-        const __decorLabel = lang==='ar' ? ('🏠 أولّد لك ٤ أساليب لـ'+__spaceName+' — انتظر لحظة…') : '🏠 Generating 4 tailored decor styles — please wait…';
-        if(thinkingDiv) thinkingDiv.querySelector && (thinkingDiv.querySelector('[data-phase]') || thinkingDiv).textContent !== undefined && chatPhase('🏠', lang==='ar' ? __decorLabel : __decorLabel, thinkingDiv);
-        let __dOk = 0, __dErr = ''; for(let __di2 = 0; __di2 < __decorStyles.length; __di2++){ /* v-img-fail-say: عدّاد النجاح وآخر رمز فشل */
-          const __ds = __decorStyles[__di2];
-          chatPhase('🏠', (lang==='ar' ? ('جاري توليد النمط ' + __ds.ar + ' (' + (__di2+1) + '/4)…') : ('Generating ' + __ds.en + ' style (' + (__di2+1) + '/4)…')), thinkingDiv);
-          try{
-            const __dRes = await fetch('/api/maha-image', {
-              method:'POST', headers:{'Content-Type':'application/json'},
-              signal: __runCtl.signal,
-              body: JSON.stringify({ prompt: __ds.prompt, editImageBase64: __decCmp.b64, editMimeType: __decCmp.mime, token: authGet('aiapp_auth_token'), guestId: window.getGuestId() })
-            });
-            const __dData = await __dRes.json().catch(()=>({}));
-            if(!__dRes.ok || !__dData.imageBase64){ __dErr = __dData.error || __dRes.status; if(__dRes.status === 402 || (__dData.retryable === false && __dRes.status !== 422)) break; } else { /* v-img-fail-say: ردّ نهائيّ (النقاط، أو فشل بلا إعادة) لا يُكرَّر مع الأنماط الباقية؛ 422 «لم تتغيّر» تخصّ نمطها */
-              const __dMime = __dData.mimeType || 'image/jpeg'; __dOk++;
-              cur.messages.push({ role:'assistant', content: (lang==='ar' ? ('نمط ' + __ds.ar) : (__ds.en + ' Style')), attachments:[{ name:'decor-'+__ds.en.toLowerCase()+'.jpg', isImage:true, mime:__dMime, dataUrl:'data:'+__dMime+';base64,'+__dData.imageBase64 }] });
-              cur.lastEditedImage = { b64: __dData.imageBase64, mime: __dMime };
-              // v683: احفظ كل أسلوب حتى يقدر المستخدم يعدّل على أي واحد منها لاحقاً
-              if(!cur.decorHistory) cur.decorHistory = {};
-              cur.decorHistory[__ds.ar] = { b64: __dData.imageBase64, mime: __dMime };
-              renderAll(); saveState();
-            }
-          }catch(e){ if(e && e.name === 'AbortError') return; __swallow(e, 'decor:'+__ds.en); }
-        }
-        if(!__dOk){ cur.messages.push({ role:'assistant', content: omranImgFailLine(__dErr) }); renderAll(); saveState(); return; } cur.lastMsgWasImageEdit = true; /* v-img-fail-say: بلا صورة لا «اختر النمط» */
-        // تلميح للمستخدم بعد الانتهاء
-        cur.messages.push({ role:'assistant', content: lang==='ar'
-          ? 'اختر النمط الي أعجبك واكتب مثلاً: «عدّل النمط الفاخر وخلّ الأرضية بيج» — وسأطبّق تعديلك عليه فوراً.'
-          : 'Pick a style and say e.g. "refine the luxury style with beige floors" — I will apply your changes to that exact result.' });
-        renderAll(); saveState();
-        return;
-      }
-      // 🏠 v683: تعديل على أسلوب ديكور محدد من النتائج السابقة
-      if(cur.decorHistory && text){
-        const __styleNames = { 'عصري':'عصري','عصرى':'عصري','فاخر':'فاخر','بسيط':'بسيط','عربي':'عربي كلاسيك','عربي كلاسيك':'عربي كلاسيك','classic':'عربي كلاسيك','modern':'عصري','luxury':'فاخر','minimalist':'بسيط' };
-        const __refineRe = /(?:عدّل|عدل|غيّر|غير|حسّن|حسن|طوّر|طور|خذ|اشتغل\s+على|استخدم)\s+(?:ال)?نمط\s+(\S+)|(?:النمط|الأسلوب|الستايل)\s+ال?(\S+)\s+(?:عدّل|غيّر|حسّن)/i;
-        const __rm = __refineRe.exec(text);
-        const __rawStyle = __rm ? (__rm[1]||__rm[2]||'').replace(/[،,.؟?!]/g,'').trim().toLowerCase() : '';
-        const __mappedStyle = __rawStyle ? (__styleNames[__rawStyle] || Object.keys(cur.decorHistory).find(k => k.includes(__rawStyle) || __rawStyle.includes(k.replace(' كلاسيك',''))) || '') : '';
-        const __refSrc = __mappedStyle ? cur.decorHistory[__mappedStyle] : null;
-        if(__refSrc){
-          chatPhase('🏠', lang==='ar' ? ('جاري تعديل النمط '+__mappedStyle+'…') : 'Refining decor style…', thinkingDiv);
-          const __refCmp = await new Promise(function(r5){
-            const __ri = new Image();
-            __ri.onload = function(){
-              const __ms5=800,__sc5=Math.min(1,__ms5/Math.max(__ri.naturalWidth||1,__ri.naturalHeight||1));
-              const __rc=document.createElement('canvas');__rc.width=Math.round((__ri.naturalWidth||__ms5)*__sc5);__rc.height=Math.round((__ri.naturalHeight||__ms5)*__sc5);
-              __rc.getContext('2d').drawImage(__ri,0,0,__rc.width,__rc.height);r5({b64:__rc.toDataURL('image/jpeg',0.82).split(',')[1],mime:'image/jpeg'});
-            };__ri.onerror=function(){r5(__refSrc);}; __ri.src='data:'+__refSrc.mime+';base64,'+__refSrc.b64;
-          });
-          try{
-            const __refEdit = text.replace(__refineRe,'').trim() || text;
-            const __refRes = await fetch('/api/maha-image',{method:'POST',headers:{'Content-Type':'application/json'},signal:__runCtl.signal,
-              body:JSON.stringify({prompt:'Apply this change to the room decor: '+__refEdit+'. Keep the same overall style and room layout, only apply the specific requested change.',editImageBase64:__refCmp.b64,editMimeType:__refCmp.mime,token:authGet('aiapp_auth_token'),guestId:window.getGuestId()})});
-            const __refData=await __refRes.json().catch(()=>({}));
-            if(__refRes.ok&&__refData.imageBase64){
-              const __refMime=__refData.mimeType||'image/jpeg';
-              cur.decorHistory[__mappedStyle]={b64:__refData.imageBase64,mime:__refMime};
-              cur.lastEditedImage={b64:__refData.imageBase64,mime:__refMime};
-              cur.lastMsgWasImageEdit=true;
-              cur.messages.push({role:'assistant',content:(lang==='ar'?'نمط '+__mappedStyle+' — بعد التعديل':'After edit — '+__mappedStyle),attachments:[{name:'decor-refined.jpg',isImage:true,mime:__refMime,dataUrl:'data:'+__refMime+';base64,'+__refData.imageBase64}]});
-              renderAll();saveState();return;
-            }
-          }catch(e){if(e&&e.name==='AbortError')return;__swallow(e,'decor:refine');}
-        }
-      }
-      // 🪪 v-tidy-card: صورة نموذج/بطاقة + «نفس المكتوب بس مرتب» → قراءة ثم رسم محلي مرتب
-      if(__isNewImageSource && __b64 && __cardTidyIntent(text)){
-        try{
-          __showImgLoading(thinkingDiv, 'جاري قراءة النموذج…', 'Reading the card…');
-          const __ceShr = await omranShrinkForEdit(__b64, __mime); /* v-edit-shrink */
-          const __ceRes = await fetch('/api/tools?action=card-extract', {
-            method:'POST', headers:{ 'Content-Type':'application/json' }, signal: __runCtl.signal,
-            body: JSON.stringify({ imageBase64:__ceShr.b64, mimeType:__ceShr.mime, hint:String(text || '').slice(0, 300), token:authGet('aiapp_auth_token'), guestId:window.getGuestId() })
-          });
-          const __ceSpec = await __ceRes.json().catch(() => ({}));
-          if(!__ceRes.ok || !Array.isArray(__ceSpec.rows) || !__ceSpec.rows.length){
-            throw new Error(__ceSpec.error === 'unavailable' ? t('svcPaused') : (__ceSpec.message_ar || (__ceSpec.error === 'failed' ? imgErrFriendly('image_generation_failed', lang === 'ar') : '') || __ceSpec.error || ('HTTP ' + __ceRes.status))); /* v-provider-fail: رمز المزوّد بنصّ الواجهة لا نصّه الخام (سطر واحد: سقف __sendPromptCore) */
-          }
-          chatPhase('🪪', lang === 'ar' ? 'جاري رسم النموذج بخط مرتب…' : 'Redrawing the card neatly…', thinkingDiv);
-          const __cardB64 = await renderTidyCardCanvas(__ceSpec, 'data:' + __mime + ';base64,' + __b64);
-          cur.lastEditedImage = { b64: __cardB64, mime: 'image/png' };
-          cur.lastMsgWasImageEdit = true;
-          cur.messages.push({ role:'assistant', content:'', attachments:[{ name:'tidy-card.png', isImage:true, mime:'image/png', dataUrl:'data:image/png;base64,' + __cardB64 }] });
-          renderAll(); saveState(); return;
-        }catch(e){
-          if(e && e.name === 'AbortError') return;
-          cur.messages.push({ role:'assistant', content:'⚠️ ' + __friendlyErr(e) });
-          renderAll(); saveState(); return;
-        }
-      }
-      // ✍️ إذا الطلب كتابة نص/اسم على الصورة → نرسمه محليًا بخط سليم (بدون Gemini)
-      const __writeIntentRe = /(اكتب|أكتب|حط\s+(?:لي\s+)?(?:اسمي|اسم|كلمة|نص)|(?:ضيف|أضف|اضف)\s+(?:لي\s+)?(?:اسمي|اسم|كلمة|نص)|write|put\s+(?:my\s+)?name|add\s+(?:the\s+)?text)/i;
-      let __textSpec = window.__parseImageTextSpec ? window.__parseImageTextSpec(text) : { wantsText:__writeIntentRe.test(text), exactText:extractOverlayText(text), fontKey:'modern', color:'#ffffff', position:'bottom' };
-      /* v-text-replace: «غير الكلام الى مبروك» / «خلي الكتابه مبروك» على صورة كتبنا عليها = نصّ جديد يحلّ محلّ القديم.
-         على صورة المستخدم نفسها يبقى الطلب لمسار تبديل النصّ داخل التصميم. */
-      if(!__textSpec.wantsText && !__textSpec.styleEdit && !__isNewImageSource && __textLayerOwnsImage(cur) && window.__imageTextReplace){
-        const __rt = (window.__layerWordSwap && window.__layerWordSwap(text, cur.imageTextLayer.text)) || window.__imageTextReplace(text);
-        if(__rt) __textSpec = window.__parseImageTextSpec('اكتب «' + __rt + '»');
-      }
-      const __styleOnly = __textSpec.styleEdit || (cur.imageTextLayer ? __textSpec.styleEditLoose : null);
-      if(__styleOnly && cur.imageTextLayer){ __textSpec = Object.assign({}, __textSpec, { styleEdit: __styleOnly }); }
-      /* v-merge-image-repair: main أضاف «احذف هذا الشي» لطبقة النصّ الوحيدة،
-         وحلّ تعارض #798 أسقط منفّذه. لا نحذف بالتخمين: يعمل فقط إن كانت آخر
-         صورة بالبصمة هي طبقتنا، فيرجع للأساس النظيف حرفيًّا. */
-      if(__textSpec.removeText && __textLayerOwnsImage(cur)){
-        const __l = cur.imageTextLayer, __lm = __l.baseMime || 'image/png';
-        cur.lastEditedImage = { b64:__l.baseB64, mime:__lm };
-        cur.imageTextLayer = null; cur.lastMsgWasImageEdit = true;
-        cur.messages.push({ role:'assistant', content:'', attachments:[{ name:'edited.png', isImage:true, mime:__lm, dataUrl:'data:' + __lm + ';base64,' + __l.baseB64 }] });
-        renderAll(); saveState(); return;
-      }
-      if(__textSpec.styleEdit && cur.imageTextLayer){ const __l=Object.assign({},cur.imageTextLayer); Object.keys(__textSpec.styleEdit).forEach(k=>{if(k!=='size'&&k!=='positionFlex'&&__textSpec.styleEdit[k])__l[k]=k==='position'?__textStylePos(__textSpec,text):__textSpec.styleEdit[k]}); /* v-text-flex: علَم المرونة من المحلّل، وإن غاب فالجانب بلا «وسط» مرن */ if(__textSpec.styleEdit.size) __l.scale=__textScale(__l.scale,__textSpec.styleEdit.size); try{const __outB64=await overlayTextOnImage(__l.baseB64,__l.baseMime,__l.text,__l.fontKey,__l.color,__l.position,__l.scale,__l.avoid);__l.outTail=__outB64.slice(-64);cur.imageTextLayer=__l;cur.lastEditedImage={b64:__outB64,mime:'image/png'};cur.lastMsgWasImageEdit=true;const __blk=/^(?:larger|large)$/.test(String(__textSpec.styleEdit.size||''))&&window.__textGrowBlocked; /* الجولة ٣: لا تكبير بلا تغطية وجه = مصارحة لا صورة صامتة */ cur.messages.push({role:'assistant',content:__blk?(omranAttachT('axAttachTextNoRoom', 'ما في مساحة أكبر هنا بدون ما يغطي الوجوه — تبيني أنقل الكتابة فوق أو تحت؟', 'There is no room to make it bigger here without covering faces — want me to move the text up or down?')):'' /* v671: بلا جملة فوق الصورة */,attachments:[{name:'edited.png',isImage:true,mime:'image/png',dataUrl:'data:image/png;base64,'+__outB64}]})}catch(e){cur.messages.push({role:'assistant',content:omranAttachT('axAttachTextStyleFail', 'تعذّر تعديل تنسيق الكتابة.', 'Could not update the text styling.')})} renderAll();saveState();return; }
-      /* v-text-colors: «اكتب بخط صغير ومزخرف» بلا كتابة سابقة = لا نصّ نطبعه ولا تعديل نرسله للمولّد — نطلب النصّ نفسه. */
-      if(__textSpec.styleOnlyWrite && !cur.imageTextLayer){
-        cur.messages.push({ role:'assistant', content:(lang === 'ar'
-          ? 'أكتبه لك على نفس الصورة بدون أي تغيير فيها — بس حدّد النص بين علامتي تنصيص، مثل: اكتب «عمران» بالأصفر في الأعلى.'
-          : 'I will write it on the same image without altering it — put the exact text in quotes, e.g. write «Omran» in yellow at the top.') });
-        cur.lastMsgWasImageEdit = true;
-        renderAll(); saveState(); return;
-      }
-      if(__textSpec.wantsText){
-        /* v-text-design: الذكاء يرى الصورة نفسها — مصغّرها يذهب مع طلب التأليف (عنوان + أسطر مشكولة عنها) أو وحده لكشف
-           الوجوه والأشخاص فتبتعد عنها الكتابة. الصناديق تُحفظ في الطبقة فلا يُعاد النداء عند التنسيق أو الاستبدال. */
-        const __layer0 = (!__isNewImageSource && __textLayerOwnsImage(cur)) ? cur.imageTextLayer : null;
-        let __thumb = null;
-        try{ __thumb = await omranShrinkForEdit(__layer0 ? __layer0.baseB64 : __b64, __layer0 ? (__layer0.baseMime || 'image/png') : __mime, 640, true); }catch(e){ __swallow(e, 'img:design-thumb'); }
-        let __avoid = __layer0 && Array.isArray(__layer0.avoid) ? __layer0.avoid : null;
-        const __layoutFetch = () => omranLayoutFetch(__runCtl.signal, { layoutOnly:true, imageBase64:__thumb.b64, imageMime:__thumb.mime, token:authGet('aiapp_auth_token'), guestId:window.getGuestId() })
-          .then((d) => Array.isArray(d && d.avoid) ? d.avoid : []).catch((e) => { __swallow(e, 'img:design-layout'); return []; }); /* v-layout-timeout */
-        /* مراجعة #805: الدعاء لا يمرّ بالتصميم فلا صناديق معه — يُكشف بالتوازي كالنصّ الحرفيّ */
-        let __avoidP = (!__avoid && __thumb && (!__textSpec.autoAuthored || __textSpec.kind === 'prayer')) ? __layoutFetch() : Promise.resolve(__avoid);
-        let __resolvedText = __textSpec.exactText;
-        if(__resolvedText) __resolvedText = await omranSpellFix(__resolvedText); /* v-spell-quran */
-        let __planVisual = ''; /* فكرة المشهد من مخطّط الدعاء — هدفٌ لـ«غير الخلفية» حين لا يسمّي المستخدم هدفًا */
-        if(!__resolvedText && __textSpec.autoAuthored){
-          try{
-            const __planRes = await fetch('/api/maha-image', { method:'POST', headers:{'Content-Type':'application/json'}, signal:__runCtl.signal, body:JSON.stringify({ prayerRequest:String(__textSpec.prayerRequest || text).slice(0,800), textKind:__textSpec.kind, planPrayerOnly:true, wantDesign:true, designImageBase64:__thumb ? __thumb.b64 : undefined, designImageMime:__thumb ? __thumb.mime : undefined, textPosition:__textSpec.position, token:authGet('aiapp_auth_token'), guestId:window.getGuestId() }) });
-            const __planData = await __planRes.json().catch(() => ({}));
-            if(__planRes.ok && typeof __planData.authoredText === 'string') __resolvedText = __planData.authoredText.trim();
-            if(__planRes.ok && typeof __planData.visualPrompt === 'string') __planVisual = __planData.visualPrompt.trim().slice(0, 300);
-            if(__planRes.ok && Array.isArray(__planData.avoid)){ if(!__avoid) __avoid = __planData.avoid; }
-            else if(__planRes.ok && !__avoid && __thumb && __textSpec.kind !== 'prayer') __avoidP = __layoutFetch(); /* تصميم فشل فرجع المخطّط الكلاسيكيّ بلا صناديق */
-          }catch(e){ if(e && e.name === 'AbortError'){ __imgAbortNote(cur); renderAll(); saveState(); return; } }
-        }
-        try{ const __av = await __avoidP; if(!__avoid) __avoid = __av; }catch(e){ __swallow(e, 'img:design-layout-wait'); } if(__runCtl.signal.aborted){ __imgAbortNote(cur); renderAll(); saveState(); return; } /* v-layout-timeout: الإيقاف يوقف فعلًا */
-        if(!__resolvedText){
-          cur.messages.push({ role:'assistant', content:__textSpec.autoAuthored ? omranAttachT('axAttachPrayerFail', 'تعذّر تأليف الدعاء بدقة الآن. جرّب مرة أخرى.', 'Could not author the prayer accurately. Please try again.') : (omranAttachT('axAttachExactWording', 'أرسل النص نفسه الذي تريده على الصورة، وسأكتبه حرفيًا بلا تغيير.', 'Send the exact wording you want on the image, and I will reproduce it verbatim.')) });
-          renderAll(); saveState();
-          return;
-        }
-        try{
-          /* v-text-replace (لقطات المالك: «لا… بس مكتوب فيها…» و«اكتب قوف شكراً اخوي» أبقت النصّ القديم تحت الجديد):
-             نصّ جديد على صورة كتبنا عليها = استبدال — يُكتب على الأساس النظيف وبنفس الخط واللون والموضع ما لم يُطلب غيرها. */
-          const __prevLayer = (!__isNewImageSource && __textLayerOwnsImage(cur)) ? cur.imageTextLayer : null;
-          if(__prevLayer){
-            __textSpec = Object.assign({}, __textSpec, {
-              fontKey: __textSpec.fontKey === 'default' ? (__prevLayer.fontKey || 'default') : __textSpec.fontKey,
-              color: (__textSpec.colorSet === undefined ? __textSpec.color !== '#ffffff' : __textSpec.colorSet) ? __textSpec.color : (__prevLayer.color || '#ffffff'),
-              positionAuto: __textSpec.positionAuto && __prevLayer.position === 'auto',
-              position: __textSpec.positionAuto && __prevLayer.position && __prevLayer.position !== 'auto' ? __prevLayer.position : __textSpec.position
-            });
-          }
-          const __pos = __textPosArg(__textSpec.position, __textSpec.positionAuto, __textSpec.positionFlex); /* v-text-layout: الجانب وحده = «right»/«left» */
-          const __scale = __textScale(__prevLayer ? __prevLayer.scale : 1, __textSpec.size);
-          // 🎨 v576: طلب مركّب (تعديل بصريّ + كتابة) = مرحلتان — المولّد يعدّل الصورة أولًا،
-          // ثم نكتب النصّ فوق ناتجه. حاجز v574 محفوظ: بلا visualEdit صريح لا يلمس المولّد الصورة.
-          let __wb64 = __prevLayer ? __prevLayer.baseB64 : __b64, __wmime = __prevLayer ? (__prevLayer.baseMime || 'image/png') : __mime;
-          /* الجولة ٣: «ارسم قمر وتكتب تحته مبروك» على صورة مرفوعة كان يكتب «مبروك» ويُسقط القمر — أفعال الرسم كلمةً كاملة تعديلُ مشهد */
-          const __visRe = /(?:خلفية|خلفيه|background|لون|لوّن|غير|غيّر|بدل|بدّل|حول|حوّل|امسح|احذف|ازل|أزل|اضف|أضف|ضيف|اجعل|خل|صحراء|بحر|سماء|ورد|زهور|ليل|غروب|blur)|(?:^|\s)(?:ارسم|ارسمي|سو|سوي|سوّي|حط|حطي|ركب|ركّب|draw|add)(?=\s|$)/i;
-          const __noTouchRe = /(?:بدون|بلا|دون|من\s+غير)\s*(?:أي\s*)?(?:تغيير|تغير|تعديل|مساس|لمس)|لا\s*(?:تغير|تغيّر|تعدل|تلمس)|without\s+(?:any\s+)?(?:change|edit|alter)/i;
-          let __visEdit = (__textSpec.visualEdit && __visRe.test(__textSpec.visualEdit) && !__noTouchRe.test(text)) ? String(__textSpec.visualEdit).slice(0, 600) : '';
-          /* لقطة المالك «غيرالخلفيه واكتب دعاء الاولاد» (الخلفيّة لم تتغيّر والدعاء كُتب بصمت): «غير الخلفية» بلا هدف كان يصل المحرّر
-             كما هو فيعيد الصورة نفسها. الآن أمر صريح بهدف — فكرة مشهد المخطّط أو مكان جميل مختلف — والأشخاص كما هم. */
-          if(__visEdit && /(?:خلفي[ةه]|background)[\s،,.!؟?]*$/i.test(__visEdit)) __visEdit = 'غيّر الخلفية بالكامل وراء الأشخاص إلى ' + (__planVisual || 'مكان مختلف تمامًا وجميل يناسب الصورة والمناسبة') + '، وأبقِ الأشخاص كما هم تمامًا بوجوههم وملابسهم ووقفتهم.';
-          let __visFailed = false;
-          if(__visEdit){
-            chatPhase('🎨', omranAttachT('axAttachEditingBg', 'جاري تعديل الخلفية…', 'Editing background…'), thinkingDiv);
-            try{
-              const __wShr = await omranShrinkForEdit(__wb64, __wmime); /* v-edit-shrink */
-              __wb64 = __wShr.b64; __wmime = __wShr.mime;
-              const __vRes = await fetch('/api/maha-image', {
-                method:'POST', headers:{ 'Content-Type':'application/json' },
-                signal: __runCtl.signal,
-                body: JSON.stringify({ prompt:__visEdit, editImageBase64:__wb64, editMimeType:__wmime, reserveTextArea:true, textPosition:__textSpec.position, token: authGet('aiapp_auth_token'), guestId: window.getGuestId() }) /* v-vis-edit-auth: كان بلا جلسة فيُرفض 401 دائمًا */
-              });
-              const __vData = await __vRes.json().catch(() => ({}));
-              if(__vRes.ok && __vData.imageBase64){ __wb64 = __vData.imageBase64; __wmime = __vData.mimeType || 'image/png'; } else __visFailed = true;
-            }catch(e){ if(e && e.name === 'AbortError'){ __imgAbortNote(cur); renderAll(); saveState(); return; } __visFailed = true; __swallow(e, "img:visualEdit-v576"); }
-            chatPhase('✍️', omranAttachT('axAttachWritingText', 'جاري كتابة النص…', 'Writing text…'), thinkingDiv);
-          }
-          // 🖌️ v681: الذكاء يرسم الخط أولاً (ضغط لـ800px يمنع 413) → كانفس كبديل احتياطي فقط
-          const __compressB64 = (b64, mime) => new Promise(function(res3){
-            const __ci2 = new Image();
-            __ci2.onload = function(){
-              /* v-hifi-edit: 800px كانت تمسح تفاصيل نصوص البطاقة فيعيد المحرك رسمها خربانة — 1600px تبقى تحت حد الطلب وتحفظ القراءة */
-              const __mxd2 = 1600, __sc2 = Math.min(1, __mxd2 / Math.max(__ci2.naturalWidth||1, __ci2.naturalHeight||1));
-              const __cc2 = document.createElement('canvas');
-              __cc2.width = Math.round((__ci2.naturalWidth||__mxd2) * __sc2);
-              __cc2.height = Math.round((__ci2.naturalHeight||__mxd2) * __sc2);
-              __cc2.getContext('2d').drawImage(__ci2, 0, 0, __cc2.width, __cc2.height);
-              res3({ b64: __cc2.toDataURL('image/jpeg', 0.88).split(',')[1], mime: 'image/jpeg' });
-            };
-            __ci2.onerror = function(){ res3({ b64, mime }); };
-            __ci2.src = 'data:' + mime + ';base64,' + b64;
-          });
-          let __finalB64 = null, __finalMime = 'image/png', __byCanvas = false;
-          /* v-named-font: المستخدم سمّى خطًا (رقعة/ديواني/ثلث…) = يريد ميزة
-             الخطوط المحلية بعينها — الكانفس يكتب بخطه المطلوب على صورته
-             نفسها بلا أي توليد (رسّام الذكاء يتجاهل اختيار الخط ويعيد رسم
-             المشهد أحيانًا — لقطة الطفل المستبدل). */
-          /* v-font-pretty: الكلمات الجمالية أيضًا = رسم محلي بخط مزخرف مضمون */
-          const __wantsNamedFont = /(ديواني|رقع[ةه]|كوفي|عثماني|نسخ|ثلث|فارسي|نستعليق|مصحف|قرآني|diwani|ruqaa|kufi|othmani|naskh|thuluth|farsi|nastaliq|quran|مزخرف|زخرف|بخط\s+(?:جميل|حلو|مرتب|أنيق|انيق|راقي|فخم|رائع|مميز|ملكي)|beautiful|fancy|elegant|ornate|decorated)/i.test(text || '');
-          /* v-name-swap (لقطة بطاقة التجنيد: «غيري الاسم واكتبي سيف» كتب الجملة
-             فوق البطاقة وترك «أحمد») — نية تغيير الاسم/النص الموجود = أمر
-             استبدال للرسّام: يمحو القديم ويكتب الجديد في مكانه بنفس الأسلوب. */
-          const __nameSwap = /(?:غير|غيّر|غيري|غيّري|بدل|بدّل|بدلي|بدّلي|استبدل|استبدلي)\s+(?:ال[إا]سم|اسم|النص|الكلمة|الكلمه|المكتوب)/i.test(text || '');
-          try{
-            /* v-style-honor (شكوى: «غير الخط واللون ووين مكانه — ما صار شي»):
-               رسّام الذكاء يتجاهل اللون والموضع المطلوبين — أي طلب فيه تنسيق
-               صريح (خط مسمّى أو لون أو موضع) يُرسم محليًا بالكانفس الذي يحترمه. */
-            /* v-exact-canvas (شكوى: «عبداله مران تيم — الأسامي ليس دقيقة»):
-               رسّام الذكاء يسقط حروفًا من الأسماء العربية. النص الحرفي يطبعه
-               الراسم المحلي دائمًا — حرفيًا بلا خطأ إملائي ممكن، وبخطوطه
-               المزخرفة الشغالة (v-font-real). الذكاء فقط لتبديل اسمٍ داخل
-               تصميم (الوحيد القادر على المحو). */
-            if(!__nameSwap || __prevLayer) throw { __localFont: true }; /* مباشرة للكانفس — والاسم القديم طبقتنا فالأساس النظيف يكفي */
-            const __cmp = await __compressB64(__wb64, __wmime);
-            const __aiTxtPrompt = __nameSwap
-              ? 'This image contains a personal name (or short text) written on it. REPLACE that existing name with the EXACT Arabic text \u00AB' + __resolvedText + '\u00BB: erase the old name completely and write the new one in its exact place, matching the original calligraphy style, size, color and orientation as closely as possible. The script MUST be classical ARABIC calligraphy (Thuluth or Diwani), upright and horizontal like the original \u2014 NEVER Urdu Nastaliq, never slanted Persian-style lettering. Do NOT change anything else \u2014 keep every other text, logo, decoration and layout identical.'
-              : 'Write this EXACT Arabic text verbatim onto the image — do NOT change, add, or remove any word or letter: \u00AB' + __resolvedText + '\u00BB. Use beautiful classical ARABIC calligraphy (Thuluth or Diwani \u2014 NEVER Urdu Nastaliq or slanted Persian lettering) with full diacritics (tashkeel) harmonizing with the scene palette and lighting. Place it ONLY in a clean empty area (sky, wall, margins) — NEVER over faces or the main subject. Do not alter anything else.';
-            const __aiTRes = await fetch('/api/maha-image', {
-              method:'POST', headers:{ 'Content-Type':'application/json' },
-              signal: __runCtl.signal,
-              body: JSON.stringify({ prompt: __aiTxtPrompt, editImageBase64: __cmp.b64, editMimeType: __cmp.mime, token: authGet('aiapp_auth_token'), guestId: window.getGuestId() })
-            });
-            const __aiTData = await __aiTRes.json().catch(() => ({}));
-            if(__aiTRes.ok && __aiTData.imageBase64){ __finalB64 = __aiTData.imageBase64; __finalMime = __aiTData.mimeType || 'image/jpeg'; }
-          }catch(e){ if(e && e.name === 'AbortError'){ __imgAbortNote(cur); renderAll(); saveState(); return; } __swallow(e, 'img:aiText-v681'); }
-          /* v-edit-honest: في الاستبدال، الكانفس لا يمحو الاسم القديم —
-             الكتابة فوق البطاقة «غش» (كلمة عمران). فشل الرسّام = مصارحة. */
-          if(!__finalB64 && __nameSwap && !__prevLayer){
-            cur.messages.push({ role:'assistant', content: lang==='ar'
-              ? 'ما قدرت أبدّل الاسم داخل التصميم هالمرة — محرك تعديل الصور مشغول أو رفض هذا التصميم. أعد المحاولة بعد دقيقة، وإذا تكررت جرّب صورة أوضح.'
-              : 'I could not replace the name inside the design this time — the image editor is busy or declined this design. Try again in a minute.' });
-            renderAll(); saveState();
-            return;
-          }
-          // احتياطي: كانفس إذا فشل الذكاء
-          if(!__finalB64){
-            try{ __finalB64 = await overlayTextOnImage(__wb64, __wmime, __resolvedText, __textSpec.fontKey, __textSpec.color, __pos, __scale, __avoid); __finalMime = 'image/png'; __byCanvas = true; }
-            catch(e2){ cur.messages.push({ role:'assistant', content:omranAttachT('axAttachTextAddFail', 'تعذّرت كتابة النص على الصورة.', 'Could not add text to image.') }); renderAll(); saveState(); return; }
-          }
-          cur.imageTextLayer = __byCanvas ? { baseB64:__wb64, baseMime:__wmime, text:__resolvedText, fontKey:__textSpec.fontKey, color:__textSpec.color, position:__pos, scale:__scale, avoid:__avoid || undefined, outTail:String(__finalB64).slice(-64) } : null;
-          /* لا صمت: تعديل الخلفيّة لم ينجح = نقولها بدل أن تبدو الصورة كأنّها المطلوب */
-          cur.messages.push({ role: 'assistant', content: __visFailed ? omranAttachT('axAttachBgChangeFail', 'كتبت على صورتك، بس تغيير الخلفية ما نجح هالمرة — تبيني أحاول مرة ثانية؟', 'I wrote it on your photo, but the background change did not work this time — want me to try again?') : '', attachments: [{ name: 'edited.png', isImage: true, mime: __finalMime, dataUrl: 'data:' + __finalMime + ';base64,' + __finalB64 }] });
-          cur.lastEditedImage = { b64: __finalB64, mime: __finalMime };
-          cur.lastMsgWasImageEdit = true;
-          renderAll(); saveState();
-          return;
-        }catch(e){
-          cur.messages.push({ role:'assistant', content:omranAttachT('axAttachTextAddFail', 'تعذّرت كتابة النص على الصورة.', 'Could not add text to image.') });
-          renderAll(); saveState();
-          return;
-        }
-      }
-      // 🛡️ v574: نيّة كتابة صريحة بلا نصّ مفهوم → نطلب النصّ ولا نمسّ الصورة.
-      // ممنوع منعًا باتًا أن يعيد مولّد الصور رسمها في شؤون الكتابة.
-      /* v-swap-before-ask (لقطة المالك ١١ أكتوبر: «بدل بليدر حط om ai» على لقطة → «حدّد النص بين علامتي تنصيص» مرّتين): «بدل X حط Y»
-         تبديل نصّ مكتوب، ومساره (v-text-swap) بعد هذا الحارس مباشرةً — كان الحارس يردّ قبله لأنّ «حط» نيّة كتابة. */
-      if(!__textSpec.wantsText && !__textSpec.styleEdit && window.__imageWriteIntent && window.__imageWriteIntent(text) && !(__b64 && __textSwapIntent(text))){
-        cur.messages.push({ role:'assistant', content:(lang === 'ar'
-          ? 'أكتبه لك على نفس الصورة بدون أي تغيير فيها — بس حدّد النص بين علامتي تنصيص، مثل: اكتب «عمران» بالأصفر في الأعلى.'
-          : 'I will write it on the same image without altering it — put the exact text in quotes, e.g. write «Omran» in yellow at the top.') });
-        cur.lastMsgWasImageEdit = true;
-        renderAll(); saveState();
-        return;
-      }
-      /* 🔤 v-text-swap: تغيير نص مكتوب (تاريخ/اسم/رقم) → قراءة بالرؤية وتبديل محلي
-         دقيق؛ إن لم تجد الرؤية سطرًا نصيًا يسقط الطلب لمسار المولّد كالسابق. */
-      if(__b64 && __textSwapIntent(text)){
-        /* v-letter-swap (لقطة المالك: «غير حرف م حط ع» رجّعت الصورة نفسها بينما Gemini بدّل الحرف): أولًا نانو بنانا
-           برو على الصورة كاملة بتعليمة قصيرة كتطبيق Gemini (الخادم يقرأ textSwap ويوجّه لبرو، وgpt-image ينافس بالحكم)؛
-           مسار «حدّد الموضع ثم قناع gpt-image» يبقى احتياطًا عند فشل الخادم فقط. */
-        try{
-          __showImgLoading(thinkingDiv, 'جاري تبديل الحرف في مكانه…', 'Swapping the letter in place…');
-          const __lsShr = await omranShrinkForEdit(__b64, __mime);
-          const __lsBody = { prompt: String(text || '').slice(0, 600), userText: String(text || '').slice(0, 600), textSwap: true, editImageBase64: __lsShr.b64, editMimeType: __lsShr.mime, engineMix: (window.__omMode === 'image_mix') || undefined };
-          const __lsRes = await fetch('/api/maha-image', { method:'POST', headers:{ 'Content-Type':'application/json' }, signal: __runCtl.signal, body: JSON.stringify(Object.assign({}, __lsBody, { token: authGet('aiapp_auth_token'), guestId: window.getGuestId() })) });
-          const __lsData = await __lsRes.json().catch(() => ({}));
-          if(__lsRes.ok && __lsData.imageBase64){
-            const __lsMime = __lsData.mimeType || 'image/png';
-            let __lsUrl = 'data:' + __lsMime + ';base64,' + __lsData.imageBase64;
-            try{ __lsUrl = await omranSharpenImage(__lsUrl); }catch(e){ __swallow(e, 'img:sharpen-swap'); }
-            cur.messages.push({ role:'assistant', content:(typeof __lsData.caption === 'string' ? __lsData.caption : '') + __imgEngineLine(__lsData.engine, __lsData), attachments:[{ name:'edited.png', isImage:true, mime:(__lsUrl.slice(5).split(';')[0] || __lsMime), dataUrl:__lsUrl }] });
-            /* v-img-engine-tag-owner: المحرّك الحقيقيّ للمالك وحده. */
-            try{ if(chatStatus && String(authGet('aiapp_username') || '').trim().toLowerCase() === 'omran') chatStatus.note('🎨', String(__lsData.engine || '?')); }catch(e){ __swallow(e, 'ui:img-engine-swap'); }
-            cur.lastEditedImage = { b64: __lsData.imageBase64, mime: __lsMime };
-            cur.imageEditSource = { b64:__b64, mime:__mime };
-            cur.imageEditInstructions = [String(text || '').trim()];
-            cur.imageTextLayer = null;
-            cur.lastMsgWasImageEdit = true;
-            try{ window.__omranLastImageReq = { kind:'edit', url:'/api/maha-image', body: __lsBody }; }catch(e){ __swallow(e, 'img:save-req'); }
-            renderAll(); saveState(); return;
-          }
-        }catch(e){
-          if(e && e.name === 'AbortError') return;
-          __swallow(e, 'img:letter-swap'); /* يسقط بهدوء لمسار القناع الاحتياطي */
-        }
-        /* v-lanes (قرار المالك ٢٠ سبتمبر «التعديل مرّة وحدة»): تبديل الحرف ضربة واحدة عند الخادم (مسار النصّ → GPT).
-           مرحلتا «قراءة الموضع بالرؤية ثمّ قناع» الاحتياطيّتان أُزيلتا — فشل الخادم = مصارحة لا محاولة ثالثة. */
-        cur.messages.push({ role:'assistant', content:omranAttachT('axAttachTextSwapFail', 'تعذّر تبديل النصّ هذه المرّة — أعد المحاولة أو صِف الكلمة المطلوبة بوضوح أكثر.', 'Could not swap the text this time — retry or describe the target word more clearly.') });
-        cur.lastMsgWasImageEdit = true;
-        renderAll(); saveState(); return;
-      }
-      const __continuesEditChain = !__isNewImageSource && cur.lastEditedImage && cur.lastEditedImage.b64 === __b64;
-      const __original = latestOriginalUserImage(cur);
-      /* v-text-keep: تعديل بصريّ («غير الخلفية») على صورة كتبنا عليها — المحرّك يأخذ الأساس بلا كتابة (كان يعيد رسم
-         الحروف العربيّة المحروقة فتتشوّه وتضيع الطبقة)، ثمّ يُعاد رسم النصّ نفسه فوق الناتج. طلبٌ يذكر الكتابة نفسها يبقى كالسابق. */
-      const __keepLayer = (!__isNewImageSource && __textLayerOwnsImage(cur) && !/(?:كلام|كتاب|النص|نص\s|الخط|خط\s|مكتوب|عبار|حروف|حرف|كلم[ةه]|كلمات|text|font|writing|letter|word)/i.test(text || '')) ? cur.imageTextLayer : null;
-      const __pendingImageEditSource = __keepLayer ? { b64:__keepLayer.baseB64, mime:__keepLayer.baseMime || 'image/png' } : { b64:__b64, mime:__mime };
-      const __combinedEdit = cumulativeImageEditPrompt(cur, text, true);
-      const __editShr = await omranShrinkForEdit(__pendingImageEditSource.b64, __pendingImageEditSource.mime); /* v-edit-shrink */
-      const __editB64 = __editShr.b64;
-      const __editMime = __editShr.mime;
-      const __editPrompt = __combinedEdit.prompt;
-      const __pendingImageEditInstructions = __combinedEdit.edits;
-      let __extraImgs;
-      if(imageAttachments.length > 1){
-        __extraImgs = [];
-        for(const __xa of imageAttachments.slice(0, -1)){
-          const __xs = await omranShrinkForEdit((__xa.dataUrl || '').split(',')[1] || '', __xa.mime || 'image/png', 1280);
-          __extraImgs.push({ data: __xs.b64, mime: __xs.mime });
-        }
-      }
-      const __res = await fetch('/api/maha-image', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        signal: __runCtl.signal,
-        body: JSON.stringify({ prompt: __editPrompt, userText: String(text || '').slice(0, 600) /* v-nano-pro-edit: كلمات المستخدم نفسها للنيّة */, editImageBase64: __editB64, editMimeType: __editMime, sceneUpgrade: __IMG_UPGRADE || undefined, extraImages: __extraImgs, history: (__continuesEditChain && Array.isArray(cur.imageTurns) && cur.imageTurns.length) ? cur.imageTurns.slice(-3) : undefined /* v-image-memory */, engineMix: (window.__omMode === 'image_mix') || undefined /* v-img-mix (الخادم يقبله للمالك وحده) */, token: authGet('aiapp_auth_token'), guestId: window.getGuestId() }),
-      });
-      const __data = await __res.json().catch(() => ({}));
-      const __ok = __res.ok && !!__data.imageBase64;
-      if(!__ok) __data.__status = __res.status;
-      if(__ok){
-        const __outMime = __data.mimeType || 'image/png';
-        let __editUrl = 'data:' + __outMime + ';base64,' + __data.imageBase64;
-        try{ __editUrl = await omranSharpenImage(__editUrl); }catch(e){ __swallow(e, 'img:sharpen-edit'); }
-        let __keptLayer = null;
-        if(__keepLayer){
-          try{
-            const __kBase = __editUrl.split(',')[1] || __data.imageBase64, __kMime = __editUrl.slice(5).split(';')[0] || __outMime;
-            const __kOut = await overlayTextOnImage(__kBase, __kMime, __keepLayer.text, __keepLayer.fontKey, __keepLayer.color, __keepLayer.position, __keepLayer.scale, __keepLayer.avoid);
-            __editUrl = 'data:image/png;base64,' + __kOut;
-            __keptLayer = Object.assign({}, __keepLayer, { baseB64:__kBase, baseMime:__kMime, outTail:__kOut.slice(-64) });
-          }catch(e){ __swallow(e, 'img:text-keep'); }
-        }
-        cur.messages.push({ role: 'assistant', content: (typeof __data.caption === 'string' ? __data.caption : '') /* v-nano-chat: جملة قصيرة مع الصورة */ + __imgEngineLine(__data.engine, __data), attachments: [{ name: 'edited.png', isImage: true, mime: (__editUrl.slice(5).split(';')[0] || __outMime), dataUrl: __editUrl }] });
-        { const __nt = __omranNoToolsImgNote(__data.engine); if(__nt) cur.messages.push({ role: 'assistant', content: __nt }); } /* v-prov-self */
-        // v-img-engine-tag-owner: بصمة المحرك الحرفيّة في شريط الحالة — للمالك وحده (باب مقفل: لا اسم مزوّد لأيّ مستخدم).
-        try{ if(chatStatus && String(authGet('aiapp_username') || '').trim().toLowerCase() === 'omran') chatStatus.note('🎨', String(__data.engine || '?')); }catch(e){ __swallow(e, 'ui:img-engine'); }
-        cur.lastEditedImage = __keptLayer ? { b64: __editUrl.split(',')[1], mime: 'image/png' } : { b64: __data.imageBase64, mime: __outMime };
-        /* v-image-memory: نحفظ الدور (كلمات المستخدم + مصغّر النتيجة 768px، ومصغّر المصدر الأصلي في أول دور) ليراه النموذج في الدور القادم */
-        try{
-          if(!__continuesEditChain || !Array.isArray(cur.imageTurns)) cur.imageTurns = [];
-          const __tRes = await omranShrinkForEdit(__data.imageBase64, __outMime, 768, true);
-          const __turn = { text: String(text || '').slice(0, 400), resultBase64: __tRes.b64, resultMime: __tRes.mime };
-          if(!cur.imageTurns.length){ const __tSrc = await omranShrinkForEdit(__pendingImageEditSource.b64, __pendingImageEditSource.mime, 768, true); __turn.sourceBase64 = __tSrc.b64; __turn.sourceMime = __tSrc.mime; }
-          cur.imageTurns = cur.imageTurns.concat([__turn]).slice(-4);
-        }catch(e){ __swallow(e, 'img:memory-turn'); }
-        cur.imageEditSource = __pendingImageEditSource;
-        cur.imageEditInstructions = __pendingImageEditInstructions;
-        cur.imageTextLayer = __keptLayer;
-        cur.lastMsgWasImageEdit = true;
-        // 🔄 نحفظ الطلب كما هو ليعيده زر «نسخة ثانية» بتنويعة جديدة
-        try{ window.__omranLastImageReq = { kind:'edit', url:'/api/maha-image', body: { prompt: __editPrompt, userText: String(text || '').slice(0, 600), editImageBase64: __editB64, editMimeType: __editMime, sceneUpgrade: __IMG_UPGRADE || undefined, extraImages: __extraImgs } }; }catch(e){ __swallow(e, 'img:save-req'); }
-      } else {
-        /* v-img-diag-owner: نفس منطق التوليد العاديّ — السبب الحقيقيّ (__diag) يظهر للمالك وحده */
-        var __whyE = (String(authGet('aiapp_username') || '').trim().toLowerCase() === 'omran' && __data && __data.__diag)
-          ? (' [' + (__data.__diag.gErr || __data.__diag.openai || __data.__diag.nano || __data.__diag.free || __data.__diag.tried || '?') + ']') : '';
-        cur.messages.push({ role: 'assistant', content: (imgErrFriendly(__data && __data.error, lang === 'ar', __data) || (('⚠️ ' + omranAttachT('axAttachImgEditFailed', 'تعذر تعديل الصورة', 'Image edit failed') + ': ') + ((__data && __data.error) || ('HTTP ' + (__data.__status || '?'))))) + __whyE });
-        cur.lastMsgWasImageEdit = true;
-      }
-      renderAll(); saveState();
-      return;
+      const __r = await __sendRouteImageEdit({ __IMG_ELEVATE, __IMG_UPGRADE, __IMG_UPGRADE_SRC, __friendlyErr, __runCtl, __showImgLoading, __srcImg, chatStatus, cur, imageAttachments, renderAll, text, thinkingDiv });
+      if(__r !== __SEND_FALLTHRU) return __r;
     }
     // 🏗️ v260: طلب تصميم معماري نصي من المحادثة (تصميم/مخطط + غرف/فيلا/بيت...)
     // → مخطط 2D + واجهة خارجية + مواصفات نصية من المزود — كلها في رد واحد.
@@ -6480,71 +7210,8 @@ function __showImgLoading(el, ar, en, key){ /* v-img-edit-label: key = مفتا�
     const __rtDesignImg = !!(text && !__nanoQ.test(text) && (__rtDesignMakeRe.test(text) || (__mediaLane === 'image' && __rtDesignWantRe.test(text))));
     if(text && !__blockAutoImage && __mediaLane !== 'none' && __mediaLane !== 'video' /* v-media-gate */ && (!__srcImg || __freshGenWins) && !__followUp && !__archImagesDone && !__codeWordRe.test(text) && (!__designDocRe.test(text) || __explicitImageTextRequest || __rtDesignImg) &&
        (__rtDesignImg /* v-route-design */ || __explicitImageTextRequest || omranLaneImgAsk(text, __mediaLane) /* rel-1 · rel-5 */ || __txtOnlyImgRe.test(text) || (__imgGenIntentRe.test(text) && /صور|رسمة|منظر|تصور|image|picture|visual/i.test(text)) || (__unifiedBuildRe.test(text) && !__nanoQ.test(text)))){
-      /* v-img-bare (مسبار الصور ٢٣ سبتمبر): «ارسم» وحدها كانت تُرسل للمولّد بلا موضوع فترسم شيئًا عشوائيًّا —
-         فعل رسم بلا موضوع يُسأل عنه كالطلب المبهم. */
-      const __bareDraw = /^\s*(?:ارسم|أرسم|ارسمي|ارسم\s*لي|ارسملي|رسمة|رسمه|صمم|صمّم|draw|imagine)\s*[.!؟?]*\s*$/i.test(text);
-      if(__bareDraw || __isVagueMediaRequest(text)){ /* v-vague-guard: «ارسم لي شي» كان يتخطّى الفحص لأنّ __txtOnlyImgRe يطابق «ارسم» */
-        cur.messages.push({ role: 'assistant', content: omranAttachT('axAttachImgAskWhat', 'صورة عن شو؟ وصفلي اللي تبيه', 'An image of what? Describe what you want') + ' 🖼️' });
-        renderAll(); saveState();
-        thinkingDiv && thinkingDiv.remove();
-        return;
-      }
-      const __genTextSpec = window.__parseImageTextSpec ? window.__parseImageTextSpec(text) : { wantsText:false, exactText:null, visualPrompt:text };
-      if(__genTextSpec.wantsText && !__genTextSpec.exactText && !__genTextSpec.autoAuthored){
-        cur.messages.push({ role:'assistant', content:omranAttachT('axAttachExactWording', 'أرسل النص نفسه الذي تريده على الصورة، وسأكتبه حرفيًا بلا تغيير.', 'Send the exact wording you want on the image, and I will reproduce it verbatim.') });
-        renderAll(); saveState();
-        thinkingDiv && thinkingDiv.remove();
-        return;
-      }
-      __showImgLoading(thinkingDiv, 'جاري إنشاء الصورة…', 'Generating image…');
-      let __gData = {}; let __gOk = false;
-      try{
-        const __gT0 = Date.now();
-        for(let __t2 = 0; __t2 < 2 && !__gOk; __t2++){
-          /* v-img-silent-abort: إعادة المحاولة للعطل السريع فقط — بعد محاولة طويلة كانت الثانية تمدّ «جارٍ إنشاء الصورة» لعشر دقائق */
-          if(__t2 && Date.now() - __gT0 > 45000) break;
-          const __gRes = await fetch('/api/maha-image', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            signal: __runCtl.signal,
-            body: JSON.stringify({ prompt: String(__genTextSpec.visualPrompt || text).slice(0,1200), reserveTextArea:!!__genTextSpec.wantsText, textPosition:__genTextSpec.position, prayerRequest:__genTextSpec.autoAuthored ? String(__genTextSpec.prayerRequest || text).slice(0,800) : undefined, textKind:__genTextSpec.kind, token: authGet('aiapp_auth_token'), guestId: window.getGuestId() }),
-          });
-          __gData = await __gRes.json().catch(() => ({}));
-          __gOk = __gRes.ok && !!__gData.imageBase64;
-          if(!__gOk){ if(!__gData) __gData = {}; __gData.__status = __gRes.status; }
-          if(!__gOk && (__gRes.status === 402 || (__gRes.status === 422 && __gData.retryable === false) || __gData.billed === true || __gData.error === 'unavailable')) break; // v-unchanged-cap: ردّ نهائيّ — لا خصم ثانٍ بلا صورة
-        }
-        if(__gOk){
-          let __resolvedText = __genTextSpec.exactText ? await omranSpellFix(__genTextSpec.exactText) : ((__genTextSpec.autoAuthored && typeof __gData.authoredText === 'string') ? __gData.authoredText.trim() : ''); /* v-spell-quran */
-          if(__genTextSpec.wantsText && !__resolvedText) throw new Error('missing_authored_prayer');
-          cur.imageTextLayer = null;
-          if(__resolvedText){
-            cur.imageTextLayer = { baseB64:__gData.imageBase64, baseMime:__gData.mimeType||'image/png', text:__resolvedText, fontKey:__genTextSpec.fontKey, color:__genTextSpec.color, position:__textPosArg(__genTextSpec.position, __genTextSpec.positionAuto, __genTextSpec.positionFlex), scale:__textScale(1, __genTextSpec.size) }; /* v-text-layout: بلا موضع مسمّى = الأهدأ لا الأسفل دائمًا */
-            __gData.imageBase64 = await overlayTextOnImage(__gData.imageBase64, __gData.mimeType || 'image/png', __resolvedText, __genTextSpec.fontKey, __genTextSpec.color, cur.imageTextLayer.position, cur.imageTextLayer.scale);
-            __gData.mimeType = 'image/png';
-            cur.imageTextLayer.outTail = String(__gData.imageBase64).slice(-64);
-          }
-        }
-      }catch(e){
-        if(e && e.name === 'AbortError'){ __imgAbortNote(cur); renderAll(); saveState(); return; } /* v-img-silent-abort: كان المربّع يختفي بلا أيّ ردّ */
-        __gOk = false;
-        __gData = { error: (e && e.message) ? e.message : String(e) };
-      }
-      if(__gOk){
-        const __gm = __gData.mimeType || 'image/png';
-        cur.messages.push({ role: 'assistant', content: '' /* v666: بلا جملة فوق الصورة — طلب عمران */, attachments: [{ name: 'generated.png', isImage: true, mime: __gm, dataUrl: 'data:' + __gm + ';base64,' + __gData.imageBase64 }] });
-        { const __nt = __omranNoToolsImgNote(__gData.engine); if(__nt) cur.messages.push({ role: 'assistant', content: __nt }); } /* v-prov-self */
-        // v-img-tafsir: «تفسير بعد الصورة» — تقرير قصير أسفل الصورة (لا فوقها).
-        if(typeof __gData.caption === 'string' && __gData.caption.trim()){
-          cur.messages.push({ role: 'assistant', content: __gData.caption.trim() });
-        }
-        cur.lastEditedImage = { b64: __gData.imageBase64, mime: __gm };
-        cur.lastMsgWasImageEdit = true;
-      } else {
-        cur.messages.push({ role: 'assistant', content: imgErrFriendly(__gData && __gData.error, lang === 'ar', __gData) || (('⚠️ ' + omranAttachT('axAttachImgGenFailed', 'تعذر إنشاء الصورة', 'Image generation failed') + ': ') + ((__gData && __gData.error) || ('HTTP ' + (__gData.__status || '?')))) });
-        cur.lastMsgWasImageEdit = false;
-      }
-      renderAll(); saveState();
-      return;
+      const __r = await __sendRouteImageGen({ __isVagueMediaRequest, __runCtl, __showImgLoading, cur, renderAll, text, thinkingDiv });
+      if(__r !== __SEND_FALLTHRU) return __r;
     }
     // 🧠 v574: صورة محفوظة في المحادثة تبقى قابلة للمتابعة حتى لو مرّت رسائل بينها،
     // فلا يُطلب من المستخدم إرسال صورته مرّة ثانية بعد كل تعديلين.
@@ -6927,628 +7594,8 @@ DESIGN RULES (non-negotiable):
     }
 
     if(askAll){
-      // v426 — الأربعة المعتمدون فقط يعملون بمفاتيح المالك (قرار عمران ٦ أغسطس).
-      const hasClaude = localStorage.getItem('aiapp_include_claude') !== 'false';
-      const hasGemini = localStorage.getItem('aiapp_include_gemini') !== 'false';
-      const hasOpenAI = localStorage.getItem('aiapp_include_openai') !== 'false';
-      const hasGroq = localStorage.getItem('aiapp_include_groq') !== 'false';
-      const keyCount = [hasClaude, hasGemini, hasOpenAI, hasGroq].filter(Boolean).length;
-      if(!customProviders && keyCount < 2){
-        throw new Error(t('missingKeysAskAll'));
-      }
-      let providers = [];
-      if(hasClaude) providers.push({ key: 'claude', label: 'Anthropic Claude' });
-      if(hasGemini) providers.push({ key: 'gemini', label: 'Google Gemini' });
-      if(hasOpenAI) providers.push({ key: 'openai', label: 'OpenAI' });
-      if(hasGroq) providers.push({ key: 'groq', label: 'Groq' });
-      const trueFullPoolKeys = providers.map(p => p.key);
-      // قرار نهائي: أي بناء أو "اسأل الكل" يستخدم كل المزودين دائمًا.
-      // اختيار ○/✅ الجانبي ما يقلّص القائمة أبدًا.
-      // "isBuildTask" must stay in the outer function scope (not just this
-      // block) because it's also used further below to decide whether any
-      // code block a provider happens to return should actually replace the
-      // live preview - a plain question should never touch the preview/app,
-      // even if a provider's answer happens to contain a stray ``` block.
-      let isBuildTask = false;
-      {
-        // "المدرب" smart router: silently narrow the eligible pool down to the
-        // best-suited providers for this specific message. Falls back to the
-        // full pool automatically on any failure - never blocks sending.
-        // Any request that's clearly "build me a full app/bot/page/site" is
-        // always treated as complex, regardless of what the classifier says
-        // AND regardless of any earlier "continue with this provider only"
-        // pin - a pin from a past simple reply should never lock a later
-        // full-app request down to a single provider.
-        const BUILD_TASK_RE = /بوت|تطبيق|برنامج|موقع|صفحة|لعبة|لعبه|العاب|ألعاب|أداة|اداة|نسخة|نسخه|شهادة|شهاده|بطاقة|بطاقه|دعوة|دعوه|بوستر|شعار|لوجو|تهنئة|تهنئه|\bapp\b|\bwebsite\b|\bpage\b|\bbot\b|\bgame\b|\btool\b|\bclone\b|\bcertificate\b|\bcard\b|\binvitation\b|\bposter\b|\blogo\b/i;
-        isBuildTask = !__gateNoBuild && !__fileAnalyze && (BUILD_TASK_RE.test(text) || __strongBuildRe.test(text));
-        if(__gateNoBuild){
-          apiMessages.push({ role: 'system', content: 'المستخدم طلب بناء شيء. ممنوع أن تبنيه الآن. ردّ بنصّ محادثة فقط بلا أيّ كتلة كود: اذكر في سطرين إلى ثلاثة ماذا ستبني بالضبط (الأقسام الرئيسية + أنّك سترسم الصور بنفسك)، ثمّ اختم بسؤال واحد فقط: «تبيني أبدأ البناء الحين؟». لا تبدأ البناء حتّى يوافق المستخدم في رسالته التالية.' });
-          // 💰 دور البوابة = وصف قصير فقط — مزود واحد يكفي بدل التسعة (توفير).
-          const __gateOne = ['claude', 'gemini', 'groq'].find(k => providers.some(p => p.key === k));
-          if(__gateOne) providers = providers.filter(p => p.key === __gateOne);
-        }
-        if(isBuildTask){
-          // Hard rule: in a build turn every provider must BUILD immediately -
-          // never reply with just an idea/plan or ask "shall I start?".
-          apiMessages.push({ role: 'system', content: 'This turn is a BUILD request. You MUST return the complete, fully working app NOW as one single ```html code block in this same reply. Never reply with only an idea, a plan, or a question like "shall I start building?" - build it immediately and completely.' });
-        }
-        const fullPoolKeys = isBuildTask ? trueFullPoolKeys : providers.map(p => p.key);
-        if(fullPoolKeys.length > 1){
-          if(isBuildTask){
-            // البناء الافتراضي: Claude Sonnet 4 بكامل قوته لوحده — نفس نموذج claude.ai
-            // بالضبط، بدون دمج يخفف الجودة. كتابة "اسأل الكل" صراحةً ترجع دمج الكل.
-            let forced;
-            if(__askAllExplicit){
-              // 🎯 "كل واحد ودوره": بدل ما التسعة يبنون نفس الشي، نختار فرقة
-              // المتخصصين حسب نوع الطلب — أسرع وأرخص وأجود. Groq يظل المخطط
-              // (planBuildSteps) وClaude يظل المهندس الرئيسي للدمج.
-              const __DESIGN_RE = /شهادة|شهاده|بطاقة|بطاقه|دعوة|دعوه|بوستر|لوجو|شعار|بنر|غلاف|إعلان|اعلان|تهنئة|تهنئه|منشور|certificate|card|invitation|poster|logo|banner|cover|flyer/i;
-              const __GAME_RE = /لعبة|لعبه|العاب|ألعاب|\bgame\b/i;
-              let squad;
-              if(__DESIGN_RE.test(text)){
-                // فرقة التصميم: الأقوى بصريًا
-                squad = ['gemini', 'claude', 'openai'];
-              } else if(__GAME_RE.test(text)){
-                // فرقة الألعاب: منطق + رسوميات
-                squad = ['claude', 'openai', 'gemini'];
-              } else {
-                // فرقة التطبيقات والمواقع
-                squad = ['claude', 'openai', 'gemini', 'groq'];
-              }
-              forced = squad.filter(k => fullPoolKeys.includes(k));
-              if(forced.length < 2) forced = fullPoolKeys.slice();
-            } else if(customProviders && customProviders.length && customProviders.some(k => fullPoolKeys.includes(k))){
-              // المستخدم اختار ✅ مزودًا معيّنًا → طلبات البناء التالية تروح له هو
-              // (وليس Claude الافتراضي) حتى يلغي الاختيار أو يكتب "اسأل الكل".
-              forced = customProviders.filter(k => fullPoolKeys.includes(k));
-            } else if(fullPoolKeys.includes('claude')){
-              forced = ['claude'];
-            } else {
-              forced = ['claude', 'openai', 'gemini'].filter(k => fullPoolKeys.includes(k)).slice(0, 1);
-            }
-            if(forced.length >= 1){
-              providers = forced.map(k => ({ key: k, label: functionalLabel(k) }));
-            }
-          } else if(customProviders && customProviders.length){
-            // "أكمل مع هذا المزود" — للسؤال العادي فقط: نستخدم المزودين
-            // المختارين ✅ فقط بدل الكل. البناء الكامل ما يتأثر بالاختيار.
-            const picked = providers.filter(p => customProviders.includes(p.key));
-            if(picked.length) providers = picked;
-          }
-        }
-      }
-
-      // Show every provider's bubble immediately (no waiting for the slowest
-      // one) and stream each provider's text into its own bubble live, word
-      // by word, as soon as it arrives - same spirit as single-provider mode.
-      // ✏️ مزود واحد مختار ✅ + طلب تعديل → الكود الراجع يُطبَّق مباشرة على
-      // المعاينة (مثل وضع المزود الواحد العادي) بدل أن يبقى حبيس الفقاعة.
-      const __pinEditRe = /(عدل|عدّل|غير|غيّر|ضيف|أضف|اضف|حط|زيد|زد|كبر|كبّر|صغر|صغّر|لون|لوّن|بدل|بدّل|احذف|امسح|ازل|أزل|صلح|أصلح|اصلح|طور|طوّر|حدث|حدّث|كمل|أكمل|اكمل|خل|اجعل|رتب|حسن|حسّن|\badd\b|\bchange\b|\bedit\b|\bfix\b|\bupdate\b|\bimprove\b|\bremove\b|\bmake\b|\bset\b)/i;
-      const __applyCode = isBuildTask || (providers.length === 1 && !!cur.code && __pinEditRe.test(text));
-      const askAllBatchId = 'batch' + (++askAllUidCounter);
-      const placeholders = providers.map(p => {
-        /* v665 — احتياط: بطاقة المزوّد ووسمه («الكينج») للمقارنة بين مزوّدين.
-           مع مزوّد واحد لا مقارنة، فكانت تطلع بطاقة ضيّقة موسومة بدل فقاعة
-           عاديّة. askAllReply=false للمزوّد الواحد → فقاعة عاديّة بلا وسم؛
-           data-askuid يبقى مضبوطًا فالتحديث الحيّ للنصّ كما هو. */
-        const msg = {role: 'assistant', content: '', providerLabel: p.label, providerKey: p.key, askAllReply: providers.length > 1, code: null, _loading: true, _uid: ++askAllUidCounter, batchId: askAllBatchId};
-        cur.messages.push(msg);
-        return msg;
-      });
-      // Show one visible "preparing best result" bubble immediately so the
-      // user always sees feedback while the 9 providers work silently in the
-      // background - it's removed the instant the real merge bubble appears.
-      // 🎯 مزود واحد فقط (اختيار ✅) → رده يظهر مباشرة بدون فقاعة تجهيز ولا دمج.
-      const prepMsg = { role: 'assistant', content: '🧠 ' + t('preparingBestResult'), providerLabel: '', code: null, _loading: true, _uid: ++askAllUidCounter, isAskAllPrep: true, batchId: askAllBatchId };
-      if(providers.length > 1) cur.messages.push(prepMsg);
-      renderMessages(true);
-
-      let autoApplied = false;
-      // Gently smooth out how fast each Ask-All bubble's text appears, so it
-      // doesn't all pop in at once - a light typewriter feel rather than a
-      // raw network-speed dump.
-      const revealStates = new Map();
-      /* v-reveal-slow (طلب عمران ٣١ أغسطس: «اريد سرعة المحادثة بطيئة»):
-         الوتيرة المتسارعة السابقة (v-reveal-fast) كانت تلحق البث خلال نصف
-         ثانية فيظهر الرد دفعة واحدة تقريبًا. رجعنا لإحساس الكتابة الهادئ
-         ~66 حرفًا بالثانية، مع تسريع فقط عند تراكم يفوق 1200 حرف حتى لا
-         يقضي ردٌّ طويل جدًا دقيقة كاملة «يتكتب» بعد اكتماله. */
-      const REVEAL_TICK_MS = 30;
-      /* v-askall-fast (المالك ٢٣ سبتمبر «المزوّد بطيء وهو يكتب — كلّ المزوّدين»): فقاعات «اسأل الكل»
-         بقيت على وتيرة v-reveal-slow (حرفان كلّ ٣٠مل ≈ ٦٦ حرفًا/ث) بعد أن ألغتها v-chat-fast في المحادثة
-         العاديّة — فكلّ مزوّد يبدو بطيئًا مهما كانت سرعته. الآن كلّ نبضة تعرض كلّ ما وصل: سرعة المزوّد نفسه. */
-      const __revealStep = (st) => st.target.length - st.shown;
-      const ensureRevealTimer = (msg) => {
-        let st = revealStates.get(msg._uid);
-        if(!st){
-          st = { target: '', shown: 0, done: false, timer: null };
-          revealStates.set(msg._uid, st);
-        }
-        if(!st.timer){
-          st.timer = setInterval(() => {
-            if(st.shown < st.target.length){
-              st.shown = Math.min(st.target.length, st.shown + __revealStep(st));
-              // v310: msg.content يحمل النص الكامل دائمًا — الحركة عرض فقط.
-              // قبل: كان يُحفظ المقطع الجزئي، ولو سُكِّر التطبيق قبل نهاية
-              // الحركة ينحفظ الرد مقطوعًا للأبد (سبب الردود الناقصة بالآيفون).
-              msg.content = st.target;
-              const el = messagesEl.querySelector('[data-askuid="' + msg._uid + '"]');
-              // strip ** أثناء الحركة حتى لا يظهر الماركداون خامًا للمستخدم
-              // v-askall-fast: المنسّق الحيّ نفسه الذي تستعمله المحادثة (أسطر مرتّبة، روابط، عناوين) بدل نصّ خام
-              if(el) renderStreamingAssistant(el, st.target.slice(0, st.shown));
-              // v610 — الحركة تكتب النصّ خامًّا بـtextContent، فروابط الماركداون
-              // تبقى عارية حتّى الرسم النهائيّ. ولو بُتر الردّ أو تعطّل الإنهاء
-              // لم يأتِ ذلك الرسم أبدًا فبقيت خامًا (عيب رآه عمران). عند لحاق
-              // الحركة نعيد الرسم المصيَّر مرّة واحدة، ونعيده متى زاد النصّ.
-              if(st.shown >= st.target.length && !st._flushed){ st._flushed = 1; renderMessages(true); }
-            } else if(st.done){
-              clearInterval(st.timer);
-              st.timer = null;
-              revealStates.delete(msg._uid);
-              renderMessages(true);
-              saveState();
-            }
-          }, REVEAL_TICK_MS);
-        }
-        return st;
-      };
-      // 📊 عداد تقدم حي على فقاعة التحضير: المستخدم يشوف (4/9) بدل فقاعة
-      // صامتة تبدو معلقة — يعرف أن المزودين يشتغلون فعلًا.
-      const __prepStartTs = Date.now();
-      const __updatePrepCounter = () => {
-        if(providers.length > 1 && cur.messages.includes(prepMsg) && prepMsg._loading){
-          const doneCount = placeholders.filter(m => !m._loading).length;
-          const __el = Math.floor((Date.now() - __prepStartTs) / 1000);
-          const __mm = Math.floor(__el / 60), __ss = String(__el % 60).padStart(2, '0');
-          prepMsg.content = '🧠 ' + t('preparingBestResult') + ' (' + doneCount + '/' + providers.length + ') ⏱️ ' + __mm + ':' + __ss;
-          renderMessages(true);
-        }
-      };
-      // ⏱️ مؤقت مباشر كل ثانيتين حتى يعرف المستخدم أن العملية حية وليست معلقة.
-      const __prepTicker = setInterval(() => {
-        try{
-          if(!prepMsg._loading || !cur.messages.includes(prepMsg)){ clearInterval(__prepTicker); return; }
-          __updatePrepCounter();
-        }catch(e){ clearInterval(__prepTicker); }
-      }, 2000);
-      const finalizeOne = (msg) => {
-        msg._loading = false;
-        if(isBuildTask && !__gateNoBuild && !msg.code && !msg._failed && !msg._noCode){ msg._noCode = 1; msg.content = (msg.content ? msg.content + '\n\n' : '') + t('buildNoCode'); }
-        try{ __updatePrepCounter(); }catch(e){ __swallow(e, "misc:app-09-attach#21"); }
-        const st = revealStates.get(msg._uid);
-        if(st){
-          st.target = msg.content;
-          st._flushed = 0; // v610 — نصّ جديد يستحقّ رسمًا مصيَّرًا جديدًا
-          st.done = true;
-          ensureRevealTimer(msg);
-          // v310: حفظ فوري للرد الكامل — لا ننتظر نهاية حركة الكتابة.
-          try{ saveState(); }catch(e){ __swallow(e, "save:app-09-attach#22"); }
-        } else {
-          renderMessages(true);
-          saveState();
-        }
-      };
-      // ⏱️ حارس التعليق: أي نداء ما يرسل ولا حرف جديد خلال stallMs، أو يتجاوز
-      // hardMs بالكامل، يُعتبر فاشلًا فورًا بدل ما يعلّق الصفحة إلى ما لا نهاية.
-      const callWithWatchdog = (key, msgs, onDelta, stallMs, hardMs) => new Promise((resolve, reject) => {
-        let done = false, lastTick = Date.now();
-        const start = Date.now();
-        const iv = setInterval(() => {
-          if(done) { clearInterval(iv); return; }
-          if(Date.now() - lastTick > stallMs || Date.now() - start > hardMs){
-            done = true; clearInterval(iv);
-            const e = new Error('انتهت مهلة المزود (توقف عن الرد)'); e.status = 408;
-            reject(e);
-          }
-        }, 5000);
-        callProviderAI(key, msgs, __sigFn((t) => { lastTick = Date.now(); if(!done && onDelta) onDelta(t); }))
-          .then(v => { if(!done){ done = true; clearInterval(iv); resolve(v); } },
-                e => { if(!done){ done = true; clearInterval(iv); reject(e); } });
-      });
-      const streamOne = async (p, msg) => {
-        const onDelta = (partial) => {
-          const st = ensureRevealTimer(msg);
-          // ✂️ لا يظهر الكود الخام في فقاعة المحادثة أثناء البث أبدًا
-          const stripped = liveStripCode(partial);
-          if(st.target && stripped.length < st.target.length) st.shown = Math.min(st.shown, Math.max(0, stripped.length - 1));
-          st.target = stripped;
-          st._flushed = 0; // v610 — نصّ جديد يستحقّ رسمًا مصيَّرًا جديدًا
-        };
-        try{
-          /* v-site-guide3: «اسأل الكل» يستدعي كلّ مزوّد مباشرةً بلا بحث — فلا روابط صفحات. في دور الإرشاد يمرّ
-             مزوّدو الأدوات بمسار الأدوات نفسه (بحث + قراءة صفحة) كالمحادثة العاديّة؛ أيّ عثرة تهبط للمباشر. */
-          let reply = null;
-          if(__siteGuideTurn && TOOL_PROVIDERS.indexOf(p.key) !== -1 && typeof window.callChatWithTools === 'function'){
-            try{ const __gr = await window.callChatWithTools(apiMessages.filter(m => m !== __staticSys), __sigFn(onDelta), p.key, { histOffset: __histOffset }); if(__gr && __gr.reply) reply = __gr.reply; }
-            catch(e){ if(e && e.name === 'AbortError') throw e; __swallow(e, 'askall:site-guide-tools'); }
-          }
-          if(reply === null) reply = await callWithWatchdog(p.key, apiMessages, onDelta, 75000, 360000);
-          var __chatVideo = (window.__chatVideoByChat && window.__chatVideoByChat[cur.id]) || window.__chatVideoResult; /* v-audit-chatcli: فيديو محادثة هذا الطلب */
-          if (__chatVideo && __chatVideo.url) {
-            msg.attachments = (msg.attachments || []).concat([{ isVideo: true, url: __chatVideo.url, name: __chatVideo.name || 'chat-video.mp4', mime: 'video/mp4' }]);
-            if (window.__chatVideoByChat && window.__chatVideoByChat[cur.id] === __chatVideo) delete window.__chatVideoByChat[cur.id]; else window.__chatVideoResult = null;
-          }
-          let { code, explanation, edits: __edits } = extractReply(reply, cur.code); // v-chat-edit
-          // 🔁 v326: مهمة بناء/تصميم رجعت نصًا بلا أي كود (مثل «تمام، هذا
-          // لوجو دعائي كامل» والمعاينة فاضية) → إعادة الطلب مرة وحدة بأمر
-          // صارم يلزم المزود يرجع الملف الكامل.
-          if(!code && !__edits && isBuildTask && !__gateNoBuild){ // v-chat-edit: رقعة لم تُطبَّق ليست «ردًّا بلا كود» — لا يُطلب الملفّ كاملًا
-            try{
-              msg.content = '';
-              const __strictMsgs = apiMessages.concat([{ role: 'system', content: omranEditBigOpen(cur)
-                ? 'FINAL STRICT ORDER: your previous reply changed NOTHING. Apply the requested change NOW to the CURRENT project as ```patch blocks (@@PATCH/@@OLD/@@NEW/@@END) exactly as instructed in the user turn — never the full file. Text-only replies are FORBIDDEN.' // v-chat-edit
-                : 'FINAL STRICT ORDER: your previous reply contained NO code block — that counts as a FAILED answer. Reply NOW with the COMPLETE finished design/app as ONE single ```html code block (the full file from <!DOCTYPE html> to </html>, nothing omitted). Claiming it is done without code is FORBIDDEN. Text-only replies are FORBIDDEN.' }]);
-              const __strictReply = await callWithWatchdog(p.key, __strictMsgs, onDelta, 75000, 180000);
-              const __r2 = extractReply(__strictReply, cur.code); // v-chat-edit
-              if(__r2.code){ code = __r2.code; explanation = __r2.explanation; } else if(__r2.edits){ explanation = __r2.explanation; }
-            }catch(e){ __swallow(e, "misc:app-09-attach#23"); }
-          }
-          msg.content = (__applyCode ? stripCodeFromChat(explanation) : explanation) || (code ? t('buildSuccess') : '');
-          msg.code = code || null;
-          if(code && __applyCode && !autoApplied){
-            cur.code = code;
-            msg.autoApplied = true;
-            autoApplied = true;
-          }
-          finalizeOne(msg);
-        }catch(err){
-          if(err && err.name === 'AbortError') throw err;
-          // In "Ask All" mode every provider is already being tried in parallel,
-          // so there is no other provider left to fall back to. Instead, a 429
-          // (rate limit) is very often transient - especially for shared
-          // free-tier keys like OpenRouter's - so retry the *same* provider a
-          // couple of times with a short backoff before giving up.
-          if(err && (err.status === 429 || err.status === 402)){
-            // OpenRouter's free tier is rate-limited per-minute (not a hard
-            // daily quota), and in "Ask All" mode every other provider key is
-            // already in use, so there is no alternate provider to fall back
-            // to. Use a longer backoff instead of giving up immediately.
-            const delays = (p.key === 'openrouter') ? [15000, 30000] : [2500, 5000];
-            for(const delay of delays){
-              await new Promise(r => setTimeout(r, delay));
-              try{
-                msg.content = '';
-                const retryReply = await callWithWatchdog(p.key, apiMessages, onDelta, 60000, 150000);
-                const { code, explanation } = extractReply(retryReply, cur.code);
-                msg.content = (__applyCode ? stripCodeFromChat(explanation) : explanation) || (code ? t('buildSuccess') : '');
-                msg.code = code || null;
-                if(code && __applyCode && !autoApplied){
-                  cur.code = code;
-                  msg.autoApplied = true;
-                  autoApplied = true;
-                }
-                finalizeOne(msg);
-                return;
-              }catch(retryErr){
-                if(retryErr && retryErr.name === 'AbortError') throw retryErr;
-                err = retryErr;
-                if(!(retryErr && (retryErr.status === 429 || retryErr.status === 402))) break;
-              }
-            }
-            // Still failing after retries - try ONE different provider not
-            // already included in this "Ask All" batch (single attempt only;
-            // do NOT chain through the whole fallback order, since if the
-            // account is rate-limited across the board that turns into a
-            // multi-minute cascade of 429s).
-            const triedKeys = new Set(providers.map(pp => pp.key));
-            const altKey = AUTO_FALLBACK_ORDER.find(k => !triedKeys.has(k));
-            if(altKey){
-              try{
-                msg.content = '';
-                const altReply = await callWithWatchdog(altKey, apiMessages, onDelta, 60000, 120000);
-                const { code, explanation } = extractReply(altReply, cur.code);
-                msg.content = (__applyCode ? stripCodeFromChat(explanation) : explanation) || (code ? t('buildSuccess') : '');
-                msg.code = code || null;
-                msg.providerLabel = '🔄 ' + functionalLabel(altKey);
-                msg.providerKey = altKey;
-                if(code && __applyCode && !autoApplied){
-                  cur.code = code;
-                  msg.autoApplied = true;
-                  autoApplied = true;
-                }
-                finalizeOne(msg);
-                return;
-              }catch(altErr){
-                if(altErr && altErr.name === 'AbortError') throw altErr;
-                if(!(altErr && (altErr.status === 429 || altErr.status === 402))) err = altErr;
-              }
-            }
-          }
-          msg._failed = true;
-          msg.content = '⚠️ ' + msg.providerLabel + ': ' + __friendlyErr(err);
-          finalizeOne(msg);
-        }
-      };
-
-      // 🚦 حد التزاحم: المتصفح يسمح بـ~6 اتصالات متزامنة لنفس النطاق فقط.
-      // إطلاق 9 بثوث دفعة واحدة كان يخنق الزائد عن الحد (يفشل بـ"توقف عن
-      // الرد") ويحشر نداء الدمج النهائي خلفهم. التشغيل بمجموعات من 5 يضمن
-      // اتصالًا حقيقيًا لكل مزود وطريقًا فاضيًا للمهندس الرئيسي بعدهم.
-      let __poolIdx = 0;
-      const __poolWorker = async () => {
-        while(__poolIdx < providers.length){
-          const __i = __poolIdx++;
-          try{ await streamOne(providers[__i], placeholders[__i]); }
-          catch(e){ if(e && e.name === 'AbortError') throw e; }
-        }
-      };
-      const settled = await Promise.allSettled(Array.from({ length: Math.min(5, providers.length) }, () => __poolWorker()));
-      if(__runCtl.signal.aborted){ omranAskAllSealStop(cur, placeholders, prepMsg, revealStates); // v-audit-attach (cli-chat-attach-6): لا ⏳ عالقة ولا مؤقّت حيّ
-        // User cancelled while "ask all" was mid-flight: skip showing any of
-        // these results and let the outer catch restore the message for editing.
-        const abortErr = new Error('aborted');
-        abortErr.name = 'AbortError';
-        throw abortErr;
-      }
-      // If any provider genuinely rejected for a reason other than abort
-      // (already handled/logged inline above), nothing further to do here -
-      // each bubble already shows its own success/error text.
-      void settled;
-
-      // إخفاء المزودين الفاشلين بهدوء: إذا نجح مزوّد واحد على الأقل، تُحذف
-      // فقاعات الأخطاء (429/422/...) نهائيًا بدل إزعاج المستخدم برسائل تحذير.
-      {
-        const __okCount = placeholders.filter(m => !m._failed).length;
-        if(__okCount > 0){
-          let __removed = false;
-          for(const m of placeholders){
-            if(m._failed){
-              const i = cur.messages.indexOf(m);
-              if(i !== -1){ cur.messages.splice(i, 1); __removed = true; }
-            }
-          }
-          if(__removed){ renderMessages(true); saveState(); }
-        }
-      }
-
-      // After every provider has answered, synthesize all the successful
-      // replies into one unified, de-duplicated answer using a single
-      // strong provider - so the user gets one clean final answer in
-      // addition to the individual per-provider bubbles above.
-      const usableAnswers = placeholders
-        .filter(m => m.content && !m.content.startsWith('⚠️'))
-        .map(m => ({ label: m.providerLabel, text: m.content, code: m.code, codeType: m.codeType }));
-      {
-        const prepIdx = cur.messages.indexOf(prepMsg);
-        if(prepIdx !== -1) cur.messages.splice(prepIdx, 1);
-      }
-      if(providers.length > 1 && (usableAnswers.length >= 2 || (isBuildTask && usableAnswers.length === 1 && usableAnswers[0].code))){
-        const mergeMsg = { role: 'assistant', content: '', providerLabel: '🧠 ' + t('mergedAnswerLabel'), code: null, _loading: true, _uid: ++askAllUidCounter, isMergeHeader: true, batchId: askAllBatchId, batchCount: usableAnswers.length,
-          // ✅ v535: عادت المصادر والصور إلى المحادثة. إطفاء v368 كان مؤقّتًا
-          // بانتظار «المتصفح» — وقد أُلغي المتصفح نهائيًّا، فلا سبب للإخفاء.
-          sources: (__searchData && __searchData.sources) || undefined,
-          searchImages: (__searchData && __searchData.images) || undefined };
-        cur.messages.push(mergeMsg);
-        renderMessages(true);
-        // Only treat this as a code-merge (which would overwrite the live
-        // preview/app) when the user actually asked to build something this
-        // turn. A provider occasionally echoes a stray ``` code block inside
-        // an otherwise plain answer - that must never hijack the preview.
-        const hasAnyCode = usableAnswers.length >= 2 && usableAnswers.some(a => a.code);
-        const mergeOrder = ['claude', 'openai', 'gemini', ...AUTO_FALLBACK_ORDER];
-        let mergeDone = false;
-        try{
-        if(hasAnyCode){
-          // 🧩 نهج جديد (أساس + تعزيز): بدل خلط 4 أكواد كاملة (كان يفشل دائمًا)،
-          // نأخذ أفضل نسخة كاملة كأساس، نستخرج المميزات التي انفردت بها النسخ
-          // الأخرى، ثم نطلب من نموذج قوي إضافتها على الأساس - فتكون النتيجة
-          // فعليًا أقوى من أي مزود منفرد.
-          const looksCompleteCode = (code, type) => {
-            if(!code) return false;
-            const ty = (type || '').toLowerCase();
-            if(ty.includes('html') || /<html[\s>]/i.test(code)) return /<\/html>\s*$/i.test(code.trim());
-            return true;
-          };
-          const __rankScore = (a) => {
-            if(!a.code) return -1;
-            let s = a.code.length;
-            try{ if(looksCompleteCode(a.code, a.codeType)) s += 1000000; }catch(e){ __swallow(e, "misc:app-09-attach#24"); }
-            return s;
-          };
-          const __cands = usableAnswers.filter(a => a.code).sort((x, y) => __rankScore(y) - __rankScore(x));
-          const __base = __cands[0];
-          const __others = __cands.slice(1, 5);
-          const __useBaseAsIs = () => {
-            mergeMsg.providerLabel = '🏆 أفضل نسخة (' + (__base.label || '') + ')';
-            mergeMsg.content = t('buildSuccess');
-            mergeMsg.code = __base.code;
-            mergeMsg.codeType = __base.codeType;
-            cur.code = __base.code;
-            cur.codeType = __base.codeType;
-            mergeDone = true;
-          };
-          // 🧠 نهج Mixture of Agents: "المهندس الرئيسي" يقرأ أفضل المقترحات
-          // كاملة + مقتطفات أفكار من الباقين، ثم يعيد كتابة نسخة نهائية
-          // واحدة متفوقة من الصفر — مو لصق ميزات، إعادة بناء واعية.
-          if(__cands.length < 2){
-            __useBaseAsIs();
-          } else {
-            const __top = __cands.slice(0, 3);
-            const __rest = __cands.slice(3, 8);
-            const __budget = 110000;
-            let __used = 0;
-            const __parts = [];
-            for(const a of __top){
-              const __cap = Math.min(a.code.length, 40000, Math.max(0, __budget - __used));
-              if(__cap <= 0) break;
-              const chunk = a.code.slice(0, __cap);
-              __used += chunk.length;
-              __parts.push('### مقترح كامل (' + a.label + ')' + (chunk.length < a.code.length ? ' — (مقتطع)' : '') + '\n```' + (a.codeType || '') + '\n' + chunk + '\n```');
-            }
-            for(const a of __rest){
-              if(__used > __budget) break;
-              const chunk = a.code.slice(0, 3000);
-              __used += chunk.length;
-              __parts.push('### مقتطف أفكار إضافية (' + a.label + ')\n```\n' + chunk + '\n```');
-            }
-            const __lastUserMsg = (apiMessages.filter(m => m.role === 'user').slice(-1)[0] || {}).content || '';
-            const __moaSystem = APP_IDENTITY_NOTE + BUILD_COMPLETENESS_RULE + DESIGN_POSTER_RULE + NO_FAKE_EDIT_RULE + CHAT_STYLE_RULE +
-              '\n\nأنت المهندس الرئيسي والمدمج الذكي لفريق من نماذج ذكاء اصطناعي متعددة. أمامك مقترحات متعددة لنفس طلب المستخدم. مهمتك: حلّل المقترحات، وخذ أجمل تصميم وأقوى منطق وكل ميزة مفيدة ظهرت في أي مقترح، وتخلّص من الأخطاء والتكرار، ثم اكتب النسخة النهائية الواحدة فائقة الجودة كاملة من أول سطر إلى آخر سطر. يجب أن تكون النتيجة أفضل وأكمل من أي مقترح منفرد. أعد كودًا واحدًا كاملًا قابلًا للتشغيل داخل fence واحد، بدون شرح خارج الصندوق، وبدون اختصار أو وضع تعليقات بدل الكود.';
-            const __moaUser = 'طلب المستخدم الأصلي: "' + String(__lastUserMsg).slice(0, 2000) + '"\n\n' + __parts.join('\n\n') + '\n\nاكتب الآن النسخة النهائية الكاملة المتفوقة.';
-            const __mergePhaseStart = Date.now();
-            for(const mKey of ['gemini', 'claude', 'openai']){
-              if(mergeDone) break;
-              if(Date.now() - __mergePhaseStart > 480000) break;
-              try{
-                const __reply = await callWithWatchdog(mKey, [
-                  { role: 'system', content: __moaSystem },
-                  { role: 'user', content: __moaUser }
-                ], () => {}, 60000, 240000);
-                const { code: __mc, codeType: __mct, explanation: __mex } = extractReply(__reply || '');
-                if(!(__mc && looksCompleteCode(__mc, __mct) && __mc.length >= __base.code.length * 0.75)){
-                  console.warn('[MoA] rejected from ' + mKey + ': len=' + (__mc ? __mc.length : 0) + ' base=' + __base.code.length + ' complete=' + (__mc ? looksCompleteCode(__mc, __mct) : false));
-                }
-                if(__mc && looksCompleteCode(__mc, __mct) && __mc.length >= __base.code.length * 0.75){
-                  mergeMsg.providerLabel = '🧠 نسخة الفريق النهائية';
-                  mergeMsg.content = stripCodeFromChat(__mex) || t('buildSuccess');
-                  mergeMsg.code = __mc;
-                  mergeMsg.codeType = __mct || __base.codeType;
-                  cur.code = __mc;
-                  cur.codeType = mergeMsg.codeType;
-                  mergeDone = true;
-                }
-              }catch(mergeErr){ console.warn('[MoA] master ' + mKey + ' failed:', mergeErr && mergeErr.message); if(mergeErr && mergeErr.name === 'AbortError') break; }
-            }
-            if(!mergeDone) __useBaseAsIs();
-          }
-        } else {
-          const mergePrompt = usableAnswers.map((a, i) => '### ' + t('mergedAnswerSourceLabel') + ' ' + (i + 1) + ' (' + a.label + ')\n' + a.text).join('\n\n');
-          const mergeMessages = [
-            { role: 'system', content: t('mergedAnswerSystemPrompt') + '\n[قاعدة إلزامية]: أثناء الدمج ممنوع حذف أي بيانات ملموسة وردت في الإجابات: روابط الإعلانات المباشرة، الأسعار، أرقام الهواتف، أسماء المناطق. إذا احتوت الإجابات على إعلانات حقيقية (عقارات/سيارات/وظائف) بروابط، اعرضها في الإجابة النهائية كقائمة منظمة: العنوان + السعر + المنطقة + الرابط المباشر — ممنوع استبدالها بنصيحة عامة مثل "ادخل الموقع وابحث".' + APP_IDENTITY_NOTE + CONVERSATION_QUALITY_RULE + CHAT_STYLE_RULE },
-            ...apiMessages.filter(m => m.role !== 'system'),
-            { role: 'user', content: mergePrompt }
-          ];
-          for(const mKey of mergeOrder){
-            if(mergeDone) break;
-            try{
-              const mergedReply = await callProviderAI(mKey, mergeMessages, __sigFn(() => {}));
-              // This branch is for plain Q&A merging (not a build task), so
-              // even if a provider slipped a ```code``` fence into its
-              // answer, we must never show raw code in the chat bubble here
-              // - strip it out and keep only the natural-language explanation.
-              const { explanation: mergedExplanation } = extractReply(mergedReply || '');
-              mergeMsg.content = (mergedExplanation && mergedExplanation.trim()) ? mergedExplanation : mergedReply;
-              mergeDone = true;
-            }catch(mergeErr){
-              if(mergeErr && mergeErr.name === 'AbortError') break;
-            }
-          }
-        }
-        }catch(outerMergeErr){
-          console.error('[askAll merge] unexpected error:', outerMergeErr);
-        }
-        // Safety net: no matter what happened above (success, checklist
-        // rejection, or an unexpected error we didn't anticipate), the user
-        // must always see a concrete final state here - never a failure
-        // message. If a real merge never completed, fall back to the
-        // strongest individual answer already collected above instead of
-        // showing an error - the user always gets a usable final result.
-        mergeMsg._loading = false;
-        // 🔒 ضمانة: في مهمة بناء، الرسالة النهائية لازم يظهر معها زر
-        // "استخدم هذا الإصدار" دائمًا - حتى لو الدمج رجع نصًا بدون كود
-        // مرفق، نربط أفضل كود متاح (المطبّق حاليًا أو أول نسخة ناجحة).
-        if(!mergeMsg.code && (isBuildTask || usableAnswers.some(a => a.code))){
-          const bestCodeAns = usableAnswers.find(a => a.code);
-          const fallbackCode = (bestCodeAns && bestCodeAns.code) || cur.code;
-          if(fallbackCode){
-            mergeMsg.code = fallbackCode;
-            mergeMsg.codeType = cur.codeType || (bestCodeAns && bestCodeAns.codeType) || 'html';
-            if(!cur.code){ cur.code = fallbackCode; cur.codeType = mergeMsg.codeType; }
-          }
-        }
-        if(!mergeMsg.code && !(mergeMsg.content && mergeMsg.content.trim())){
-          const bestText = usableAnswers.filter(a => !a.code).sort((a, b) => (b.text || '').length - (a.text || '').length)[0];
-          if(bestText && bestText.text){
-            mergeMsg.content = bestText.text;
-          } else {
-            const bestCodeAns = usableAnswers.find(a => a.code) || null;
-            if(bestCodeAns){
-              mergeMsg.content = t('buildSuccess');
-              mergeMsg.code = bestCodeAns.code;
-              mergeMsg.codeType = bestCodeAns.codeType;
-              cur.code = bestCodeAns.code;
-              cur.codeType = bestCodeAns.codeType;
-            } else {
-              mergeMsg.content = '⚠️ ' + t('mergedAnswerFailed');
-            }
-          }
-        }
-        if(mergeMsg.code){
-          // 🔁 التصحيح الذاتي: فحص الكود المدموج وإصلاح أخطائه قبل العرض
-          try{
-            // ⏱️ سقف زمني: الإصلاح الذاتي ما يحبس النتيجة النهائية أبدًا —
-            // إذا تجاوز 120 ثانية نعرض الكود كما هو (وهو أصلًا كامل وصالح).
-            const healed = await Promise.race([
-              selfHealCode(mergeMsg.code, mergeMsg.codeType, () => {
-                mergeMsg.content = t('selfHealing');
-                renderMessages(true);
-              }),
-              new Promise(res => setTimeout(() => res(null), 120000))
-            ]);
-            if(healed && healed !== mergeMsg.code){
-              mergeMsg.code = healed;
-              cur.code = healed;
-            }
-            if(mergeMsg.content === t('selfHealing')) mergeMsg.content = t('buildSuccess');
-          }catch(healErr){ console.warn('[selfHeal] skipped:', healErr); }
-          // 📋 تقسيم المهام: التحقق من إنجاز كل خطوة، وإكمال الناقص تلقائيًا
-          if(__taskPlan && __planMsg){
-            try{
-              __planMsg.content = formatTaskPlan(__taskPlan, null) + '\n\n' + taskTxt('verifying');
-              renderMessages(true);
-              let done = await verifyBuildSteps(mergeMsg.code, __taskPlan);
-              // بناء متعدد المراحل حقيقي: كل شاشة/ميزة ناقصة تُبنى في نداء مستقل
-              // فوق الكود الحالي، مع تحديث ⬜→✅ مباشرة أمام المستخدم.
-              let __refineBudget = 6;
-              if(done && done.some(d => !d)){
-                for(let i = 0; i < __taskPlan.length && __refineBudget > 0; i++){
-                  if(done[i]) continue;
-                  __planMsg.content = formatTaskPlan(__taskPlan, done) + '\n\n' + taskTxt('refining') + ' — ' + __taskPlan[i];
-                  renderMessages(true);
-                  __refineBudget--;
-                  try{
-                    const refMsgs = [
-                      { role: 'system', content: 'You are a senior developer. You receive a complete single-file HTML app and ONE missing feature/screen to add. Return the FULL updated HTML file inside a single ```html fence. Keep all existing code exactly the same - only ADD the missing feature as a beautiful, fully working screen with realistic demo data and working navigation to/from it. No explanations outside the fence.' },
-                      { role: 'user', content: 'Missing feature/screen to add now:\n' + __taskPlan[i] + '\n\nCode:\n```html\n' + mergeMsg.code + '\n```' }
-                    ];
-                    const r = await callAIWithFallback(refMsgs, __sigFn(() => {}));
-                    const ref = extractReply((r && r.reply) || '');
-                    if(ref.code && ref.code.length > mergeMsg.code.length * 0.7){
-                      mergeMsg.code = ref.code;
-                      cur.code = ref.code;
-                      done[i] = true;
-                      renderAll(true);
-                    }
-                  }catch(refErr){ console.warn('[taskPlan refine] step failed:', refErr); }
-                }
-                // تحقق نهائي صادق: ما نعلّم ✅ إلا المنجز فعلاً
-                try{
-                  const recheck = await verifyBuildSteps(mergeMsg.code, __taskPlan);
-                  if(recheck) done = done.map((d, i) => d || recheck[i]);
-                }catch(e){ __swallow(e, "misc:app-09-attach#25"); }
-              }
-              __planMsg.content = formatTaskPlan(__taskPlan, done);
-            }catch(taskErr){
-              console.warn('[taskPlan verify] skipped:', taskErr);
-              __planMsg.content = formatTaskPlan(__taskPlan, null);
-            }
-          }
-          renderAll(true);
-          if(window.innerWidth <= 860 && localStorage.getItem('previewEnabled') !== 'off'){
-            switchWorkTab('preview');
-            setTimeout(() => openDrawer($('#workarea')), 200);
-          }
-        } else {
-          renderMessages(true);
-        }
-        saveState();
-      } else {
-        // Fewer than 2 usable answers - merging isn't useful, so just reveal
-        // whichever individual bubble(s) came back instead of showing nothing.
-        if(!cur.expandedAskAllBatches.includes(askAllBatchId)) cur.expandedAskAllBatches.push(askAllBatchId);
-        renderMessages(true);
-        saveState();
-      }
+      const __r = await __sendRouteAskAll({ __askAllExplicit, __fileAnalyze, __friendlyErr, __gateNoBuild, __histOffset, __planMsg, __runCtl, __searchData, __sigFn, __siteGuideTurn, __staticSys, __strongBuildRe, __taskPlan, apiMessages, cur, customProviders, renderAll, renderMessages, text });
+      if(__r !== __SEND_FALLTHRU) return __r;
     } else {
       // فقاعة واحدة من الانتظار حتى آخر كلمة: ننسّق Markdown المكتمل داخل
       // البث نفسه، ونأخذ قرار متابعة التمرير قبل أن يكبر الرد.

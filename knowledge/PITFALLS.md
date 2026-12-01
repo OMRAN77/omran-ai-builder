@@ -3,6 +3,12 @@
 مرجع أعلى: `/workspace/workspace/home/AGENTS.md` · المشروع: `PROJECT.md` · النشر: `DEPLOY.md` · الحالة: `STATE.md`.
 **اقرأ هذا الملفّ قبل أي فحص أو تحقّق حيّ** — كل بند هنا وقع فعليًّا وكلّف وقتًا، لا احتراز نظريّ.
 
+- **srcdoc يرث سياسة CSP الصفحة الأمّ (v-sandbox-origin):** إطار `srcdoc` (ولو sandbox بلا allow-same-origin) يعمل تحت `script-src` التطبيق.
+  كود مستخدم يُشغَّل في إطار يمرّ بـ`omranSandboxWrite(frame, html)` (يحمّل `/sandbox.html` بسياستها الخاصّة) لا `frame.srcdoc = …`؛
+  و`srcdoc` باقٍ للصور والنصّ المهرَّب والتفريغ وحدها (`tests/sandbox-origin.test.cjs` ٤ يعدّها). وترويستا CSP على مسار واحد في Vercel
+  تتقاطعان (الأضيق يغلب)، فقاعدة التطبيق تستثني `/sandbox.html` بـ`/((?!sandbox\.html$).*)`. مصدر سكربت خارجيّ جديد في التطبيق يُضاف
+  لـ`script-src` في `vercel.json`، و`scripts/ui-shot.mjs` يطبّق السياسة فيظهر النسيان في consoleErrors.
+
 - **الحزمة صارت ملفّين (v-fast-boot):** أجزاء `LATE_PARTS` (في `api/_lib/bundle-core.js`) ليست في `app.bundle.js` بل في `js/app.late.js`،
   تُنفَّذ بعد DOMContentLoaded. اختبار يبحث عن نصّ جزء منها في `app.bundle.js` يفشل — اقرأ الملفّين معًا. واسم جديد من جزء مؤجّل يقرؤه
   الأساسيّ يحتاج مراجعة (`tests/fast-boot.test.cjs` ٣): قراءته عند الإقلاع تعطي undefined أو ReferenceError، لأنّ رفع الدوالّ لم يعد يعبر الملفّين.

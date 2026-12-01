@@ -821,7 +821,7 @@ function renderLab(pane,lesson){
     var fr=document.createElement('iframe');
     fr.setAttribute('sandbox','allow-scripts');
     fr.style.cssText='width:100%;height:min(70vh,620px);border:1px solid rgba(212,175,55,.35);border-radius:14px;background:#0b0b0f;display:block;';
-    fr.srcdoc=html;
+    if(typeof omranSandboxWrite==='function') omranSandboxWrite(fr,html); else fr.srcdoc=html; // v-sandbox-origin: وثيقة المعاينة بسياستها الخاصّة
     pane.appendChild(fr);
     var rb=document.getElementById('eduLabRedo');
     if(rb) rb.onclick=function(){ build(true); };

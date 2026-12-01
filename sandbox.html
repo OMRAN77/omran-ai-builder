@@ -1,0 +1,8 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title></title>
+<!-- v-sandbox-origin: وثيقة المعاينة. التطبيق يحمّلها في iframe معزول (بلا allow-same-origin) ويرسل لها كود المستخدم برسالة،
+     فتكتبه مكانها. لها سياسة CSP خاصّة بها (vercel.json) بدل أن ترث سياسة التطبيق كما يفعل srcdoc — فتبقى مكتبات أيّ CDN
+     تعمل في المعاينات بينما تُشدَّد سياسة التطبيق نفسه. ترويسة CSP ‏sandbox تعزلها ولو فُتحت وحدها خارج إطار.
+     لا تقبل إلّا رسالة من النافذة الأمّ، والتطبيق يرسل لإطاره هو فقط (event.source). -->
+<script>(function(){var done=false;addEventListener('message',function(e){if(done||e.source!==parent||parent===window||!e.data||typeof e.data.omSbHtml!=='string')return;done=true;document.open();document.write(e.data.omSbHtml);document.close();});if(parent!==window)parent.postMessage({omSbReady:1},'*');})();</script>
+</head><body></body></html>

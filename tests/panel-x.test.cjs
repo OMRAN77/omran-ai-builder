@@ -20,8 +20,12 @@ function loadPanel() {
   const node = () => ({ style: { display: '' }, textContent: '', innerHTML: '' });
   const els = { '#pyConsole': node(), '#emptyStateSpinner': node(), '#emptyTitleEl': node(), '#emptyDescEl': node(), '#pyOutput': node(), '#pyStatus': node() };
   const ctx = {
-    window: {}, state: { currentId: 'A' }, projects: {},
-    previewFrame: { style: { display: 'none' }, srcdoc: '', _imageView: false },
+    window: { addEventListener() {} }, state: { currentId: 'A' }, projects: {},
+    /* v-sandbox-origin: كود التطبيق يذهب إلى /sandbox.html (__omSbHtml)؛ srcdoc (صورة، تفريغ) يغلب src كما في المتصفّح */
+    previewFrame: { style: { display: 'none' }, _imageView: false, _sd: '', _hasSd: false,
+      get srcdoc() { return this._sd; }, set srcdoc(v) { this._sd = v; this._hasSd = true; },
+      hasAttribute(k) { return k === 'srcdoc' ? this._hasSd : k === 'sandbox'; }, removeAttribute(k) { if (k === 'srcdoc') { this._hasSd = false; this._sd = ''; } },
+      setAttribute() {}, sandbox: { contains: () => false } },
     emptyState: { style: { display: 'flex' } }, codeEl: { value: '' },
     $: (s) => els[s], t: (k) => k, genAbortController: null, runPythonCode() {},
     document: { getElementById: () => null }, __swallow: (e) => { throw e; },
@@ -32,7 +36,7 @@ function loadPanel() {
   return ctx;
 }
 // v-sec-sandbox: المعاينة تُحقن فيها طبقة تخزين (shim) أوّل srcdoc — نجرّدها لنوازن محتوى التطبيق وحده.
-const shows = (c) => ({ frame: c.previewFrame.style.display, empty: c.emptyState.style.display, img: !!c.previewFrame._imageView, doc: String(c.previewFrame.srcdoc || '').replace(/^<script>[\s\S]*?<\/script>/, '') });
+const shows = (c) => ({ frame: c.previewFrame.style.display, empty: c.emptyState.style.display, img: !!c.previewFrame._imageView, doc: String((c.previewFrame._hasSd ? c.previewFrame.srcdoc : c.previewFrame.__omSbHtml) || '').replace(/^<script>[\s\S]*?<\/script>/, '') });
 
 test('١. صورة محادثة لا تبقى في معاينة محادثة أخرى', () => {
   const c = loadPanel();
