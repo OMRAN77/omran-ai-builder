@@ -174,7 +174,7 @@ test('٨. مراسي design-gen ووسم إصداره، والنصوص بالـ1
     assert.equal(Object.keys(ctx.TX[k]).sort().join(','), LANGS.slice().sort().join(','), 'لغات ناقصة في: ' + k);
     for (const l of LANGS) assert.ok(!/gemini|chatgpt|gpt|openai|claude|veo/i.test(ctx.TX[k][l]), 'اسم مزوّد في ' + k + '/' + l);
   }
-  assert.ok(read('js/app.bundle.js').includes("bar.id = 'fxCustomBar'"), 'الجزء داخل الحزمة');
+  assert.ok((read('js/app.bundle.js') + read('js/app.late.js')).includes("bar.id = 'fxCustomBar'"), 'الجزء داخل الحزمة');
 });
 
 test('٩. سطر «خصّصها» يسمّي الإضافات المختارة بأسمائها (كانت إيموجي وحده يمسحه v-clean-ui فيبقى «شتوي · كحلي · · كاجوال»)', () => {

@@ -188,7 +188,7 @@ test('٧. العميل: المسار الجديد أوّلًا وVeo احتيا�
   assert.match(p, /<option value="female" data-i18n="videoActorVoiceFemale">/);
   assert.ok(!/videoModeActor">[^<]*Veo/.test(p), 'لا اسم محرّك في اسم الوضع');
   assert.ok(read('index.html').includes('/js/partials-core.js?v=677'));
-  const b = read('js/app.bundle.js');
+  const b = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(b.includes("fetch('/api/video?action=actor-create'"), 'الحزمة مبنيّة');
   const r = read('api/video.js');
   assert.match(r, /case 'actor-create': return require\('\.\/_lib\/actor-create\.js'\);/);

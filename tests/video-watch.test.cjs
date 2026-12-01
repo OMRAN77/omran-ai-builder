@@ -238,7 +238,7 @@ test('٨. الأسلاك: الموجّه، والإدخال قبل حدّ ٢٥MB
   assert.ok(core.indexOf('window.omranVideoWatchSend(text, __vwAtt)') > 0 && core.indexOf('window.omranVideoWatchSend(text, __vwAtt)') < core.indexOf('let __mediaLane = null;'), 'قبل بوّابة الوسائط');
   assert.match(a9, /a\.isVideoWatch \? '🎬 ' \+ \(a\.label \|\| a\.name\) : a\.name/);
   assert.match(read('js/app-04-i18n-state.js'), /chip\.textContent = a\.isVideoWatch \? '🎬 ' \+ \(a\.label \|\| a\.name\) : '📄 ' \+ a\.name;/);
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(bundle.includes('window.omranVideoWatchSend = send;') && bundle.includes('window.omranIsVideoFile(file)'), 'الحزمة مبنيّة');
 });
 

@@ -158,6 +158,6 @@ test('٥. الواجهة: «الفيديو للمشتركين» بالـ١٤ ل�
   assert.match(read('js/app-11-video-trends.js'), /e\.code === 'video_subscribers' && W\('plansWhyVideoSubs'\)/);
   assert.match(read('js/app-11-video.js'), /code === 'video_subscribers' && typeof window\.t === 'function'\) return '⚠️ ' \+ window\.t\('plansWhyVideoSubs'\)/);
   assert.match(read('js/app-09-attach.js'), /if\(code === 'video_subscribers'\) return t\('plansWhyVideoSubs'\);/);
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(bundle.includes("video_subscribers: 'subs'") && bundle.includes("W('plansWhyVideoSubs')"), 'npm run bundle');
 });

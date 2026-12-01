@@ -358,7 +358,7 @@ test('١٠. «الصورة بعد ما تخلص تنزل تحت — أريدها
   assert.ok(pick.includes("resultEl.src = r.dataUrl;") && pick.includes('fxRevealResult();'));
   // المشهد يُركَّب قبل لوح الصورة أيضًا — فالنتيجة تحلّ في مكانه نفسه
   assert.equal(W0.PANELS.find((p) => p.id === 'fashion').topSel, '#fashionAiImagePane');
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(bundle.includes("const FX_RESULT_STYLE = { maxWidth: '760px', marginInline: 'auto' };") && bundle.includes('function fxFitResult(){') && bundle.includes('function fxRevealResult(){') && bundle.includes('function uiText(txt){') && bundle.includes('function paintTimer(sec){') && bundle.includes('function applyHide(p, scopeEl){'), 'الحزمة تحمل الإصلاحات');
 });
 
@@ -433,13 +433,13 @@ test('١٢. «أصلحه»: شريط «قبل/بعد» — «قبل» منطبق
   bw.style.display = 'none';
   on.pointerdown(ev(false, 100));
   assert.equal(clips.length, 2, 'بلا «قبل» لا شريط');
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(bundle.includes("if(beforeWrap) beforeWrap.style.direction = 'ltr';") && bundle.includes("if(ev.target && ev.target.closest && ev.target.closest('#fashionRefineRow')) return;"), 'الحزمة تحمل الإصلاح');
 });
 
 test('١٣. لا اسم مزوّد، والحزمة والتسجيل والقرار', () => {
   assert.doesNotMatch(SRC, /Gemini|GPT|OpenAI|Runway|Claude/i, 'لا اسم مزوّد');
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(bundle.includes("src: '/assets/fashion/gen-scene.webp?v=4'") && bundle.includes("src: '/assets/fashion/gen-scene-gold.webp?v=2'"), 'الحزمة تحمل المشهدين');
   assert.ok(bundle.includes('function sceneHtml(sc){') && bundle.includes('function nextScene(cfg, peek){'), 'الحزمة تحمل البناء والتبادل');
   assert.ok(bundle.includes('function panelBusy(p, ptxt){'), 'الحزمة تحمل إصلاح القراءة');

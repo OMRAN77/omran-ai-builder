@@ -121,7 +121,7 @@ test('٥. النصوص الثلاثة والعشرون بالـ١٤ لغة بل�
   assert.ok(tag && Number(tag[1]) >= Number(tag[2]) && Number(tag[2]) === 785, 'وسم اللغات مرفوع وسببه في التعليق (آخره كما ٧٨٤ — hw-resubmit يثبّت أوّله)');
   const h = read('index.html');
   assert.ok(Number((/\/js\/video\.js\?v=(\d+)"/.exec(h) || [])[1]) >= 464 && Number((/css\/modules\.css\?v=(\d+)"/.exec(h) || [])[1]) >= 694);
-  assert.ok(read('js/app.bundle.js').includes('window.__vmkTimelineRun = async function(segs, hooks){'), 'شغّل npm run bundle');
+  assert.ok((read('js/app.bundle.js') + read('js/app.late.js')).includes('window.__vmkTimelineRun = async function(segs, hooks){'), 'شغّل npm run bundle');
 });
 
 test('٦. v-director-steady: كلّ مشهد من «بتوقيتي» يُختم بأمر كاميرا ناعمة ثابتة (لا محمولة ولا ركض)، ولا يقصّه حدّ الوصف عند الخادم', () => {

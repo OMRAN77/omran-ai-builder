@@ -211,7 +211,7 @@ test('٨. الأسلاك: الجلسة تأخذ أدوات الشاشة، وال
     assert.ok(end.includes("document.body.classList.remove('maha-win');"), f + ': الإغلاق يعيد الشريط');
     assert.ok(s.includes("const mahaBrief = mahaAppBrief(); if(mahaBrief) mahaSystemMsgs.push("), f + ': الاحتياطيّ يعرف الأدوات');
   }
-  assert.ok(read('js/app.bundle.js').includes(read('js/app-43-maha-app.js').trim().slice(0, 400)), 'المنفّذ في الحزمة');
+  assert.ok((read('js/app.bundle.js') + read('js/app.late.js')).includes(read('js/app-43-maha-app.js').trim().slice(0, 400)), 'المنفّذ في الحزمة');
   const css = read('css/modules.css');
   for (const rule of ['body.maha-band-on.maha-win #mahaCallScreen.maha-goldband{z-index:900 !important;}', 'body.maha-band-on.maha-win #sidebar, body.maha-band-on.maha-win #workarea{z-index:901;}',
     '#inputbar.maha-calling #sectionsToolsOverlay.show{visibility:visible;}']) assert.ok(css.includes(rule), rule);

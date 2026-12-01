@@ -135,7 +135,7 @@ test('زرّ «اقتراحات» يفتح الشاشة، والاقتراحات
   assert.doesNotMatch(open, /sendPrompt|callAI|\/api\//, 'لا نداء موديل عند الفتح');
   assert.match(open, /state\.projects\.push\(cur\)/);
   assert.doesNotMatch(src, EMOJI, 'لا رموز تعبيريّة في الشاشة');
-  const b = rd('js/app.bundle.js');
+  const b = (rd('js/app.bundle.js') + rd('js/app.late.js'));
   assert.ok(b.includes('const INSPIRE_CITY = ['), 'الوحدة في الحزمة');
 });
 

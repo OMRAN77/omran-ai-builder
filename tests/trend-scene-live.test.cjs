@@ -130,7 +130,7 @@ test('٤. اللوحات الأخرى كما هي — بالنصّ، والسم�
 });
 
 test('٥. الحزمة، التسجيل، القرار', () => {
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'));
   for (const k of ["function setBusyFlag(on){", "busyAttr: 'data-genw-busy'", 'function attrBusy(p, pel){']) assert.ok(bundle.includes(k), 'الحزمة تحمل: ' + k);
   assert.ok(read('package.json').includes('node tests/trend-scene-live.test.cjs'), 'الاختبار مسجَّل');
   assert.ok(read('knowledge/DECISIONS.md').includes('— v-trend-scene-live:'), 'مدخل القرار في السجلّ');

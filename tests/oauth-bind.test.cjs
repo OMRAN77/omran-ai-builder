@@ -316,7 +316,7 @@ test('١٠. تذكرة أقدم من عشر دقائق تُرفض', async () => 
 });
 
 test('١١. الواجهة والحزمة: state تذكرة مسكوكة لا رمز الجلسة', () => {
-  for (const f of ['js/app-12-studios.js', 'js/app.bundle.js']) {
+  for (const f of ['js/app-12-studios.js', 'js/app.late.js']) {
     const s = fs.readFileSync(path.join(root, f), 'utf8');
     const i = s.indexOf("action=email-google-start&state=");
     assert.ok(i > 0, f);
@@ -340,7 +340,7 @@ test('١٢. العميل يعرض network_changed بلا تعديل ولا نص�
     assert.ok(!s.includes('network_changed'), f + ': لا مفتاح ولا نصّ خاصّ');
   }
   // v-audit-search (srv-search-7): تنبيه ربط Gmail صار نصًّا بلغة الواجهة لا الرمز الخامّ — network_changed وغيره «حاول مرّة ثانية» (بلا مفتاح خاصّ)
-  for (const f of ['js/app-12-studios.js', 'js/app.bundle.js']) {
+  for (const f of ['js/app-12-studios.js', 'js/app.late.js']) {
     assert.ok(fs.readFileSync(path.join(root, f), 'utf8').includes("const emLinkError = (err) => alert('⚠️ ' + t(err === 'access_denied' ? 'axSearchEmLinkDenied' : (err === 'missing_scopes' ? 'axSearchEmLinkScopes' : 'axSearchEmLinkFailed')));"), f);
   }
 });
@@ -390,7 +390,7 @@ test('١٣. حساب بكلمة مرور: سكّ تذكرة Gmail يطلب كل�
 });
 
 test('١٤. الواجهة والحزمة: خانة كلمة المرور في صندوق ربط Gmail بنصوص القائمة (acctCurrentPasswordLabel · acctDeleteWrongPass · acctDeleteTooMany) وتُرسل مع السكّ', () => {
-  for (const f of ['js/app-12-studios.js', 'js/app.bundle.js']) {
+  for (const f of ['js/app-12-studios.js', 'js/app.late.js']) {
     const s = fs.readFileSync(path.join(root, f), 'utf8');
     const i = s.indexOf('async function emMintTicket(token, password)');
     assert.ok(i > 0, f + ': السكّ يأخذ الكلمة');
