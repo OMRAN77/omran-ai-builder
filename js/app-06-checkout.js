@@ -1576,7 +1576,7 @@ function testCodeInSandbox(code){
       }
     };
     window.addEventListener('message', onMsg);
-    frame.srcdoc = html;
+    omranSandboxWrite(frame, html); // v-sandbox-origin
     document.body.appendChild(frame);
     setTimeout(() => {
       window.removeEventListener('message', onMsg);

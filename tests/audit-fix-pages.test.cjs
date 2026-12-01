@@ -43,7 +43,13 @@ function runP(code) {
   const byId = {};
   for (const k of ['state', 'frame', 'pTitle', 'pMeta', 'chatWrap', 'chatInner']) byId[k] = mk();
   byId.omMadeWith = Object.assign(mk(), { querySelector: () => null });
+  /* v-sandbox-origin: الإطار يحمّل /sandbox.html ويُرسل له الكود حين يقول «جاهز» — نحاكي المصافحة ونلتقط ما أُرسل */
+  const listeners = [];
+  byId.frame.contentWindow = { postMessage(m) { byId.frame.srcdoc = m.omSbHtml; } };
+  byId.frame.ready = () => listeners.forEach((f) => f({ source: byId.frame.contentWindow, data: { omSbReady: 1 } }));
+  byId.frame.stranger = () => listeners.forEach((f) => f({ source: {}, data: { omSbReady: 1 } }));
   const ctx = {
+    window: { addEventListener: (t, f) => { if (t === 'message') listeners.push(f); } },
     document: { getElementById: (k) => byId[k] || null, createElement: mk, createTextNode: (t) => ({ t }), documentElement: {}, title: '' },
     localStorage: { getItem: () => null, setItem() {} },
     navigator: { language: 'en-US' },
@@ -82,6 +88,10 @@ test('pages-static-1: كود المشروع المشترك يُحقن بطبقة
   const code = '<!DOCTYPE html><html><head><title>todo</title></head><body><script>localStorage.setItem("todo","milk"); out.v = localStorage.getItem("todo");</script></body></html>';
   const byId = runP(code);
   await settle();
+  assert.equal(byId.frame.src, '/sandbox.html', 'الكود المشترك في وثيقة المعاينة لا srcdoc');
+  byId.frame.stranger();
+  assert.equal(byId.frame.srcdoc, undefined, 'لا يُرسل الكود لإطار غير إطارنا');
+  byId.frame.ready();
   const src = byId.frame.srcdoc;
   assert.equal(src, appInject(code), 'حقن p.html يختلف عن omranPreviewInject في المعاينة');
   assert.ok(src.includes(APP_SHIM), 'الطبقة ليست OMRAN_PREVIEW_SHIM نفسها');
@@ -89,6 +99,7 @@ test('pages-static-1: كود المشروع المشترك يُحقن بطبقة
   // كود بلا <head> ولا <html>: الطبقة في رأسه
   const bare = runP('<div id="x"></div><script>out.v=1</script>');
   await settle();
+  bare.frame.ready();
   assert.ok(bare.frame.srcdoc.startsWith(APP_SHIM), 'الطبقة ليست أوّل الكود');
   // التشغيل الفعليّ: بلا الطبقة يرمي localStorage فيتوقّف سكربت التطبيق
   const out = runSandboxed(src);

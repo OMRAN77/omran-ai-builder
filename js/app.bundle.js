@@ -13045,7 +13045,40 @@ function omranPreviewInject(code){
   if(m){ const i = m.index + m[0].length; return s.slice(0, i) + OMRAN_PREVIEW_SHIM + s.slice(i); }
   return OMRAN_PREVIEW_SHIM + s;
 }
-function omranSetPreview(frame, code){ frame.srcdoc = omranPreviewInject(code); }
+function omranSetPreview(frame, code){ omranSandboxWrite(frame, omranPreviewInject(code)); }
+/* v-sandbox-origin (تقييم الأمان ٦٫٥: «CSP يسمح بأيّ سكربت من أيّ موقع»): srcdoc يرث سياسة CSP الصفحة الأمّ، فكانت سياسة التطبيق
+   مفتوحة (script-src https:) لأنّ معاينات المستخدم تحتاج أيّ CDN. الكود الذي يشغّل كود المستخدم (المعاينة، القوالب، «جرّبه لي»،
+   التشغيل التجريبيّ، الإصلاح الذاتيّ، مختبر التعليم) صار يحمّل /sandbox.html — وثيقة بسياستها الخاصّة (vercel.json، ومعها
+   ترويسة sandbox تعزلها ولو فُتحت وحدها) — ويرسل لها الكود برسالة فتكتبه مكانها. فصار للتطبيق قائمة مصادر سكربت محدّدة.
+   الإطار يبقى بلا allow-same-origin (يُنزع إن وُجد)، والكود يُرسل لإطاره هو فقط (event.source)، وإعادة تحميل التطبيق داخل
+   المعاينة (location.reload) تعيد طلبه فيُرسل من جديد. srcdoc يُعاد تعيينه لاحقًا (صورة، تفريغ) يغلب src كما كان. */
+const OMRAN_SANDBOX_URL = '/sandbox.html';
+const __omSbFrames = new Set();
+function omranSandboxWrite(frame, html){
+  if(!frame) return;
+  try{
+    if(!frame.hasAttribute('sandbox')) frame.setAttribute('sandbox', 'allow-scripts');
+    else if(frame.sandbox && frame.sandbox.contains('allow-same-origin')) frame.sandbox.remove('allow-same-origin');
+  }catch(e){ __swallow(e, 'ui:sandbox-attr'); }
+  frame.__omSbHtml = String(html == null ? '' : html);
+  __omSbFrames.add(frame);
+  if(frame.hasAttribute('srcdoc')) frame.removeAttribute('srcdoc');
+  frame.src = OMRAN_SANDBOX_URL; // نفس القيمة تعيد التحميل: وثيقة نظيفة لكلّ كود
+}
+window.omranSandboxWrite = omranSandboxWrite;
+window.addEventListener('message', function(e){
+  const d = e.data;
+  if(!d || d.omSbReady !== 1 || !e.source) return;
+  for(const f of __omSbFrames){
+    if(f.contentWindow === e.source){
+      if(f.hasAttribute('srcdoc') || typeof f.__omSbHtml !== 'string') return; // استُبدل بمحتوى آخر
+      f.__omSbSeen = true;
+      try{ e.source.postMessage({ omSbHtml: f.__omSbHtml }, '*'); }catch(err){ __swallow(err, 'ui:sandbox-post'); }
+      return;
+    }
+    if(f.__omSbSeen && !f.isConnected) __omSbFrames.delete(f); // إطارات أُزيلت (التشغيل التجريبيّ، الإصلاح)
+  }
+});
 window.omranSetPreview = omranSetPreview;
 
 function renderCodeAndPreview(){
@@ -13667,7 +13700,7 @@ $('#btnDeleteAll').onclick = () => {
   }
   function showTemplatePreview(tpl){
     pendingTpl = tpl;
-    previewFrame.srcdoc = tpl.code;
+    omranSandboxWrite(previewFrame, tpl.code); // v-sandbox-origin
     grid.style.display = 'none';
     previewWrap.style.display = 'block';
   }
@@ -17790,7 +17823,7 @@ function testCodeInSandbox(code){
       }
     };
     window.addEventListener('message', onMsg);
-    frame.srcdoc = html;
+    omranSandboxWrite(frame, html); // v-sandbox-origin
     document.body.appendChild(frame);
     setTimeout(() => {
       window.removeEventListener('message', onMsg);
@@ -37276,7 +37309,7 @@ window.updateVersionLabel();
         }
       };
       window.addEventListener('message', self._onMsg);
-      f.srcdoc = html;
+      omranSandboxWrite(f, html); // v-sandbox-origin
       document.body.appendChild(f);
 
       setTimeout(function () {
@@ -37659,7 +37692,7 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
         else if (d.t === 'end') finish();
       }
       window.addEventListener('message', onMsg);
-      frame.srcdoc = full;
+      omranSandboxWrite(frame, full); // v-sandbox-origin
       document.body.appendChild(frame);
       setTimeout(finish, timeoutMs);
     });
