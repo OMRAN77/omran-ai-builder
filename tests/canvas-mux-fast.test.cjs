@@ -14,7 +14,7 @@ assert(/'-preset', 'ultrafast'/.test(body), 'الترميز الاحتياطي u
 assert(/180000\) !== 0\) throw/.test(body), 'مهلة وفحص نتيجة الاحتياط');
 assert(!/'libx264', '-pix_fmt'/.test(body), 'لا ترميز بالإعداد البطيء الافتراضي');
 assert(/type: 'video\/webm'/.test(body), 'الناتج WebM');
-const bundle = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.bundle.js'), 'utf8');
+const bundle = (fs.readFileSync(path.join(__dirname, '..', 'js', 'app.bundle.js'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', 'js', 'app.late.js'), 'utf8'));
 assert(bundle.includes("'muxout.webm'], 60000)"), 'الحزمة مبنيّة بالتعديل');
 console.log('canvas-mux-fast OK');
 // v-canvas-font: خطّ عربيّ حقيقيّ (Tajawal) لا «sans-serif» العامّ، وننتظره قبل التسجيل

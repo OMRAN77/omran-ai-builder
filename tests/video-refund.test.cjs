@@ -173,7 +173,7 @@ test('٨. الواجهة: رمز video_cooldown الخام لا يظهر — ر�
 });
 
 test('٩. الحزمة مبنيّة من الأجزاء (لا تحرير يدويّ)', () => {
-  const b = read('js/app.bundle.js');
+  const b = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(b.includes('function errText(e){'), 'جزء الترندات داخل الحزمة');
   assert.ok(b.includes("if(code === 'video_cooldown'){"), 'جزء صانع الفيديو داخل الحزمة');
 });

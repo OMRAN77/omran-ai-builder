@@ -67,7 +67,7 @@ test('٢. تعليمات المزوّدين لا تدلّهم على كودي و
 const vm = require('node:vm');
 const A6 = read('js/app-06-checkout.js');
 const A9 = read('js/app-09-attach.js');
-const BUNDLE = read('js/app.bundle.js');
+const BUNDLE = (read('js/app.bundle.js') + read('js/app.late.js'));
 function loadFallback(ctx) {
   const a = A6.indexOf('var __FALLBACK_IDLE_MS');
   const b = A6.indexOf('// ⚠️ ٦ أغسطس — سجل الأخطاء الحقيقي');
