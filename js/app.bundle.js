@@ -597,12 +597,27 @@ try{
   }
   try{ memoryLoad(); }catch(e){ __swallow(e, "misc:app-01-boot-auth#8"); }
   function authRemove(key){ localStorage.removeItem(key); sessionStorage.removeItem(key); cookieRemove(key); }
+  /* v-cookie-session (تقييم ١ ديسمبر: «رمز الدخول محفوظ في مكان يقدر أيّ كود خبيث يوصل له»): الرمز الحقيقيّ في كوكي HttpOnly يضعه
+     الخادم ولا تقرؤه الصفحة؛ التخزين المحلّيّ يحمل العلامة 'om-cookie' والخادم يبدّلها بالرمز (api/_lib/_session.js). كلّ نداء يعيد
+     رمزًا يطلب الكوكي بـcs، ومعه «تذكّرني» (بلاها كوكي جلسة يموت بإغلاق المتصفّح). رمز قديم محفوظ يتحوّل في أوّل verify. */
+  function authCs(remember){
+    let r = remember;
+    if(r === undefined){ try{ r = !sessionStorage.getItem('aiapp_auth_token'); }catch(e){ r = true; } }
+    return { cs: 1, remember: r !== false };
+  }
+  /* الخروج يمسح الكوكي من الخادم (الصفحة لا تقدر). after: وعد ينتظره (طلب بالرمز قبل مسحه). keepalive: يكمل لو أُغلقت الصفحة. */
+  function authServerLogout(after){
+    const go = () => fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }), keepalive: true })
+      .catch(e => __swallow(e, 'auth:server-logout'));
+    return Promise.resolve(after).catch(e => __swallow(e, 'auth:server-logout-wait')).then(go);
+  }
   // Expose globally so other parts of the app (outside this auth IIFE) can
   // read the token/username honoring the "remember me" choice.
   window.authGet = authGet;
   // لوحات المالك تنادي النقاط الرقابية برمز جلستها، لا بسرٍّ مكتوبٍ في الحزمة.
   window.ownerToken = function ownerToken(){ try{ return encodeURIComponent(authGet('aiapp_auth_token') || ''); }catch(e){ return ''; } };
   window.authSet = authSet;
+  window.authCsLogin = function authCsLogin(){ return authCs(authRemembered()); }; // v-cookie-session: لمسار رمز البريد خارج هذا النطاق
   window.onAuthed = onAuthed;
   window.curT = curT;
   window.authRemove = authRemove;
@@ -638,13 +653,13 @@ try{
     try{
       const sw = navigator.serviceWorker;
       if(!sw || typeof sw.getRegistration !== 'function') return;
-      sw.getRegistration().then(reg => (reg && reg.pushManager) ? reg.pushManager.getSubscription() : null).then(sub => {
+      return sw.getRegistration().then(reg => (reg && reg.pushManager) ? reg.pushManager.getSubscription() : null).then(sub => {
         if(!sub) return;
         if(token){
-          fetch('/api/push-subscribe?endpoint=' + encodeURIComponent(sub.endpoint || ''), {
+          return fetch('/api/push-subscribe?endpoint=' + encodeURIComponent(sub.endpoint || ''), {
             method: 'DELETE', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
             body: JSON.stringify({ endpoint: sub.endpoint || '' }),
-          }).catch(e => __swallow(e, 'auth:push-delete'));
+          }).catch(e => __swallow(e, 'auth:push-delete')).then(() => sub.unsubscribe()); // v-cookie-session: الخروج من الخادم ينتظر هذا
         }
         return sub.unsubscribe();
       }).catch(e => __swallow(e, 'auth:push-drop'));
@@ -666,7 +681,9 @@ try{
     emailConfirmAlert(null); // v-unverified-email: تنبيه الحساب لا يبقى بعد خروجه
     recoveryAlert(false); // v-recovery-hint
     { const fb = $('#friendsHintBar'); if(fb) fb.remove(); } // v-talk-room-simple
-    pushDropDevice(authGet('aiapp_auth_token')); // v-audit-boot (srv-maha-6): الرمز قبل مسحه
+    const __hadSession = !!authGet('aiapp_auth_token');
+    const __pushDrop = pushDropDevice(authGet('aiapp_auth_token')); // v-audit-boot (srv-maha-6): الرمز قبل مسحه
+    if(__hadSession) authServerLogout(__pushDrop); // v-cookie-session: الكوكي HttpOnly يُمسح بعد حذف اشتراك الجهاز (يحتاج الجلسة)
     authRemove('aiapp_auth_token');
     authRemove('aiapp_username');
     localStorage.removeItem('aiapp_avatar');
@@ -1562,7 +1579,7 @@ try{
         const r = await fetch('/api/account?action=oauth-claim', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ state: st, claim: pk && pk.claim }),
+          body: JSON.stringify({ state: st, claim: pk && pk.claim, ...authCs(authRemembered()) }),
           signal: AbortSignal.timeout(10000), // v-perf-boot-defer: تعليق الشبكة كان يبقي busy=true للأبد
         });
         if(r.ok){
@@ -1688,7 +1705,7 @@ try{
         const res = await fetch('/api/auth', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'resetWithToken', username, resetToken: window.__pendingResetToken, newPassword: password, lang: (localStorage.getItem('aiapp_lang') || 'ar') }),
+          body: JSON.stringify({ action: 'resetWithToken', username, resetToken: window.__pendingResetToken, newPassword: password, lang: (localStorage.getItem('aiapp_lang') || 'ar'), ...authCs(authRemembered()) }),
           signal: AbortSignal.timeout(15000), // v-perf-boot-defer: صفر مهلة = تعليق أبديّ (v600)
         });
         const data = axAuthL10n(await res.json()); // v-audit-auth (srv-auth-13)
@@ -1718,7 +1735,7 @@ try{
       const res = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: mode, username, password, lang: (localStorage.getItem('aiapp_lang') || 'ar'), ref: (mode === 'signup' ? (localStorage.getItem('aiapp_pending_ref') || undefined) : undefined) }),
+        body: JSON.stringify({ action: mode, username, password, lang: (localStorage.getItem('aiapp_lang') || 'ar'), ref: (mode === 'signup' ? (localStorage.getItem('aiapp_pending_ref') || undefined) : undefined), ...authCs(authRemembered()) }),
         signal: AbortSignal.timeout(15000), // v-perf-boot-defer: صفر مهلة = تعليق أبديّ (v600) — «أحيانًا ما يدخل»
       });
       const data = axAuthL10n(await res.json()); // v-audit-auth (srv-auth-13)
@@ -2194,7 +2211,7 @@ try{
         const res = await fetch('/api/auth', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'changeUsername', token, newUsername: newUsernameVal, lang: (localStorage.getItem('aiapp_lang') || 'ar') }),
+          body: JSON.stringify({ action: 'changeUsername', token, newUsername: newUsernameVal, lang: (localStorage.getItem('aiapp_lang') || 'ar'), ...authCs() }),
         });
         const data = axAuthL10n(await res.json()); // v-audit-auth (srv-auth-13)
         if(!res.ok || data.error){
@@ -2238,7 +2255,7 @@ try{
         const res = await fetch('/api/auth', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'changePassword', token, currentPassword: curPass, newPassword: newPass, lang: (localStorage.getItem('aiapp_lang') || 'ar') }),
+          body: JSON.stringify({ action: 'changePassword', token, currentPassword: curPass, newPassword: newPass, lang: (localStorage.getItem('aiapp_lang') || 'ar'), ...authCs() }),
         });
         const data = axAuthL10n(await res.json()); // v-audit-auth (srv-auth-13)
         if(!res.ok || data.error){
@@ -2325,7 +2342,7 @@ try{
       const res = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'verify', token }),
+        body: JSON.stringify({ action: 'verify', token, ...authCs() }), // v-cookie-session: رمز قديم محفوظ يتحوّل هنا إلى كوكي HttpOnly
         signal: AbortSignal.timeout(10000), // v-perf-boot-defer: بلا هذا، تعليق الشبكة يبقي شاشة
         // الدخول معلَّقة بلا قرار؛ التعليق الآن يسقط في مسار «تعذّر الاتّصال» أدناه (جلسة مخبَّأة).
       });
@@ -2343,6 +2360,7 @@ try{
         }
       } else if(data && data.banned){
         noteSession('حساب-موقوف');
+        authServerLogout(); // v-cookie-session
         authRemove('aiapp_auth_token');
         // v-audit-boot (cli-boot-6): العلم banned ثابت — النصّ من قاموس الواجهة لا من الخادم (عربيّ لغير الإنجليزيّة)
         alert('🚫 ' + authMsg('axBootBanned', 'This account has been suspended by the administration', 'تم إيقاف هذا الحساب من قبل الإدارة'));
@@ -2568,7 +2586,7 @@ try{
         const r = await fetch('/api/account?action=email-otp-verify', {
           method: 'POST',
           headers: {'Content-Type':'application/json'},
-          body: JSON.stringify({ action: 'email-otp-verify', email: otpEmail, otp: code, lang })
+          body: JSON.stringify({ action: 'email-otp-verify', email: otpEmail, otp: code, lang, ...(window.authCsLogin ? window.authCsLogin() : {}) })
         });
         const d = window.axAuthL10n ? window.axAuthL10n(await r.json()) : await r.json(); // v-audit-auth (srv-auth-13)
         if(d.ok){
