@@ -63,10 +63,10 @@ function callSite(name) {
   return hit;
 }
 
-test('١. الفروع الستّة خارج __sendPromptCore، وهي أقصر بـ١٥٠٠ سطر على الأقلّ', () => {
-  assert.deepEqual(routes.map((r) => r.id.name).sort(), ['__sendRouteAskAll', '__sendRouteImageEdit', '__sendRouteImageGen', '__sendRouteStamps', '__sendRouteTalkChar', '__sendRouteVideo']);
+test('١. الفروع التسعة خارج __sendPromptCore، وهي أقصر بـ١٦٠٠ سطر على الأقلّ', () => {
+  assert.deepEqual(routes.map((r) => r.id.name).sort(), ['__sendRouteAdPoster', '__sendRouteAskAll', '__sendRouteImageEdit', '__sendRouteImageGen', '__sendRoutePhotoFetch', '__sendRouteStamps', '__sendRouteTalkChar', '__sendRouteVideo', '__sendRouteVideoAsk']); // v-send-split-2: +٣
   const lines = core.loc.end.line - core.loc.start.line;
-  assert.ok(lines < 2200, 'أسطر __sendPromptCore: ' + lines);
+  assert.ok(lines < 1970, 'أسطر __sendPromptCore: ' + lines); // v-send-split-2: ٢١٠٣ ← ١٩٦٢
   for (const r of routes) assert.ok(r.async && r.params.length === 1 && r.params[0].type === 'ObjectPattern', r.id.name);
 });
 

@@ -1,8 +1,8 @@
 {
  "_note": "سقّاطة البنية (scripts/arch-ratchet.mjs عبر npm run guard): كلّ قيمة سقف لا يُتجاوز، وتنزل ولا ترتفع أبدًا — حين يتحسّن مقياس اخفض قيمته هنا في الالتزام نفسه. قيست على شجرة الدفعة A المدموجة (السقّاطة وُلدت في الدفعة نفسها، فأساسها بعد تعديلات التوجيه والتوكنز فيها).",
- "sendPromptCoreLines": 2103,
- "sendPromptCoreRegex": 212,
- "sendPromptCoreTests": 271,
+ "sendPromptCoreLines": 1963,
+ "sendPromptCoreRegex": 202,
+ "sendPromptCoreTests": 267,
  "verifyTokenDefs": 10,
  "vPinTests": 78
 }
