@@ -25,8 +25,81 @@ function sessionUser(token) {
   }
 }
 
-/** الرمز من الجسم أو ?token= أو ترويسة Authorization: Bearer — بهذا الترتيب. */
+/* v-cookie-session (تقييم ١ ديسمبر ٢٠٢٦: «رمز الدخول محفوظ في مكان يقدر أيّ كود خبيث يوصل له»): الرمز الحقيقيّ صار في كوكي
+   HttpOnly لا تقرؤه أيّ شيفرة في الصفحة، والواجهة تحفظ وتُرسل مكانه العلامة COOKIE_SENTINEL. adoptCookieSession (في
+   withErrorCapture قبل أيّ معالج) تبدّل العلامة أينما جاءت — حقل في الجسم أو ?query أو Authorization: Bearer — بالرمز من
+   الكوكي، فكلّ المعالجات تبقى كما هي وترى رمزًا حقيقيًّا. SameSite=Strict: لا يُرسل الكوكي في أيّ طلب يبدأ من موقع آخر (CSRF).
+   البادئة __Host- تفرض Secure وPath=/ وبلا Domain، فلا يكتبه نطاق فرعيّ. رمز حقيقيّ يُرسل صراحة يعمل كما كان (الجسر والسكربتات). */
+const SESSION_COOKIE = '__Host-om_s';
+const COOKIE_SENTINEL = 'om-cookie';
+const SESSION_MAX_AGE_S = 60 * 60 * 24 * 30; // عمر الرمز نفسه (auth.makeToken)
+
+/** الرمز من كوكي الجلسة HttpOnly، وإلّا ''. */
+function cookieToken(req) {
+  const raw = String((req && req.headers && (req.headers.cookie || req.headers.Cookie)) || '');
+  const m = raw.match(/(?:^|;\s*)__Host-om_s=([^;]*)/);
+  if (!m) return '';
+  try { return decodeURIComponent(m[1]).trim(); } catch (e) { return ''; } // كوكي مشوّه = لا جلسة
+}
+
+/** يبدّل العلامة بالرمز من الكوكي في الجسم و?query وAuthorization. بلا كوكي تصير ''، فيُعامل الطلب بلا جلسة. لا يرمي. */
+function adoptCookieSession(req) {
+  if (!req) return;
+  let tok = null;
+  const real = () => (tok === null ? (tok = cookieToken(req)) : tok);
+  const swap = (o) => {
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return false;
+    let hit = false;
+    for (const k of Object.keys(o)) if (o[k] === COOKIE_SENTINEL) { o[k] = real(); hit = true; }
+    return hit;
+  };
+  try {
+    const h = req.headers || {};
+    for (const name of ['authorization', 'Authorization']) {
+      if (typeof h[name] === 'string' && /^Bearer\s+om-cookie$/i.test(h[name].trim())) h[name] = real() ? 'Bearer ' + real() : '';
+    }
+    swap(req.query);
+    const b = req.body;
+    if (typeof b === 'string') {
+      if (b.indexOf(COOKIE_SENTINEL) !== -1) {
+        try { const o = JSON.parse(b); if (swap(o)) req.body = JSON.stringify(o); } catch (e) { return; /* جسم ليس JSON — يبقى كما هو */ }
+      }
+    } else swap(b);
+  } catch (e) { require('./_swallow.js').swallow(e, '_session:adoptCookieSession'); }
+}
+
+function appendSetCookie(res, cookie) {
+  if (!res || typeof res.setHeader !== 'function') return;
+  const prev = typeof res.getHeader === 'function' ? res.getHeader('Set-Cookie') : null;
+  const list = Array.isArray(prev) ? prev.slice() : (prev ? [String(prev)] : []);
+  list.push(cookie);
+  res.setHeader('Set-Cookie', list);
+}
+
+/** remember=false ← كوكي جلسة يموت بإغلاق المتصفّح («تذكّرني» غير مؤشَّرة)؛ وإلّا بعمر الرمز. */
+function sessionCookie(token, remember) {
+  return SESSION_COOKIE + '=' + encodeURIComponent(String(token)) + '; Path=/; HttpOnly; Secure; SameSite=Strict'
+    + (remember === false ? '' : '; Max-Age=' + SESSION_MAX_AGE_S);
+}
+
+function clearSessionCookie(res) {
+  appendSetCookie(res, SESSION_COOKIE + '=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');
+}
+
+/** لردود الدخول والتحقّق: الطالب الذي يطلب كوكي (body.cs) يأخذ الرمز في كوكي HttpOnly والعلامة في الجسم؛ غيره يأخذ الرمز كما كان. */
+function issueSession(res, body, token) {
+  const b = body || {};
+  if (!token || !(b.cs === 1 || b.cs === true || b.cs === '1')) return token;
+  appendSetCookie(res, sessionCookie(token, b.remember === false || b.remember === 0 || b.remember === '0' ? false : true));
+  return COOKIE_SENTINEL;
+}
+
+/** الرمز من الجسم أو ?token= أو ترويسة Authorization: Bearer — بهذا الترتيب. العلامة ← الكوكي (لمن ينادي بلا withErrorCapture). */
 function tokenOf(req) {
+  const t = tokenOfRaw(req);
+  return t === COOKIE_SENTINEL ? cookieToken(req) : t;
+}
+function tokenOfRaw(req) {
   const b = (req && req.body && typeof req.body === 'object') ? req.body : {};
   const q = (req && req.query) || {};
   if (b.token) return String(b.token);
@@ -90,4 +163,4 @@ async function recordSessionVersion(username, sv) {
 
 function __resetSessionVersionsForTest() { __sv = { at: 0, map: {} }; }
 
-module.exports = { sessionUser, tokenOf, tokenVersion, sessionRevoked, recordSessionVersion, __resetSessionVersionsForTest };
+module.exports = { SESSION_COOKIE, COOKIE_SENTINEL, cookieToken, adoptCookieSession, issueSession, clearSessionCookie, sessionCookie, sessionUser, tokenOf, tokenVersion, sessionRevoked, recordSessionVersion, __resetSessionVersionsForTest };

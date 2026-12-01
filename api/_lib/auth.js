@@ -317,6 +317,8 @@ function makeToken(username, sv) {
 function verifyToken(token) {
   return require('./_session.js').sessionUser(token);
 }
+// v-cookie-session: ردود الدخول والتحقّق تضع الرمز في كوكي HttpOnly لمن يطلبه (body.cs) — انظر _session.issueSession
+function issueSession(res, body, token) { return require('./_session.js').issueSession(res, body, token); }
 
 // v-time-seam: مفصل الزمن لانتظار إعادة محاولة getUser (٣٠٠/٦٠٠/٩٠٠ م.ث). الإنتاج ينام كما كان تمامًا؛
 // الاختبار يضبط OMRAN_TEST_FAST_SLEEP=1 (يُقرأ عند كلّ نداء لا في نطاق الوحدة) فلا يدفع ١٫٨ ثانية لكلّ سجلّ غائب،
@@ -1084,6 +1086,13 @@ module.exports = async (req, res) => {
       return;
     }
 
+    /* v-cookie-session: الخروج يمسح كوكي الجلسة HttpOnly — الواجهة لا تقدر تمسحه بنفسها. بلا رمز ولا حالة: مسح كوكي لا يضرّ أحدًا. */
+    if (action === 'logout') {
+      require('./_session.js').clearSessionCookie(res);
+      res.status(200).json({ ok: true });
+      return;
+    }
+
     if (action === 'signup') {
       if (!username || !password || String(username).length < 3 || String(password).length < MIN_PASSWORD) {
         res.status(400).json({ error: m('اسم المستخدم 3 أحرف على الأقل وكلمة المرور ' + MIN_PASSWORD + ' أحرف على الأقل', 'Username must be at least 3 characters and password at least ' + MIN_PASSWORD + ' characters'), code: 'signup_short', min: MIN_PASSWORD });
@@ -1130,7 +1139,7 @@ module.exports = async (req, res) => {
       await putUser(key, user); // v-signup-no-email: ولا فهرس بريد — يكتبه تأكيد «حسابي» وحده
       await notifyNewAccount({ key, user, method: 'password', req }); // v-signup-notify: بعد الكتابة الناجحة وحدها — في الخلفيّة
       await markKnownNet(key, req);
-      res.status(200).json({ ok: true, token: makeToken(key), username: user.username, avatar: null });
+      res.status(200).json({ ok: true, token: issueSession(res, body, makeToken(key)), username: user.username, avatar: null });
       return;
     }
 
@@ -1147,7 +1156,7 @@ module.exports = async (req, res) => {
       const oldKey = u;
       const newKey = String(newUsername).trim().toLowerCase();
       if (newKey === oldKey) {
-        res.status(200).json({ ok: true, token, username: String(newUsername).trim() });
+        res.status(200).json({ ok: true, token: issueSession(res, body, token), username: String(newUsername).trim() });
         return;
       }
       // نفس الحجز المطبَّق في signup: بدونه يُلتفّ عليه من هنا.
@@ -1233,7 +1242,7 @@ module.exports = async (req, res) => {
           try { await moveLiveCounters(oldKey, newKey, movedUser); } catch (e) { logError('auth:rename-move', e, { from: String(oldKey).slice(0, 40) }); }
           await moveVip(oldKey, newKey); // v-lock-acct (srv-auth-12): VIP يتبع الحساب لا الاسم — لا يرمي
           _banMemo.delete(oldKey); _banMemo.delete(newKey); // الشاهد جلسة ميّتة الآن (isBanned) — لا ينتظر ذاكرة الخمس ثوانٍ
-          res.status(200).json({ ok: true, token: makeToken(newKey, movedUser.sv), username: movedUser.username, avatar: movedUser.avatar || null });
+          res.status(200).json({ ok: true, token: issueSession(res, body, makeToken(newKey, movedUser.sv)), username: movedUser.username, avatar: movedUser.avatar || null });
         }));
       } catch (e) {
         if (!(e && e.message === ck.BUSY)) throw e;
@@ -1283,7 +1292,7 @@ module.exports = async (req, res) => {
       user.passwordSet = true; // v-lock-acct (srv-auth-3): كلمة مرور وضعها صاحبها — حذف الحساب يطلبها (account-delete.js needsPassword)
       await putUser(u, user);
       await require('./_session.js').recordSessionVersion(u, user.sv); // v-session-revoke: والرفض في كلّ الخدمات لا هنا وحده
-      res.status(200).json({ ok: true, token: makeToken(u, user.sv) });
+      res.status(200).json({ ok: true, token: issueSession(res, body, makeToken(u, user.sv)) });
       return;
     }
 
@@ -1452,7 +1461,7 @@ module.exports = async (req, res) => {
       await putUser(key, user);
       await require('./_session.js').recordSessionVersion(key, user.sv); // v-session-revoke
       await markKnownNet(key, req);
-      res.status(200).json({ ok: true, token: makeToken(key, user.sv), username: user.username, avatar: user.avatar || null });
+      res.status(200).json({ ok: true, token: issueSession(res, body, makeToken(key, user.sv)), username: user.username, avatar: user.avatar || null });
       return;
     }
 
@@ -1483,13 +1492,14 @@ module.exports = async (req, res) => {
         res.status(403).json({ error: m('تم إيقاف هذا الحساب من قبل الإدارة', 'This account has been suspended by admin'), banned: true, code: 'banned' });
         return;
       }
-      res.status(200).json({ ok: true, token: makeToken(key, user.sv), username: user.username, avatar: user.avatar || null, emailToConfirm: await emailToConfirmFor(key, user), addRecovery: needsRecovery(user) });
+      res.status(200).json({ ok: true, token: issueSession(res, body, makeToken(key, user.sv)), username: user.username, avatar: user.avatar || null, emailToConfirm: await emailToConfirmFor(key, user), addRecovery: needsRecovery(user) });
       return;
     }
 
     if (action === 'verify') {
       const u = verifyToken(token);
       if (!u) {
+        if (body.cs) require('./_session.js').clearSessionCookie(res); // v-cookie-session: كوكي منتهٍ أو مشوّه لا يبقى
         res.status(401).json({ error: m('الجلسة منتهية، سجل الدخول من جديد', 'Session expired, please log in again'), code: 'session' });
         return;
       }
@@ -1522,7 +1532,7 @@ module.exports = async (req, res) => {
       await markKnownNet(u, req);
       // v-unverified-email: التنبيه عند كلّ فتح ما دام البريد غير مؤكَّد. نسخة بلا الرسالة المسلَّمة: ختم حساب الرمز القديم يكتبها فلا تعود.
       const emailToConfirm = user ? await emailToConfirmFor(u, adminMessage ? Object.assign({}, user, { pendingMessage: null }) : user) : null;
-      res.status(200).json({ ok: true, token: makeToken(u, user ? user.sv : tokenVersion(token)), username: user ? user.username : u, avatar: user ? (user.avatar || null) : null, adminMessage, emailToConfirm, addRecovery: needsRecovery(user) });
+      res.status(200).json({ ok: true, token: issueSession(res, body, makeToken(u, user ? user.sv : tokenVersion(token))), username: user ? user.username : u, avatar: user ? (user.avatar || null) : null, adminMessage, emailToConfirm, addRecovery: needsRecovery(user) });
       return;
     }
 
@@ -1778,7 +1788,7 @@ module.exports = async (req, res) => {
       }
 
       await markKnownNet(userKey, req);
-      res.status(200).json({ ok: true, token: makeToken(userKey, user.sv), username: user.username, avatar: user.avatar || null, isNew });
+      res.status(200).json({ ok: true, token: issueSession(res, body, makeToken(userKey, user.sv)), username: user.username, avatar: user.avatar || null, isNew });
       return;
     }
 
