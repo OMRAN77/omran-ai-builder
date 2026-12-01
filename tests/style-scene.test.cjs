@@ -312,7 +312,7 @@ test('١٠. «ترتّب قبل وبعد»: «قبل» منطبقة على «ب�
 });
 
 test('١١. الحزمة، التسجيل، القرار، ولا اسم مزوّد', () => {
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'))  /* v-late-2: الجزء في app.late.js */;
   for (const k of ['var STYLE_SCENES = [', "KINDS.studio.sceneKey = 'aiapp_st_scene';", "const ST_RESULT_STYLE = { maxWidth: '760px', marginInline: 'auto' };", 'function stFitResult(){', 'function stReveal(el){', "if(beforeWrap) beforeWrap.style.direction = 'ltr';"]) assert.ok(bundle.includes(k), 'الحزمة تحمل: ' + k);
   assert.ok(read('package.json').includes('node tests/style-scene.test.cjs'), 'الاختبار مسجَّل');
   assert.ok(read('knowledge/DECISIONS.md').includes('## ١١ أكتوبر ٢٠٢٦ — v-style-scene:'), 'مدخل القرار في السجلّ');

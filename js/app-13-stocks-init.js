@@ -2223,8 +2223,17 @@
     merge: [],
   };
   /* v-studio-14: الميزات الأربع عشرة الجديدة (app-12-studio-more.js) */
-  const MORE = window.__STUDIO_MORE || { features: [], options: {} };
-  Object.keys(MORE.options).forEach((k) => { STUDIO_OPTIONS[k] = MORE.options[k]; });
+  /* v-late-2: app-12-studio-more صار في app.late.js (بيانات ١٩٧ ك.ب لا تحتاجها الشاشة الأولى) فلا يوجد عند تنفيذ هذا الجزء —
+     يُتبنّى عند om:late-ready: خياراته تُدمج في STUDIO_OPTIONS وتبويباته تُحقن. فتح الاستوديو ضغطةٌ يمسكها app-98-late حتّى الجاهزيّة. */
+  let MORE = { features: [], options: {} };
+  function adoptMore(){
+    const m = window.__STUDIO_MORE;
+    if(!m || m === MORE || !m.options) return;
+    MORE = m;
+    Object.keys(MORE.options).forEach((k) => { STUDIO_OPTIONS[k] = MORE.options[k]; });
+    injectMoreTabs();
+  }
+  window.addEventListener('om:late-ready', adoptMore, { once: true });
   /* v-style-match (تدقيق ٢٥ أكتوبر، «الصور ما تطابق الشي اللي اخترته»): البطاقات المصحَّحة لها رقم مراجعة — نفس
      REV في api/_lib/studio-card-fix.js (tests/studio-card-fix يقارنهما). الرقم في الرابط (&r=) لأنّ الصورة القديمة
      مخزّنة «immutable» سنة كاملة في المتصفّح وكاش الشبكة؛ و__tab يأخذ مراجعة أوّل خيار (الخادم يرسمه هو). */

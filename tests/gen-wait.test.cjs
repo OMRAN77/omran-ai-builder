@@ -132,7 +132,7 @@ test('منحنى التقدّم: يتسارع، يهدأ، ولا يتجاوز �
 });
 
 test('الحزمة المبنيّة تحوي المكوّن (npm run bundle شُغّل)', () => {
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'))  /* v-late-2: الجزء في app.late.js */;
   assert.match(bundle, /window\.omranGenWait/, 'omranGenWait في الحزمة');
   assert.match(bundle, /genwSweep/, 'الحركات في الحزمة');
   assert.match(bundle, /genwFilm/, 'شريط الفلم في الحزمة');
