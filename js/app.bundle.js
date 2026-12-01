@@ -29530,6 +29530,169 @@ async function __sendRouteAskAll({ __askAllExplicit, __fileAnalyze, __friendlyEr
     
   return __SEND_FALLTHRU;
 }
+/* v-send-split: (v-send-split-2) طلب فيديو صريح من المحادثة («سوّ فيديو…» وليس سؤالًا) — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRouteVideoAsk({ promptEl, text }){
+    promptEl.value = '';
+    /* v-video-photo-identity: «سوّي فيديو لي وأنا أمشي في دبي» + صورة كان يُرمى فيها كلام المستخدم كلّه
+       ويُستبدل بوصف آليّ للصورة من عشرين كلمة — فيخرج فيديو لا يطلبه، وأمره يصف الشخص نصًّا بدل أن يحرّكه.
+       كلام المستخدم يبقى أمر الفيديو متى قال شيئًا غير «سوّ فيديو من الصورة»؛ الوصف الآليّ لذاك وحده. */
+    const __VID_FILLER = /^(?:اعمل|اصنع|سوّي|سوي|سولي|سوّ|سو|سوّلي|سويلي|سوّيلي|سوولي|اسوي|أنشئ|انشئ|ولّد|ولد|أبغى|ابغى|أبغي|ابغي|ابغا|أبغا|ابي|أبي|ابا|أبا|نبي|نبغى|ودي|بغيت|أريد|اريد|حاب|أحتاج|احتاج|طلعلي|طلع|صنعلي|لي|ليا|فيديو|فيديوهات|فيلم|مقطع|مقاطع|كليب|أنيميشن|انيميشن|من|منها|هذي|هذه|هذا|ذي|هاي|هاذي|بهذي|لهذي|حق|حقي|حقتي|عن|لو|سمحت|فضلك|ممكن|تكفى|تكفا|بليز|يعافيك|يخليك|create|make|generate|produce|a|an|the|of|from|me|my|this|that|photo|pic|image|picture|video|clip|film|reel|short|animation|please|for|it)$/i;
+    const __VID_PHOTO_WORD = /^[وبل]{0,2}(?:ال|هال|ل)?صور(?:ة|ه|تي|ي|ته)?$/;
+    /* كلمة حقيقيّة = حرفان على الأقلّ (عربيّ/لاتينيّ)، ليست حشوًا ولا «الصورة» بأشكالها — «رقص»/«بحر» كلام، والرموز لا. */
+    const __vidOwnWordsOf = function(t){
+      return String(t || '').split(/[\s،,.!؟?()"'«»:؛\-]+/).filter(function(w){
+        return /[ء-يA-Za-z]{2,}/.test(w) && !__VID_FILLER.test(w) && !__VID_PHOTO_WORD.test(w);
+      });
+    };
+    const __vidOwnWords = __vidOwnWordsOf(text);
+    const __heroAtt = pendingAttachments.find(function(a){ return a.isImage && a.dataUrl; }) || omranLastImageHero(getCurrent(), text, __vidOwnWords.length); /* rel-2: والصورة المولَّدة الأخيرة */
+    if(__heroAtt && __heroAtt.dataUrl && __vidOwnWords.length > 0){
+      window.omranOpenVideoMaker(text, __heroAtt.dataUrl, __heroAtt.mime || 'image/jpeg');
+    } else if(__heroAtt && __heroAtt.dataUrl){
+      // صورة مرفقة — نولّد prompt إنجليزي دقيق منها أولاً
+      (async function(){
+        try{
+          const __statusEl = document.getElementById('videoMakerStatus');
+          // افتح المودال فوراً بنص مؤقت
+          window.omranOpenVideoMaker('', __heroAtt.dataUrl, __heroAtt.mime || 'image/jpeg');
+          // اعرض رسالة تحميل
+          if(__statusEl){ __statusEl.textContent = '🔍 ' + omranAttachT('axAttachAnalyzingImage', 'جاري تحليل الصورة...', 'Analyzing image...'); /* v-audit-attach (cli-chat-attach-8): كان عربيًّا لكلّ لغة غير الإنجليزيّة */ __statusEl.style.display = 'block'; }
+          const b64 = __heroAtt.dataUrl.indexOf(',') !== -1 ? __heroAtt.dataUrl.split(',')[1] : __heroAtt.dataUrl;
+          const res = await fetch('/api/video-prompt', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ imageBase64: b64, mime: __heroAtt.mime || 'image/jpeg', token: authGet('aiapp_auth_token') || '' }), /* v-video-open-lock: الخادم يشترط الجلسة وسقفًا يوميًّا */
+          });
+          if(res.ok){
+            const d = await res.json();
+            if(d.prompt){
+              const vpEl = document.getElementById('videoMakerPrompt');
+              if(vpEl) vpEl.value = d.prompt;
+            }
+          }
+          if(__statusEl){ __statusEl.textContent = ''; __statusEl.style.display = 'none'; }
+        }catch(e){ typeof __swallow === 'function' && __swallow(e, 'app-09-attach:4232'); /* guard-ok — يفتح المودال على أي حال */ }
+      })();
+    } else {
+      // بدون صورة — افتح مباشرة بنص المستخدم
+      window.omranOpenVideoMaker(text, null, null);
+    }
+    try{ if(typeof window.__clearAttachments === 'function') window.__clearAttachments(); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'app-09-attach:4238'); /* guard-ok */ }
+    return;
+  
+}
+/* v-send-split: (v-send-split-2) جلب شعار أو صورة حقيقيّة من البحث — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRoutePhotoFetch({ __isLogoFetch, cur, renderAll, renderMessages, text, thinkingDiv }){
+      const __logoMsg = { role: 'assistant', content: '🔍 ' + (__isLogoFetch ? omranAttachT('axAttachLogoFetching', 'أجيب لك الشعار الأصلي من البحث…', 'Fetching the original logo from live search…') : omranAttachT('axAttachImgsFetching', 'أجيب لك صور حقيقية من البحث…', 'Fetching real images from live search…')), _loading: true };
+      cur.messages.push(__logoMsg);
+      renderMessages(true);
+      // v-photo-ctx: «عطني صور السيارة» بعد نقاش عن ليوبارد 8 كانت تجيب سيارات
+      // عشوائية — البحث كان بالكلمات الحرفية. الطلب القصير المُشير (السيارة ·
+      // الفندق · هذي…) يُثرى بموضوع آخر رسالة مستخدم سابقة فتُطلب صور
+      // الموضوع نفسه لا الكلمة العامة.
+      // v-photo-clean: «صور لي هواتف هواوي» أعادت صفر صور — كلمات «صور/لي»
+      // تخرّب بحث الصور في كل المزوّدين. يُبحث عن الشيء نفسه لا عن كلمة «صور».
+      let __photoQ = text.replace(/عطني|أعطني|اعطني|هات|جيب|ابغي|أبي|اريد|أريد|وريني|أرني|ارني|اعرض/g, '')
+        .replace(/(^|\s)(صور|صورة|صوره|photos?|images?|pictures?|لي|لى|بعض|شوية|شوي)(?=\s|$)/gi, ' ')
+        .replace(/\s+/g, ' ').trim();
+      if(!__photoQ) __photoQ = text.replace(/عطني|أعطني|اعطني|هات|جيب/g, '').trim();
+      try{
+        if(!__isLogoFetch && __photoQ.length < 45 && /(السيار|الفندق|المطعم|المكان|الجهاز|المنتج|الهاتف|الجوال|الشق|الفيلا|الطائر|هذي|هذه|هذا|نفسه|نفسها)/.test(text)){
+          const __prevU = [...cur.messages].reverse().find(m => m && m.role === 'user' && typeof m.content === 'string' && m.content.trim() !== text.trim() && m.content.trim().length > 4);
+          if(__prevU) __photoQ = __prevU.content.replace(/\s+/g, ' ').trim().slice(0, 70) + ' ' + __photoQ;
+        }
+      }catch(e){ __swallow(e, 'photo:ctx'); }
+      try{
+        const __lr = await fetch('/api/search', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: __photoQ + (__isLogoFetch ? ' logo png' : ''), images: true, lang, token: authGet('aiapp_auth_token'), guestId: window.getGuestId() })
+        });
+        const __ld = await __lr.json();
+        const __imgs = (await __omranImgsThatLoad((Array.isArray(__ld.images) ? __ld.images : []).slice(0, 6), 6000)).slice(0, 4); // v-photo-honest: ما يفتح فعلًا وحده
+        if(__imgs.length){
+          __logoMsg._loading = false;
+          __logoMsg.content = __isLogoFetch ? omranAttachT('axAttachLogoFound', 'هذا الشعار الأصلي من البحث المباشر 👇 اضغط على الصورة لعرضها كبيرة، أو حمّلها مباشرة.', 'Here is the original logo from live search 👇 Tap the image to view it large, or download it directly.') : omranAttachT('axAttachImgsFound', 'هذي صور حقيقية من البحث المباشر 👇 اضغط على أي صورة لعرضها كبيرة، أو حمّلها مباشرة.', 'Here are real images from live search 👇 Tap any image to view it large, or download it directly.');
+          __logoMsg.attachments = __imgs.map((u, i) => ({ isImage: true, dataUrl: (typeof u === 'string' ? u : (u && u.url) || ''), name: (__isLogoFetch ? 'logo-' : 'photo-') + (i + 1) + '.png' })).filter(a => a.dataUrl);
+        } else if(__isLogoFetch){
+          __logoMsg._loading = false;
+          __logoMsg.content = omranAttachT('axAttachLogoNotFound', 'ما حصلت الشعار في البحث المباشر 😕 جرب تكتب اسم الجهة بشكل أوضح (مثال: "شعار شرطة دبي").', 'Could not find the logo via live search 😕 Try writing the organization name more clearly (e.g. "Dubai Police logo").');
+        } else {
+          /* v-photo-fallthrough (عقل واحد): فشل جلب الصور لا يعود رسالة فشل
+             مخزنة — الطلب يمرّ للنموذج فيرسم المطلوب أو يتصرف بذكائه. */
+          cur.messages = cur.messages.filter(m => m !== __logoMsg);
+          renderMessages(true);
+          throw { __fallthrough: true };
+        }
+      }catch(e){
+        if(e && e.__fallthrough){
+          /* يكمل المسار الطبيعي للنموذج تحت */
+        } else if(__isLogoFetch){
+          __logoMsg._loading = false;
+          __logoMsg.content = omranAttachT('axAttachLogoFetchFail', 'تعذر جلب الشعار الآن — جرب مرة ثانية.', 'Could not fetch the logo right now — try again.');
+        } else {
+          cur.messages = cur.messages.filter(m => m !== __logoMsg);
+          renderMessages(true);
+        }
+      }
+      const __photoHandled = cur.messages.includes(__logoMsg);
+      if(__photoHandled){
+        renderAll(); saveState();
+        thinkingDiv && thinkingDiv.remove();
+        return;
+      }
+      /* لم يُعالج — يسقط للنموذج (عقل واحد) */
+    
+  return __SEND_FALLTHRU;
+}
+/* v-send-split: (v-send-split-2) وضع الإعلان: بوستر HTML فورًا — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRouteAdPoster({ apiMessages, cur }){
+      const __hasUserImg = !!(cur.lastEditedImage && cur.lastEditedImage.b64);
+      const __bgRule = __hasUserImg
+        ? "Use background-image:url('__USER_IMAGE__') — the app automatically replaces this token with the user's real photo."
+        : "No user photo available. Create a STUNNING CSS-only cinematic background: use a radial or linear gradient matching the product vibe (cars → dark charcoal + gold shimmer; real estate → deep navy + warm amber; phone → near-black + electric blue; default → dark slate + gold). Add a subtle CSS animation (slow shimmer or pulse). Make it look premium.";
+      apiMessages.push({role:'system', content:`ADVERTISEMENT POSTER DESIGN — HIGHEST PRIORITY
+
+You are a world-class Arabic advertising designer. Build a jaw-dropping, print-ready HTML advertisement RIGHT NOW.
+
+BACKGROUND RULE: ${__bgRule}
+
+REQUIRED OUTPUT FORMAT:
+\`\`\`html
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<style>
+  /* 800×800px, dark luxury aesthetic, glass-morphism cards, gold accents */
+</style>
+</head>
+<body>
+  <!-- Full-screen background, then overlay, then content -->
+  <!-- Product title prominent at top -->
+  <!-- Details in frosted glass cards in the middle/lower section -->
+  <!-- WhatsApp CTA button at bottom if phone number in text -->
+  <!-- Subtle "om ai" brand mark -->
+</body>
+</html>
+\`\`\`
+
+DESIGN RULES (non-negotiable):
+1. 800×800px — no scrollbars (overflow:hidden on body)
+2. Rich dark background — photo or CSS gradient, NEVER plain white or grey
+3. Glass-morphism info cards: background:rgba(255,255,255,0.1); backdrop-filter:blur(16px); border:1px solid rgba(255,255,255,0.2); border-radius:16px
+4. Gold accent color: #FFD700 for prices and labels
+5. White bold Arabic titles with text-shadow for legibility
+6. Grid of 2-4 cards showing all numerical details (price, year, mileage, rooms, area, specs…)
+7. If a phone number is in the text → WhatsApp green CTA button at bottom
+8. RTL layout, Arabic-first typography
+9. Zero lorem ipsum — use ONLY real data from the user's message
+10. Output ONLY the \`\`\`html block — absolutely no text before or after it`});
+    
+  return __SEND_FALLTHRU;
+}
 async function __sendPromptCore(){
   /* v-parallel-chats: هذا الطلب يخصّ المحادثة التي بدأ فيها. الرسم باسمَي renderAll/renderMessages مظلَّل هنا:
      يرسم فقط إن كانت محادثته هي المعروضة، وإلّا يحدّث القائمة الجانبيّة وحدها — فلا يكتب طلب في الخلفيّة
@@ -29641,53 +29804,8 @@ async function __sendPromptCore(){
   const __VID_MAKE_RE = /(?:^|[\s،,.!؟?()\"'«»:؛-])(?:(?:اعمل|اصنع|سوّي|سوي|سولي|أنشئ|انشئ|ولّد|ولد|طلعلي|طلع\s+لي|صنعلي|(?:ممكن|تقدر|تقدرين|تكفى|تكفين|لو\s*سمحت|من\s*فضلك|يا\s*ليت|ياليت|يا\s*ريت|ياريت)\s+(?:تسوي|تسوّي|تسويلي|تسوّيلي|تعمل|تعملي|تصنع|تولد|تولّد)|create|make|generate|produce)\s*(?:لي\s*)?(?:فيديو|فيديوهات|فيلم|مقطع|مقاطع|كليب|أنيميشن|انيميشن|animation|video|clip|film|reel|short)|(?:أبغى|ابغى|أبغي|ابغي|ابغا|أبغا|بغيت|أريد|اريد|ابي|أبي|ابا|أبا|ودي|ودّي|نبي|نبغى|نبغي|بدي|حاب|أحتاج|احتاج)\s*(?:لي\s*)?(?:فيديو|فيديوهات|كليب|أنيميشن|انيميشن|animation|video|clip|reel|short|(?:فيلم|مقطع|مقاطع|film)(?![^،,.!؟?]*(?:من\s+(?:ال)?(?:قصيد|رواي|سور[ةه]|كتاب|اغني|أغني)|اشوف|أشوف|نشوف|انصحني|أنصحني|صوتي))))|(?:^|[\s،,.!؟?])(?:ممكن|تكفى|تكفين|لو\s*سمحت|من\s*فضلك|يا\s*ليت|ياليت|يا\s*ريت|ياريت)\s+(?:فيلم|فيديو|مقطع)\s+(?:نفس|مثل|شبه|يوضح|يبيّن|يشرح|سينمائي|قصير|احترافي|عن\s|عمراني|فيه)|^(?:فيلم|فيديو|مقطع)\s+.{4,}|(?:^|[\s،,.!؟?()\"'«»:؛-])(?:سوّ|سو)\s*(?:لي\s*)?(?:مقطع\s+|مقاطع\s+)?(?:فيديو|فيديوهات|فيلم|كليب|أنيميشن|انيميشن)|(?:^|[\s,.!?()\"'«»:;-])(?:create|make|generate|produce)\s+(?:(?:me|us)\s+)?(?:(?:an?|the)\s+)?(?:(?:short|quick|cinematic)\s+)?(?:video|clip|film|reel|animation)\b/i;
   const __VID_Q_RE    = /^(?:كيف|ما|وش|ايش|أيش|هل|لماذا|why|how|what|can\s+i|where)\s|[؟?]\s*$/;
   if(text && !__explodedTurn /* v-chat-exploded: «سوّ فيديو يفكّكه» في المحادثة لا في الصانع */ && __VID_MAKE_RE.test(text) && !__VID_Q_RE.test(text) && __mediaLane !== 'none' && __mediaLane !== 'image' /* v-media-gate */ && typeof window.omranOpenVideoMaker === 'function'){
-    promptEl.value = '';
-    /* v-video-photo-identity: «سوّي فيديو لي وأنا أمشي في دبي» + صورة كان يُرمى فيها كلام المستخدم كلّه
-       ويُستبدل بوصف آليّ للصورة من عشرين كلمة — فيخرج فيديو لا يطلبه، وأمره يصف الشخص نصًّا بدل أن يحرّكه.
-       كلام المستخدم يبقى أمر الفيديو متى قال شيئًا غير «سوّ فيديو من الصورة»؛ الوصف الآليّ لذاك وحده. */
-    const __VID_FILLER = /^(?:اعمل|اصنع|سوّي|سوي|سولي|سوّ|سو|سوّلي|سويلي|سوّيلي|سوولي|اسوي|أنشئ|انشئ|ولّد|ولد|أبغى|ابغى|أبغي|ابغي|ابغا|أبغا|ابي|أبي|ابا|أبا|نبي|نبغى|ودي|بغيت|أريد|اريد|حاب|أحتاج|احتاج|طلعلي|طلع|صنعلي|لي|ليا|فيديو|فيديوهات|فيلم|مقطع|مقاطع|كليب|أنيميشن|انيميشن|من|منها|هذي|هذه|هذا|ذي|هاي|هاذي|بهذي|لهذي|حق|حقي|حقتي|عن|لو|سمحت|فضلك|ممكن|تكفى|تكفا|بليز|يعافيك|يخليك|create|make|generate|produce|a|an|the|of|from|me|my|this|that|photo|pic|image|picture|video|clip|film|reel|short|animation|please|for|it)$/i;
-    const __VID_PHOTO_WORD = /^[وبل]{0,2}(?:ال|هال|ل)?صور(?:ة|ه|تي|ي|ته)?$/;
-    /* كلمة حقيقيّة = حرفان على الأقلّ (عربيّ/لاتينيّ)، ليست حشوًا ولا «الصورة» بأشكالها — «رقص»/«بحر» كلام، والرموز لا. */
-    const __vidOwnWordsOf = function(t){
-      return String(t || '').split(/[\s،,.!؟?()"'«»:؛\-]+/).filter(function(w){
-        return /[ء-يA-Za-z]{2,}/.test(w) && !__VID_FILLER.test(w) && !__VID_PHOTO_WORD.test(w);
-      });
-    };
-    const __vidOwnWords = __vidOwnWordsOf(text);
-    const __heroAtt = pendingAttachments.find(function(a){ return a.isImage && a.dataUrl; }) || omranLastImageHero(getCurrent(), text, __vidOwnWords.length); /* rel-2: والصورة المولَّدة الأخيرة */
-    if(__heroAtt && __heroAtt.dataUrl && __vidOwnWords.length > 0){
-      window.omranOpenVideoMaker(text, __heroAtt.dataUrl, __heroAtt.mime || 'image/jpeg');
-    } else if(__heroAtt && __heroAtt.dataUrl){
-      // صورة مرفقة — نولّد prompt إنجليزي دقيق منها أولاً
-      (async function(){
-        try{
-          const __statusEl = document.getElementById('videoMakerStatus');
-          // افتح المودال فوراً بنص مؤقت
-          window.omranOpenVideoMaker('', __heroAtt.dataUrl, __heroAtt.mime || 'image/jpeg');
-          // اعرض رسالة تحميل
-          if(__statusEl){ __statusEl.textContent = '🔍 ' + omranAttachT('axAttachAnalyzingImage', 'جاري تحليل الصورة...', 'Analyzing image...'); /* v-audit-attach (cli-chat-attach-8): كان عربيًّا لكلّ لغة غير الإنجليزيّة */ __statusEl.style.display = 'block'; }
-          const b64 = __heroAtt.dataUrl.indexOf(',') !== -1 ? __heroAtt.dataUrl.split(',')[1] : __heroAtt.dataUrl;
-          const res = await fetch('/api/video-prompt', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ imageBase64: b64, mime: __heroAtt.mime || 'image/jpeg', token: authGet('aiapp_auth_token') || '' }), /* v-video-open-lock: الخادم يشترط الجلسة وسقفًا يوميًّا */
-          });
-          if(res.ok){
-            const d = await res.json();
-            if(d.prompt){
-              const vpEl = document.getElementById('videoMakerPrompt');
-              if(vpEl) vpEl.value = d.prompt;
-            }
-          }
-          if(__statusEl){ __statusEl.textContent = ''; __statusEl.style.display = 'none'; }
-        }catch(e){ typeof __swallow === 'function' && __swallow(e, 'app-09-attach:4232'); /* guard-ok — يفتح المودال على أي حال */ }
-      })();
-    } else {
-      // بدون صورة — افتح مباشرة بنص المستخدم
-      window.omranOpenVideoMaker(text, null, null);
-    }
-    try{ if(typeof window.__clearAttachments === 'function') window.__clearAttachments(); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'app-09-attach:4238'); /* guard-ok */ }
-    return;
+    const __r = await __sendRouteVideoAsk({ promptEl, text });
+    if(__r !== __SEND_FALLTHRU) return __r;
   }
 
   // 🔒 بوابة البناء الطبيعية: أول طلب بناء → المزود يناقش الفكرة ويختم رده
@@ -30240,64 +30358,8 @@ function __friendlyErr(e){
     const __realPhotoCue = /(حقيقي|حقيقية|من\s*النت|من\s*الانترنت|من\s*الإنترنت|من\s*قوقل|من\s*جوجل|\breal\b|\bactual\b|from\s+the\s+(?:web|internet))/i.test(text) || /(?:^|[\s،,])(?:صور)(?!\s*لي(?:$|[\s،,.!]))(?=$|[\s،,.!])|\b(?:photos|pictures|images)\b/i.test(text);
     const __isPhotoFetch = !__isLogoFetch && !__ownerAppPlace && __realPhotoCue && __photoFetchRe.test(text) && !__genDrawRe.test(text) && !__designCtxRe.test(text) && !__photoMakeRe.test(text) && !cur.adMode && !cur.awaitingAdMode;
     if(!imageAttachments.length && !__editIntent && (__isLogoFetch || __isPhotoFetch)){
-      const __logoMsg = { role: 'assistant', content: '🔍 ' + (__isLogoFetch ? omranAttachT('axAttachLogoFetching', 'أجيب لك الشعار الأصلي من البحث…', 'Fetching the original logo from live search…') : omranAttachT('axAttachImgsFetching', 'أجيب لك صور حقيقية من البحث…', 'Fetching real images from live search…')), _loading: true };
-      cur.messages.push(__logoMsg);
-      renderMessages(true);
-      // v-photo-ctx: «عطني صور السيارة» بعد نقاش عن ليوبارد 8 كانت تجيب سيارات
-      // عشوائية — البحث كان بالكلمات الحرفية. الطلب القصير المُشير (السيارة ·
-      // الفندق · هذي…) يُثرى بموضوع آخر رسالة مستخدم سابقة فتُطلب صور
-      // الموضوع نفسه لا الكلمة العامة.
-      // v-photo-clean: «صور لي هواتف هواوي» أعادت صفر صور — كلمات «صور/لي»
-      // تخرّب بحث الصور في كل المزوّدين. يُبحث عن الشيء نفسه لا عن كلمة «صور».
-      let __photoQ = text.replace(/عطني|أعطني|اعطني|هات|جيب|ابغي|أبي|اريد|أريد|وريني|أرني|ارني|اعرض/g, '')
-        .replace(/(^|\s)(صور|صورة|صوره|photos?|images?|pictures?|لي|لى|بعض|شوية|شوي)(?=\s|$)/gi, ' ')
-        .replace(/\s+/g, ' ').trim();
-      if(!__photoQ) __photoQ = text.replace(/عطني|أعطني|اعطني|هات|جيب/g, '').trim();
-      try{
-        if(!__isLogoFetch && __photoQ.length < 45 && /(السيار|الفندق|المطعم|المكان|الجهاز|المنتج|الهاتف|الجوال|الشق|الفيلا|الطائر|هذي|هذه|هذا|نفسه|نفسها)/.test(text)){
-          const __prevU = [...cur.messages].reverse().find(m => m && m.role === 'user' && typeof m.content === 'string' && m.content.trim() !== text.trim() && m.content.trim().length > 4);
-          if(__prevU) __photoQ = __prevU.content.replace(/\s+/g, ' ').trim().slice(0, 70) + ' ' + __photoQ;
-        }
-      }catch(e){ __swallow(e, 'photo:ctx'); }
-      try{
-        const __lr = await fetch('/api/search', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query: __photoQ + (__isLogoFetch ? ' logo png' : ''), images: true, lang, token: authGet('aiapp_auth_token'), guestId: window.getGuestId() })
-        });
-        const __ld = await __lr.json();
-        const __imgs = (await __omranImgsThatLoad((Array.isArray(__ld.images) ? __ld.images : []).slice(0, 6), 6000)).slice(0, 4); // v-photo-honest: ما يفتح فعلًا وحده
-        if(__imgs.length){
-          __logoMsg._loading = false;
-          __logoMsg.content = __isLogoFetch ? omranAttachT('axAttachLogoFound', 'هذا الشعار الأصلي من البحث المباشر 👇 اضغط على الصورة لعرضها كبيرة، أو حمّلها مباشرة.', 'Here is the original logo from live search 👇 Tap the image to view it large, or download it directly.') : omranAttachT('axAttachImgsFound', 'هذي صور حقيقية من البحث المباشر 👇 اضغط على أي صورة لعرضها كبيرة، أو حمّلها مباشرة.', 'Here are real images from live search 👇 Tap any image to view it large, or download it directly.');
-          __logoMsg.attachments = __imgs.map((u, i) => ({ isImage: true, dataUrl: (typeof u === 'string' ? u : (u && u.url) || ''), name: (__isLogoFetch ? 'logo-' : 'photo-') + (i + 1) + '.png' })).filter(a => a.dataUrl);
-        } else if(__isLogoFetch){
-          __logoMsg._loading = false;
-          __logoMsg.content = omranAttachT('axAttachLogoNotFound', 'ما حصلت الشعار في البحث المباشر 😕 جرب تكتب اسم الجهة بشكل أوضح (مثال: "شعار شرطة دبي").', 'Could not find the logo via live search 😕 Try writing the organization name more clearly (e.g. "Dubai Police logo").');
-        } else {
-          /* v-photo-fallthrough (عقل واحد): فشل جلب الصور لا يعود رسالة فشل
-             مخزنة — الطلب يمرّ للنموذج فيرسم المطلوب أو يتصرف بذكائه. */
-          cur.messages = cur.messages.filter(m => m !== __logoMsg);
-          renderMessages(true);
-          throw { __fallthrough: true };
-        }
-      }catch(e){
-        if(e && e.__fallthrough){
-          /* يكمل المسار الطبيعي للنموذج تحت */
-        } else if(__isLogoFetch){
-          __logoMsg._loading = false;
-          __logoMsg.content = omranAttachT('axAttachLogoFetchFail', 'تعذر جلب الشعار الآن — جرب مرة ثانية.', 'Could not fetch the logo right now — try again.');
-        } else {
-          cur.messages = cur.messages.filter(m => m !== __logoMsg);
-          renderMessages(true);
-        }
-      }
-      const __photoHandled = cur.messages.includes(__logoMsg);
-      if(__photoHandled){
-        renderAll(); saveState();
-        thinkingDiv && thinkingDiv.remove();
-        return;
-      }
-      /* لم يُعالج — يسقط للنموذج (عقل واحد) */
+      const __r = await __sendRoutePhotoFetch({ __isLogoFetch, cur, renderAll, renderMessages, text, thinkingDiv });
+      if(__r !== __SEND_FALLTHRU) return __r;
     }
     // 🖼️ تعديل الصور بالأوامر النصية: صورة مرفقة + طلب تعديل → Gemini يرجع الصورة معدّلة
     // Follow-up edits on the same image work too ("زين، الحين كبّر الخط").
@@ -31004,47 +31066,8 @@ function __showImgLoading(el, ar, en, key){ /* v-img-edit-label: key = مفتا�
     }
     // v686: وضع الإعلان — فرض توليد HTML إعلان فوراً بدون نص
     if(cur.adMode === 'inside' || cur.adMode === 'outside'){
-      const __hasUserImg = !!(cur.lastEditedImage && cur.lastEditedImage.b64);
-      const __bgRule = __hasUserImg
-        ? "Use background-image:url('__USER_IMAGE__') — the app automatically replaces this token with the user's real photo."
-        : "No user photo available. Create a STUNNING CSS-only cinematic background: use a radial or linear gradient matching the product vibe (cars → dark charcoal + gold shimmer; real estate → deep navy + warm amber; phone → near-black + electric blue; default → dark slate + gold). Add a subtle CSS animation (slow shimmer or pulse). Make it look premium.";
-      apiMessages.push({role:'system', content:`ADVERTISEMENT POSTER DESIGN — HIGHEST PRIORITY
-
-You are a world-class Arabic advertising designer. Build a jaw-dropping, print-ready HTML advertisement RIGHT NOW.
-
-BACKGROUND RULE: ${__bgRule}
-
-REQUIRED OUTPUT FORMAT:
-\`\`\`html
-<!DOCTYPE html>
-<html dir="rtl" lang="ar">
-<head>
-<meta charset="UTF-8">
-<style>
-  /* 800×800px, dark luxury aesthetic, glass-morphism cards, gold accents */
-</style>
-</head>
-<body>
-  <!-- Full-screen background, then overlay, then content -->
-  <!-- Product title prominent at top -->
-  <!-- Details in frosted glass cards in the middle/lower section -->
-  <!-- WhatsApp CTA button at bottom if phone number in text -->
-  <!-- Subtle "om ai" brand mark -->
-</body>
-</html>
-\`\`\`
-
-DESIGN RULES (non-negotiable):
-1. 800×800px — no scrollbars (overflow:hidden on body)
-2. Rich dark background — photo or CSS gradient, NEVER plain white or grey
-3. Glass-morphism info cards: background:rgba(255,255,255,0.1); backdrop-filter:blur(16px); border:1px solid rgba(255,255,255,0.2); border-radius:16px
-4. Gold accent color: #FFD700 for prices and labels
-5. White bold Arabic titles with text-shadow for legibility
-6. Grid of 2-4 cards showing all numerical details (price, year, mileage, rooms, area, specs…)
-7. If a phone number is in the text → WhatsApp green CTA button at bottom
-8. RTL layout, Arabic-first typography
-9. Zero lorem ipsum — use ONLY real data from the user's message
-10. Output ONLY the \`\`\`html block — absolutely no text before or after it`});
+      const __r = await __sendRouteAdPoster({ apiMessages, cur });
+      if(__r !== __SEND_FALLTHRU) return __r;
     }
     // 🧠 الذاكرة طويلة المدى لا تدخل التحية أو سؤال الحال؛ كلاهما لا يحتاج
     // مشاريع المستخدم واهتماماته، وكانت هي مصدر فتح المواضيع القديمة.
