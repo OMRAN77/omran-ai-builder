@@ -291,4 +291,5 @@ test('الرابط الاحتياطي: يلتقط عنوان النفق ويبق
   assert.deepStrictEqual(JSON.parse(lines.pop()), ['https://calm-river-12ab.trycloudflare.com', true, null],
     'العنوان من بين آلاف الأسطر، والنفق حيّ بعده (القراءة مستمرّة)، ومن غير عنوان: لا شي');
   assert.ok(lines.some((l) => /backup link: none \(the tunnel gave no address/.test(l)), 'السبب مكتوب');
+  assert.ok(lines.some((l) => /ERR failed to request quick Tunnel/.test(l)), 'وكلام النفق الأخير معه: Kaggle قال «exit code 1» وحده');
 });
