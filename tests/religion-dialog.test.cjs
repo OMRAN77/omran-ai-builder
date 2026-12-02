@@ -22,8 +22,9 @@ function el(id, extra) {
     classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c), toggle: (c, on) => { const v = on === undefined ? !cls.has(c) : !!on; if (v) cls.add(c); else cls.delete(c); return v; } },
     addEventListener: (ty, f) => { (ls[ty] = ls[ty] || []).push(f); },
     fire: (ty, ev) => Promise.all((ls[ty] || []).map((f) => f(ev || { target: e }))),
+    click: () => { e.fire('click'); },
     setAttribute: (k, v) => { e['attr:' + k] = v; },
-    closest: () => null, querySelector: () => null, querySelectorAll: () => [],
+    closest: () => null, querySelector: () => null, querySelectorAll: (sel) => (sel.charAt(0) === '.' ? e.children.filter((k) => String(k.className).split(' ').includes(sel.slice(1))) : []),
     appendChild: (c) => { if (c.parentNode) c.parentNode.children.splice(c.parentNode.children.indexOf(c), 1); c.parentNode = e; e.children.push(c); return c; },
     removeChild: (c) => { e.children.splice(e.children.indexOf(c), 1); return c; },
   }, extra || {});
@@ -33,7 +34,7 @@ function el(id, extra) {
   return e;
 }
 function ctx() {
-  const tabs = ['verse', 'hadith', 'dream'].map((tool) => { const b = el('tab-' + tool); b.dataset.tool = tool; b.closest = () => b; return b; });
+  const tabs = ['verse', 'hadith', 'dream'].map((tool) => { const b = el('tab-' + tool); b.dataset.tool = tool; b.closest = () => b; b.className = 'religionTabBtn'; return b; });
   const els = {
     religionModal: el('religionModal'), btnReligion: el('btnReligion'), religionCloseBtn: el('religionCloseBtn'),
     religionGenerateBtn: el('religionGenerateBtn'), religionInputLabel: el('religionInputLabel'),
@@ -164,4 +165,38 @@ test('٦. «فسّر» محذوف: الإرسال سهم داخل صفّ الح�
   assert.equal(await key({ isComposing: true }), false); assert.equal(clicks, 1, 'لا إرسال أثناء التركيب');
   s.els.religionGenerateBtn.disabled = true;
   await key({}); assert.equal(clicks, 1, 'لا إرسال أثناء الكتابة');
+});
+
+/* المالك بعد التجربة: «في النهاية عن تفسير الحلم أو الحديث أو الآيات يكون اقتراحات قويّة تحت على نفس الموضوع وليس عشوائيّة» */
+test('٧. الاقتراحات: كتلة [SUGGESTIONS] تُقصّ من النصّ (وأثناء البثّ)، وتُرسم أزرارًا تحت الجواب، والضغط يرسلها متابعة', async () => {
+  const s = ctx();
+  await s.els.btnReligion.fire('click');
+  await s.els.religionTabs.fire('click', { target: s.tabs[2] });
+  s.els.religionInput.value = 'حلمت أني أحدد لحيتي';
+  const d = s.els.religionGenerateBtn.fire('click');
+  await tick();
+  const c1 = s.calls[0];
+  const note = c1.messages[0].content;
+  assert.ok(note.includes('[SUGGESTIONS]') && note.includes('لا عامّة ولا عشوائيّة') && note.includes('بعينه'), 'الموجّه يطلب اقتراحات على الموضوع نفسه');
+  c1.onDelta('تحديد اللحية ترتيب.\n\n[SUGG');
+  assert.equal(s.els.religionResult.children[1].textContent, 'تحديد اللحية ترتيب.', 'بادئة الوسم لا تظهر أثناء البثّ');
+  c1.resolve({ reply: 'تحديد اللحية ترتيب.\n\n**[SUGGESTIONS]**\n- وإذا كانت لحيتي بيضاء في الحلم؟\n- 2) ما معنى حلق اللحية كاملة؟\n- «وما الفرق لو كنت متزوجًا؟»' });
+  await d;
+  const kids = s.els.religionResult.children;
+  assert.equal(kids[1].textContent, 'تحديد اللحية ترتيب.', 'الجواب بلا كتلة الاقتراحات');
+  assert.equal(kids[2].className, 'relSugs');
+  assert.deepEqual(kids[2].children.map((b) => b.textContent), ['وإذا كانت لحيتي بيضاء في الحلم؟', 'ما معنى حلق اللحية كاملة؟', 'وما الفرق لو كنت متزوجًا؟']);
+  assert.ok(kids[2].children.every((b) => b.className === 'btn primary relSug'), 'صنف التبويبات نفسه');
+  /* الضغط = متابعة بالنصّ نفسه، والتاريخ يحمل الجواب بلا الاقتراحات، والاقتراحات القديمة تزول */
+  const d2 = kids[2].children[0].fire('click');
+  await tick(); await d2;
+  const c2 = s.calls[1];
+  assert.ok(c2, 'الضغط أرسل');
+  assert.equal(c2.messages[c2.messages.length - 1].content, 'وإذا كانت لحيتي بيضاء في الحلم؟');
+  assert.equal(c2.messages[2].content, 'تحديد اللحية ترتيب.', 'التاريخ بلا كتلة الاقتراحات');
+  assert.equal(s.els.religionResult.children.filter((k) => k.className === 'relSugs').length, 0, 'اقتراحات الدور السابق زالت');
+  c2.resolve({ reply: 'البياض وقار.' });
+  await tick();
+  assert.equal(s.els.religionResult.children.filter((k) => k.className === 'relSugs').length, 0, 'ردّ بلا وسم = بلا اقتراحات');
+  assert.equal(s.els.religionResult.children[s.els.religionResult.children.length - 1].textContent, 'البياض وقار.');
 });

@@ -6010,13 +6010,64 @@ function stud2ErrText(e, prefix, fbKey){
   /* v-religion-dialog (المالك ٢ ديسمبر، لقطة «تفسير الأحلام»: «كل مايخص هذي الاشياء الدينيه ويكون فيها حوار بين الاثنين»): الأداة صارت
      حوارًا — بعد الجواب يكتب المستخدم في الحقل نفسه سؤال متابعة أو تعليقًا، والنموذج يرى ما سبق فيجيبه كعالم يحاور سائله، والحوار يتّسع
      لكلّ ما يتّصل بالدين. بلا أزرار ولا تبويبات جديدة («مااريد ازرار زياده»، v-religion-owner)؛ تبديل التبويب أو إعادة الفتح = حوار جديد. */
-  const DIALOG_NOTE = '\n\n[حوار متواصل]: هذه محادثة بينك وبين المستخدم لا سؤال واحد. الردّ الأوّل بالهيكل أعلاه. وإن تابع المستخدم بسؤال أو تعليق أو استفسار عن جوابك فحاوره كعالم يجيب سائله: أجب ما سأل عنه نفسه مباشرة، واربطه بما سبق في الحوار، ولا تُعِد الهيكل كاملًا إلّا إن جاء بآية أو حديث أو حلم جديد. يتّسع الحوار لكلّ ما يتّصل بالدين: العقيدة والعبادات والأحكام والسيرة وقصص الأنبياء والأدعية والأذكار ومقارنة الأديان. وإن سأل عن حكم مسألة تخصّه فاذكر الأقوال المعتبرة وأحِله إلى أهل العلم. اختم كلّ ردّ (بعد الخاتمة المطلوبة إن وُجدت) بسطر واحد فيه سؤال قصير يدعوه لمواصلة الحوار.';
+  /* v-religion-sug (المالك ٢ ديسمبر بعد التجربة: «في النهاية عن تفسير الحلم أو الحديث أو الآيات يكون اقتراحات قويّة تحت على نفس الموضوع
+     وليس عشوائيّة»): الردّ يختم بكتلة [SUGGESTIONS] ثابتة الاسم بأيّ لغة، والعميل يقصّها من النصّ ويرسمها اقتراحات تحت الجواب —
+     الضغط يرسلها متابعةً. محلّ سؤال الختام السابق. */
+  const SUG_TAG = '[SUGGESTIONS]';
+  const SUG_NOTE = 'وفي آخر كلّ ردّ — بعد الخاتمة المطلوبة إن وُجدت — اكتب سطرًا فيه ' + SUG_TAG + ' حرفيًّا بالإنجليزيّة مهما كانت لغة الردّ، ثمّ ثلاثة أسطر تبدأ بـ«- »، كلّ سطر سؤال متابعة يكتبه المستخدم بصيغته (أنا) وبلغته، أقلّ من ٩٠ حرفًا. الاقتراحات على الموضوع نفسه حرفيًّا لا عامّة ولا عشوائيّة: تسمّي الرمز أو الآية أو الحديث المذكور بعينه وتفتح ما لم يُغطَّ في جوابك — في الحلم: تفصيلة غيّرت المعنى (لون، حال، مكان، شعور، حالة الرائي) أو رمز آخر فيه؛ في الآية: سبب نزولها، أو آية تشبهها، أو حكم أو فائدة منها، أو معنى كلمة فيها؛ في الحديث: روايته الأخرى ودرجتها، أو حديث في بابه، أو فقهه والعمل به. لا تكتب أيّ نصّ بعد الاقتراحات.';
+  /* يقصّ كتلة الاقتراحات من النصّ (وبادئتها الناقصة أثناء البثّ) ويعيد الجسم والاقتراحات */
+  function splitSug(text){
+    let body = String(text || ''), sugs = [];
+    const at = body.toUpperCase().lastIndexOf(SUG_TAG);
+    if(at >= 0){
+      const tail = body.slice(at + SUG_TAG.length);
+      body = body.slice(0, at);
+      const seen = {};
+      tail.split('\n').forEach((ln) => {
+        const q = ln.replace(/^(?:\s*(?:[-*•·]|\d+[.)\-]|[٠-٩]+[.)\-]))+\s*/, '').replace(/\*\*|__/g, '').replace(/^["«“']+|["»”']+$/g, '').trim();
+        if(q.length >= 3 && q.length <= 140 && !seen[q] && sugs.length < 4){ seen[q] = 1; sugs.push(q); }
+      });
+    } else {
+      const nl = body.lastIndexOf('\n');
+      const last = body.slice(nl + 1).replace(/[\s*_#>]/g, '').toUpperCase();
+      if(!(last && last.charAt(0) === '[' && SUG_TAG.indexOf(last) === 0)) return { body, sugs };
+      body = body.slice(0, nl + 1); // «[SUGG…» في منتصف البثّ لا يظهر
+    }
+    body = body.replace(/[\s*_#>-]+$/, ''); // بقايا سطر الوسم («**» أو «#») — فقط حين قُصّ وسم
+    return { body, sugs };
+  }
+  /* الاقتراحات تحت جواب الدور الأخير فقط: أزرار بصنف التطبيق، الضغط = متابعة بالنصّ نفسه */
+  function clearSugs(){
+    try{ (resultEl.querySelectorAll ? Array.from(resultEl.querySelectorAll('.relSugs')) : []).forEach((n) => n.parentNode && n.parentNode.removeChild(n)); }catch(e){ __swallow(e, 'religion:sug-clear'); }
+  }
+  function renderSugs(sugs){
+    if(!sugs.length || typeof document === 'undefined' || !document.createElement || answerEl === resultEl) return;
+    const box = document.createElement('div');
+    box.className = 'relSugs';
+    box.style.cssText = 'display:flex; flex-direction:column; gap:8px; margin-top:12px;';
+    sugs.forEach((q) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn primary relSug'; // صنف التبويبات نفسه («نفس فسّر») فيظهر زرًّا بحوافّه
+      b.style.cssText = 'width:100%; text-align:start; white-space:normal; line-height:1.6;';
+      b.textContent = q;
+      b.addEventListener('click', () => {
+        if(btnGenerate.disabled) return;
+        inputEl.value = q; fitInput();
+        btnGenerate.click();
+      });
+      box.appendChild(b);
+    });
+    resultEl.appendChild(box);
+  }
+  const DIALOG_NOTE = '\n\n[حوار متواصل]: هذه محادثة بينك وبين المستخدم لا سؤال واحد. الردّ الأوّل بالهيكل أعلاه. وإن تابع المستخدم بسؤال أو تعليق أو استفسار عن جوابك فحاوره كعالم يجيب سائله: أجب ما سأل عنه نفسه مباشرة، واربطه بما سبق في الحوار، ولا تُعِد الهيكل كاملًا إلّا إن جاء بآية أو حديث أو حلم جديد. يتّسع الحوار لكلّ ما يتّصل بالدين: العقيدة والعبادات والأحكام والسيرة وقصص الأنبياء والأدعية والأذكار ومقارنة الأديان. وإن سأل عن حكم مسألة تخصّه فاذكر الأقوال المعتبرة وأحِله إلى أهل العلم. ' + SUG_NOTE;
   const DIALOG_MAX = 12; // آخر ستّة أدوار تُرسل مع السؤال — يكفي الحوار ولا يثقل الطلب
   let history = [];      // [{role:'user'|'assistant', content}] الأدوار المكتملة في التبويب الحاليّ
   let answerEl = resultEl; // صندوق جواب الدور الجاري داخل الحوار
 
   /* دور جديد في الحوار: سطر سؤال المستخدم ثمّ صندوق جوابه، بلا خلفيّة ولا حدّ جديد (لون «muted» للسؤال فقط) */
   function addTurn(query){
+    clearSugs();
     if(typeof document === 'undefined' || !document.createElement){ answerEl = resultEl; return; }
     const q = document.createElement('div');
     q.className = 'relQ';
@@ -6139,7 +6190,7 @@ function stud2ErrText(e, prefix, fbKey){
         ...prior,
         { role: 'user', content: query },
       ];
-      const onDelta = (partial) => { if(my === run && !done) paint(partial); };
+      const onDelta = (partial) => { if(my === run && !done) paint(splitSug(partial).body); }; // v-religion-sug: كتلة الاقتراحات لا تُرسم نصًّا
       if(ctl) onDelta.__signal = ctl.signal;
       /* v-religion-rescue: كانت مربوطة بمزوّد واحد (Gemini) — أول 429 يميت
          الأداة كلها (لقطة المالك). الآن سلسلة الاحتياط الكاملة: أي مزوّد
@@ -6149,12 +6200,15 @@ function stud2ErrText(e, prefix, fbKey){
       const res = await callAIWithFallback(messages, onDelta, null, { taskPrompt: true });
       if(my !== run) return;
       done = true;
-      const reply = (res && res.reply) || '';
+      const split = splitSug((res && res.reply) || '');
+      const reply = split.body;
       paint(reply, true);
       if(String(reply).trim()){
+        renderSugs(split.sugs);
         history.push({ role: 'user', content: query }, { role: 'assistant', content: String(reply) });
-        if(inputEl.value.trim() === query){ inputEl.value = ''; fitInput(); } // الحقل يفرغ للردّ التالي (إلّا إن كتب فيه شيئًا أثناء الانتظار)
+        if(inputEl.value.trim() === query) inputEl.value = ''; // الحقل يفرغ للردّ التالي (إلّا إن كتب فيه شيئًا أثناء الانتظار)
         syncLabel();
+        fitInput(); /* بعد تغيير المثال: مثال الأحلام الطويل (سطران على الجوّال) كان يُبقي الحقل طويلًا تحت مثال المتابعة القصير */
       }
       setStatus(t('religionDone'));
     }catch(e){
