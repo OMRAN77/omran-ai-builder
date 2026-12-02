@@ -67,7 +67,7 @@ test('المخرج والرسّام: الأسماء والإعدادات الر�
   assert.match(studio, /WRITER = 'black-forest-labs\/flux-3-image-klein-pup'/);
   assert.match(studio, /STEPS = 16\b/, 'إعداد الرسّام المقطَّر');
   assert.match(studio, /GOAL = 30\b/);
-  assert.match(fn('load_writer'), /load_in_4bit=True[\s\S]*device_map=\{'': device\}/, 'المخرج بأربع بتات على كرته وحده');
+  assert.match(fn('load_writer'), /load_in_4bit=True[\s\S]*device_map=\{'': f'cuda:\{device\}'\}/, 'المخرج بأربع بتات على كرته وحده، والكرت باسمه: رقم مجرّد يكسر خطوة النوى في المكتبة');
   assert.doesNotMatch(fn('load_writer'), /device_map='auto'|max_memory/, 'لا انسكاب إلى ذاكرة الجهاز: الرسّام يحتاجها');
   assert.match(fn('write_scene'), /from diffusers\.modular_pipelines\.flux3\.prompt_upsampler import prepare_references, upsample_prompt/,
     'دالّة صانعيه نفسها: تعليماتها وطريقة قراءتها للصور');

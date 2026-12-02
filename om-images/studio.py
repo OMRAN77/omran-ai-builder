@@ -206,9 +206,11 @@ def load_writer(device, compute):
     processor = AutoProcessor.from_pretrained(WRITER)
     quant = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type='nf4', bnb_4bit_use_double_quant=True,
                                bnb_4bit_compute_dtype=getattr(torch, compute))
-    # dtype too: the parts 4-bit leaves alone (embeddings, norms, output layer) must compute in the same precision
+    # dtype too: the parts 4-bit leaves alone (embeddings, norms, output layer) must compute in the same precision.
+    # The card by name, not number: the library's kernel step reads `.type` off it, and a bare 1 has none
+    # (AttributeError 'int' object has no attribute 'type', on Kaggle 2 Dec, after the weights had loaded).
     model = Qwen3_5ForConditionalGeneration.from_pretrained(WRITER, quantization_config=quant, dtype=getattr(torch, compute),
-                                                            device_map={'': device})
+                                                            device_map={'': f'cuda:{device}'})
     return model.eval(), processor
 
 
