@@ -184,7 +184,8 @@ test('منطق الاستوديو بالبديل المرسوم: المشهد، 
   const got = JSON.parse(r.stdout.trim().split('\n').pop());
   assert.match(got.empty, /اكتب فكرة الصورة/);
   assert.ok(got.zip_before);
-  assert.match(got.scene_square, /^SCENE \(0 refs\): +صورة بين الماضي والحاضر$/, 'الفكرة تمرّ على المخرج أوّلًا، والمربّع بلا سطر مقاس');
+  assert.match(got.scene_square, /^SCENE \(0 refs\): +صورة بين الماضي والحاضر\n\nمهم: بدون أي كتابة[^\n]*\. The image itself contains no text[^\n]*writing of any kind\.$/,
+    'الفكرة تمرّ على المخرج أوّلًا مع «بدون كتابة» (الرسّام يقلب الحروف العربيّة)، والمشهد يختم بها، والمربّع بلا سطر مقاس');
   assert.match(got.scene_refs, /^SCENE \(4 refs\)/, 'المخرج يرى صور الشخصيّات (لين ٤)');
   assert.match(got.scene_tall, /TARGET CANVAS: 4:7/, 'المخرج يُخبَر بشكل اللوحة');
   assert.deepStrictEqual(got.first, [[1024, 1024]]);
@@ -246,15 +247,27 @@ test('الانتباه الخفيف على كروت ما قبل A100: bfloat16 �
     'ref = orig(q, k, v)',
     "studio.LIGHT_ON = {'cpu'}",
     'studio.light_attention(); once = F.scaled_dot_product_attention',
+    'def guarded():',
+    '    big = torch.nn.Sequential(torch.nn.Linear(4, 4), torch.nn.Linear(4, 4)).half()',
+    '    with torch.no_grad():',
+    '        big[0].weight.fill_(3e4); big[1].weight.fill_(-3e4)',
+    '        raw = big(torch.ones(1, 4).half())',
+    '        studio.guard_half(big)',
+    '        kept = big(torch.ones(1, 4).half())',
+    '    return (not bool(torch.isfinite(raw).all())) and bool(torch.isfinite(kept).all())',
     'studio.light_attention()',
     'out = F.scaled_dot_product_attention(query=q.bfloat16(), key=k.bfloat16(), value=v.bfloat16())',
     'print(json.dumps([once is F.scaled_dot_product_attention and once is not orig, out.dtype == torch.bfloat16,',
-    '  float((out.float() - ref).abs().max()) < 0.02, torch.equal(F.scaled_dot_product_attention(q, k, v), ref)]))',
+    '  float((out.float() - ref).abs().max()) < 0.02, torch.equal(F.scaled_dot_product_attention(q, k, v), ref),',
+    '  guarded()]))',
   ].join('\n');
   const r = spawnSync(py, ['-X', 'utf8', '-c', script, DIR], { encoding: 'utf8', env: { ...process.env, OM_IMAGES_FAKE: '1', PYTHONIOENCODING: 'utf-8' } });
   assert.strictEqual(r.status, 0, r.stderr);
-  assert.deepStrictEqual(JSON.parse(r.stdout.trim().split('\n').pop()), [true, true, true, true],
-    'يُركَّب مرّة، ويرجّع bfloat16 قريبًا من الدقّة الكاملة، ولا يلمس الدقّة الكاملة');
+  assert.deepStrictEqual(JSON.parse(r.stdout.trim().split('\n').pop()), [true, true, true, true, true],
+    'يُركَّب مرّة، ويرجّع bfloat16 قريبًا من الدقّة الكاملة، ولا يلمس الدقّة الكاملة؛ وحارس نصف الدقّة يمنع اللانهاية في الطبقات الخطّيّة');
+  // ٢ ديسمبر: نصف الدقّة «empty frame (the reader: all finite, largest 11549)» — الفيض داخل شبكة الرسّام
+  assert.match(fn('load_painter'), /if dtype == torch\.float16:\s+guard_half\(transformer\)/, 'الحارس على شبكة نصف الدقّة');
+  assert.match(fn('load'), /mode == 'float16' and 'empty frame' in last[\s\S]*first_overflow\(pipe, scene\)/, 'إن بقي الإطار أسود: يُسمّى الجزء الذي فاض');
 });
 
 test('الرابط الاحتياطي: يلتقط عنوان النفق ويبقى يقرأ، ومن غير عنوان يرجع لا شي بسبب مكتوب (إن وُجد Python)', (t) => {
@@ -292,4 +305,29 @@ test('الرابط الاحتياطي: يلتقط عنوان النفق ويبق
     'العنوان من بين آلاف الأسطر، والنفق حيّ بعده (القراءة مستمرّة)، ومن غير عنوان: لا شي');
   assert.ok(lines.some((l) => /backup link: none \(the tunnel gave no address/.test(l)), 'السبب مكتوب');
   assert.ok(lines.some((l) => /ERR failed to request quick Tunnel/.test(l)), 'وكلام النفق الأخير معه: Kaggle قال «exit code 1» وحده');
+});
+
+test('الكتابة على الصورة بخطّ عربي حقيقي: الحركات على حروفها والأرقام بترتيبها، وإعادة الكتابة بلا رسم جديد (إن وُجد Python مع uharfbuzz وfreetype)', (t) => {
+  // ٢ ديسمبر: «دعاء الجمعة» من الرسّام طلع مقلوبًا وتحته أسطر مخترعة — «الخط مقلوب»
+  assert.match(fn('plan'), /NO_WRITING/, 'الرسّام يُطلب منه دائمًا ألّا يكتب');
+  assert.match(fn('paint'), /image\.save\(clean_copy\(path\)\)[\s\S]*write_words\(/, 'النسخة بلا كتابة تُحفظ قبل الكتابة');
+  assert.match(fn('build'), /الكتابة على الصورة[\s\S]*اكتب على آخر صورة بدون رسم جديد/, 'خانة الكلام وزرّ إعادة الكتابة في الصفحة');
+  assert.match(studio, /'نسخ': 'https:\/\/github\.com\/google\/fonts\/raw\/main\/ofl\/scheherazadenew\/ScheherazadeNew-Bold\.ttf'/, 'خطّ نسخ يضع الحركات على حروفها (أميري رفعها)');
+  const py = python(['PIL', 'uharfbuzz', 'freetype']);
+  if (!py) { t.skip('يحتاج Python مع uharfbuzz وfreetype-py'); return; }
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'om-words-'));
+  const script = fs.readFileSync(path.join(__dirname, 'om-images-words.py'), 'utf8');
+  const r = spawnSync(py, ['-X', 'utf8', '-c', script, DIR], { encoding: 'utf8', env: { ...process.env, OM_IMAGES_FAKE: '1', OM_IMAGES_OUT: out, OM_IMAGES_FONTS: path.join(os.tmpdir(), 'om-fonts'), PYTHONIOENCODING: 'utf-8' } });
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  const got = JSON.parse(r.stdout.trim().split('\n').pop());
+  if (got.offline) { t.skip('بلا شبكة لتنزيل الخطّ: ' + got.offline); return; }
+  assert.deepStrictEqual(got.runs, [['2026', 'ltr'], [' في ', 'rtl'], ['٥٤', 'ltr'], ['عيد الاتحاد ', 'rtl']], 'الأرقام تبقى من اليسار داخل العربي («٥٤» لا «٤٥»)');
+  assert.deepStrictEqual(got.latin, [['Happy Eid', 'ltr'], [' عيد مبارك', 'rtl']], 'سطر يبدأ بلاتيني يُقرأ من اليسار');
+  assert.deepStrictEqual(got.top, [[1024, 1024], true, true], 'الكلام في الثلث الأعلى');
+  assert.ok(got.bottom, 'وتحت حين يُطلب');
+  assert.ok(got.same_when_empty, 'بلا كلام: الصورة كما هي');
+  assert.ok(got.clean_kept, 'النسخة بلا كتابة محفوظة ومختلفة عن المكتوبة');
+  assert.ok(got.room, 'المخرج يُطلب منه ترك مساحة للعنوان');
+  assert.deepStrictEqual(got.reword, [true, true, 1, 'سويت **1** صورة من 30.'], 'إعادة الكتابة صورة جديدة في آخر المعرض، ولا تُعدّ من الثلاثين');
+  assert.match(got.reword_empty, /اكتب الكلام/);
 });

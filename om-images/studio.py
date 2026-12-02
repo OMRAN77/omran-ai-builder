@@ -413,6 +413,54 @@ def load_reader(device):
     return model.eval(), AutoProcessor.from_pretrained(PAINTER, subfolder='text_encoder')
 
 
+def guard_half(transformer):
+    """Half precision ends at 65504. On the T4 the painter's image network passed it and drew a black frame while the
+    text reader's numbers were all finite (2 Dec: "empty frame (the reader: all finite, largest 11549)"), so the
+    overflow is inside the network. Every linear layer's input and output are kept in range there: an infinite
+    number becomes the largest one, an undefined one zero, as the network's makers already do at each block's end."""
+    import torch
+
+    def keep(x):
+        return torch.nan_to_num(x, nan=0.0, posinf=65504.0, neginf=-65504.0)
+
+    def before(module, args):
+        if args and torch.is_tensor(args[0]) and args[0].dtype == torch.float16:
+            return (keep(args[0]),) + tuple(args[1:])
+
+    def after(module, args, out):
+        if torch.is_tensor(out) and out.dtype == torch.float16:
+            return keep(out)
+
+    for module in transformer.modules():
+        if isinstance(module, torch.nn.Linear):
+            module.register_forward_pre_hook(before)
+            module.register_forward_hook(after)
+
+
+def first_overflow(pipe, scene):
+    """Where half precision still gives out: two small steps at full size with every part of the image network
+    watched -> the first part whose output is not all finite."""
+    import torch
+    seen, handles = [], []
+
+    def watcher(name):
+        def look(module, args, out):
+            if not seen and torch.is_tensor(out) and out.is_floating_point() and not torch.isfinite(out).all():
+                seen.append(f'{name} ({type(module).__name__})')
+        return look
+    for name, module in pipe.components['transformer'].named_modules():
+        if name:
+            handles.append(module.register_forward_hook(watcher(name)))
+    try:
+        draw(pipe, scene, *SIZES['مربّع'], 1, steps=2)
+    except Exception as e:  # the step itself failing is an answer too
+        seen.append(f'the step failed: {type(e).__name__}: {str(e)[:160]}')
+    finally:
+        for handle in handles:
+            handle.remove()
+    return seen[0] if seen else 'every part of the image network stayed finite: the cause is after it (scheduler or decoder)'
+
+
 def load_painter(mode, device=0, reader_device=1):
     import torch
     from diffusers import AutoencoderKLFlux2, Flux3Transformer2DModel
@@ -422,6 +470,8 @@ def load_painter(mode, device=0, reader_device=1):
     say(f'  text reader on card {reader_device} | {usage()}')
     root = Path(snapshot_download(PAINTER, allow_patterns=['transformer/*']))
     transformer = lean_load(Flux3Transformer2DModel, root / 'transformer', dtype)
+    if dtype == torch.float16:
+        guard_half(transformer)
     say(f'  image network in main memory | {usage()}')
     vae = AutoencoderKLFlux2.from_pretrained(PAINTER, subfolder='vae', torch_dtype=torch.float32)
     return assemble(text_encoder, processor, vae.eval(), transformer, device)
@@ -623,6 +673,10 @@ def load():
             # words, not the error: its traceback would keep this try's parts (the reader's 3 GB on the card) alive
             last = f'{type(e).__name__}: {str(e)[:300]}'
             say(f'{mode} did not work here: {last}')
+            if pipe is not None and mode == 'float16' and 'empty frame' in last:
+                rest()
+                with watch('finding where half precision gives out'):
+                    say(f'  half precision gives out at: {first_overflow(pipe, scene)}')
             rest()
             del _hooks[:]
             del pipe
@@ -643,18 +697,185 @@ def _fake(scene, width, height, seed, refs):
     return img
 
 
+# Words on the picture. The painter draws Arabic letters as shapes: on 2 Dec its «دعاء الجمعة» came out reversed with
+# made-up lines under it (the owner: «الخط مقلوب»). So the painter is told to leave writing out, and the owner's words
+# are set afterwards in a real Arabic typeface, which never reverses a letter.
+FONTS = {   # name on the page -> typeface (both SIL Open Font License)
+    'نسخ': 'https://github.com/google/fonts/raw/main/ofl/scheherazadenew/ScheherazadeNew-Bold.ttf',   # Amiri left its marks high
+    'حديث': 'https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-ExtraBold.ttf',
+}
+PLACES = ('فوق', 'تحت')
+NO_WRITING = 'مهم: بدون أي كتابة أو حروف أو خطّ في الصورة نفسها.'
+NO_WRITING_SCENE = 'The image itself contains no text, no letters, no calligraphy and no writing of any kind.'
+ROOM = {'فوق': 'واترك أعلى الصورة هادئًا وبسيطًا لعنوان يُضاف بعدين.',
+        'تحت': 'واترك أسفل الصورة هادئًا وبسيطًا لعنوان يُضاف بعدين.'}
+INK = (248, 231, 176)        # warm gold-white
+INK_EDGE = (28, 20, 6)
+
+
+def font_file(style):
+    """The typeface's file, fetched once."""
+    import tempfile
+    import urllib.request
+    url = FONTS.get(style, FONTS['نسخ'])
+    path = Path(os.environ.get('OM_IMAGES_FONTS', Path(tempfile.gettempdir()) / 'om-fonts')) / url.rsplit('/', 1)[1]
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        urllib.request.urlretrieve(url, path)
+    return path
+
+
+def text_tools():
+    """HarfBuzz places every letter and vowel mark, FreeType draws them. The image library alone (without its
+    optional shaper, missing on the owner's machine and maybe on Kaggle) left the marks beside their letters and
+    showed boxes for the modern typeface (2 Dec). Installed on first use."""
+    try:
+        import freetype
+        import uharfbuzz
+    except ImportError:
+        import subprocess
+        import sys
+        subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'uharfbuzz', 'freetype-py'], check=True)
+        import freetype
+        import uharfbuzz
+    return uharfbuzz, freetype
+
+
+LEFT_TO_RIGHT = r"[0-9٠-٩۰-۹]+(?:[.,:/٫٬][0-9٠-٩۰-۹]+)*|[A-Za-z](?:[A-Za-z0-9 .'&-]*[A-Za-z0-9])?"
+
+
+def runs(text):
+    """The line cut into runs that keep their own direction, in display order from the left: [(text, 'rtl'|'ltr')].
+    Numbers and Latin words read left to right inside Arabic (a whole line shaped right to left showed «٥٤» as «٤٥»,
+    2 Dec); a line whose first letter is Latin reads left to right as a whole."""
+    import re
+    pieces, at = [], 0
+    for hit in re.finditer(LEFT_TO_RIGHT, text):
+        if hit.start() > at:
+            pieces.append((text[at:hit.start()], 'rtl'))
+        pieces.append((hit.group(0), 'ltr'))
+        at = hit.end()
+    if at < len(text):
+        pieces.append((text[at:], 'rtl'))
+    letters = re.search(r'[A-Za-z؀-ۿ]', text)
+    right_to_left = not (letters and letters.group(0).isascii())
+    return list(reversed(pieces)) if right_to_left else pieces
+
+
+def shape(text, path, size):
+    """The line's glyphs in display order with their places, in pixels: [(glyph, x, y_up)], and its width."""
+    hb, _ = text_tools()
+    font = hb.Font(hb.Face(hb.Blob.from_file_path(str(path))))
+    font.scale = (size * 64, size * 64)          # positions in 1/64 px, the em being `size` px
+    placed, x = [], 0.0
+    for piece, direction in runs(text):
+        buf = hb.Buffer()
+        buf.add_str(piece)
+        buf.direction = direction
+        buf.guess_segment_properties()           # script and language; the result comes in display order
+        hb.shape(font, buf, {})
+        for info, pos in zip(buf.glyph_infos, buf.glyph_positions):
+            placed.append((info.codepoint, x + pos.x_offset / 64, pos.y_offset / 64))
+            x += pos.x_advance / 64
+    return placed, x
+
+
+def ink_line(text, path, size):
+    """One line as an 8-bit mask (255 = ink), and where its baseline sits from the mask's top."""
+    from PIL import Image, ImageChops
+    _, ft = text_tools()
+    placed, width = shape(text, path, size)
+    face = ft.Face(str(path))
+    face.set_pixel_sizes(0, size)
+    up, down, pad = int(size * 1.2), int(size * 0.6), size // 2   # room for the marks above and below the letters
+    mask = Image.new('L', (int(width) + 2 * pad, up + down))
+    for glyph, x, y in placed:
+        face.load_glyph(glyph, ft.FT_LOAD_DEFAULT)
+        face.glyph.render(ft.FT_RENDER_MODE_NORMAL)
+        bitmap = face.glyph.bitmap
+        if not (bitmap.width and bitmap.rows):
+            continue
+        piece = Image.frombytes('L', (bitmap.width, bitmap.rows), bytes(bitmap.buffer), 'raw', 'L', bitmap.pitch)
+        left = int(round(pad + x + face.glyph.bitmap_left))
+        top = int(round(up - y - face.glyph.bitmap_top))
+        under = mask.crop((left, top, left + bitmap.width, top + bitmap.rows))
+        mask.paste(ImageChops.lighter(under, piece), (left, top))
+    return mask, up
+
+
+def write_words(image, words, place='فوق', style='نسخ'):
+    """The owner's words on the picture: the first line as the title, the others smaller, each wrapped to the width,
+    all shrunk together to fit a third of the height, on a soft dark band from the edge so they read on any scene."""
+    from PIL import Image, ImageFilter
+    lines = [line.strip() for line in (words or '').splitlines() if line.strip()]
+    if not lines:
+        return image
+    picture = image.convert('RGB')
+    width, height = picture.size
+    path = font_file(style)
+
+    def lay_out(scale):
+        rows = []
+        for i, line in enumerate(lines):
+            size = max(14, int(min(width, height) * (0.105 if i == 0 else 0.055) * scale))   # a tall picture: by its width
+            row = []
+            for word in line.split():
+                if row and shape(' '.join(row + [word]), path, size)[1] > width * 0.88:
+                    rows.append((' '.join(row), size))
+                    row = []
+                row.append(word)
+            rows.append((' '.join(row), size))
+        return rows, sum(int(size * 1.5) for _, size in rows) - int(rows[-1][1] * 0.5)
+
+    scale = 1.0
+    rows, block = lay_out(scale)
+    while block > height * 0.34 and scale > 0.3:
+        scale *= 0.9
+        rows, block = lay_out(scale)
+    margin = int(height * 0.05)
+    band = int(block + margin * 2.6)
+    shade = Image.new('L', (1, band))
+    for y in range(band):
+        shade.putpixel((0, y), int(190 * (1 - y / band) ** 1.3))
+    shade = shade.resize((width, band))
+    if place != 'فوق':
+        shade = shade.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    picture.paste(Image.new('RGB', (width, band), (0, 0, 0)), (0, 0 if place == 'فوق' else height - band), shade)
+    y = margin if place == 'فوق' else height - margin - block
+    for text, size in rows:
+        mask, baseline = ink_line(text, path, size)
+        edge = mask.filter(ImageFilter.MaxFilter(2 * max(1, size // 24) + 1))
+        spot = (int((width - mask.width) / 2), int(y + size - baseline))
+        picture.paste(Image.new('RGB', mask.size, INK_EDGE), spot, edge)
+        picture.paste(Image.new('RGB', mask.size, INK), spot, mask)
+        y += int(size * 1.5)
+    return picture
+
+
 def made():
     return sorted(OUT.glob('*.png'))
+
+
+def drawn():
+    """The painter's pictures (not the re-worded copies of one): the 30 of the trial."""
+    return [p for p in made() if not p.stem.endswith('-w')]
+
+
+def clean_copy(path):
+    """Where a picture is kept without words, so new words can be set on it without drawing again."""
+    return OUT / 'clean' / Path(path).name
 
 
 def last_scene():
     return _scene
 
 
-def plan(prompt, refs, size, count):
-    """One request from the page, checked, with its scene written: everything paint() needs."""
+def plan(prompt, refs, size, count, words='', place='فوق', style='نسخ'):
+    """One request from the page, checked, with its scene written: everything paint() needs. The painter is always
+    told to leave writing out (it reverses Arabic letters); the owner's words, if any, go on afterwards."""
     global _scene
     prompt = (prompt or '').strip()
+    words = (words or '').strip()
     if not prompt:
         raise ValueError('اكتب فكرة الصورة أول.')
     width, height = SIZES.get(size, SIZES['مربّع'])
@@ -665,8 +886,9 @@ def plan(prompt, refs, size, count):
         path = item[0] if isinstance(item, (list, tuple)) else item
         images.append(path if hasattr(path, 'size') else Image.open(path).convert('RGB'))
     load()
-    _scene = write_scene(prompt, images, (width, height))
-    return dict(scene=_scene, images=images, width=width, height=height, count=count)
+    idea = f'{prompt}\n\n{NO_WRITING}' + (f' {ROOM.get(place, ROOM["فوق"])}' if words else '')
+    _scene = f'{write_scene(idea, images, (width, height)).rstrip()} {NO_WRITING_SCENE}'
+    return dict(scene=_scene, images=images, width=width, height=height, count=count, words=words, place=place, style=style)
 
 
 def paint(job):
@@ -678,13 +900,33 @@ def paint(job):
         image = draw(_pipe, job['scene'], job['width'], job['height'], seed, job['images'])
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f'om-{len(made()) + 1:03d}-{seed}.png'
+    clean_copy(path).parent.mkdir(parents=True, exist_ok=True)
+    image.save(clean_copy(path))
+    if job.get('words'):
+        image = write_words(image, job['words'], job.get('place', 'فوق'), job.get('style', 'نسخ'))
     image.save(path)
     return str(path)
 
 
-def generate(prompt, refs, size, count):
+def reword(words, place='فوق', style='نسخ'):
+    """New words on the latest picture, without drawing it again (an image takes minutes) -> the new copy's path."""
+    words = (words or '').strip()
+    if not words:
+        raise ValueError('اكتب الكلام اللي تبيه على الصورة أول.')
+    pictures = [p for p in drawn() if clean_copy(p).exists()]
+    if not pictures:
+        raise ValueError('ما في صورة لين الحين أكتب عليها.')
+    latest = pictures[-1]
+    from PIL import Image
+    image = write_words(Image.open(clean_copy(latest)), words, place, style)
+    path = OUT / f'om-{len(made()) + 1:03d}-{latest.stem.split("-")[1]}-w.png'   # after every earlier one
+    image.save(path)
+    return str(path)
+
+
+def generate(prompt, refs, size, count, words='', place='فوق', style='نسخ'):
     """One request from the page -> the new images' paths."""
-    job = plan(prompt, refs, size, count)
+    job = plan(prompt, refs, size, count, words, place, style)
     return [paint(job) for _ in range(job['count'])]
 
 
@@ -699,7 +941,7 @@ def bundle():
 
 
 def counter():
-    n = len(made())
+    n = len(drawn())
     return f'سويت **{n}** صورة من {GOAL}.' + (' وصلت العدد، قول لي رايك.' if n >= GOAL else '')
 
 
@@ -719,12 +961,12 @@ def build():
     def gallery_now():
         return [str(p) for p in reversed(made())]
 
-    def on_go(prompt, refs, size, count):
+    def on_go(prompt, words, place, style, refs, size, count):
         """Said step by step: an image takes minutes, and a silent page looks broken."""
         t = time.time()
         try:
             yield gr.update(), counter(), 'المخرج يكتب المشهد...', gr.update()
-            job = plan(prompt, refs, size, count)
+            job = plan(prompt, refs, size, count, words, place, style)
             n = job['count']
             for i in range(n):
                 yield gr.update(), counter(), f'الرسام يرسم {i + 1} من {n}... (كم دقيقة للصورة)', job['scene']
@@ -736,6 +978,15 @@ def build():
         except Exception as e:  # shown on the page: the person at the page has no log to read
             yield gallery_now(), counter(), f'ما طلعت الصورة: {type(e).__name__}: {str(e)[:200]}', gr.update()
 
+    def on_reword(words, place, style):
+        try:
+            reword(words, place, style)
+            return gallery_now(), counter(), 'كتبت الكلام على آخر صورة.'
+        except ValueError as e:
+            return gr.update(), counter(), str(e)
+        except Exception as e:  # shown on the page
+            return gr.update(), counter(), f'ما انكتب الكلام: {type(e).__name__}: {str(e)[:200]}'
+
     def on_zip():
         return bundle() if made() else None  # an empty file to download helps nobody
 
@@ -744,12 +995,19 @@ def build():
         gr.Markdown('اكتب فكرتك بالعربي: المخرج يكتب المشهد كامل والرسام يرسمه، على كرتك بدون ما تدفع بالصورة. الصورة تاخذ كم دقيقة.')
         prompt = gr.Textbox(label='فكرة الصورة', lines=3, rtl=True, elem_id='om-prompt',
                             placeholder='مثال: صورة بين الماضي والحاضر لاتحاد الإمارات')
+        words = gr.Textbox(label='الكتابة على الصورة (اختياري): تنكتب بخطّ عربي صحيح فوق الرسمة، والرسام ما يكتب شي',
+                           lines=2, rtl=True, elem_id='om-words', placeholder='مثال: دعاء الجمعة (السطر الأول عنوان، والباقي أصغر)')
+        with gr.Row():
+            place = gr.Radio(list(PLACES), value='فوق', label='مكان الكتابة', elem_id='om-place')
+            style = gr.Radio(list(FONTS), value='نسخ', label='نوع الخطّ', elem_id='om-style')
         refs = gr.Gallery(label='صور شخصياتك (اختياري، لين ٤): عشان تبقى الشخصية نفسها في المشهد الجديد', type='filepath',
                           interactive=True, columns=4, height=180, elem_id='om-refs')
         with gr.Row():
             size = gr.Radio(list(SIZES), value='مربّع', label='المقاس', elem_id='om-size')
             count = gr.Slider(1, 4, value=1, step=1, label='كم صورة', elem_id='om-count')
-        go = gr.Button('ولّد', elem_id='om-go')
+        with gr.Row():
+            go = gr.Button('ولّد', elem_id='om-go', scale=3)
+            reword_btn = gr.Button('اكتب على آخر صورة بدون رسم جديد', elem_id='om-reword', scale=2)
         note = gr.Markdown('', elem_id='om-note')
         count_md = gr.Markdown(counter(), elem_id='om-counter')
         gallery = gr.Gallery(label='صورك (الأحدث أول)', value=gallery_now(), columns=3, height=520, elem_id='om-gallery')
@@ -758,7 +1016,8 @@ def build():
         with gr.Row():
             zip_btn = gr.Button('جهّز ملف فيه كل الصور', elem_id='om-zip')
             zip_file = gr.File(label='نزّل كل الصور', elem_id='om-zipfile')
-        go.click(on_go, [prompt, refs, size, count], [gallery, count_md, note, scene])
+        go.click(on_go, [prompt, words, place, style, refs, size, count], [gallery, count_md, note, scene])
+        reword_btn.click(on_reword, [words, place, style], [gallery, count_md, note])
         zip_btn.click(on_zip, None, zip_file)
         # the page opened again (the phone after the computer): show what was made so far, not what was there at start
         demo.load(lambda: (gallery_now(), counter(), last_scene()), None, [gallery, count_md, scene])
