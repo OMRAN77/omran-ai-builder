@@ -128,6 +128,7 @@ test('منطق الاستوديو بالبديل المرسوم: المشهد، 
     "r['scene_check'] = [studio.looks_like_scene('Full-color outdoor photograph, ' + 'a wide creek at golden hour with an old house ' * 5), studio.looks_like_scene('صقر على يد رجل في الصحراء وقت الغروب ' * 5), studio.looks_like_scene('Sorry.')]",
     "r['canvas'] = [studio.canvas_line(1024, 1024), studio.canvas_line(768, 1344), studio.canvas_line(1344, 768)]",
     "r['shrink'] = [studio.shrink(Image.new('RGB', (2000, 1000)), 512 * 512).size, studio.shrink(Image.new('RGB', (320, 240)), 512 * 512).size]",
+    "r['access'] = [studio.access_help(None, False) == studio.ACCESS_HELP, studio.access_help(401, True) == studio.ACCESS_HELP, studio.TOKEN_SCOPE_HELP in studio.access_help(403, True), studio.TOKEN_SCOPE_HELP in studio.access_help(403, False)]",
     'print(json.dumps(r, ensure_ascii=False))',
   ].join('\n');
   const r = spawnSync(py, ['-X', 'utf8', '-c', script, DIR], { encoding: 'utf8', env: { ...process.env, OM_IMAGES_FAKE: '1', OM_IMAGES_OUT: out, PYTHONIOENCODING: 'utf-8' } });
@@ -148,4 +149,6 @@ test('منطق الاستوديو بالبديل المرسوم: المشهد، 
   assert.deepStrictEqual(got.scene_check, [true, false, false], 'المشهد نثر إنجليزيّ طويل، لا صدى للفكرة ولا اعتذار');
   assert.deepStrictEqual(got.canvas, ['', 'TARGET CANVAS: 4:7\n', 'TARGET CANVAS: 7:4\n']);
   assert.deepStrictEqual(got.shrink, [[720, 352], [320, 240]], 'المرجع يُصغَّر لميزانيّته بمضاعفات ١٦، والصغير يبقى');
+  // بلا توكن أو توكن مرفوض: الخطوتان. توكن مقبول والملفّ ممنوع (403): لم يضغط Agree، أو توكنه لا يفتح المستودعات المقفلة.
+  assert.deepStrictEqual(got.access, [true, true, true, false], 'الرسالة تسمّي الخطوة الناقصة');
 });

@@ -109,13 +109,32 @@ def pick_cache(need_gb=45):
     print(f'model files go to {best} ({round(free)} GB free' + ('' if free >= need_gb else f', about {need_gb} needed: may run short') + ')', flush=True)
 
 
+TOKEN_SCOPE_HELP = (
+    'The token is attached but may not open gated files. If you already pressed "Agree": on huggingface.co > '
+    'Settings > Access Tokens, edit this token and tick "Read access to contents of all public gated repos you can '
+    'access" (or make a new token of type Read and put it in the HF_TOKEN secret).\n'
+    'التوكن موجود بس يمكن ما يفتح الملفات المقفلة: لو ضغطت Agree، عدّل التوكن من صفحة Access Tokens المذكورة فوق وفعّل خيار الوصول للمستودعات المقفلة، أو سوّ توكن جديد نوعه Read.'
+)
+
+
+def access_help(status, has_token):
+    """Which of the owner's steps is missing, from what the hub answered."""
+    if not has_token or status == 401:
+        return ACCESS_HELP
+    if status == 403:
+        return ACCESS_HELP + '\n' + TOKEN_SCOPE_HELP
+    return ACCESS_HELP
+
+
 def check_access():
-    """The painter's files sit behind a licence click: fail in seconds with the two steps, not after 20 GB."""
+    """The painter's files sit behind a licence click: fail in seconds with the missing step, not after 20 GB."""
     from huggingface_hub import hf_hub_download
     try:
         hf_hub_download(PAINTER, 'vae/config.json')
     except Exception as e:
-        raise RuntimeError(f'{ACCESS_HELP}\n({type(e).__name__}: {str(e)[:200]})') from None
+        status = getattr(getattr(e, 'response', None), 'status_code', None)
+        help_text = access_help(status, bool(os.environ.get('HF_TOKEN')))
+        raise RuntimeError(f'{help_text}\n({type(e).__name__} {status}: {str(e)[:200]})') from None
 
 
 def _free_gpu():
