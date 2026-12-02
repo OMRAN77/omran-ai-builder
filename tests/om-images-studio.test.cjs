@@ -81,6 +81,7 @@ test('المخرج والرسّام: الأسماء والإعدادات الر�
   assert.match(fn('load_reader'), /bnb_4bit_compute_dtype=torch\.float32[\s\S]*dtype=torch\.float32/, 'القارئ يحسب بدقّة كاملة أيًّا كانت دقّة الرسّام');
   assert.match(fn('read_scene'), /isfinite[\s\S]*clamp\(-65504, 65504\)/, 'القراءة تُفحص، وتُقصّ عند حدّ نصف الدقّة بدل أن تصير لا نهاية');
   assert.match(fn('self_test'), /empty frame from text \(the reader: \{read_note\(\)\}\)/, 'الإطار الفارغ يقول ما قرأه القارئ: يُعرف الجزء المذنب');
+  assert.match(fn('self_test'), /first = draw\(pipe, scene, \*SIZES\['مربّع'\], 1\)/, 'تجربة التحميل بمقاس الصفحة الكامل: ٥١٢ مرّت ثمّ نفدت ذاكرة الكرت في أوّل صورة للمالك');
   assert.doesNotMatch(fn('load_painter'), /Flux3Transformer2DModel\.from_pretrained|Qwen3VLForConditionalGeneration\.from_pretrained\(PAINTER, subfolder='text_encoder', dtype=dtype\)/,
     'لا محمّل المكتبة للشبكة، ولا القارئ كاملًا في الذاكرة');
   assert.doesNotMatch(fn('read_tensors'), /safe_open|mmap|load_file/, 'قراءة عاديّة: لا ربط للملفّ كلّه');

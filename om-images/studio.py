@@ -430,11 +430,13 @@ def draw(pipe, scene, width, height, seed, refs=None, steps=None):
 
 
 def self_test(pipe, scene):
-    """Both things the page does, small: a picture from a written scene, and that picture as a reference with
+    """Both things the page does: a full-size picture from a written scene, and that picture as a reference with
     the writer reading it. Raises when either fails or comes out empty, so the link is never shown over
     models that cannot draw. Returns the seconds each took."""
+    # the page's own full size first: at 512 px the T4 passed in bfloat16 and then ran out of card memory on the
+    # owner's first 1024 px image (2 Dec), since its light attention exists in half precision only there
     t = time.time()
-    first = draw(pipe, scene, 512, 512, 1)
+    first = draw(pipe, scene, *SIZES['مربّع'], 1)
     if looks_empty(first):
         raise RuntimeError(f'empty frame from text (the reader: {read_note()})')
     a = time.time() - t
@@ -575,10 +577,10 @@ def load():
         try:
             with watch(f'loading the painter ({mode}): its text reader onto card {cards - 1}, its image network into main memory'):
                 pipe = load_painter(mode, 0, cards - 1)
-            with watch('drawing two test images (512 px)'):
+            with watch('drawing two test images (full size from text, 512 px with a reference)'):
                 a, b = self_test(pipe, scene)
             _pipe, _mode = pipe, mode
-            say(f'MODEL READY ({mode}): test image from text {a} s, with a reference {b} s (512 px, {STEPS} steps; a full-size image takes several times longer) | {usage()}')
+            say(f'MODEL READY ({mode}): test image from text {a} s, with a reference {b} s ({SIZES["مربّع"][0]} px, then 512 px, {STEPS} steps) | {usage()}')
             return _pipe
         except Exception as e:  # the next precision
             # words, not the error: its traceback would keep this try's parts (the reader's 3 GB on the card) alive
