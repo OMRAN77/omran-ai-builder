@@ -126,13 +126,53 @@ TOKEN_SCOPE_HELP = (
 )
 
 
-def access_help(status, has_token):
+def agree_help(who):
+    """The hub knows the token, but its account has not pressed Agree: name that account."""
+    account = f'the account "{who}"' if who else 'the account the token belongs to'
+    return (
+        f'The token works, but {account} has not accepted the licence yet:\n'
+        f'  open https://huggingface.co/{PAINTER} signed in as {account}, and press "Agree". Then Run All again.\n'
+        'التوكن شغّال بس حسابه ما وافق على الرخصة: افتح صفحة الرسّام بنفس الحساب واضغط Agree، ثم Run All.'
+    )
+
+
+WAIT_HELP = (
+    'You asked for access and the request is waiting for the model owners. Nothing to change here: Run All again '
+    'once the page says access is granted.\n'
+    'طلبك ينتظر موافقة أصحاب النموذج: لا تغيّر شي، وشغّل Run All لمّا تقول الصفحة إن الوصول انعطى.'
+)
+
+
+def hub_reason(error):
+    """The hub's own sentence: where it says which step is missing (cut off at 200 characters before)."""
+    lines = [line.strip() for line in str(error).splitlines() if line.strip() and 'Request ID' not in line]
+    return ' '.join(lines)[-400:]
+
+
+def access_help(status, has_token, reason='', who=None):
     """Which of the owner's steps is missing, from what the hub answered."""
+    reason = reason.lower()
     if not has_token or status == 401:
         return ACCESS_HELP
+    if 'fine-grained' in reason:
+        return TOKEN_SCOPE_HELP
+    if 'awaiting a review' in reason:
+        return WAIT_HELP
+    if 'not in the authorized list' in reason or 'ask for access' in reason:
+        return agree_help(who)
     if status == 403:
         return ACCESS_HELP + '\n' + TOKEN_SCOPE_HELP
     return ACCESS_HELP
+
+
+def token_owner():
+    """The account name behind HF_TOKEN (a name, never the token), or None."""
+    try:
+        from huggingface_hub import whoami
+        return whoami().get('name')
+    except Exception as e:
+        print(f'could not read the token account: {type(e).__name__}', flush=True)
+        return None
 
 
 def check_access():
@@ -142,8 +182,11 @@ def check_access():
         hf_hub_download(PAINTER, 'vae/config.json')
     except Exception as e:
         status = getattr(getattr(e, 'response', None), 'status_code', None)
-        help_text = access_help(status, bool(os.environ.get('HF_TOKEN')))
-        raise RuntimeError(f'{help_text}\n({type(e).__name__} {status}: {str(e)[:200]})') from None
+        has_token = bool(os.environ.get('HF_TOKEN'))
+        who = token_owner() if has_token else None
+        reason = hub_reason(e)
+        help_text = access_help(status, has_token, reason, who)
+        raise RuntimeError(f'{help_text}\n(token account: {who or "none"}; {type(e).__name__} {status}: {reason})') from None
 
 
 def _free_gpu():

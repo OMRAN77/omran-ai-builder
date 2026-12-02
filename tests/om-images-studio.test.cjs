@@ -157,7 +157,12 @@ test('منطق الاستوديو بالبديل المرسوم: المشهد، 
     "r['watch'] = ['a long step...' in steps[0], sum('  a long step:' in s for s in steps) >= 2, 'a long step: done in' in steps[-1]]",
     "studio.STEPS_LOG.write_text('x MODEL READY (float16)\\n')",
     "r['after_ready'] = len(studio.previous_run()[0])",
-    "r['access'] = [studio.access_help(None, False) == studio.ACCESS_HELP, studio.access_help(401, True) == studio.ACCESS_HELP, studio.TOKEN_SCOPE_HELP in studio.access_help(403, True), studio.TOKEN_SCOPE_HELP in studio.access_help(403, False)]",
+    "r['access'] = [studio.access_help(None, False) == studio.ACCESS_HELP, studio.access_help(401, True) == studio.ACCESS_HELP, studio.TOKEN_SCOPE_HELP in studio.access_help(403, True), studio.TOKEN_SCOPE_HELP in studio.access_help(403, False), "+
+      "studio.access_help(403, True, 'Please enable access to public gated repositories in your fine-grained token settings', 'omran77') == studio.TOKEN_SCOPE_HELP, "+
+      "studio.access_help(403, True, 'Your request to access model x is awaiting a review from the repo authors.') == studio.WAIT_HELP, "+
+      "'\"omran77\"' in studio.access_help(403, True, 'Access to model x is restricted and you are not in the authorized list. Visit y to ask for access.', 'omran77'), "+
+      "studio.hub_reason(Exception('403 Client Error. (Request ID: Root=1-abc)\\n\\nCannot access gated repo for url https://h/x.\\nAccess to model x is restricted and you are not in the authorized list.')).endswith('not in the authorized list.'), "+
+      "'Request ID' not in studio.hub_reason(Exception('403 Client Error. (Request ID: Root=1-abc)\\nwhy'))]",
     'print(json.dumps(r, ensure_ascii=False))',
   ].join('\n');
   const r = spawnSync(py, ['-X', 'utf8', '-c', script, DIR], { encoding: 'utf8', env: { ...process.env, OM_IMAGES_FAKE: '1', OM_IMAGES_OUT: out, PYTHONIOENCODING: 'utf-8' } });
@@ -179,7 +184,7 @@ test('منطق الاستوديو بالبديل المرسوم: المشهد، 
   assert.deepStrictEqual(got.canvas, ['', 'TARGET CANVAS: 4:7\n', 'TARGET CANVAS: 7:4\n']);
   assert.deepStrictEqual(got.shrink, [[720, 352], [320, 240]], 'المرجع يُصغَّر لميزانيّته بمضاعفات ١٦، والصغير يبقى');
   // بلا توكن أو توكن مرفوض: الخطوتان. توكن مقبول والملفّ ممنوع (403): لم يضغط Agree، أو توكنه لا يفتح المستودعات المقفلة.
-  assert.deepStrictEqual(got.access, [true, true, true, false], 'الرسالة تسمّي الخطوة الناقصة');
+  assert.deepStrictEqual(got.access, [true, true, true, false, true, true, true, true, true], 'الرسالة تسمّي الخطوة الناقصة من جملة الخادم نفسها');
   // تشغيل المالك الثاني (٢ ديسمبر): الخليّة انتهت بعد سطر واحد بلا خطأ — الجهاز قتل العمليّة، والصفحة لا تبقي شيئًا.
   // كلّ خطوة تُكتب في ملفّ يبقى بعد العمليّة، مع الذاكرة كلّ بضع ثوانٍ، والتشغيل التالي يقول أين وقف السابق.
   assert.deepStrictEqual(got.ram, ['RAM 19.1 of 28.6 GB used', ''], 'ذاكرة الجهاز من عدّ النواة نفسه، وبلا عدّ لا سطر');
