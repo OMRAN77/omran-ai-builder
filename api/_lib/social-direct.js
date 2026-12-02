@@ -15,7 +15,8 @@ const net = require('./social-net.js'); // v-social-net: LinkedIn ويوتيوب
 
 const DIRECT = ['instagram', 'facebook'];
 const ORDER = ['instagram', 'facebook', 'tiktok', 'youtube', 'linkedin', 'x', 'threads']; // ترتيب اللوحة كما في social-publish
-const SCOPES = 'pages_show_list,pages_read_engagement,pages_manage_posts,business_management,instagram_basic,instagram_content_publish';
+// v-auto-reply: تعليقات فيسبوك وإنستغرام (قراءة، والرد، والاشتراك بالويب هوك) — الربط القائم يحتاج إعادة ربط مرّة لتُمنح
+const SCOPES = 'pages_show_list,pages_read_engagement,pages_manage_posts,business_management,instagram_basic,instagram_content_publish,pages_manage_engagement,pages_read_user_content,pages_manage_metadata,instagram_manage_comments';
 const SENT_TTL = 7 * 86400;
 const STATE_TTL = 600;
 const LOCK_TTL = 120; // نشر حاوية إنستغرام: سؤال واحد ينشر، وقفل يموت مع دالّة ماتت فتعيد التالية
@@ -309,4 +310,4 @@ async function status(res, body, d) {
   return res.status(200).json({ ok: true, state: wait ? 'wait' : 'done', results });
 }
 
-module.exports = { configured, active, isReq, connect, callback, accounts, publish, status, metaState, DIRECT, SCOPES, redirectUri, net, _seam };
+module.exports = { configured, active, isReq, connect, callback, accounts, publish, status, metaState, creds, DIRECT, SCOPES, redirectUri, net, _seam };

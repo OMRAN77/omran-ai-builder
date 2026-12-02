@@ -80,7 +80,7 @@ export function buildMap(root = ROOT) {
     + '• الخادم: api/*.js موجّهات Vercel (' + routes.join(' · ') + ') توزّع الإجراءات على api/_lib/*.js.\n'
     + '• api/_lib المركزيّة: ' + central.join('؛ ') + '.\n'
     + '• بقيّة api/_lib (' + rest.length + ' ملفًّا، الاسم يدلّ): ' + rest.join(' · ') + '.\n'
-    + '• الاختبارات: tests/*.test.cjs بـnode:test، كلّ ملفّ مسجّل في سلسلة test في package.json (test-registry يفرضه)؛ الفحص الكامل npm run ci (check + guard + coldstart + verify + test). المعرفة: knowledge/DECISIONS.md (سجلّ القرارات، الأحدث في الرأس) · knowledge/PITFALLS.md (فخاخ مثبتة) · knowledge/ROUTING.md (خريطة التوجيه بأرقام الأسطر) · CLAUDE.md (قواعد العمل).\n'
+    + '• الاختبارات: tests/*.test.cjs بـnode:test، كلّ ملفّ مسجّل في سلسلة test في package.json؛ الفحص الكامل npm run ci (check + guard + coldstart + verify + test). المعرفة: knowledge/DECISIONS.md (سجلّ القرارات، الأحدث في الرأس) · knowledge/PITFALLS.md (فخاخ مثبتة) · knowledge/ROUTING.md (خريطة التوجيه بأرقام الأسطر) · CLAUDE.md (قواعد العمل).\n'
     + '• أحدث الفخاخ المثبتة (PITFALLS.md، الأحدث أوّلًا — التفاصيل في الملفّ): ' + pitfalls.map((t, i) => (i + 1) + ') ' + t).join(' ') + '.';
   return { note, parts, partials, routes, libs, pitfalls };
 }

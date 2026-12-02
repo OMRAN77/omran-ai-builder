@@ -373,6 +373,7 @@ module.exports = async (req, res) => {
     // v-socpub-note: اللوحة تبلّغ أين وقفت قبل الخادم (بلا نصّ، رفع ما اكتمل، إلغاء) — مرحلة ورمز، لا رابط ولا نصّ المنشور
     if (op === 'note') return res.status(200).json({ ok: true, note: String(body.stage || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 24) + ':' + clip(body.why) });
     if (op === 'target') return await target(res, body);
+    if (op === 'comments') return await require('./social-comments.js').owner(res, body); // v-auto-reply: تشغيل/إيقاف/شخصيّة/سجلّ الردود التلقائيّة
     const key = upKey();
     if (direct.active()) {
       // ردّ الطريق القديم يُلتقط بدل أن يُرسل، فيُضمّ إلى المباشر في ردّ واحد

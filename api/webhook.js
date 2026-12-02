@@ -160,6 +160,7 @@ async function alertUngranted(kind, obj, md, why) {
 module.exports = async (req, res) => {
   if (req.query && req.query.src === 'wa') return waWebhook(req, res); // v-phone-link
   if (req.query && req.query.src === 'paypal') return paypalWebhook(req, res); // v-pay-refund
+  if (req.query && req.query.src === 'meta-comments') return require('./_lib/social-comments.js').hook(req, res, rawBody); // v-auto-reply: ردّ تلقائي على تعليقات فيسبوك وإنستغرام
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); res.status(405).end('Method Not Allowed'); return; }
   const secret = (process.env.STRIPE_WEBHOOK_SECRET || '').trim();
   if (!secret) { res.status(503).json({ error: 'STRIPE_WEBHOOK_SECRET missing' }); return; }
