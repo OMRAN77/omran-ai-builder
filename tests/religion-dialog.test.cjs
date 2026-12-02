@@ -134,17 +134,14 @@ test('٤. الحوار يتّسع لكلّ ما يتّصل بالدين، بلا
   }
 });
 
-/* المالك: «الحوار يكمل تحت مش فوق نفس الدردشة» */
-test('٥. بعد أوّل جواب ينزل الحقل و«فسّر» تحت الحوار كالدردشة، والتبويب الجديد يرجع الترتيب الأصليّ', async () => {
-  const s = ctx();
-  const order = () => s.els.panel.children.map((n) => n.id).join(' ');
-  await s.els.btnReligion.fire('click');
-  assert.equal(order(), 'inputBox religionGenerateBtn religionStatus religionResult', 'قبل الحوار كما كان');
-  await ask(s, 'حلمت أني أحدد لحيتي', 'جواب');
-  assert.equal(order(), 'religionResult religionStatus inputBox religionGenerateBtn', 'الحقل و«فسّر» تحت الحوار');
-  await ask(s, 'وإذا كانت بيضاء؟', 'جواب ٢');
-  assert.equal(order(), 'religionResult religionStatus inputBox religionGenerateBtn', 'ويبقيان تحت مع كلّ متابعة');
-  assert.equal(s.els.religionResult.children.length, 4);
-  await s.els.religionTabs.fire('click', { target: s.tabs[0] });
-  assert.equal(order(), 'inputBox religionGenerateBtn religionStatus religionResult', 'تبويب جديد = الترتيب الأصليّ');
+/* المالك: «الحوار يكمل تحت مش فوق نفس الدردشة» ثمّ «اريده تكون تحت مش فوق» */
+test('٥. القالب: الحوار (الحالة والنتيجة) فوق، والحقل و«فسّر» تحته كالدردشة من البداية', () => {
+  const core = read('js/partials-core.js');
+  const modal = core.slice(core.indexOf('id="religionModal"'), core.indexOf('<div id="emailAssistModal"'));
+  const at = (id) => { const k = modal.indexOf('id="' + id + '"'); assert.ok(k > 0, id); return k; };
+  assert.ok(at('religionTabs') < at('religionStatus'), 'التبويبات أوّلًا');
+  assert.ok(at('religionStatus') < at('religionResult'), 'الحالة ثمّ الحوار');
+  assert.ok(at('religionResult') < at('religionInputLabel'), 'الحقل تحت الحوار');
+  assert.ok(at('religionInputLabel') < at('religionGenerateBtn'), '«فسّر» آخرًا تحت الحقل');
+  assert.ok(!RELIGION.includes('function layout('), 'لا نقل عناصر بالكود — الترتيب في القالب');
 });

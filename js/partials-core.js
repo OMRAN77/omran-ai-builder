@@ -1230,6 +1230,10 @@
       <button type="button" class="btn primary religionTabBtn" data-tool="dream" style="white-space:nowrap;flex:1;" data-i18n="religionTabDream">🌙 تفسير الأحلام</button>
     </div>
 
+    <!-- v-religion-dialog-below (المالك ٢ ديسمبر: «اريده تكون تحت مش فوق»): الحوار فوق والحقل و«فسّر» تحته كالدردشة من البداية -->
+    <div id="religionStatus" style="display:none; margin-top:14px; text-align:center; font-size: var(--fs-3); color:var(--muted);"></div>
+    <div id="religionResult" class="msg-text" style="display:none; margin-top:14px; white-space:pre-wrap; line-height:1.9; font-size: var(--fs-3); background:var(--panel2,#111); border:1px solid var(--border,#333); border-radius:var(--r-2); padding:14px;"></div>
+
     <div style="margin-top:14px;">
       <label style="font-size:12px; color:var(--muted); display:block; margin-bottom:4px;" id="religionInputLabel" data-i18n="religionInputLabelVerse">اكتب الآية أو رقمها (مثال: البقرة 255)</label>
       <div class="mini-mic-field-row">
@@ -1240,8 +1244,7 @@
 
     <button type="button" class="btn primary" id="religionGenerateBtn" style="width:100%; margin-top:14px;" data-i18n="religionGenerateBtn">✨ فسّر</button>
 
-    <div id="religionStatus" style="display:none; margin-top:14px; text-align:center; font-size: var(--fs-3); color:var(--muted);"></div>
-    <div id="religionResult" class="msg-text" style="display:none; margin-top:14px; white-space:pre-wrap; line-height:1.9; font-size: var(--fs-3); background:var(--panel2,#111); border:1px solid var(--border,#333); border-radius:var(--r-2); padding:14px;"></div>
+
   </div>
 </div>
 

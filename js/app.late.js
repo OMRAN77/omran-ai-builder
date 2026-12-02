@@ -6035,18 +6035,6 @@ function stud2ErrText(e, prefix, fbKey){
     const cap = tool.charAt(0).toUpperCase() + tool.slice(1);
     if(inputLabelEl) inputLabelEl.textContent = t(history.length ? 'religionFollowLabel' : 'religionInputLabel' + cap);
     if(inputEl) inputEl.setAttribute('placeholder', t(history.length ? 'religionFollowPlaceholder' : 'religionInputPlaceholder' + cap));
-    layout(history.length > 0);
-  }
-
-  /* v-religion-dialog-below (المالك ٢ ديسمبر: «الحوار يكمل تحت مش فوق نفس الدردشة»): بعد أوّل جواب ينزل الحقل و«فسّر» تحت الحوار
-     كصندوق الدردشة (الحوار ← الحالة ← الحقل ← «فسّر»)، وبلا حوار يرجع الترتيب الأصليّ (الحقل ← «فسّر» ← الحالة ← النتيجة).
-     نقل العناصر نفسها لا نسخها، فالميكروفون والمستمعون والترجمة تبقى. */
-  const inputBox = inputLabelEl && inputLabelEl.parentNode;
-  function layout(below){
-    const panel = resultEl.parentNode;
-    if(!panel || !inputBox || inputBox.parentNode !== panel || !panel.appendChild) return;
-    const order = below ? [resultEl, statusEl, inputBox, btnGenerate] : [inputBox, btnGenerate, statusEl, resultEl];
-    order.forEach((n) => panel.appendChild(n));
   }
 
   function setStatus(text){
