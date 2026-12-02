@@ -107,7 +107,7 @@ test('٤. النصّان الجديدان في الـ14 لغة، و«شخصية 
 });
 
 test('٥. الحزمة مبنيّة من الأجزاء', () => {
-  const b = read('js/app.bundle.js');
+  const b = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(b.includes('function renderPeople(strip, t){'), 'الجزء داخل الحزمة');
 });
 

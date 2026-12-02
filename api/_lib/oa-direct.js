@@ -75,7 +75,7 @@ function directModel(prov, requested, env) {
   let id = String(requested || '').trim();
   if (prov === 'openai') {
     if (/^openai\//i.test(id)) id = id.slice(7);
-    const def = String(e.CHAT_OPENAI_MODEL || '').trim() || 'gpt-6-sol';
+    const def = String(e.CHAT_OPENAI_MODEL || '').trim() || 'gpt-6.2-sol'; // v-sol-62
     return (id && DIRECT_ID_RE.test(id) && id.indexOf('/') === -1) ? { model: id, picked: true, def } : { model: def, picked: false, def };
   }
   if (prov === 'gemini') { // v-gemini-direct: اختيار المالك google/gemini-… → معرّف Google؛ بلا اختيار = flash-latest
@@ -623,7 +623,18 @@ const pause = (ms, signal) => new Promise((res) => { const id = setTimeout(res, 
 
 // يرسل جسم أنثروبيك إلى المزوّد مباشرةً ويرجع كائنًا بشكل Response تقرؤه الحلقة (ok · status · text · body).
 // نموذج مرفوض على الافتراضيّ = المرشّح التالي عند Groq؛ سقف خرج مرفوض = إعادة بلا السقف.
+/* v-sol-62 (المالك ١ ديسمبر «ابدا» على خصم OpenAI ٥٠٪ لـ6.2 Sol): Sol انتقل إلى gpt-6.2-sol. مفتاح لا يملك الجديد
+   (model_not_found) = إعادة واحدة على السابق بالسعر نفسه، لا هبوط لمسار آخر في السلسلة (Flash) أضعف منه. */
+const OA_PREV_MODEL = { 'gpt-6.2-sol': 'gpt-6-sol' };
 async function directFetch(route, anthropicBody, opts) {
+  const r = await directFetchOnce(route, anthropicBody, opts);
+  const prev = route && route.prov === 'openai' && anthropicBody && OA_PREV_MODEL[String(anthropicBody.model || '')];
+  if (!prev || !r || r.ok || (r.status !== 400 && r.status !== 404)) return r;
+  const t = await r.text().catch(() => '');
+  if (!OA_MODEL_MISSING_RE.test(t)) return r;
+  return directFetchOnce(route, Object.assign({}, anthropicBody, { model: prev }), opts);
+}
+async function directFetchOnce(route, anthropicBody, opts) {
   const o = opts || {};
   const f = o.fetchImpl || fetch;
   const sig = o.signal ? { signal: o.signal } : {}; // v-claude-code-level C5: حارس صمت المالك يقطع النداء المباشر أيضًا
@@ -730,4 +741,4 @@ function quickEffortRejected(model, effort) {
   quickRejected.set(k, bad);
 }
 
-module.exports = { PPLX_NO_TOOLS, PPLX_RESERVED, pplxWire, pplxBack, pplxReservedIn, directRoute, directModel, directFetch, fitGroqTpm, groqRetryAfter, retryAfterOf, wait429Ms, __cfg: CFG, GROQ_WAIT_MAX, toOpenAIBody, toAnthropicStream, toResponsesBody, gemSchema, GEM_SKIP_SIG, responsesToAnthropicStream, DIRECT, GROQ_ALIAS, __deadModels: deadModels, __quickRejected: quickRejected, __summaryOff: summaryOff };
+module.exports = { OA_PREV_MODEL, PPLX_NO_TOOLS, PPLX_RESERVED, pplxWire, pplxBack, pplxReservedIn, directRoute, directModel, directFetch, fitGroqTpm, groqRetryAfter, retryAfterOf, wait429Ms, __cfg: CFG, GROQ_WAIT_MAX, toOpenAIBody, toAnthropicStream, toResponsesBody, gemSchema, GEM_SKIP_SIG, responsesToAnthropicStream, DIRECT, GROQ_ALIAS, __deadModels: deadModels, __quickRejected: quickRejected, __summaryOff: summaryOff };

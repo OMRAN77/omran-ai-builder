@@ -295,10 +295,10 @@ test('١٠. النصوص الجديدة بالـ١٤ لغة، ووسوم الك�
   // لا اسم مزوّد أو نموذج في نصّ يراه المستخدم
   const lines = [i18n03, ...langs.map((lg) => R('i18n/' + lg + '.js'))].join('\n').split('\n').filter((l) => /fxDesignNo/.test(l));
   for (const l of lines) assert.doesNotMatch(l, /gemini|gpt|openai|claude|جيمناي|كلود/i);
-  assert.match(R('js/app-04-i18n-state.js'), /i18n\/' \+ lg \+ '\.js\?v=811'/);
+  assert.match(R('js/app-04-i18n-state.js'), /i18n\/' \+ lg \+ '\.js\?v=813'/);
   assert.ok(Number((/\/js\/design-gen\.js\?v=(\d+)/.exec(R('index.html')) || [])[1]) >= 613); // v-fx-simple (مراسي data-ext/data-col) — يُرفع بعدها
   // الحزمة مبنيّة من الأجزاء (العدّاد ورقم التصميم فيها)
-  assert.ok(R('js/app.bundle.js').includes("const FX_VARIANT_KEY = 'aiapp_fashion_variant';"));
+  assert.ok((R('js/app.bundle.js') + R('js/app.late.js')).includes("const FX_VARIANT_KEY = 'aiapp_fashion_variant';"));
 });
 
 test('١١. الوضع النصّيّ: الوصف أوّل الأمر والنمط واللوحة والمناسبة والموسم داخل جملة «لما تركه الوصف» (تدقيق ١٨ أكتوبر + الدفعة ٤: سهرة زرقاء طلعت كاجوال بيج)', async () => {

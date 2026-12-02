@@ -279,7 +279,7 @@ test('٨. الديكور: النتيجة (سحّاب، صورة، شبكة) وز
 });
 
 test('٩. الحزمة، التسجيل، القرار', () => {
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'));
   for (const k of ['var VIDEO_SCENES = [', 'var TREND_SCENES = [', 'var DECOR_SCENES = [', "KINDS.decor.sceneKey = 'aiapp_dc_scene';", "const DS_RESULT_STYLE = { maxWidth: '760px', marginInline: 'auto' };", 'function dsReveal(el){', "if(baBeforeClip) baBeforeClip.style.right = 'auto';", 'function busyText(p, txt){']) assert.ok(bundle.includes(k), 'الحزمة تحمل: ' + k);
   assert.ok(read('package.json').includes('node tests/scene-kinds.test.cjs'), 'الاختبار مسجَّل');
   assert.ok(read('knowledge/DECISIONS.md').includes('## ١١ أكتوبر ٢٠٢٦ — v-scene-kinds:'), 'مدخل القرار في السجلّ');

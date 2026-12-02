@@ -136,5 +136,5 @@ test('٦. العميل: سؤال واحد قبل الأوّل لقصّة Veo، c
   const p = ctx.window.__VIDEO_TRENDS.ui.partial;
   assert.equal(Object.keys(p).length, 14);
   for (const [l, v] of Object.entries(p)) assert.ok(v.includes('{k}') && v.includes('{n}'), l);
-  assert.ok(read('js/app.bundle.js').includes('if(preConfirmed) payload.confirmed = true;'), 'npm run bundle');
+  assert.ok((read('js/app.bundle.js') + read('js/app.late.js')).includes('if(preConfirmed) payload.confirmed = true;'), 'npm run bundle');
 });

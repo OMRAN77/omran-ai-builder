@@ -190,14 +190,14 @@ test('٧. المفتاحان الجديدان في الـ١٤ لغة (app-03 + i
     assert.doesNotMatch(w + g, /veo|runway|minimax|gemini|claude/i, l + ': اسم مزوّد في نصّ المستخدم');
     assert.ok(![...(w + g)].some((ch) => /\p{Cf}|\p{Co}|\p{Cc}/u.test(ch)), l + ': حرف خفيّ');
   }
-  assert.match(read('js/app-04-i18n-state.js'), /sc\.src = 'i18n\/' \+ lg \+ '\.js\?v=811'/, 'الوسم مرفوع لملفّات اللغات المحمّلة منفصلة');
+  assert.match(read('js/app-04-i18n-state.js'), /sc\.src = 'i18n\/' \+ lg \+ '\.js\?v=813'/, 'الوسم مرفوع لملفّات اللغات المحمّلة منفصلة');
   // الواجهة تقرأ المفتاحين عبر t() مع احتياط ثنائيّ اللغة (نمط videoNeedDesc نفسه)
   assert.match(VIDEO, /window\.t\('videoSceneWait'\) !== 'videoSceneWait'/);
   assert.match(VIDEO, /window\.t\('videoFilmModeOnly'\) !== 'videoFilmModeOnly'/);
 });
 
 test('٨. الحزمة مبنيّة من الأجزاء (لا تحرير يدويّ)', () => {
-  const b = read('js/app.bundle.js');
+  const b = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(b.includes('async function sceneInSequence(sceneNo, total, run){'), 'جزء صانع الفيديو');
   assert.ok(b.includes('async function clipInSequence(t, params, token, sceneNo, total){'), 'جزء الترندات');
   assert.ok(b.includes('"waitNext":{'), 'بيانات الترندات');

@@ -170,7 +170,7 @@ const has = (a, ...seq) => a.join('\u0001').includes(seq.join('\u0001'));
 // ── الصفحة: السكربت محمَّل (الرقم لا يُثبَّت حرفيًّا) ──
 {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(html, /<script defer src="\/js\/video-edit\.js\?v=\d+"><\/script>/);
+  assert.match(html, /<script (?:defer|type="om\/late") src="\/js\/video-edit\.js\?v=\d+"><\/script>/);
   const src = fs.readFileSync(path.join(root, 'js/video-edit.js'), 'utf8');
   assert.ok(src.includes("getElementById('plusToolsPopup')") && src.includes("getElementById('vmkTabs')"), 'نقطتا الدخول: المحادثة وصانع الفيديو');
   assert.ok(!/drawtext/.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), 'الكتابة canvas لا drawtext (العربيّة)');

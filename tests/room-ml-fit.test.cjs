@@ -65,7 +65,7 @@ test('اسم الأداة ونصّ بطاقتها بالملايالامية = �
   assert.ok(ml.friendsHintTitle.startsWith('ഫ്രണ്ട്സ് റൂമിൽ'), 'شريط «خل ربعك يلقونك» بالاسم نفسه');
   const tagLine = read('js/app-04-i18n-state.js').split('\n').find((l) => l.includes("sc.src = 'i18n/' + lg + '.js?v=")) || '';
   const tm = /\.js\?v=(\d+)';/.exec(tagLine);
-  assert.ok(tm && Number(tm[1]) >= 811 && tagLine.includes('v-room-ml-fit (811)'), 'وسم اللغات مرفوع وسببه في تعليقه');
+  assert.ok(tm && Number(tm[1]) >= 813 && tagLine.includes('v-room-ml-fit (813)'), 'وسم اللغات مرفوع وسببه في تعليقه');
 });
 
 // ---- إشعار المكالمة بلغة المتّصَل به

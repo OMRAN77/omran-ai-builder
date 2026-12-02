@@ -128,6 +128,17 @@
   window.omranRenderCards = function(cards){
     if(cards && cards.kind === 'call' && typeof window.omranCallCard === 'function') return window.omranCallCard(cards.call, cards); // v-call-agent: بطاقة المكالمة (app-42)
     if(cards && cards.kind === 'office' && typeof window.omranOfficeCard === 'function') return window.omranOfficeCard(cards.office); // v-office-files: كرت ملفّ Excel/PowerPoint (app-44)
+    /* v-late-2: السطران فوق يتخطّيان ما دامت دالّتا app-42 وapp-44 لم تصلا (app.late.js) — محادثة محفوظة تُرسم عند الإقلاع قبلهما، فمكانهما
+       يُحجز ويُستبدل بالبطاقة الحقيقيّة عند om:late-ready (لا شبكة فارغة دائمة). رسمٌ جديد قبل الجاهزيّة يحجز مكانًا جديدًا. */
+    if(cards && (cards.kind === 'call' || cards.kind === 'office') && window.__omLateReady === false){
+      var ph = document.createElement('div');
+      ph.className = 'omCardsWrap omCardsLate';
+      window.addEventListener('om:late-ready', function(){
+        try{ if(ph.isConnected){ var n = window.omranRenderCards(cards); if(n) ph.replaceWith(n); } }
+        catch(e){ __swallow(e, 'cards:late'); }
+      }, { once: true });
+      return ph;
+    }
     css();
     var wrap = document.createElement('div');
     wrap.className = 'omCardsWrap';

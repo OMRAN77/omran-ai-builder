@@ -12,7 +12,7 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const rp = (f) => require.resolve(path.join(root, f));
-const A9 = fs.readFileSync(path.join(root, 'js/app-09-attach.js'), 'utf8');
+const A9 = require('./_send-split.cjs').unsplit(fs.readFileSync(path.join(root, 'js/app-09-attach.js'), 'utf8')); // v-send-split: فروع __sendPromptCore المنقولة تُقرأ في مكانها الأصليّ
 
 /* ── النيّة: الدالّة نفسها معزولة بثوابتها (كما في الحزمة) ── */
 function loadAsk() {

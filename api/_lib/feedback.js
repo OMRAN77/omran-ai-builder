@@ -26,7 +26,7 @@ function cookieToken(req) {
 /** صاحب الطلب من رمز جلسة صالح فقط، وإلّا ‹guest›. */
 function verifiedUser(req, body) {
   const tok = body && body.token ? String(body.token) : tokenOf(req);
-  const u = sessionUser(tok) || sessionUser(cookieToken(req));
+  const u = sessionUser(tok) || sessionUser(require('./_session.js').cookieToken(req)) || sessionUser(cookieToken(req)); // v-cookie-session: كوكي HttpOnly أوّلًا
   return u ? u.slice(0, 40) : 'guest';
 }
 

@@ -3884,6 +3884,10 @@ async function sendPrompt(){
   const __spk = String((typeof state !== 'undefined' && state && state.currentId) || ''), __spt = Date.now();
   if(__omranSendPending[__spk] && __spt - __omranSendPending[__spk] < 60000) return;
   __omranSendPending[__spk] = __spt;
+  /* v-late-2: Enter أو مها أو أيّ نداء قبل اكتمال app.late.js (الضغطات يمسكها app-98-late، لا المفاتيح) ينتظر الجاهزيّة —
+     وإلّا فاتته أدوات مؤجّلة يسألها الإرسال (الفيديو، آخر ملفّ Excel/PowerPoint). القفل فوقه يمنع دورًا ثانيًا أثناء الانتظار،
+     والسقف ١٥ ث كسقف المحمِّل نفسه. */
+  if(window.__omLateReady === false){ await new Promise((r) => { window.addEventListener('om:late-ready', r, { once: true }); setTimeout(r, 15000); }); }
   /* v-proj-vault: آخر صورة معدّلة ومصدرها وطبقة النصّ قد تكون في المخزن (مشروع عاد إليه المستخدم أو إقلاع) — تُستعاد قبل أن يقرأها الإرسال */
   try{ const __cb = getCurrent(); const __bp = (__cb && window.__vaultProjBlobs) ? window.__vaultProjBlobs(__cb) : null; if(__bp) await __bp; }catch(e){ __swallow(e, 'vault:blobs-send'); }
   try{ if(typeof omranFunnelMark === 'function' && String(($('#prompt') || {}).value || '').trim()) omranFunnelMark('msg'); }catch(e){ __swallow(e, 'funnel:msg'); } /* v-funnel: أوّل رسالة يكتبها زائر جديد — عدّاد مجهول، لا نصّ الرسالة */ try{ return await __sendPromptCore.apply(this, arguments); }
@@ -4279,959 +4283,13 @@ async function omranExplodedPrevSrc(a){
   const b64 = String(d || '').split(',')[1] || '';
   return b64 ? { b64: b64, mime: a.mime || 'image/png' } : null;
 }
-async function __sendPromptCore(){
-  /* v-parallel-chats: هذا الطلب يخصّ المحادثة التي بدأ فيها. الرسم باسمَي renderAll/renderMessages مظلَّل هنا:
-     يرسم فقط إن كانت محادثته هي المعروضة، وإلّا يحدّث القائمة الجانبيّة وحدها — فلا يكتب طلب في الخلفيّة
-     فوق المحادثة التي يقرؤها المستخدم، ولا يحرّك تمريرها. */
-  const __startPid = (typeof state !== 'undefined' && state) ? state.currentId : null;
-  let __runPid = null;
-  const __mine = () => !__runPid || String(state.currentId) === String(__runPid);
-  const renderAll = function(){
-    if(__mine()) return __omranRenderAllNow.apply(null, arguments);
-    try{ renderHistory(); __omranSyncRunView(); }catch(e){ __swallow(e, 'chat:bg-render'); }
-  };
-  const renderMessages = function(){ if(__mine()) return __omranRenderMessagesNow.apply(null, arguments); };
-  // ✅ v301: قفل الإرسال أثناء التوليد — Enter أو أي ضغطة إضافية لا ترسل
-  // الطلب مرة ثانية (كان زر الإرسال ينقفل لكن Enter يظل شغالًا فيتكرر الطلب).
-  // 🔓 v583 — قفل يتيم: الزرّ يبقى معطّلًا لو جُمّدت الصفحة أو انقطعت الشبكة
-  // أثناء توليد صورة (المتصفّح لا يُنهي الوعد ⇒ finally لا يعمل). لو ما فيه
-  // طلب جارٍ فعلًا، فُكّ القفل بدل ما يصير الزرّ «شكل بلا فعل» (بلاغ عمران).
-  try{
-    const __sb = $('#btnSend');
-    if(__sb && __sb.disabled){
-      if(typeof genAbortController !== 'undefined' && genAbortController) return;
-      __sb.disabled = false;
-      __sb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>' /* v-send-plane: سهم الإرسال طائرة ورقية كما في صورة المالك */;
-    }
-  }catch(e){ __swallow(e, "misc:app-09-attach#6"); }
-  const promptEl = $('#prompt');
-  let text = promptEl.value.trim();
-  if(!text && pendingAttachments.length === 0) return;
-  /* v-secret-vault (طلب المالك: «حقل خاصّ مشفّر لحفظ الأسرار بدل كتابته نصًّا خامًا بالمحادثة»):
-     توكن GitHub أو مفتاح API ملصوق في الرسالة لا يُرسل للنموذج ولا يُحفظ في المحادثة.
-     المالك يُعرض عليه حفظه في الخزنة المشفّرة؛ غيره يُنبَّه ويُحذف السرّ من نصّه.
-     الأنماط نفسها في الخادم (_msgs.js redactSecrets) شبكةَ أمان للحزم القديمة. */
-  try{
-    const __secRe = /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-ant-[A-Za-z0-9_\-]{20,}|sk-[A-Za-z0-9_\-]{32,}|AIza[0-9A-Za-z_\-]{30,})\b/g;
-    const __found = text.match(__secRe);
-    if(__found && __found.length){
-      const __isAr = (lang === 'ar');
-      const __gh = __found.find(function(s){ return /^(gh[pousr]_|github_pat_)/.test(s); });
-      const __ownerUi = String(authGet('aiapp_username') || '').trim().toLowerCase() === 'omran';
-      text = text.replace(__secRe, '[' + omranAttachT('axAttachSecretTag', 'سرّ حُذف من الرسالة', 'secret removed') + ']').trim();
-      promptEl.value = text;
-      if(__gh && __ownerUi && typeof window.omranVaultStore === 'function'){
-        if(confirm(__isAr ? 'رصدتُ توكن GitHub في رسالتك. أحفظه في خزنة الأسرار المشفّرة بدل إرساله للمحادثة؟' : 'A GitHub token was detected in your message. Save it in the encrypted secrets vault instead of sending it to the chat?')){
-          window.omranVaultStore('github_token', __gh).then(function(r){
-            try{ settingsToast(r && r.ok ? (__isAr ? '🔐 حُفظ توكن GitHub في الخزنة' : '🔐 GitHub token saved to the vault') : ((__isAr ? '⚠️ تعذّر الحفظ: ' : '⚠️ Save failed: ') + ((r && r.error) || ''))); }catch(e){ __swallow(e, 'vault:toast'); }
-          });
-        }
-      } else {
-        try{ settingsToast('🔒 ' + omranAttachT('axAttachSecretToast', 'حُذف السرّ من رسالتك — الأسرار لا تُكتب في المحادثة', 'The secret was removed from your message — never paste secrets in chat')); }catch(e){ __swallow(e, 'vault:toast2'); }
-      }
-      if(!text && pendingAttachments.length === 0) return;
-    }
-  }catch(e){ __swallow(e, 'vault:intercept'); }
-  if(pendingAttachments.some(a => a.pending)){
-    alert(omranAttachT('axAttachWaitPending', 'الرجاء الانتظار حتى تنتهي معالجة المرفقات', 'Please wait until the attachments finish processing')); // v-audit-attach (cli-chat-attach-8): PDF معلَّق ليس «أرشيفًا»
-    return;
-  }
-  /* v-video-watch: فيديو مرفق = يُشاهَد ويُسمَع (app-32) — قبل بوّابات الوسائط كي لا يُفهم «وش يقول في الفيديو؟» طلبَ إنشاء فيديو. */
-  const __vwAtt = pendingAttachments.find(a => a && a.isVideoWatch);
-  if(typeof window.omranVideoWriteSend === 'function' && omranVideoWriteGate(text, __vwAtt)){ await window.omranVideoWriteSend(text, __vwAtt); return; } if(__vwAtt && typeof window.omranVideoWatchSend === 'function'){ await window.omranVideoWatchSend(text, __vwAtt); return; }
-
-  /* v-media-gate: طبقتان قبل أيّ مسار وسائط كلماتيّ — (١) كلام «عن» الوسائط = لا إنشاء؛ (٢) وإلّا المصنّف الرخيص
-     على الخادم. يُستدعى فقط حين تحوي الرسالة كلمة وسائط وبلا صورة مرفقة؛ تعذّره = null فتحكم التعابير المضيَّقة. */
-  let __mediaLane = null;
-  /* v-prov-self (المالك ١١ أكتوبر «كلّ واحد ونفسه… من غير لفّ ودوران»، ولقطة Groq وصورة «غير الاشكال» يبنيها محرّك آخر): للمالك والمزوّد
-     المختار يحمل الأدوات، لا مسار وسائط في الواجهة يسبقه — لا مصنّف خفيّ، ولا تعديل/رسم/فيديو مباشر. الطلب يصل المزوّد نفسه فيقرّر
-     ويرسم أو يعدّل بأداته ويقول بأيّ محرّك. يبقى كما كان: أوضاع «+» التي يختارها المالك بيده، وClaude Code، والوكيل، والأدوات المطفأة،
-     وتحويل الصيغة المحلّيّ (كانفس في المتصفّح، لا محرّك). */
-  const __ownerProvTurn = (function(){
-    try{
-      if(!(typeof omranOwnerUi === 'function' && omranOwnerUi())) return false;
-      if((window.__omMode && window.__omMode !== 'web' && window.__omMode !== 'think') || window.__chatToolsOn === false) return false; // v-owner-solo-all: «بحث الويب» و«التفكير العميق» لا يختاران محرّكًا — المزوّد يبقى صاحب الطلب
-      const __p = localStorage.getItem('aiapp_provider') || (typeof omranDefaultProv === 'function' ? omranDefaultProv() : 'openai'); /* v-grok-first */
-      if(window.__agentModeOn === true && __p === 'claude') return false;
-      if(typeof TOOL_PROVIDERS === 'undefined' || TOOL_PROVIDERS.indexOf(__p) === -1) return false;
-      if(pendingAttachments.some(a => a && a.isImage) && __imgFormatIntent(text)) return false; if(omranExplodedAsk(text, pendingAttachments.some(a => a && a.isImage) || !!omranExplodedPrevImage(getCurrent()))) return false; /* v-chat-exploded: صورة + «فكّكه» = فيديو التفكيك نفسه للمالك أيضًا (أمره ٢٠ نوفمبر «في المحادثة»)، لا وصف يخمّنه المزوّد */
-      return true;
-    }catch(e){ __swallow(e, 'ui:prov-self'); return false; }
-  })();
-  try{
-    const __mediaHasImg = pendingAttachments.some(a => a && a.isImage);
-    if(__ownerProvTurn) __mediaLane = 'none';
-    else if(text && !__mediaHasImg && __MEDIA_WORD_RE.test(text)){
-      __mediaLane = __MEDIA_TALK_RE.test(text) ? 'none' : (__MEDIA_MAKE_RE.test(text) ? await omranMediaIntent(text) : null); /* v-chat-fast */
-    }
-  }catch(e){ __mediaLane = null; }
-  /* v-owner-ui-shot-client: لقطة المالك + أمر على عنصر فيها = تعديل التطبيق — لا صور ولا فيديو ولا إعلان في هذا الدور،
-     فيصل الطلب للمحادثة حيث يقرأ المزوّد الكود ويعدّله (ملاحظة UI_SHOT_NOTE في الخادم).
-     إعادة التوليد والتحرير بلا مرفق جديد تعيد مرفقات الرسالة الأصليّة (attachmentsForMsg أدناه) — تُفحص هي نفسها هنا. */
-  const __gateAtts = pendingAttachments.length ? pendingAttachments : (function(){
-    try{
-      const r = window.__chatEditRequest, c = getCurrent();
-      const m = (r && c && r.projectId === c.id && Number.isInteger(r.index)) ? c.messages[r.index] : null;
-      return (m && m.role === 'user' && Array.isArray(m.attachments)) ? m.attachments : [];
-    }catch(e){ return []; }
-  })();
-  const __ownerUiShot = omranOwnerUiShotTurn(text, __gateAtts.filter(a => a && a.isImage).slice(-1)[0]);
-  if(__ownerUiShot) __mediaLane = 'none'; const __explodedTurn = !__ownerUiShot && omranExplodedAsk(text, __gateAtts.some(a => a && a.isImage) || !!omranExplodedPrevImage(getCurrent())); /* v-chat-exploded-prev: أو صورته في رسالة سابقة قريبة */ /* v-chat-exploded: صورة + طلب تفكيك = فيديو التفكيك في المحادثة (يغلب إعلان الفيديو وصانع الفيديو وصورة الإعلان) */ const __adVideoTurn = !__ownerUiShot && !__explodedTurn && omranAdVideoAsk(text, __gateAtts.some(a => a && a.isImage)); if(__adVideoTurn) __mediaLane = 'none'; /* v-chat-ad-video: إعلان الفيديو للمحادثة وأداتها — لا مسار وسائط في الواجهة */
-  window.__ownerUiShotTurn = __ownerUiShot; /* يُرسل مع طلب المحادثة (app-18) */
-  window.__mediaGate = __mediaLane; /* للتشخيص */
-  // 🎬 v525: اكتشاف طلب إنشاء فيديو → فتح صانع الفيديو مباشرة
-  // إذا فيه صورة: نحلّلها بـ AI ليطلع prompt إنجليزي دقيق بدل نص المستخدم الخام
-  // v-video-ad-route: «سوّ لي فيديو إعلان لمطعم» — «سوّ/سو» لم تكن في القائمة فيسقط الطلب لمسار الإعلان فيخرج صورة إعلان بدل فيديو.
-  // البديل الأخير لـ«سوّ/سو» مع كلمات الفيديو الصريحة وحدها: «سو لي مقطع صوتي» و«سو لي shortcut» ليست فيديو.
-  /* v-want-verbs (مسبار التوجيه ١١ أكتوبر، c8: «ودي فيديو لسيارة…»، «نبي فيديو قصير…»، «ابي كليب…» تذهب للمحادثة، و«ممكن تعمل لي فيديو»
-     كذلك): أفعال الرغبة الخليجيّة (ابي/ودي/نبي/بدي/ابغا) مع أخواتها القائمة، والمخاطَب المهذّب («تسوي/تعمل») بعد أداة طلب فقط
-     (ممكن/تقدر/تكفى/لو سمحت/يا ليت) — «شرح لي طريقة تسوي فيديو» ليست طلبًا. وفرع «فيديو قصير/سينمائي/عن…» كان ميّتًا (\b قبل حرف عربيّ
-     لا يطابق أبدًا): صار بعد أداة طلب («ممكن فيديو قصير لشخص…»)، لا وسط أيّ جملة («رأيك في فيلم عن الحرب» ليست طلب فيديو). v-vid-make-en (تدقيق ١٨–١٩ أكتوبر): «Make me a video of…» بدأ فيديو مدفوعًا بدل الصانع — الفرع الإنجليزيّ الأوّل يشترط الاسم بعد الفعل مباشرة، فالأخير يقبل me/us وأداة التعريف وصفة قصيرة. */
-  const __VID_MAKE_RE = /(?:^|[\s،,.!؟?()\"'«»:؛-])(?:(?:اعمل|اصنع|سوّي|سوي|سولي|أنشئ|انشئ|ولّد|ولد|طلعلي|طلع\s+لي|صنعلي|(?:ممكن|تقدر|تقدرين|تكفى|تكفين|لو\s*سمحت|من\s*فضلك|يا\s*ليت|ياليت|يا\s*ريت|ياريت)\s+(?:تسوي|تسوّي|تسويلي|تسوّيلي|تعمل|تعملي|تصنع|تولد|تولّد)|create|make|generate|produce)\s*(?:لي\s*)?(?:فيديو|فيديوهات|فيلم|مقطع|مقاطع|كليب|أنيميشن|انيميشن|animation|video|clip|film|reel|short)|(?:أبغى|ابغى|أبغي|ابغي|ابغا|أبغا|بغيت|أريد|اريد|ابي|أبي|ابا|أبا|ودي|ودّي|نبي|نبغى|نبغي|بدي|حاب|أحتاج|احتاج)\s*(?:لي\s*)?(?:فيديو|فيديوهات|كليب|أنيميشن|انيميشن|animation|video|clip|reel|short|(?:فيلم|مقطع|مقاطع|film)(?![^،,.!؟?]*(?:من\s+(?:ال)?(?:قصيد|رواي|سور[ةه]|كتاب|اغني|أغني)|اشوف|أشوف|نشوف|انصحني|أنصحني|صوتي))))|(?:^|[\s،,.!؟?])(?:ممكن|تكفى|تكفين|لو\s*سمحت|من\s*فضلك|يا\s*ليت|ياليت|يا\s*ريت|ياريت)\s+(?:فيلم|فيديو|مقطع)\s+(?:نفس|مثل|شبه|يوضح|يبيّن|يشرح|سينمائي|قصير|احترافي|عن\s|عمراني|فيه)|^(?:فيلم|فيديو|مقطع)\s+.{4,}|(?:^|[\s،,.!؟?()\"'«»:؛-])(?:سوّ|سو)\s*(?:لي\s*)?(?:مقطع\s+|مقاطع\s+)?(?:فيديو|فيديوهات|فيلم|كليب|أنيميشن|انيميشن)|(?:^|[\s,.!?()\"'«»:;-])(?:create|make|generate|produce)\s+(?:(?:me|us)\s+)?(?:(?:an?|the)\s+)?(?:(?:short|quick|cinematic)\s+)?(?:video|clip|film|reel|animation)\b/i;
-  const __VID_Q_RE    = /^(?:كيف|ما|وش|ايش|أيش|هل|لماذا|why|how|what|can\s+i|where)\s|[؟?]\s*$/;
-  if(text && !__explodedTurn /* v-chat-exploded: «سوّ فيديو يفكّكه» في المحادثة لا في الصانع */ && __VID_MAKE_RE.test(text) && !__VID_Q_RE.test(text) && __mediaLane !== 'none' && __mediaLane !== 'image' /* v-media-gate */ && typeof window.omranOpenVideoMaker === 'function'){
-    promptEl.value = '';
-    /* v-video-photo-identity: «سوّي فيديو لي وأنا أمشي في دبي» + صورة كان يُرمى فيها كلام المستخدم كلّه
-       ويُستبدل بوصف آليّ للصورة من عشرين كلمة — فيخرج فيديو لا يطلبه، وأمره يصف الشخص نصًّا بدل أن يحرّكه.
-       كلام المستخدم يبقى أمر الفيديو متى قال شيئًا غير «سوّ فيديو من الصورة»؛ الوصف الآليّ لذاك وحده. */
-    const __VID_FILLER = /^(?:اعمل|اصنع|سوّي|سوي|سولي|سوّ|سو|سوّلي|سويلي|سوّيلي|سوولي|اسوي|أنشئ|انشئ|ولّد|ولد|أبغى|ابغى|أبغي|ابغي|ابغا|أبغا|ابي|أبي|ابا|أبا|نبي|نبغى|ودي|بغيت|أريد|اريد|حاب|أحتاج|احتاج|طلعلي|طلع|صنعلي|لي|ليا|فيديو|فيديوهات|فيلم|مقطع|مقاطع|كليب|أنيميشن|انيميشن|من|منها|هذي|هذه|هذا|ذي|هاي|هاذي|بهذي|لهذي|حق|حقي|حقتي|عن|لو|سمحت|فضلك|ممكن|تكفى|تكفا|بليز|يعافيك|يخليك|create|make|generate|produce|a|an|the|of|from|me|my|this|that|photo|pic|image|picture|video|clip|film|reel|short|animation|please|for|it)$/i;
-    const __VID_PHOTO_WORD = /^[وبل]{0,2}(?:ال|هال|ل)?صور(?:ة|ه|تي|ي|ته)?$/;
-    /* كلمة حقيقيّة = حرفان على الأقلّ (عربيّ/لاتينيّ)، ليست حشوًا ولا «الصورة» بأشكالها — «رقص»/«بحر» كلام، والرموز لا. */
-    const __vidOwnWordsOf = function(t){
-      return String(t || '').split(/[\s،,.!؟?()"'«»:؛\-]+/).filter(function(w){
-        return /[ء-يA-Za-z]{2,}/.test(w) && !__VID_FILLER.test(w) && !__VID_PHOTO_WORD.test(w);
-      });
-    };
-    const __vidOwnWords = __vidOwnWordsOf(text);
-    const __heroAtt = pendingAttachments.find(function(a){ return a.isImage && a.dataUrl; }) || omranLastImageHero(getCurrent(), text, __vidOwnWords.length); /* rel-2: والصورة المولَّدة الأخيرة */
-    if(__heroAtt && __heroAtt.dataUrl && __vidOwnWords.length > 0){
-      window.omranOpenVideoMaker(text, __heroAtt.dataUrl, __heroAtt.mime || 'image/jpeg');
-    } else if(__heroAtt && __heroAtt.dataUrl){
-      // صورة مرفقة — نولّد prompt إنجليزي دقيق منها أولاً
-      (async function(){
-        try{
-          const __statusEl = document.getElementById('videoMakerStatus');
-          // افتح المودال فوراً بنص مؤقت
-          window.omranOpenVideoMaker('', __heroAtt.dataUrl, __heroAtt.mime || 'image/jpeg');
-          // اعرض رسالة تحميل
-          if(__statusEl){ __statusEl.textContent = '🔍 ' + omranAttachT('axAttachAnalyzingImage', 'جاري تحليل الصورة...', 'Analyzing image...'); /* v-audit-attach (cli-chat-attach-8): كان عربيًّا لكلّ لغة غير الإنجليزيّة */ __statusEl.style.display = 'block'; }
-          const b64 = __heroAtt.dataUrl.indexOf(',') !== -1 ? __heroAtt.dataUrl.split(',')[1] : __heroAtt.dataUrl;
-          const res = await fetch('/api/video-prompt', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ imageBase64: b64, mime: __heroAtt.mime || 'image/jpeg', token: authGet('aiapp_auth_token') || '' }), /* v-video-open-lock: الخادم يشترط الجلسة وسقفًا يوميًّا */
-          });
-          if(res.ok){
-            const d = await res.json();
-            if(d.prompt){
-              const vpEl = document.getElementById('videoMakerPrompt');
-              if(vpEl) vpEl.value = d.prompt;
-            }
-          }
-          if(__statusEl){ __statusEl.textContent = ''; __statusEl.style.display = 'none'; }
-        }catch(e){ typeof __swallow === 'function' && __swallow(e, 'app-09-attach:4232'); /* guard-ok — يفتح المودال على أي حال */ }
-      })();
-    } else {
-      // بدون صورة — افتح مباشرة بنص المستخدم
-      window.omranOpenVideoMaker(text, null, null);
-    }
-    try{ if(typeof window.__clearAttachments === 'function') window.__clearAttachments(); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'app-09-attach:4238'); /* guard-ok */ }
-    return;
-  }
-
-  // 🔒 بوابة البناء الطبيعية: أول طلب بناء → المزود يناقش الفكرة ويختم رده
-  // بسؤال «تبيني أبدأ البناء؟». البناء الفعلي لا يبدأ إلا بعد موافقة صريحة
-  // (نعم/ابدأ/سو...) في الرسالة التالية — بدون أي أزرار أو شرائط.
-  // فعل بناء صريح في بداية الرسالة + موضوع بعده = طلب بناء حتى لو الموضوع
-  // غير موجود في القوائم (ساعة، حاسبة، آلة حاسبة...). يغطي فجوة القوائم الثابتة.
-  /* v-route-gate (تدقيق التوجيه ١٠ أكتوبر، مسبار ١١٥ رسالة لمستخدمة عاديّة): الذيل المفتوح «فعل + أيّ شيء» (.{2,}) جعل أشيع
-     صيغة طلب خليجيّة بناءً — «سوي لي ملخص لاجتماع اليوم»، «سوي لي جدول مقارنة»، «اعمل لي ايميل ترحيب»، «Make me a logo» كانت
-     تُجاب «تبيني أبدأ البناء الحين؟» على المسار القديم بلا أدوات (لا بحث ولا صور). البناء الآن فقط حين يكون المفعول به
-     شيئًا يُبنى فعلًا (موقع/تطبيق/لعبة/بوت/صفحة/أداة/برنامج/سكربت/حاسبة/ساعة/متجر…) بعد الفعل مباشرةً
-     (مع «لي/me» وصفات إنجليزيّة قبل الاسم). المخرجات النصّيّة تذهب للمحادثة بأدواتها. */
-  const __strongBuildRe = /^\s*(?:(?:ممكن|ممكنك|لو\s*سمحت|من\s*فضلك|بليز|please|can\s*you|could\s*you|أبغى|ابغى|أبغي|ابغي|أبي|ابي|بغيت|أريد|اريد|ودّي|ودي|حاب|حابب|تقدر|تقدرين|أحتاج|احتاج|يا\s*ريت|ياريت|i\s*want|i\s*need)\s+){0,3}(?:تسوي|تسوّي|تسويلي|تصمم|تصمّم|تصميم|تبني|تبنيلي|تعمل|تعملي|تنشئ|تصنع|ابني|ابنيلي|نبني|اعمل|أعمل|سوي|سوّي|سولي|سوّلي|صمم|صمّم|انشئ|أنشئ|اصنع|build|create|make|design)\s+(?:(?:لي|لنا|ليا|إلي|الي|me|us)\s+)?(?:(?!(?:of|about|for|on|in|with|from|to|that|which|and)\b)[a-z][\w'-]*\s+){0,3}(?:ال)?(?:موقع|مواقع|تطبيق|تطبيقات|لعب[ةه]|ألعاب|العاب|بوت|شات\s*بوت|صفح[ةه]|أدا[ةه]|ادا[ةه]|أدوات|ادوات|برنامج|برامج|سكربت|سكريبت|(?:آل[ةه]|ال[ةه])\s*حاسب[ةه]|حاسب[ةه]|ساع[ةه]|متجر|لوح[ةه]\s*تحكم|داشبورد|apps?|application|web\s*site|website|site|web\s*page|webpage|page|games?|bot|chatbot|tool|script|program|calculator|clock|timer|dashboard|store|extension)(?![ء-يa-z])/i;
-  /* v-route-want (إعادة التقييم ١٠ أكتوبر، ١١ من ١٢ حالة): «عطني/أبي/ممكن + موقع/تطبيق/برنامج/أداة/صفحة/لعبة» بلا فعل بناء صريح كانت تُسأل
-     «تبيني أبدأ البناء؟» على المسار القديم بلا أدوات — «عطني موقع مركز خدمة العملاء»، «ابي موقع السفارة الهندية»، «أبي أفضل تطبيق لتعلم الإنجليزي»،
-     «ممكن تقترح لي برنامج»، «أبي لعبة أنزلها لولدي». جلبٌ لا بناء حين: تنزيل (أنزلها/حمّل) بلا وصف صنع، أو بحث/توصية (رابط/أعرف/تقترح/«أفضل تطبيق») بلا وصف صنع
-     ولا ملكيّة، أو «عطني/هات» أو «موقع/صفحة/تطبيق + جهة قائمة» (السفارة/الهيئة/وزارة…) بلا ملكيّة ولا استنساخ. «أبي تطبيق ملاحظات»، «اريد موقع لشركتي»، «ابي موقع»،
-     «عطني موقع لمطعمي»، «ابي موقع لمطعمي فيه رابط واتساب»، «ابي نسخة من انستقرام» تبقى بناءً؛ والدالّة نفسها تحرس شبكة استرجاع الطلب المعلّق («تمام» بعد جواب البحث ليست موافقة)؛
-     وفعل البناء الصريح (ابني/سوّي/صمّم…) والمشروع المفتوح (كود حاضر = تعديل) كما كانا. */
-  const __rtBuildVerbRe = /(ابني|ابن\s|تبني|تعمل|تنشئ|تصنع|بناء|نبني|اعمل|أعمل|سوي|سوّي|صمم|صمّم|انشئ|أنشئ|انشاء|إنشاء|اصنع|سولي|سوّلي|اضف|أضف|عدل|عدّل|طور|طوّر|حدث|حدّث|build|create|make|design|develop)|(?:^|[\s،,])سوّ?(?=$|[\s،,])/i;
-  const __rtGiveRe = /(?:^|[\s،,])(?:عطني|أعطني|اعطني|تعطيني|عطيني|هات|هاتي|جيب|give\s+me)(?=$|[\s،,])/i;
-  const __rtDlRe = /(?:^|[\s،,.!؟?])(?:أنزل|انزل|نزّل|أحمل|احمل|حمّل)(?:ه|ها|هم)?(?=$|[\s،,.!؟?])/i; // فعل التنزيل («أنزلها لولدي»): جلب حتّى مع المستفيد؛ «صفحة تحميل لتطبيقي» صنع
-  const __rtLookupRe = /(?:^|[\s،,.!؟?])(?:رابط|لينك|link|أعرف|اعرف|تقترح|تقترحين|اقترح|أنصح|انصح|تنصح|تنصحني|ترشح|رشح|رشّح|recommend|suggest|best)(?=$|[\s،,.!؟?])/i; // يُفحص قبل اسم البناء وحده: «ابي رابط موقع الهيئة» بحث، «ابي تطبيق يرسل رابط الدفع» صنع
-  const __rtBestRe = /(?:أفضل|افضل|أحسن|احسن)\s+(?:موقع|مواقع|تطبيق|تطبيقات|برنامج|برامج|لعب[ةه]|ألعاب|العاب|أدا[ةه]|ادا[ةه])/;
-  const __rtNounRe = /(?:موقع|مواقع|تطبيق|برنامج|لعب[ةه]|بوت|صفح[ةه]|أدا[ةه]|ادا[ةه]|متجر|\bapps?\b|website|\bsite\b|\bpage\b|\bgame\b|\bbot\b|\btool\b)/i;
-  const __rtNotLookupRe = /(?:صفح[ةه]|موقع|page)\s+(?:رابط|لينك|link)(?![ء-يa-z])|(?:^|[\s،,.!؟?])و?(?:ما|مو|مب|لا|ماني)\s+(?:أعرف|اعرف)(?=$|[\s،,.!؟?])|link\s+(?:shortener|in\s+bio)|لينك\s+تري/gi; // «صفحة لينك» صنع و«(و)ما اعرف برمجة» نفي — تُحذف قبل الفحص (بلا lookbehind: سفاري قبل 16.4 يرفض الحزمة كلّها)
-  const __rtEntityRe = /(?:موقع|مواقع|صفح[ةه]|رابط|تطبيق)\s+(?:ال(?:وزار|هيئ|سفار|قنصلي|دائر|بلدي|مستشف|جامع[ةه]|شرط|محكم|محاكم|مطار(?![ء-ي])|بنك|مصرف|حكوم|مجلس|ديوان)|(?:وزار[ةه]|هيئ[ةه]|سفار[ةه]|قنصلي[ةه]|بلدي[ةه]|شرط[ةه])\s+[ء-ي]{2,}|(?:بنك|مصرف|مستشف[ىي]|جامع[ةه]|دائر[ةه]|محكم[ةه]|مجلس|ديوان|مطار)\s+(?:دبي|أبوظبي|ابوظبي|الشارقة|عجمان|راشد|زايد|خليفة|الإمارات|الامارات)(?![ء-ي]))/; // جهة قائمة: «موقع السفارة»، «موقع وزارة الصحة»، «مستشفى راشد» — لا «بنك الأسئلة» ولا «مجلس الطلاب» ولا «حساب الدائرة»
-  const __rtMineRe = /(?:^|[\s،,])(?:ل[ء-ي]{2,}(?:ي|نا)|حق(?:ت)?(?:ي|نا)|حگ(?:ت)?(?:ي|نا)|(?:حق|حگ)(?:ت)?\s+[ء-ي]{2,}(?:ي|نا))(?=$|[\s،,.!؟?])|\bfor\s+(?:my|our)\b/i; // ملكيّة بعد الاسم («لمطعمي/حقتي/حق مطعمي») = صنع؛ «هات لي» ليست ملكيّة
-  const __rtFeatureRe = /(?:^|[\s،,])و?(?:فيه|فيها|منه|منها|به|بها|عليه|عليها|يعرض|تعرض|يحسب|تحسب|مثل|زي|نسخ[ةه]|كلون)(?=$|[\s،,])|\b(?:clone|like|with)\b/i; // وصف صنع: «موقع فيه رابط واتساب»، «انزل عليه المنتجات»، «اعرف منه»، «نسخة من انستقرام»
-  const __rtCloneRe = /(?:^|[\s،,])(?:مثل|زي|نسخ[ةه]|كلون)(?=$|[\s،,])|\b(?:clone|like)\b/i;
-  const __rtIsLookup = (t, code) => {
-    t = String(t || '');
-    if(!t || code || __rtBuildVerbRe.test(t)) return false;
-    const feat = __rtFeatureRe.test(t), mine = __rtMineRe.test(t);
-    if(__rtDlRe.test(t) && !feat) return true;
-    const nm = __rtNounRe.exec(t), pre = (nm ? t.slice(0, nm.index) : t).replace(__rtNotLookupRe, ' ');
-    if((__rtLookupRe.test(pre) || __rtBestRe.test(t)) && !feat && !mine) return true;
-    return !!((__rtGiveRe.test(t) || __rtEntityRe.test(t)) && !mine && !__rtCloneRe.test(t));
-  };
-  const __rtCurP = ((typeof __startPid !== 'undefined' && __startPid && typeof state !== 'undefined' && state && Array.isArray(state.projects)) ? state.projects.find(p => p && p.id === __startPid) : null) || getCurrent(); // المحادثة التي كُتبت فيها الرسالة (v-parallel-chats) لا الظاهرة بعد انتظار المصنّف
-  const __rtWantLookup = __rtIsLookup(text, __rtCurP && __rtCurP.code);
-  // 🖼️ v330: متابعة بعد تعديل صورة (بدون مرفق جديد) → مسار تعديل الصورة مباشرة
-  // بآخر صورة محفوظة — ممنوع بوابة البناء وممنوع خطة عمل («ضيفه الرابط» كانت
-  // تروح للبوابة فيرسم المزود الصورة من خياله بدل تعديل الأصلية).
-  // v577: قائمة سوداء للمتابعة — هذه وحدها تخرج من «تعديل نفس الصورة».
-  /* v-route-write (تدقيق التوجيه ١٠ أكتوبر): «اكتب لي قصيدة قصيرة عن الصقر» بعد صورة مولَّدة كانت تذهب لخطّ الكتابة على
-     الصورة (تُطبع القصيدة على الصقر بدل أن تُجاب)، و«اكتب لي دعوة لاجتماع/شهادة خبرة» تصير صورة حين يتعذّر المصنّف.
-     طلب كتابة وثيقة (قصيدة/إيميل/رسالة/مقال/خطاب/تقرير…، أو «اكتب لي نص/تهنئة») بلا إشارة إلى الصورة
-     (عليها/فيها/الصورة/على البطاقة/نصّ بين علامتي تنصيص) = محادثة. «اكتب عليها…» و«اكتب «عيد مبارك»» تبقى كتابة على الصورة. */
-  const __rtWriteVerbRe = /(?:^|[\s،,.!؟?])(?:اكتب|أكتب|اكتبي|اكتبلي|أكتبلي|تكتب|تكتبلي|نكتب|write|compose|draft)(?=$|[\s،,.:!؟?])/i;
-  const __rtImgRefRe = /عليها|فوقها|تحتها|فيها|عليه(?=$|[\s،,.!؟?])|(?:ال|لل|بال)صور[ةه]|صورتي|هالصور|(?:على|في|فوق|تحت|داخل)\s*(?:ال)?(?:بطاق[ةه]|بوستر|تصميم|خلفي[ةه]|لوح[ةه]|شعار|لوجو)|[«»"“”]|\b(?:it|image|picture|photo)\b/i;
-  const __rtDocNounRe = /(?:^|[\s،,.])(?:ال)?(?:قصيد[ةه]|قصائد|شعر|إيميل|ايميل|رسال[ةه]|مقال[ةه]?|خطاب|تغريد[ةه]|تقرير|قص[ةه]|بوست|منشور|كابشن|poem|email|letter|essay|article|story|tweet|report|post|caption)(?=$|[\s،,.:!؟?])|(?:(?:اكتب|أكتب|اكتبي|تكتب)\s*لي|اكتبلي|أكتبلي|تكتبلي)\s+(?:نص|تهنئ[ةه])(?=$|[\s،,.:!؟?])/i;
-  /* المراجعة: «اكتب رسالة رمضان كريم بخط ذهبي» و«اكتب رسالة: عيد مبارك» بعد صورة كتابةٌ عليها (خطّ/لون/نقطتان) لا وثيقة */
-  const __rtStyleCueRe = /بخط|بالخط|خط\s*(?:ديواني|كوفي|فارسي|ثلث|رقعة|عريض|ذهبي)|بلون|باللون|ذهبي|فضي|[:：]/;
-  /* v-route-suggest (المدوّنة العمياء ٢): بعد صورة شعار «اقترح لي اسم للنادي» صارت تعديلًا على الصورة فجرّت ما بعدها («عطني خمس أسماء ثانية»، «الثالث حلو»).
-     طلب اقتراح نصّيّ (اسم/أسماء/عبارة/سلوقن) بلا إشارة للصورة ولا فعل وضع (حطّه/اكتبه) جوابٌ بالكلام؛ «عطني فكرة ثانية» تبقى لقطة بصريّة جديدة (__IMG_CREATIVE_RE). */
-  const __rtSuggestRe = /(?:^|[\s،,.!؟?])(?:اقترح|أقترح|اقترحي|تقترح|عطني|أعطني|اعطني|عطيني|هات|suggest|give\s+me)\s+(?:(?:لي|لنا|me|us)\s+)?(?:[^\s،,.!؟?]+\s+){0,2}?(?:اسم|اسماء|أسماء|عبار[ةه]|عبارات|سلوقن|سلوغن|names?|slogans?)(?=$|[\s،,.!؟?])/i;
-  const __rtPutRe = /(?:^|[\s،,.!؟?])و?(?:حط|حطه|حطها|حطيه|اكتب|اكتبه|اكتبها|ضيف|ضيفه|ضيفها|أضف|اضف|ضعه|ضعها|خل|خله|خلها|put|add|write)(?=$|[\s،,.!؟?])/i; // «اقترح اسم واكتبه على الشعار» تعديل لا اقتراح
-  const __rtWriteAsk = !!(text && (__rtWriteVerbRe.test(text) && __rtDocNounRe.test(text) || (__rtSuggestRe.test(text) && !__rtPutRe.test(text))) && !__rtImgRefRe.test(text) && !__rtStyleCueRe.test(text));
-  /* v-route-sticky: طلب مخرَج نصّيّ (ملخص/معلومات/نبذة/شرح/مقال…) بلا إشارة للصورة لا تُرفق له صورة الذاكرة — فيصل مسار النصّ بلا صورة وتنتهي سلسلة الصورة
-     (كان «سوي لي ملخص عن تاريخ الاتحاد» بعد البوستر يحمل الصورة فيبقى «بالإنجليزي» بعده تعديلًا عليها). */
-  const __rtTextOutRe = /(?:^|[\s،,.!؟?])(?:اكتب|أكتب|اكتبي|اكتبلي|سوي|سوّي|سولي|اعمل|أعمل|عطني|أعطني|اعطني|هات|ابي|أبي|ابغى|أبغى|اريد|أريد|ابا|أبا|ابغا|أبغا|ابغي|أبغي|ودي|ودّي|نبي|نبغى|بدي)\s+(?:(?:لي|لنا)\s+)?(?:[^\s،,.!؟?]+\s+)?(?:ملخص|تلخيص|معلومات|نبذ[ةه]|شرح|مقال[ةه]?|قصيد[ةه]|إيميل|ايميل|رسال[ةه]|تقرير|بوست|منشور|تغريد[ةه]|خطاب|قص[ةه]|كابشن|نقاط)(?=$|[\s،,.!؟?])/i;
-  const __rtTextOut = !!(text && (__rtWriteAsk || (__rtTextOutRe.test(text) && !__rtImgRefRe.test(text))));
-  /* v-route-sticky (المدوّنة العمياء + أربع مراجعات عدائيّة): «اختصرها/خله أقصر/بالإنجليزي/بأسلوب رسمي» بعد «اكتب لي قصيدة/بوست/ملخص» كانت تعدّل آخر صورة
-     (lastMsgWasImageEdit تبقى مرفوعة بعد الدور النصّيّ). مراجعة نصّيّة لا تذكر الصورة، ورسالة المستخدم السابقة طلب مخرَج نصّيّ (أو مراجعات نصّيّة متتالية بعده)
-     = للنصّ لا للصورة. العلامة نفسها لا تُمسّ: «خلها بالليل/الخلفية بحر/كرتون» بعد القصيدة تعدّل الصورة كما في main، و«حلوة» بينهما تُرجع سلوك main. */
-  const __rtTextRevRe = /(?:^|[\s،,.!؟?])(?:اختصر|اختصره|اختصرها|اختصري|لخص|لخّص|لخصه|لخصها|قصّر|قصره|قصرها|أقصر|اقصر|أطول|اطول|طوّل|طوله|طولها|ترجم|ترجمه|ترجمها|ترجمي|بالإنجليزي|بالانجليزي|بالإنقليزي|بالعربي|بالفرنسي|رسمي|أرسمي|أسلوب|اسلوب|بأسلوب|باسلوب|صياغ[ةه]|صيغ[ةه]|نقاط|بنقاط|shorter|longer|translate|english|formal)(?=$|[\s،,.!؟?])/i;
-  const __rtIsTextOut = (t) => !!(t && !__rtImgRefRe.test(t) && ((__rtWriteVerbRe.test(t) && __rtDocNounRe.test(t) && !__rtStyleCueRe.test(t)) || __rtTextOutRe.test(t) || (__rtSuggestRe.test(t) && !__rtPutRe.test(t))));
-  const __rtQRe = /[؟?]\s*$|^\s*(?:وش|شو|ايش|إيش|ليش|كيف|متى|وين|هل|مين|كم|ماهو|ماهي|what|why|how|when|where|who)(?=$|[\s،,])/i; // سؤال يُجاب نصًّا
-  const __rtContRe = /^\s*(?:كمل|كمّل|كمل لي|زيد|وبعد|continue|more)\s*[.!؟?]*\s*$/i;
-  const __rtDocNameRe = /(?:^|[\s،,.!؟?])(?:ال)?(?:قصيد[ةه]|إيميل|ايميل|رسال[ةه]|مقال[ةه]?|بوست|منشور|ملخص|تقرير|كابشن|الكلام|الشرح|الجواب|الرد|الردّ)(?=$|[\s،,.!؟?])/i; // «اختصر القصيدة» تسمّي النصّ
-  const __rtCtx = (() => { // سياق الأدوار السابقة: strict = طلب مخرَج نصّيّ صريح (أو اقتراح أسماء)، any = أو سؤال يُجاب نصًّا — عبر المراجعات و«كمل»
-    const out = { strict: false, any: false };
-    try{
-      const ms = ((typeof __rtCurP !== 'undefined' && __rtCurP) || getCurrent() || {}).messages || [];
-      let hops = 0;
-      for(let i = ms.length - 1; i >= 0 && hops < 5; i--){
-        const m = ms[i]; if(!m || m.role !== 'user') continue;
-        const u = String(m.content || ''); if(u === String(text) && i === ms.length - 1) continue; // الرسالة الحاليّة إن دُفعت
-        hops++;
-        if(__rtIsTextOut(u)){ out.strict = out.any = true; break; }
-        if(__rtQRe.test(u) && !__rtImgRefRe.test(u)){ out.any = true; break; }
-        if((__rtTextRevRe.test(u) && !__rtImgRefRe.test(u)) || __rtContRe.test(u)) continue;
-        break;
-      }
-    }catch(e){ __swallow(e, 'route:text-ctx'); }
-    return out;
-  })();
-  const __rtTextRev = !!(text && __rtTextRevRe.test(text) && !__rtImgRefRe.test(text) && (__rtCtx.any || __rtDocNameRe.test(text)));
-  const __rtAfterTextOut = __rtCtx.strict; // بعد طلب نصّيّ صريح: الالتقاط الشامل (__FOLLOW_ANY) مطفأ — «الثالث حلو» بعد «عطني خمس أسماء» للنصّ، والتعديل الصريح يبقى
-  /* «اكتب لي دعوة/شهادة/بطاقة…» في أوّل الرسالة = وثيقة تُكتب، لا تصميم بنصّ (فعل التصميم «صمّم/سوّ» يبقى صورة) */
-  const __rtWriteDocAsk = !!(text && !__rtImgRefRe.test(text) && /^\s*(?:(?:ممكن|لو\s*سمحت|من\s*فضلك|بليز|please|ساعدني)\s+)?(?:اكتب|أكتب|اكتبي|اكتبلي|أكتبلي|تكتب|تكتبلي|write)\s*(?:لي\s*|لنا\s*|me\s+)?(?:(?:a|an)\s+)?(?:ال)?(?:دعو[ةه]|شهاد[ةه]|بطاق[ةه]|تهنئ[ةه]|كرت|invitation|certificate|card)(?=$|[\s،,.:!؟?])/i.test(text));
-  const __IMGF_NEW_RE = /(?:صورة|صوره|بطاق[ةه]|بوستر|ملصق|شهاد[ةه]|غلاف|بنر|لوجو|شعار|image|picture|card|poster)\s*(?:جديد[ةه]|ثاني[ةه]|أخرى|اخرى|new|another)(?=$|[\s،,.!?؟])|(?:^|[\s،,])(?:ارسم|أرسم|اصنع|انشئ|أنشئ|صمم|صمّم|ولّد|ولد|draw|create|generate|design)\s*(?:لي\s*)?(?:صورة|صوره|بطاق[ةه]|بوستر|ملصق|شهاد[ةه]|غلاف|بنر|لوجو|شعار|image|picture|card|poster|logo|banner)(?=$|[\s،,.!?؟])|(?:^|[\s،,])(?:صوّر|صور|صوره|صورة|تصور)\s?لي\s+\S/i; // v659: «صوّر لي X» = صورة جديدة، لا تعديل على السابقة
-  /* v-ack-one (مسبار التوجيه ١١ أكتوبر، c8: ٧ من ١٠ رسائل شكر بعد صورة مولَّدة صارت تعديلًا مدفوعًا): قائمة شكر/موافقة واحدة
-     بدل ثلاث (__IMGF_NOT_RE، __ackOnly الحرفيّتين، وفيتو __FOLLOW_DEFAULT الميّت بـ\b). كلمة شكر/موافقة وبعدها مقوّيات ومجاملات فقط
-     («شكرا وايد»، «تسلم ايدك»، «مشكور ما قصرت»، «يعطيك العافية وايد حلوة»، «thanks a lot»، «تمام كذا»، «خلاص بس»).
-     أيّ كلمة أخرى بعدها تُبقي الرسالة تعديلًا: «تمام بس كبر الشعار»، «حلوة بس الإضاءة قوية»، «لا، الخلفية فقط». */
-  const __OMRAN_ACK_RE = /^\s*(?:هلا(?:\s*والله)?|مرحبا|السلام\s*عليكم|شكرا+|شكرًا|شكراً|مشكو+ر|مشكور[ةه]|تسلم|تسلمين|تسلمي|تسلم\s*(?:ايدك|إيدك|يدك|يمينك)|سلمت\s*(?:ايدك|يدك|يمينك)|يعطيك\s*العافي[ةه]|الله\s*يعطيك\s*العافي[ةه]|الله\s*يسلمك|الله\s*يعافيك|الله\s*يخليك|ما\s*قصّ?رت|ما\s*شاء\s*الله|ماشاء\s*الله|ماشالله|تبارك\s*الله|و?الله|تمام|ممتاز[ةه]?|رائع[ةه]?|روع[ةه]|جميل[ةه]?|حلو+[ةه]?|زين|طيب|كفو|اوك|أوك|اوكي|أوكي|نعم|ايه|أيه|ايوه|أيوه|يب|لا|خلاص|بس|ok|okay|thanks|thank\s*you|thx|nice|great|perfect|cool|awesome|good|yes|no)(?:[\s،,.!~]+و?(?:شكرا+|شكرًا|مشكور|تسلم|يعطيك\s*العافي[ةه]|الله\s*يسلمك|الله\s*يعافيك|ما\s*قصّ?رت|و?الله|تمام|ممتاز[ةه]?|رائع[ةه]?|جميل[ةه]?|حلو+[ةه]?|زين|خلاص|بس|لا|نعم|ايه|أيه|كذا|وايد|واجد|كثير|جزيلا|جزيلاً|جزيلًا|مر[ةها]|حيل|بالحيل|جدا|جدًا|جداً|حبيبي|حبيبتي|اخوي|أخوي|اختي|أختي|يا\s+[^\s،,.!؟?]+|a\s*lot|so\s*much|very\s*much|again|bro|man|thanks|thank\s*you|ok|okay|no|yes|nice|great|perfect))*[\s.!،,~…👍👌🙏❤️♥️🌹😍🥰😊💯✨🔥]*$/i;
-  /* v-ack-one: فرع الشكر الحرفيّ هنا صار __OMRAN_ACK_RE المشترك («شكرا وايد» بعد صورة كانت تعديلًا لأنّها ليست «شكرا» حرفًا) */
-  const __IMGF_NOT_RE = new RegExp(/^(?:وش|شو|ايش|أيش|ليش|كيف|متى|وين|فين|هل|مين|كم|لماذا|ماذا|ما|من|why|how|what|where|when|who)(?=$|[\s،,.!?؟])|[؟?]\s*$|(?:^|[\s،,])(?:ابحث|دور|اعطني|أعطني|معلومات|سعر|أسعار|اسعار|فندق|فنادق|مطعم|مطاعم|طيران|تذاكر|وظيف[ةه]|وظائف|عقار|شق[ةه]|سيار[ةه]|سيارات|أخبار|اخبار|طقس|أسهم|اسهم|ذهب|search|find|price|hotel|restaurant|flight|news|weather)(?=$|[\s،,.!?؟])|(?:^|[\s،,])(?:فيديو|حركها|حركه|حرك|صوت|video|animate|audio)(?=$|[\s،,.!?؟])/.source + '|' + __OMRAN_ACK_RE.source, 'i');
-  // v725: أمر تعديل صريح يتغلّب على فلتر «سؤال معلومات» — «غيّر السيارة» و«شيل السعر» تعديلان لا بحث
-  const __IMG_EDIT_VERB_RE = /(عدل|عدّل|تعديل|غير|غيّر|بدل|بدّل|امسح|احذف|ازل|أزل|شيل|صغر|صغّر|كبر|كبّر|اجعل|\bedit\b|\bchange\b|\bremove\b|\bdelete\b)/i;
-  const __IMG_FOLLOW = (function(){
-    try{
-      const c = getCurrent();
-      if(!c || !c.lastMsgWasImageEdit || !c.lastEditedImage || !c.lastEditedImage.b64) return false;
-      if(__rtWriteAsk || __rtTextRev /* v-route-sticky */) return false; // v-route-write: طلب كتابة وثيقة بلا إشارة للصورة = محادثة لا كتابة عليها
-      if(pendingAttachments.some(a => a.isImage)) return false;
-      if(!text || text.length > 220) return false;
-      if(/بوت|تطبيق|برنامج|موقع|صفحة|لعبة|لعبه|سكربت|\bapp\b|\bwebsite\b|\bpage\b|\bbot\b|\bgame\b|\bscript\b|\bcode\b|كود/i.test(text)) return false;
-      if(typeof window.__isExplicitImageEdit === 'function' && window.__isExplicitImageEdit(text)) return true;
-      // v577: «سوي التسريحه ذيل حصان» كانت تسقط للدردشة فترسم شخصًا جديدًا.
-      // الافتراضيّ الآن: تعديل على نفس الصورة، إلّا إذا طلبت صورة جديدة أو سألت.
-      if(__IMGF_NEW_RE.test(text) || (__IMGF_NOT_RE.test(text) && !__IMG_EDIT_VERB_RE.test(text))) return false;
-      const __wc = String(text).trim().split(/\s+/).filter(Boolean);
-      if(__wc.length < 2 && String(text).trim().length < 12) return false;
-      // السطر المحذوف كان: if(typeof window.__isExplicitImageEdit === 'function') return true;
-      // كان يُعيد true لأي رسالة بمجرد وجود الدالة، متجاوزاً فلتر __editVerb+__priorRef.
-      const __editVerb = /(عدل|عدّل|غير|غيّر|بدل|بدّل|امسح|احذف|ازل|أزل|شيل|أضف|اضف|ضيف|حط|اكتب|أكتب|خل|اجعل|كبر|كبّر|صغر|صغّر|\bedit\b|\bchange\b|\bremove\b|\badd\b|\bput\b|\bwrite\b)/i;
-      // «عليها|فيها|منها» + لواحق فعلية شائعة («اجعلها/كبّرها/غيّرها...»)
-      const __priorRef = /(الصورة\s+السابقة|الصوره\s+السابقه|هذه\s+الصورة|هذي\s+الصورة|هالصورة|عليها|فيها|منها|اجعلها|كبّرها|كبرها|صغّرها|صغرها|غيّرها|غيرها|عدّلها|عدلها|احذفها|امسحها|بدّلها|بدلها|شيلها|حطّها|حطها|خذها|ازلها|أزلها|\bit\b|this\s+(?:image|picture)|previous\s+(?:image|picture))/i;
-      return __editVerb.test(text) && __priorRef.test(text);
-    }catch(e){ return false; }
-  })();
-  const __entryImageTextSpec = window.__parseImageTextSpec ? window.__parseImageTextSpec(text) : { wantsText:false };
-  const __explicitImageTextRequest = !!(__entryImageTextSpec.wantsText &&
-    /(?:صورة|صوره|بطاقة|بطاقه|دعوة|دعوه|بوستر|ملصق|شهادة|شهاده|غلاف|بنر|شعار|لوجو|image|picture|card|invitation|poster|banner|cover|logo)/i.test(text) &&
-    !/(?:تطبيق|برنامج|موقع|صفحة|لعبة|سكربت|كود|\bapp\b|\bwebsite\b|\bpage\b|\bgame\b|\bscript\b|\bcode\b)/i.test(text)
-    && !__rtWriteDocAsk /* v-route-write: «اكتب لي دعوة لاجتماع» وثيقة تُكتب لا تصميم */);
-  let __gateNoBuild = false;
-  let __gateApprovedText = null; // ما كتبه المستخدم فعلًا (نعم/ابدأ) ليُعرض كما هو
-  let __ownerBuildAsk = false; // v-claude-code-level: طلب بناء المالك (بلا دور استئذان) — إشارة اعتماد الكود مشروعًا
-  {
-    /* v-route-gate: أسماء التصميم (بوستر/شعار/لوجو/بطاقة/دعوة/شهادة/تهنئة) خرجت من كلمات البناء — «صمّم لي بوستر لليوم الوطني»
-       كانت تُسأل «تبيني أبدأ البناء الحين؟» ثمّ «نعم» تبني صفحة HTML. طلب التصميم يذهب للبانِي المباشر (v-route-design أدناه). */
-    const GATE_BUILD_RE = /بوت|تطبيق|برنامج|موقع|صفحة|لعبة|لعبه|العاب|ألعاب|أداة|اداة|نسخة|نسخه|\bapp\b|\bwebsite\b|\bpage\b|\bbot\b|\bgame\b|\btool\b|\bclone\b/i;
-    const GATE_CMD_RE = /(ابني|ابن\s|بناء|نبني|اعمل|أعمل|سوي|سوّي|صمم|صمّم|انشئ|أنشئ|انشاء|إنشاء|اصنع|ممكن|ابغي|أبغي|ابغى|أبغى|ابي(?!ض)|أبي(?!ض)|بغيت|اريد|أريد|عطني|أعطني|اعطني|هات|سولي|سوّلي|build|create|make|design|develop|\bwant\b|\bgive\b|\bcan you\b)/i;
-    const GATE_FIX_RE = /(صلح|أصلح|اصلح|إصلاح|اصلاح|خطأ|خطا|أخطاء|اخطاء|مشكل|عطل|توقف|خرب|ما\s*يشتغل|مو\s*شغال|لا\s*يعمل|\bfix\b|\berror\b|\bbug\b|\bdebug\b|\bbroken\b)/i;
-    /* v-loc-not-build (لقطة المالك ١ أكتوبر: «دي تو دي عجمان — عطني الموقع» فرجع ردّ فارغ): «موقع» + «عطني» كانتا تفتحان
-       بوّابة البناء فتُطفأ الأدوات (لا بحث) ويُطلب من النموذج «تبيني أبدأ البناء؟». «الموقع/موقعه» المعرّف أو المضاف طلبُ
-       مكان أو رابط موجود لا بناء موقع — يُحذف من نصّ الفحص ما لم يكن في الرسالة فعل بناء صريح (ابني/سوّي/صمّم…). */
-    const GATE_HARD_RE = /(ابني|ابن\s|بناء|نبني|اعمل|أعمل|سوي|سوّي|صمم|صمّم|انشئ|أنشئ|انشاء|إنشاء|اصنع|سولي|سوّلي|build|create|make|design|develop)/i;
-    const __gateText = (text && !GATE_HARD_RE.test(text)) ? String(text).replace(/(?:ال|بال|لل)موقع(?![ء-ي])|موقع(?:ه|ها|هم|هن|ك|كم|ي|نا)(?![ء-ي])/g, ' ') : text;
-    const GATE_APPROVE_RE = /^\s*(نعم|أجل|اجل|اي(?:ه|وه|وا)?|إيه?|أيوه|ايوه|يلا|يالله|ابدأ|أبدأ|ابدا|ابدي|ابنيه?|ابنيها|سو|سوه|سوها|سويها|سوي|تمام|اوك|أوك|اوكي|اوكيه|موافق|زين|طيب|وافقت|yes|ok|okay|go|start|build)[\sء-ي!.،؟]{0,30}$/i;
-    // الطلب المعلّق يُحفظ في localStorage أيضًا حتى لا يضيع عند تحديث الصفحة
-    // بين سؤال «تبيني أبدأ؟» وموافقة المستخدم.
-    let __pend = window.__pendingBuildPrompt;
-    if(!__pend){ try{ __pend = localStorage.getItem('aiapp_pending_build') || null; }catch(e){ __swallow(e, "misc:app-09-attach#7"); } }
-    // رسالة تحتوي طلب بناء كامل (فعل + موضوع مثل «ابني لي لعبة») = طلب جديد،
-    // وليست موافقة قصيرة مثل «نعم/ابدأ» — حتى لو بدأت بكلمة تشبه الموافقة.
-    // v285: نص ملصوق (طويل/متعدد الأسطر/قوائم وإشعارات 📋⬜) بدون فعل بناء صريح
-    // في البداية = ليس طلب بناء أبدًا — يروح نقاش عادي فقط.
-    const __looksPasted = !!(text && !__strongBuildRe.test(text) && (
-      text.length > 400 ||
-      text.split('\n').length >= 6 ||
-      /[📋⬜☐🔹▪•✔️]/.test(text) ||
-      /^\s*(?:[-*]|\d+[.)])\s+\S.*\n\s*(?:[-*]|\d+[.)])\s+\S/m.test(text)
-    ));
-    const __isFullBuildReq = !!(text && !__looksPasted && ((GATE_BUILD_RE.test(__gateText) && GATE_CMD_RE.test(text) && !__rtWantLookup /* v-route-want */) || __strongBuildRe.test(text)));
-    // 🤝 v345: موافقة قصيرة («نعم/تمام/يلا») بعد عرض بناء من المزود نفسه في
-    // رده السابق («أقدر أبنيلك أداة... تبيني أبدأ فيها؟») = موافقة تنفيذ فورية
-    // على ما عرضه المزود، لا إعادة تشغيل الطلب السابق المرفوض.
-    let __offerApproved = false;
-    if(text && !__isFullBuildReq && GATE_APPROVE_RE.test(text)){
-      try{
-        const __gp = getCurrent();
-        const __ms = __gp ? __gp.messages : [];
-        const __lastA = [...__ms].reverse().find(m => m.role === 'assistant' && m.content && !m.code);
-        const OFFER_RE = /(تبيني\s*أبدأ|تبيني\s*ابدأ|تبي\s*أبدأ|تبغى\s*أبدأ|أبنيلك|ابنيلك|أبنيها|ابنيها|أسويها|اسويها|أسوي\s*لك|اسوي\s*لك|نبدأ\s*فيها|أبدأ\s*فيها|تبيني\s*أسوي|تبيني\s*اسوي|تبيني\s*أبنيها|أبدأ\s*البناء|shall i build|want me to build|start building)/i;
-        if(__lastA && OFFER_RE.test(String(__lastA.content))) __offerApproved = true;
-      }catch(e){ __swallow(e, "misc:app-09-attach#8"); }
-    }
-    // شبكة أمان إضافية: لو ضاع الطلب المعلّق نهائيًا، نسترجعه من آخر رسالة
-    // بناء كتبها المستخدم في نفس المشروع.
-    if(!__pend && !__offerApproved && text && !__isFullBuildReq && !(typeof omranOwnerUi === 'function' && omranOwnerUi()) && GATE_APPROVE_RE.test(text)){
-      try{
-        const __gp = getCurrent();
-        const __ms = __gp ? __gp.messages : [];
-        // آخر طلب بناء كتبه المستخدم في هذا المشروع
-        const __cand = [...__ms].reverse().find(m => {
-          const __t = String(m.apiText !== undefined ? m.apiText : (m.content || ''));
-          return m.role === 'user' && GATE_BUILD_RE.test(__t) && GATE_CMD_RE.test(__t);
-        });
-        // v-route-want: «تمام/زين/شكرًا» بعد جواب بحث ليست موافقة على بناء ما بُحث عنه — ولا على طلب أقدم منه
-        const __lastU = (__cand && !__rtIsLookup(String(__cand.apiText !== undefined ? __cand.apiText : (__cand.content || '')), __gp && __gp.code)) ? __cand : null;
-        if(__lastU){
-          const __idx = __ms.lastIndexOf(__lastU);
-          // إذا ما انبنى كود فعلي بعد ذلك الطلب → «ابدأ» معناها الموافقة على بنائه
-          const __builtAfter = __ms.slice(__idx + 1).some(m => m.role !== 'user' && m.code);
-          if(!__builtAfter) __pend = String(__lastU.apiText !== undefined ? __lastU.apiText : __lastU.content);
-        }
-      }catch(e){ __swallow(e, "misc:app-09-attach#9"); }
-    }
-    const __setPend = (v)=>{ window.__pendingBuildPrompt = v; try{ if(v) localStorage.setItem('aiapp_pending_build', v); else localStorage.removeItem('aiapp_pending_build'); }catch(e){ __swallow(e, "save:app-09-attach#10"); } };
-    if(__offerApproved && text && !__isFullBuildReq && !(typeof omranOwnerUi === 'function' && omranOwnerUi()) /* v-owner-solo-all: «نعم»/«نعم ادمج» من المالك تصل الخادم ومزوّده كما كتبها — بوّابة «ادمج» تقرأ كلامه هو، ومزوّده يرى عرضه في السجلّ */ && GATE_APPROVE_RE.test(text)){
-      // موافقة على عرض المزود نفسه → يبني بالضبط ما عرضه، فورًا وبالكامل.
-      __gateApprovedText = text;
-      text = 'نعم، ابدأ الآن ببناء الأداة/التطبيق الذي عرضته في ردك السابق بالكامل.';
-      window.__buildOfferApproved = true;
-      __setPend(null);
-    } else if(__pend && text && !__isFullBuildReq && !(typeof omranOwnerUi === 'function' && omranOwnerUi()) && GATE_APPROVE_RE.test(text)){
-      // موافقة → نفّذ طلب البناء الأصلي كاملًا الآن (ويظهر بالمحادثة ما كتبه المستخدم فقط).
-      __gateApprovedText = text;
-      text = __pend;
-      __setPend(null);
-    } else if(text && !__IMG_FOLLOW && !__explicitImageTextRequest && !__looksPasted && ((GATE_BUILD_RE.test(__gateText) && GATE_CMD_RE.test(text) && !__rtWantLookup /* v-route-want */) || __strongBuildRe.test(text)) && !GATE_FIX_RE.test(text)
-      && !(typeof omranOwnerUi === 'function' && omranOwnerUi()) /* v-claude-code-level (المالك: «ولا يبني ولا يقرى»): لا دور استئذان للمالك — طلبه أمر، يُبنى في الدور نفسه بالأدوات */
-      && !omranEditBigOpen(getCurrent())){ // v-chat-edit: «ممكن تغيّر … في اللعبة» على تصميم كبير تعديلٌ برقع، لا بناء يُستأذن
-      __setPend(text);
-      __gateNoBuild = true;
-    } else if(text){
-      __setPend(null);
-    }
-    /* v-claude-code-level: «أبي لعبة ثعبان» كانت تمرّ بالبوّابة فتُعلَّم بـ«نعم»؛ المالك بلا بوّابة الآن، فتُحفظ نيّة البناء هنا
-       بشرط البوّابة نفسه — والسؤال («how does the app build…»، «كيف…») ليس طلب بناء. */
-    __ownerBuildAsk = !!(typeof omranOwnerUi === 'function' && omranOwnerUi() && (__offerApproved /* v-owner-solo-all: موافقته على عرض بناء — بلا تبديل كلامه */ || __isFullBuildReq && !__IMG_FOLLOW && !__explicitImageTextRequest && !GATE_FIX_RE.test(text)
-      && (__strongBuildRe.test(text) || !/^\s*(?:وش|شو|ايش|إيش|أيش|ليش|ليه|كيف|متى|وين|فين|هل|مين|كم|لماذا|ماذا|how|what|why|where|when|who|which|does|do|is|are)(?=$|[\s،,.!?؟])/i.test(text))));
-  }
-
-  // Guest gate: users without an account get GUEST_MSG_LIMIT free messages,
-  // then must log into an existing account (or sign up) to keep chatting.
-  if(!authGet('aiapp_auth_token')){
-    if(window.getGuestMsgCount() >= window.GUEST_MSG_LIMIT){
-      window.requireLogin('guestLimit');
-      return;
-    }
-    window.incrementGuestMsgCount();
-  }
-
-  try{ window.__fbCountMsg && window.__fbCountMsg(); }catch(_){ __swallow(_, "auth:app-09-attach#11"); }
-
-  /* v-parallel-chats: لو انتقل المستخدم أثناء التصنيف تبقى الرسالة في محادثتها التي كُتبت فيها */
-  let cur = (__startPid && String(state.currentId) !== String(__startPid))
-    ? (state.projects.find(p => p && p.id === __startPid) || getCurrent()) : getCurrent();
-  if(!cur){
-    const id = 'p_' + Date.now();
-    cur = {id, title: (text || (pendingAttachments[0] && pendingAttachments[0].name) || 'مشروع').slice(0, 30), messages: [], code: '', codeType: 'html'};
-    state.projects.push(cur);
-    state.currentId = id;
-  }
-  __runPid = cur.id;
-  const __editReq = window.__chatEditRequest;
-  const __editIndex = (__editReq && __editReq.projectId === cur.id && Number.isInteger(__editReq.index) &&
-    __editReq.index >= 0 && __editReq.index < cur.messages.length && cur.messages[__editReq.index].role === 'user') ? __editReq.index : -1;
-  const __editedOriginal = __editIndex >= 0 ? cur.messages[__editIndex] : null;
-  if(cur.messages.length === 0 && !cur.inspire){ // تجربة «الإلهام» تبقى باسمها عند أوّل تعديل
-    cur.title = (text || (pendingAttachments[0] && pendingAttachments[0].name) || 'مشروع').slice(0, 30);
-  }
-
-  // عند إعادة التوليد نعيد استخدام مرفقات السؤال الأصلي؛ وعند التحرير مع
-  // مرفقات جديدة نعتمد الجديدة. هكذا لا تضيع الصورة/الملف بصمت.
-  const attachmentsForMsg = pendingAttachments.length ? pendingAttachments.slice() :
-    (__editedOriginal && Array.isArray(__editedOriginal.attachments) ? __editedOriginal.attachments.slice() : []);
-  /* v-regen-fullfile: المرفق المحفوظ معاينة ٦٠٠٠ حرف (v-attach-light) — إعادة التوليد والتحرير
-     كانت ترسلها للنموذج فيقول «الملفّ مقطوع». النصّ الكامل يُستعاد من IndexedDB في نسخة. */
-  for(let __i = 0; __i < attachmentsForMsg.length; __i++){
-    const __a = attachmentsForMsg[__i];
-    if(!__a || !__a.textFullId || typeof idbGet !== 'function') continue;
-    try{
-      const __full = await idbGet(__a.textFullId);
-      if(typeof __full === 'string' && __full.length > String(__a.text || '').length) attachmentsForMsg[__i] = Object.assign({}, __a, { text: __full });
-    }catch(e){ __swallow(e, 'upload:regen-fullfile'); }
-  }
-  const imageAttachments = attachmentsForMsg.filter(a => a.isImage);
-  const textAttachments = attachmentsForMsg.filter(a => !a.isImage);
-  /* v-file-analyze: ملف نصّي/كودي مرفق بلا أمر بناء صريح = طلب تحليل لا بناء.
-     بدونه كان وجود كود سابق في المشروع (cur.code) يكفي لتصنيف الرسالة بناءً،
-     فيُلصَق تحذير «لم يصل كود من المزوّد» في ذيل تحليل صحيح تمامًا. */
-  const __fileAnalyze = !!(textAttachments.length && !__strongBuildRe.test(text)
-    && !/(?:ابني|ابن\s|بناء|نبني|اعمل|أعمل|سوي|سوّي|صمم|صمّم|انشئ|أنشئ|اصنع|build|create|make|design)\s*(?:لي\s*)?[^\n]{0,20}(?:تطبيق|موقع|صفحة|لعبة|برنامج|بوت|أداة|اداة|app|website|page|game|bot|tool)/i.test(text || ''));
-
-  // Build the text sent to the AI: original text + any text-file contents appended as code blocks
-  let apiText = text;
-  try{ if(window.__omMode==='think') apiText = (lang==='ar'?'فكّر بعمق خطوة بخطوة، وحلّل الاحتمالات قبل أن تجيب.\n\n':'Think deeply, step by step, before answering.\n\n') + apiText; else if(window.__omMode==='learn') apiText = (lang==='ar'?'اشرح لي كمعلّم صبور: خطوات مرقّمة، أمثلة بسيطة، ثمّ سؤال يختبر فهمي.\n\n':'Teach me patiently: numbered steps, simple examples, then one question.\n\n') + apiText; }catch(e){ typeof __swallow === 'function' && __swallow(e, 'app-09-attach:4513'); /* guard-ok — cleanup, intentional */ }
-  textAttachments.forEach(a => {
-    apiText += (apiText ? '\n\n' : '') + '📄 ' + a.name + ':\n```\n' + a.text + '\n```';
-  });
-  // 🛠️ أدوات إضافية: بيانات CSV/Excel → ملخص إحصائي + تعليمة تحليل بجداول Markdown
-  const dataAttachments = textAttachments.filter(a => /\.(csv|tsv|xlsx)$/i.test(a.name || ''));
-  if(dataAttachments.length){
-    dataAttachments.forEach(a => {
-      if(/\.(csv|tsv)$/i.test(a.name || '')){
-        const s = summarizeCsvText(a.text || '');
-        if(s) apiText += '\n\n📊 ' + a.name + ' (quick stats):\n' + s;
-      }
-    });
-    apiText += '\n\n[SYSTEM: The user attached data file(s). Analyze the data carefully and present your findings using clear Markdown tables, key statistics, and insights. Answer in the user\'s language.]';
-  }
-  if(imageAttachments.length){
-    apiText += (apiText ? '\n\n' : '') + '[' + t('imagesAttachedNote') + ': ' + imageAttachments.map(a => a.name).join(', ') + ']';
-  }
-
-  // 🧠 ذاكرة الصور (v293): طلب يذكر «الصورة/صورتي» بدون مرفق جديد → أرفق آخر
-  // صورة من المحادثة تلقائيًا (للتعديل أو السؤال) حتى لو مرّت رسائل نصية بينهما.
-  try{
-    const __memRefRe = /(الصورة|الصوره|هالصورة|هالصوره|صورتي|بالصورة|بالصوره|للصورة|للصوره|نفس الصورة|نفس الصوره|نفس الشعار|هالشعار|شعاري|الشعار السابق|الشعار اللي|الشعار الي|نفس اللوجو|هاللوجو|اللوجو اللي|اللوجو الي|the image|this image|that image|the photo|this photo|the picture|this picture|same logo|this logo|that logo)/i;
-    if(!imageAttachments.length && cur.lastEditedImage && cur.lastEditedImage.b64 && text && __memRefRe.test(text)){
-      imageAttachments.push({ isImage: true, name: 'memory.png', mime: cur.lastEditedImage.mime || 'image/png', dataUrl: 'data:' + (cur.lastEditedImage.mime || 'image/png') + ';base64,' + cur.lastEditedImage.b64, _fromMemory: true });
-    }
-    // v473c: بعد «وصلتني الصورة» أي رسالة تالية قصيرة تُرفق الصورة المحفوظة تلقائياً
-    // v-memory-one-hop: قفزة واحدة فقط — الدور السابق مباشرةً حمل صورة حقيقيّة (v574 يبقي العلم
-    // مرفوعًا عبر الرسائل، فكان أيّ نصّ قصير يعيد الصورة إلى الأبد). الإشارة الصريحة أعلاه تبقى دائمًا.
-    if(!imageAttachments.length && cur.lastEditedImage && cur.lastEditedImage.b64 && !__rtWriteAsk /* v-route-write */ && !__rtTextOut && !__rtTextRev /* v-route-sticky */ && cur.lastMsgWasImageEdit && text && text.length <= 220 && omranPrevTurnHadImage(cur.messages)){
-      imageAttachments.push({ isImage: true, name: 'memory.png', mime: cur.lastEditedImage.mime || 'image/png', dataUrl: 'data:' + (cur.lastEditedImage.mime || 'image/png') + ';base64,' + cur.lastEditedImage.b64, _fromMemory: true });
-      /* الصورة أُرفقت بالتخمين لا بالطلب: النموذج يتجاهلها بصمت إن لم تكن الرسالة عنها (بدل «الصورة المرفقة لا علاقة لها…») */
-      apiText += (apiText ? '\n\n' : '') + '[ملاحظة للنموذج: الصورة memory.png أُرفقت تلقائيًّا من ذاكرة المحادثة لأنّ الرسالة قد تشير إليها. إن كانت الرسالة لا تخصّ الصورة فتجاهلها تمامًا: لا تذكرها ولا تصفها ولا تقل إنّها لا علاقة لها بالسؤال، وأجب عن الرسالة وحدها.]';
-    }
-    /* v-img-mix (مراجعة): في وضع «دمج نانو + GPT» بعد صورة، رسالة ليست طلب صورة جديدة = تعديل على آخر نسخة. التقرير رسالة منفصلة
-       بعد الصورة فكان فحص «الدور السابق حمل صورة» يفشل، فتُرسم صورة جديدة من «خلها سوداء» وحدها. */
-    if(!imageAttachments.length && window.__omMode === 'image_mix' && cur.lastEditedImage && cur.lastEditedImage.b64 && cur.lastMsgWasImageEdit && text && text.length <= 300 && !__IMGF_NEW_RE.test(text)){
-      imageAttachments.push({ isImage: true, name: 'memory.png', mime: cur.lastEditedImage.mime || 'image/png', dataUrl: 'data:' + (cur.lastEditedImage.mime || 'image/png') + ';base64,' + cur.lastEditedImage.b64, _fromMemory: true });
-    }
-    /* v-guide: نعيد نفس اللقطة مع الرسائل التالية داخل جلسة الإرشاد، وإلا أجاب
-       النموذج من ذاكرته عن شكل البرنامج بدل الشاشة التي أمام المستخدم.
-       السقف (٦ أدوار / ٤٠٠ حرف) يحدّ تكلفة إعادة الإرسال. */
-    if(!imageAttachments.length && cur.guideOn && cur.guideShot && cur.guideShot.b64 && text && text.length <= 400 && (cur.guideTurns || 0) < 6){
-      cur.guideTurns = (cur.guideTurns || 0) + 1;
-      imageAttachments.push({ isImage: true, name: 'screen.png', mime: cur.guideShot.mime || 'image/png', dataUrl: 'data:' + (cur.guideShot.mime || 'image/png') + ';base64,' + cur.guideShot.b64, _fromMemory: true, _screenshot: true, _guide: true });
-      }
-  }catch(e){ __swallow(e, "upload:app-09-attach#12"); }
-  const __textAtPush = String(text || ''); // v-img-wire: مرجع لحساب ما يُضاف إلى النصّ لاحقًا في هذا الدور
-  const __nextUserMessage = {role: 'user', content: (__gateApprovedText || text) || (t('imagesAttachedNote')), attachments: attachmentsForMsg.length ? attachmentsForMsg : undefined};
-  if(__editIndex >= 0){
-    // ChatGPT-like branch semantics في مخزن خطّي: التعديل يلغي الردود اللاحقة
-    // ثم يولّد جوابًا جديدًا من الرسالة المعدّلة، بلا نسخ السؤال مرتين.
-    cur.messages.splice(__editIndex, cur.messages.length - __editIndex, __nextUserMessage);
-  } else {
-    cur.messages.push(__nextUserMessage);
-  }
-  cur.updatedAt = Date.now(); // v-chat-order: آخر محادثة كتب فيها المستخدم تصعد أوّل القائمة
-  document.body.classList.remove('omranWelcome');
-  try{
-    const __hw = document.getElementById('huaweiHeroWrap'); if(__hw) __hw.style.setProperty('display', 'none', 'important');
-    const __hero = document.getElementById('omranHero'); if(__hero) __hero.style.setProperty('display', 'none', 'important');
-    const __tools = document.getElementById('sectionsToolsOverlay'); if(__tools) __tools.classList.remove('show');
-  }catch(_e){ typeof __swallow === 'function' && __swallow(_e, 'app-09-attach:4575'); /* guard-ok */ }
-  /* v-attach-light (بلاغ المالك «الشاشة تثقل لما أرفع ملفات»): نصّ المرفق الكامل
-     (قد يبلغ مئات الكيلوبايتات للملف) لزِم فقط لبناء apiText لهذا الدور — وقد بُني
-     أعلاه بالكامل والنموذج سيستلمه. الإبقاء عليه كاملًا داخل كل رسالة يُضخّم الحالة
-     فيُثقل كلّ حفظ/نسخ/مزامنة/رسم، فيتجمّد التمرير والتطبيق كله عند تراكم الملفات.
-     نُبقي معاينةً خفيفة فقط في الرسالة المحفوظة؛ الإرسال الحاليّ يستخدم apiText
-     الكامل بلا تأثّر (السجل اللاحق يقصّ لكلّ رسالة أصلًا). */
-  try{
-    (attachmentsForMsg || []).forEach(a => {
-      if(a && !a.isImage && !a.isVideo && typeof a.text === 'string' && a.text.length > 6000){
-        /* v-attach-viewfull (المالك «الملفّ غير كامل في العارض»): كان يُقصّ إلى ٦٠٠٠ حرف
-           لتخفيف حالة الرسائل، فيظهر ناقصًا عند إعادة فتحه في تبويب «الكود». الآن النصّ
-           الكامل يُحفظ مرّة واحدة في IndexedDB (خارج الحالة الثقيلة) والرسالة تحمل معاينة
-           خفيفة + معرّف الاستعادة؛ العارض يفتح الكامل من المخزن (app-04). الإرسال للنموذج
-           لا يتأثّر — يُبنى من المرفق الكامل قبل هذا التخفيف. */
-        try{
-          if(!a.textFullId){
-            var __tid = 'atxt-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-            if(typeof idbSet === 'function'){ idbSet(__tid, a.text).catch(function(){ /* المخزن قد يكون مقفلًا — تبقى المعاينة */ }); a.textFullId = __tid; }
-          }
-        }catch(e2){ typeof __swallow === 'function' && __swallow(e2, 'app-09-attach:4595'); /* المعاينة تكفي عند تعذّر المخزن */ }
-        /* البطاقة تعرض حجم الملفّ وأسطره الحقيقيّة لا حجم المعاينة */
-        try{ a.fullBytes = new Blob([a.text]).size; }catch(e3){ a.fullBytes = a.text.length; }
-        a.fullLines = a.text.split('\n').length;
-        a.text = a.text.slice(0, 6000) + '\n… (اختُصر للعرض — انقر لفتح الملفّ كاملًا)';
-      }
-    });
-  }catch(e){ typeof __swallow === 'function' && __swallow(e, 'app-09-attach:4602'); /* guard-ok — التخفيف تحسينيّ */ }
-  window.__chatEditRequest = null;
-  setChatEditNotice(false);
-  promptEl.value = '';
-  try{ window.__promptAutoGrow && window.__promptAutoGrow(); }catch(e){ __swallow(e, "upload:app-09-attach#13"); }
-  try{ $('#btnSend').classList.remove('ready'); }catch(e){ __swallow(e, "upload:app-09-attach#14"); }
-  pendingAttachments = [];
-  renderAttachStrip();
-  // v462: توقيت — CSS class msg-anim يضاف أثناء بناء العنصر لمدة 800ms
-  window.__userAnimUntil = Date.now() + 800;
-  renderAll();
-  saveState();
-
-  const sendBtn = $('#btnSend');
-  sendBtn.disabled = true;
-  sendBtn.innerHTML = '<span class="spinner"></span>';
-
-  // Let the ⏹️ button cancel this in-flight request; it lights up while
-  // generating so the user knows they can stop it and edit their message.
-
-  /* v-parallel-chats: متحكّم هذا الطلب وحده باسم محادثته؛ المرآة genAbortController وزرّ الإيقاف يتبعان المعروضة */
-  const __runCtl = new AbortController();
-  const __run = __omranRunStart(cur.id, __runCtl);
-  // دوالّ المزوّدين تأخذ إشارة الإيقاف من ردّ النداء (onDelta.__signal) لا من المرآة العامّة
-  const __sigFn = (fn) => { try{ if(fn){ fn.__signal = __runCtl.signal; fn.__status = chatStatus; fn.__chat = cur; /* v-img-run-bind */ } }catch(e){ __swallow(e, 'chat:run-sig'); } return fn; };
-  /* v-diag-turn (تشخيص «النص الطويل ما يرد»): نلتقط نتيجة الدور لنعرف السبب
-     الحقيقي — لو انتهى الدور بلا رد ظاهر نعرض سطرًا فيه المزوّد وطول الرد والوقت
-     والخطأ. طول رد>0 بلا ظهور = عطل عرض؛ طول 0 = المزوّد رجّع فارغًا؛ خطأ = مهلة/شبكة. */
-  window.__diagTurn = { t0: Date.now(), provider: '', replyLen: -1, err: '', toolsErr: '', path: '' };
-/* v-err-human: أخطاء الشبكة العابرة كانت تنزل خامًا في المحادثة
-   («⚠️ Load failed» عند مستخدمة حقيقية) — تُترجم لعربي واضح مع إرشاد. */
-function __friendlyErr(e){
-  var m = (e && e.message) ? String(e.message) : String(e || '');
-  if(/Load failed|Failed to fetch|NetworkError|network error|The Internet connection|cancelled|ERR_NETWORK|ERR_INTERNET/i.test(m)){
-    return omranAttachT('axAttachNetDrop', // v-audit-attach: كان عربيًّا/إنجليزيًّا فقط
-      'انقطع الاتصال لحظة أثناء الرد 📡 — أعد إرسال سؤالك وسيصلك الجواب.',
-      'Connection dropped for a moment 📡 — resend your question.');
-  }
-  return m;
-}
-
-  const thinkingDiv = document.createElement('div');
-  thinkingDiv.className = 'msg assistant'; thinkingDiv.style.contentVisibility = 'visible'; // v-chat-wait: على cv-ok تبقى الفقاعة الجديدة ٤px حتّى يُرسم إطار، فيقع التمرير قبل نموّها وتنقصّ تحت الصندوق
-  if(__mine()) messagesEl.appendChild(thinkingDiv);
-  // v-parallel-chats: الإزالة المقصودة تُعلَّم فلا تُعاد الفقاعة حين يرجع المستخدم إلى المحادثة
-  thinkingDiv.remove = function(){ thinkingDiv.__gone = true; try{ if(thinkingDiv.__thinkBox) thinkingDiv.__thinkBox.remove(); }catch(e){ __swallow(e, 'chat:think-box'); } return Element.prototype.remove.call(thinkingDiv); };
-  __run.thinking = thinkingDiv;
-  thinkingDiv.__signal = __runCtl.signal;
-  // شريط الحالة: يُظهر خطوات العمل بدل انتظار صامت. v-chat-wait: «يعمل…» فورًا (كان «جارٍ البناء...» ثابتًا لكلّ رسالة حتّى يردّ الخادم)
-  const chatStatus = makeChatStatus(thinkingDiv); chatStatus.phase('✦', t('cwWorking'));
-  window.__chatStatus = chatStatus; // v-parallel-chats: للمسارات القديمة؛ هذا الطلب يكتب في شريطه هو (chatStatus)
-  if(__mine()) anchorLastUserMsgTop(thinkingDiv);
-
-  // A "continue with this only" selection (one or more providers picked from a
-  // previous ask-all round) always takes priority: it lets the user keep
-  // chatting with a custom subset of providers without needing to re-check
-  // "ask all". If nothing is pinned, fall back to the ask-all checkbox.
-  let customProviders = (cur.continueProviders && cur.continueProviders.length) ? cur.continueProviders.slice() : null;
-  // 🎭 فريق العمل الثلاثي (خطة المدرب عمران):
-  //   1. نقاش/أسئلة عادية  → Gemini Flash (مجاني وسريع) واحتياطه Claude Haiku.
-  //   2. إصلاح/تعديل كود موجود → Claude Sonnet "خلف الكواليس".
-  //   3. بناء تطبيق/موقع/بوت  → اسأل الكل بالدمج (بدون أي تغيير).
-  /* v-route-gate: أسماء التصميم خرجت من هنا أيضًا — بعد خروجها من البوّابة كانت «ممكن تكتب لي دعوة» و«أبغى بوستر» ستسقط
-     إلى «اسأل الكل» القديم بتعليمة «This turn is a BUILD request» فتُبنى صفحة HTML؛ تذهب للمحادثة بأدواتها أو للبانِي. */
-  const __routeBuildRe = /بوت|تطبيق|برنامج|موقع|صفحة|لعبة|لعبه|العاب|ألعاب|أداة|اداة|نسخة|نسخه|\bapp\b|\bwebsite\b|\bpage\b|\bbot\b|\bgame\b|\btool\b|\bclone\b/i;
-  const __routeFixRe = /(صلح|أصلح|اصلح|إصلاح|اصلاح|خطأ|خطا|أخطاء|اخطاء|مشكل|عطل|توقف|خرب|ما\s*يشتغل|مو\s*شغال|لا\s*يعمل|\bfix\b|\berror\b|\bbug\b|\bdebug\b|\bbroken\b)/i;
-  // ✏️ نية تعديل على المشروع المفتوح: فعل تعديل (عدّل/غيّر/حط/بدل/خل...) +
-  // عنصر داخل التصميم (نص/شعار/لون/خلفية/زر...) → يروح لمسار التعديل الحقيقي
-  // (Claude + الكود الحالي + إلزام إرجاع الملف كاملاً) بدل وضع النقاش الممنوع
-  // فيه الأكواد — هذا كان سبب رد "تم عدّلت" الوهمي بدون أي تغيير فعلي.
-  const __editVerbRe = /(عدل|عدّل|غير|غيّر|بدل|بدّل|ضيف|أضف|اضف|حط|خل|اجعل|زيد|زد|كبر|كبّر|صغر|صغّر|لون|لوّن|احذف|امسح|ازل|أزل|شل|شيل|رتب|حسن|حسّن|كتب|اكتب|أكتب|وضح|وضّح|\badd\b|\bchange\b|\bedit\b|\breplace\b|\bremove\b|\bmake\b|\bset\b|\bput\b)/i;
-  const __editObjRe = /(نص|كلام|كلمة|جملة|عبارة|شعار|لوجو|لون|ألوان|الوان|خلفية|صورة|زر|عنوان|اسم|أسماء|اسماء|تصميم|صفحة|خط|حجم|مكان|رقم|تاريخ|شكل|أيقونة|ايقونة|إطار|اطار|بطاقة|بوستر|دعوة|شهادة|مستطيل|مربع|دائرة|دايرة|خانة|خانه|عنصر|قسم|جزء|سطر|جدول|قائمة|أصفر|اصفر|أحمر|احمر|أخضر|اخضر|أزرق|ازرق|ذهبي|فضي|أسود|اسود|أبيض|ابيض|بنفسجي|وردي|برتقالي|\btext\b|\blogo\b|\bcolor\b|\bbackground\b|\bbutton\b|\btitle\b|\bfont\b|\bimage\b|\bname\b|\bbox\b|\brectangle\b|\bcircle\b|\bsection\b|\brow\b)/i;
-  // سؤال استفهامي واضح (شو/كيف/ليش...) = نقاش، مو أمر تعديل.
-  /* v-arabic-wordb: كان `\b` بعد الكلمات العربيّة فلا يطابق سؤالًا عربيًّا واحدًا — «كيف اضيف ميزة البحث؟» والمشروع مفتوح كانت أمر تعديل للكود */
-  const __questionStartRe = /^(?:شو|وش|ايش|إيش|كيف|ليش|ليه|هل(?!\s+(?:تقدر|تقدرين|ممكن|بإمكانك|بامكانك|تستطيع|تستطيعين|يمكنك)(?=$|[\s،,]))|متى|وين|كم|ما هو|ماهو|من هو)(?=$|[\s،,.!؟?])|^(?:what|how|why|when|where|who)\b/i; /* rel-4: «هل تقدر/هل ممكن تضيف…» طلب تعديل لا سؤال */
-  // مشروع مفتوح + فعل تعديل → مسار التعديل الحقيقي حتى لو العنصر مو في القائمة
-  // (كان "شيل المستطيل الأصفر" يروح للنقاش فيرد "شلت" بدون أي كود — خطأ 26/7).
-  /* v-img-write-first (لقطة عمران: أرفق صورته وطلب الكتابة عليها فرسم
-     التطبيق طفلًا آخر): وجود كود سابق بالمحادثة كان يخطف «اكتب عليها…»
-     لمسار تعديل الكود. صورة مرفقة + نية كتابة = الكتابة على صورته هو،
-     ولها الأسبقية المطلقة على أي مسار كود. */
-  const __imgWriteAsk = !!(pendingAttachments.some(a => a.isImage)) && /(اكتب|أكتب|حط\s|ضيف|أضف|اضف|write|put|add)/i.test(text || '');
-  const __editVerbHit = !!cur.code && __editVerbRe.test(text), __editIntent = !__imgWriteAsk && __editVerbHit && (__editObjRe.test(text) || (!__questionStartRe.test(text.trim()) && text.trim().length <= 90)); /* rel-4: __editVerbHit يفتو «موضوع جديد» على المشروع المفتوح */
-  const __routeFix = (__routeFixRe.test(text) || __editIntent) && !!cur.code && !__imgWriteAsk;
-  // البناء لا يبدأ إلا بفعل أمر صريح (ابني/بناء/سوي/اعمل...) + كلمة تطبيق/موقع/بوت.
-  const __routeCmdRe = /(ابني|ابن\s|بناء|نبني|اعمل|أعمل|سوي|سوّي|صمم|صمّم|انشئ|أنشئ|انشاء|إنشاء|اصنع|اضف|أضف|عدل|عدّل|طور|طوّر|حدث|حدّث|كمل|أكمل|اكمل|ممكن|ابغي|أبغي|ابغى|أبغى|ابي(?!ض)|أبي(?!ض)|بغيت|اريد|أريد|عطني|أعطني|اعطني|(?:^|\s)و?هات(?!ف)|سولي|سوّلي|(?:^|\s)سو\s|build|create|make|design|develop|add|update|improve|\bwant\b|\bgive\b|\bcan you\b)/i;
-  // 🚫 قرار نهائي (26/7): "اسأل الكل" ملغي بالكامل — لا زر ولا كتابة.
-  // كلود يبني ويرد بروحه دائمًا (وGPT احتياط صامت إذا فشل).
-  const __askAllExplicit = false;
-  customProviders = null;
-  /* v665 — «في المحادثة الطويلة يطلع الكينج» (شكوى عمران ٩ سبتمبر):
-     شرط البناء كان يكفيه أن يجد اسم بناء + فعل أمر في أي موضع من النصّ، فقصّة
-     نوح (١٩٣٠ حرفًا) طابقت «دعوه» داخل «يدعوهم» (الموضع ٩١٩) و«بناء» من
-     «بناء السفينة» (الموضع ١٧١٩) → askAll=true → الردّ طلع بطاقة مزوّد بوسم
-     «الكينج» بلا تمرير يتبع الردّ. في الطلب الحقيقيّ الفعل والاسم متجاوران
-     (قياس: «ابني لي تطبيق»=٥ · «تصمم لي بطاقة»=٧)، وفي السرد متباعدان
-     (نوح=٢٣١). فللنصوص الطويلة نشترط الجوار أو الصدر — صفر تغيير في
-     المطابقات نفسها، والرسائل ≤٢٢٠ حرفًا على سلوكها القديم بالضبط. */
-  const __buildIntentShape = (() => {
-    try{
-      const __t = String(text || '').trim();
-      if(__t.length <= 220) return true;
-      const __idx = (re) => {
-        const __g = new RegExp(re.source, 'gi'), __out = [];
-        let __m;
-        while((__m = __g.exec(__t))){
-          __out.push(__m.index);
-          if(__g.lastIndex <= __m.index) __g.lastIndex = __m.index + 1;
-          if(__out.length > 400) break;
-        }
-        return __out;
-      };
-      const __cmds = __idx(__routeCmdRe), __nouns = __idx(__routeBuildRe);
-      if(!__cmds.length || !__nouns.length) return false;
-      // ١) جوار: فعل أمر واسم بناء داخل ٦٠ حرفًا = طلب صريح.
-      for(const __c of __cmds){ for(const __n of __nouns){ if(Math.abs(__c - __n) <= 60) return true; } }
-      // ٢) صدر: فعل الأمر في أوّل ٦٠ حرفًا واسم البناء في أوّل ٢٥٠.
-      if(__cmds[0] <= 60 && __nouns[0] <= 250) return true;
-      return false;
-    }catch(e){ return true; } // guard-ok: أي خطأ → السلوك القديم بالضبط
-  })();
-  const askAll = !!customProviders || __askAllExplicit || (!(typeof omranOwnerUi === 'function' && omranOwnerUi()) /* v-owner-solo: البناء الضمنيّ يفرض كلود — المالك على مزوّده */ && !__gateNoBuild && !__gateApprovedText && !__fileAnalyze && ((__routeBuildRe.test(text) && __routeCmdRe.test(text) && __buildIntentShape && !__rtWantLookup /* v-route-want */) || __strongBuildRe.test(text)) && !__routeFix);
-  // آخر نص كامل وصل من البث؛ نحتفظ به إذا أوقف المستخدم التوليد.
-  let __lastStreamPartial = '', __lastStreamRaw = ''; /* v-turn-close: الخام لسطر الخادم بعد الإيقاف */
-  if(askAll) chatStatus.phase('✦', t('building')); // v-chat-wait: «جارٍ البناء...» لمسار البناء وحده
-
-  try{
-    // v-social-alive: الردود المخزنة الحرفية حُذفت نهائيًا بطلب
-    // المالك — «انا اكلم الذكاء الاصطناعي مش قوالب». كل تحية تمر للنموذج
-    // ببصمة الشخصية، والخادم يعزلها عن الذاكرة والمواضيع القديمة بنفسه.
-    // v-cc-chat: وضع «Claude Code» من قائمة @ (المالك وحده) — الرسالة إلى Claude Code
-    // على خادمه عبر المرحّل، والردّ رسالة عاديّة هنا؛ الكلمات الآمرة (انشر/ادمج…) من الصندوق نفسه.
-    // v-cc-images: اللقطة المرفقة تذهب إلى Claude Code ليراها (كما يراها المالك في الويب) لا إلى مسار الصور.
-    if(window.__omMode === 'cc' && window.omranCC){
-      await window.omranCC.runInChat(cur, apiText, thinkingDiv, chatStatus, imageAttachments);
-      return;
-    }
-    // 🤖 وكيل عمران: وضع الوكيل المستقل (Claude Sonnet 4 + أدوات) — يخطط ويبحث ويبني.
-    /* v-prov-self: الوكيل وكيلُ Claude — مع مزوّد آخر مختار يردّ المزوّد نفسه بأدواته (مسار المحادثة أدناه)، لا Claude بالخفاء */
-    if(window.__agentModeOn && !imageAttachments.length && (localStorage.getItem('aiapp_provider') || 'openai') === 'claude'){
-      await runOmranAgent(cur, apiText, thinkingDiv);
-      return;
-    }
-    // 🎯 v526: الوضع الصريح @صورة — يتخطّى كلّ الكواشف ويولّد مباشرة
-    // 🍌🤖 «نانو/GPT خام» (المالك): نصّ حرفيّ للمحرّك بلا تفسير، ومع صورة مرفقة أو بدونها.
-    if((window.__omMode === 'image_nano' || window.__omMode === 'image_gpt') && text){
-      try{ chatStatus.release(); }catch(e){ __swallow(e, 'img:plus-status'); } await omModeRawImage(cur, text, thinkingDiv, window.__omMode === 'image_gpt' ? 'gpt' : 'nano', imageAttachments); /* v-img-dots-plus: الشريط يُفكّ كـ__showImgLoading — وإلّا كتب chatPhase محادثة أخرى فوق المربّع */
-      return;
-    }
-    if(String(window.__omMode || '').indexOf('image') === 0 && apiText && !imageAttachments.length){
-      try{ chatStatus.release(); }catch(e){ __swallow(e, 'img:plus-status'); } await omModeGenerateImage(cur, apiText, thinkingDiv); /* v-img-dots-plus: كما فوق */
-      return;
-    }
-    // 🏛️ شعارات الجهات الحقيقية: "عطني شعار شرطة دبي" → جلب الشعار الأصلي
-    // من البحث المباشر وعرضه صورًا في الشات (بدون رسم نسخة مقلدة).
-    // "صمم لي لوجو" (تصميم جديد) يظل على مسار التصميم العادي.
-    const __logoFetchRe = /شعار|لوجو|\blogo\b/i;
-    /* v-route-logo (تدقيق التوجيه ١٠ أكتوبر): «سوّ لي لوجو لمقهى اسمه سنع» كانت تبحث عن شعار رسميّ فتردّ «ما حصلت الشعار
-       في البحث المباشر» — «سوّ/سو» لم تكن فعل تصميم هنا (بحدود كلمة كي لا تُقرأ «سوق» في «شعار سوق دبي الحرة»)، ولا «لمقهى/لكافيه/
-       لصالون/لعيادة/لمكتب…» هدفًا جديدًا. «عطني شعار شرطة دبي» تجلب الشعار الأصليّ كما كانت. */
-    const __logoDesignRe = /(صمم|صمّم|تصميم|ارسم|أرسم|ارسمي|ارسملي|ابتكر|انشئ|أنشئ|إنشاء|انشاء|اعمل|أعمل|سوي|سوّي|ابني|اقترح|\bdesign\b|\bcreate\b|\bmake\b|\binvent\b)|(?:^|[\s،,.!؟?])(?:سوّ|سو|سوّلي|سولي)(?=$|[\s،,.!؟?])/i;
-    // v295: 🖼️ بحث صور حقيقي عام — "عطني/هات/وريني صور [أي شي]" → صور حقيقية من النت
-    const __photoFetchRe = /(عطني|أعطني|اعطني|هات|جيب|وريني|أرني|ارني|اعرض|ابغي|أبي|ابي|اريد|أريد|show me|give me|find me)[^]{0,40}?(صور|صورة|photos?|images?|pictures?)/i;
-    const __genDrawRe = /(ارسم|ولّد|ولد لي|تخيل|اصنع|صمم|أنشئ صورة|انشئ صورة|generate|draw|imagine)/i;
-    // v322: "لوجو لتطبيقي/لشركتي/دعاية..." = تصميم جديد، مو بحث عن شعار رسمي موجود
-    const __logoNewRe = /(لتطبيق|لموقع|لشرك|لمشروع|لمتجر|لقناة|لبراند|لعلامت|لمطعم|لمحل|دعاي|اعلان|إعلان|جديد|خاص|هوية|براند|for my|my app|my site|my brand|my company|new logo|(لي|إلي|الي|حق|حگ)\s*(تطبيق|موقع|شرك|مشروع|متجر|قناة|براند|مطعم|محل))|(?:^|[\s،,.])ل(?:نادي|فريق|جمعي|مدرس|مؤسس|مركز|مقه[ىي]|كافي|كوفي|صالون|عياد|مكتب|مخبز|حلويات|محمص|مغسل|بقال|صيدلي|مطبخ|بوتيك|مشغل|ورش)/i; /* v-route-logo: «لوجو لمقهى/لكافيه/لصالون…» تصميم جديد — اللام أوّل الكلمة كي لا تُقرأ «المكتب الإعلامي» */
-    // v324: سؤال/متابعة عن شعار سبق ذكره بالمحادثة (وين الشعار اللي عطيتك...) = مو بحث — يروح للمزود عادي
-    const __logoRefRe = /(عطيتك|أعطيتك|اعطيتك|أرفقت|ارفقت|رفعت|حطيت|اللي عطيت|الي عطيت|وين|فين|ليش|ما استخدمت|مااستخدمت|استخدم|ضفه|أضفه|اضفه|حطه|بدله|غيره|عدله)/i;
-    // 🧭 v326 القبطان: بوابة بحث الشعارات الرسمية تفتح فقط في أول رسالة
-    // بمحادثة جديدة. محادثة فيها موضوع جاري = البوابة مقفولة نهائيًا مهما
-    // كانت الكلمات — «وين لوجو/هات الشعار» بنص المحادثة تروح للمزود يكمل
-    // على نفس الموضوع من السياق.
-    const __freshChat = cur.messages.filter(m => m.role === 'user').length <= 1;
-    /* v-owner-logo-place (مسبار التوجيه ١٠ أكتوبر): المالك «حط شعار الدائرة الاقتصادية في الصفحة الرئيسية» = تعديل في تطبيقه،
-       لا بحث صور شعارات — مكان من واجهة التطبيق في الطلب يُغلق بوّابة الجلب له. */
-    const __ownerAppPlace = String(authGet('aiapp_username') || '').trim().toLowerCase() === 'omran'
-      && /(?:الصفح[ةه]\s+الرئيسي[ةه]|التطبيق|الواجه[ةه]|الإعدادات|الاعدادات|القائم[ةه]|الشريط|الهيدر|الفوتر|الزر|زرّ|قسم|ادخل|(?:^|\s)(?:ت|ي)?حطّ?(?:لي|ها|هم)?(?=\s))/i.test(text); // v-photo-honest: «ادخل الديكور… تحطلي صور» تعديل في تطبيقه لا بحث صور
-    const __isLogoFetch = __freshChat && __logoFetchRe.test(text) && !__logoDesignRe.test(text) && !__logoNewRe.test(text) && !__logoRefRe.test(text) && !(cur && cur.code) && !__ownerAppPlace;
-    // v-design-img-followup (لقطات عمران ٢٧ أغسطس): «عطني صورة التصميم/الفكرة»
-    // بعد نقاش تصميم كان يُخطف لبحث صور حقيقية فيرجع صور أجنبية لا علاقة لها —
-    // الإشارة لتصميمٍ من المحادثة نفسها ليست بحثًا: تمر للنموذج فيرسمها.
-    const __designCtxRe = /التصميم|التصور|التصوّر|الفكر[ةه]|المخطط|تصميم(ك|ي|نا)|فكرت(ك|ي)|اللي (رسمت|صممت|فوق)|الي (رسمت|صممت|فوق)|نفس (التصميم|الفكر)/;
-    // v-photo-make (لقطة عمران: «صورة جميلة عليها دعاء الجمعة» رُدّت بفشل جلب):
-    // «صورة عليها/مكتوب عليها…» طلب صناعة لا جلب — يمر للنموذج فيرسمها.
-    const __photoMakeRe = /عليها|عليه\s|مكتوب|اكتب|دعاء|أدعي[ةه]|تهنئ|بطاق[ةه]|معايد|قالب|بوستر|منشور/i;
-    /* v-img-one-road: جلب صور الإنترنت فقط حين يُطلب صراحةً («صور حقيقية»، «من النت») أو بالجمع («عطني صور ليوبارد 8»)؛
-       المفرد («أبي صورة قطة») بناء. */
-    const __realPhotoCue = /(حقيقي|حقيقية|من\s*النت|من\s*الانترنت|من\s*الإنترنت|من\s*قوقل|من\s*جوجل|\breal\b|\bactual\b|from\s+the\s+(?:web|internet))/i.test(text) || /(?:^|[\s،,])(?:صور)(?!\s*لي(?:$|[\s،,.!]))(?=$|[\s،,.!])|\b(?:photos|pictures|images)\b/i.test(text);
-    const __isPhotoFetch = !__isLogoFetch && !__ownerAppPlace && __realPhotoCue && __photoFetchRe.test(text) && !__genDrawRe.test(text) && !__designCtxRe.test(text) && !__photoMakeRe.test(text) && !cur.adMode && !cur.awaitingAdMode;
-    if(!imageAttachments.length && !__editIntent && (__isLogoFetch || __isPhotoFetch)){
-      const __logoMsg = { role: 'assistant', content: '🔍 ' + (__isLogoFetch ? omranAttachT('axAttachLogoFetching', 'أجيب لك الشعار الأصلي من البحث…', 'Fetching the original logo from live search…') : omranAttachT('axAttachImgsFetching', 'أجيب لك صور حقيقية من البحث…', 'Fetching real images from live search…')), _loading: true };
-      cur.messages.push(__logoMsg);
-      renderMessages(true);
-      // v-photo-ctx: «عطني صور السيارة» بعد نقاش عن ليوبارد 8 كانت تجيب سيارات
-      // عشوائية — البحث كان بالكلمات الحرفية. الطلب القصير المُشير (السيارة ·
-      // الفندق · هذي…) يُثرى بموضوع آخر رسالة مستخدم سابقة فتُطلب صور
-      // الموضوع نفسه لا الكلمة العامة.
-      // v-photo-clean: «صور لي هواتف هواوي» أعادت صفر صور — كلمات «صور/لي»
-      // تخرّب بحث الصور في كل المزوّدين. يُبحث عن الشيء نفسه لا عن كلمة «صور».
-      let __photoQ = text.replace(/عطني|أعطني|اعطني|هات|جيب|ابغي|أبي|اريد|أريد|وريني|أرني|ارني|اعرض/g, '')
-        .replace(/(^|\s)(صور|صورة|صوره|photos?|images?|pictures?|لي|لى|بعض|شوية|شوي)(?=\s|$)/gi, ' ')
-        .replace(/\s+/g, ' ').trim();
-      if(!__photoQ) __photoQ = text.replace(/عطني|أعطني|اعطني|هات|جيب/g, '').trim();
-      try{
-        if(!__isLogoFetch && __photoQ.length < 45 && /(السيار|الفندق|المطعم|المكان|الجهاز|المنتج|الهاتف|الجوال|الشق|الفيلا|الطائر|هذي|هذه|هذا|نفسه|نفسها)/.test(text)){
-          const __prevU = [...cur.messages].reverse().find(m => m && m.role === 'user' && typeof m.content === 'string' && m.content.trim() !== text.trim() && m.content.trim().length > 4);
-          if(__prevU) __photoQ = __prevU.content.replace(/\s+/g, ' ').trim().slice(0, 70) + ' ' + __photoQ;
-        }
-      }catch(e){ __swallow(e, 'photo:ctx'); }
-      try{
-        const __lr = await fetch('/api/search', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query: __photoQ + (__isLogoFetch ? ' logo png' : ''), images: true, lang, token: authGet('aiapp_auth_token'), guestId: window.getGuestId() })
-        });
-        const __ld = await __lr.json();
-        const __imgs = (await __omranImgsThatLoad((Array.isArray(__ld.images) ? __ld.images : []).slice(0, 6), 6000)).slice(0, 4); // v-photo-honest: ما يفتح فعلًا وحده
-        if(__imgs.length){
-          __logoMsg._loading = false;
-          __logoMsg.content = __isLogoFetch ? omranAttachT('axAttachLogoFound', 'هذا الشعار الأصلي من البحث المباشر 👇 اضغط على الصورة لعرضها كبيرة، أو حمّلها مباشرة.', 'Here is the original logo from live search 👇 Tap the image to view it large, or download it directly.') : omranAttachT('axAttachImgsFound', 'هذي صور حقيقية من البحث المباشر 👇 اضغط على أي صورة لعرضها كبيرة، أو حمّلها مباشرة.', 'Here are real images from live search 👇 Tap any image to view it large, or download it directly.');
-          __logoMsg.attachments = __imgs.map((u, i) => ({ isImage: true, dataUrl: (typeof u === 'string' ? u : (u && u.url) || ''), name: (__isLogoFetch ? 'logo-' : 'photo-') + (i + 1) + '.png' })).filter(a => a.dataUrl);
-        } else if(__isLogoFetch){
-          __logoMsg._loading = false;
-          __logoMsg.content = omranAttachT('axAttachLogoNotFound', 'ما حصلت الشعار في البحث المباشر 😕 جرب تكتب اسم الجهة بشكل أوضح (مثال: "شعار شرطة دبي").', 'Could not find the logo via live search 😕 Try writing the organization name more clearly (e.g. "Dubai Police logo").');
-        } else {
-          /* v-photo-fallthrough (عقل واحد): فشل جلب الصور لا يعود رسالة فشل
-             مخزنة — الطلب يمرّ للنموذج فيرسم المطلوب أو يتصرف بذكائه. */
-          cur.messages = cur.messages.filter(m => m !== __logoMsg);
-          renderMessages(true);
-          throw { __fallthrough: true };
-        }
-      }catch(e){
-        if(e && e.__fallthrough){
-          /* يكمل المسار الطبيعي للنموذج تحت */
-        } else if(__isLogoFetch){
-          __logoMsg._loading = false;
-          __logoMsg.content = omranAttachT('axAttachLogoFetchFail', 'تعذر جلب الشعار الآن — جرب مرة ثانية.', 'Could not fetch the logo right now — try again.');
-        } else {
-          cur.messages = cur.messages.filter(m => m !== __logoMsg);
-          renderMessages(true);
-        }
-      }
-      const __photoHandled = cur.messages.includes(__logoMsg);
-      if(__photoHandled){
-        renderAll(); saveState();
-        thinkingDiv && thinkingDiv.remove();
-        return;
-      }
-      /* لم يُعالج — يسقط للنموذج (عقل واحد) */
-    }
-    // 🖼️ تعديل الصور بالأوامر النصية: صورة مرفقة + طلب تعديل → Gemini يرجع الصورة معدّلة
-    // Follow-up edits on the same image work too ("زين، الحين كبّر الخط").
-    const __imgEditRe = /(?:^|[\s،,.!؟?()"'«»])(?:تعديل|عدل|عدّل|شيل|ابعد|أبعد|غير|غيّر|ضيف|أضف|اضف|حط|امسح|احذف|ازل|أزل|اجعل|خل|لون|لوّن|كبر|كبّر|صغر|صغّر|زخرف|اكتب|ارسم|حسن|حسّن|حول|حوّل|صمم|صمّم|نسق|نسّق|رتب|رتّب|ديكور|سوي|سوّي|سولي|دمج|ادمج|أدمج)|سو لي|\b(?:edit|change|add|put|remove|erase|make|recolor|write|draw|enhance|convert|transform|redesign|restyle|decor|merge|combine)\b/i; // v720: مطابقة على بداية كلمة فقط — «ادخل» ليست «خل» و«احوله» تبقى تمر عبر استثناء المواضيع
-    const __srcImg = imageAttachments.length ? imageAttachments[imageAttachments.length - 1] : null;
-    // v-no-img-on-paste (أمر المالك: «الصور بالطلب أو تعديل صورة مرفقة فقط»):
-    // نصّ ملصوق طويل (قصّة/شرح/تقرير) بلا صورة مرفقة وبلا طلب صريح للصورة = يُمنع
-    // أيّ توليد صورة تلقائيّ لهذا الدور. الطلب الصريح («ارسم/صمّم/اصنع لي صورة/
-    // بوستر/شعار») يبقى يعمل، وتعديل صورة مرفقة يبقى يعمل (شرطه __srcImg).
-    const __explicitImgReq = /(?:^|[\s،,.])(?:ارسمي|ارسم(?!ي)|أرسم(?!ي)|اصنع|اصنعي|انشئ|أنشئ|صمم|صمّم|صمّمي|ولّد|ولد|صوّر|صور)\s*(?:لي\s*)?[^\n]{0,25}?(?:صور|رسم|بوستر|ملصق|شعار|لوجو|بطاق|بنر|غلاف|تصميم|image|picture|poster|logo|banner|drawing)/i.test(text || '');
-    // نُعيد حساب «نصّ ملصوق» محليًّا لأنّ __looksPasted معرّف في كتلة أخرى أعلى
-    // (نطاق const مقفل) — لا نُشير إليه هنا (كان يسبّب __looksPasted is not defined).
-    const __pastedLike = !!(text && !__strongBuildRe.test(text) && (
-      text.length > 400 ||
-      text.split('\n').length >= 6 ||
-      /[📋⬜☐🔹▪•✔️]/.test(text) ||
-      /^\s*(?:[-*]|\d+[.)])\s+\S.*\n\s*(?:[-*]|\d+[.)])\s+\S/m.test(text)
-    ));
-    const __blockAutoImage = !!(__ownerProvTurn /* v-prov-self */ || __adVideoTurn /* v-chat-ad-video */ || (__pastedLike && !__srcImg && !__explicitImgReq));
-    /* v-support-q (لقطة عمران ١ سبتمبر: «عندي مشكلة في الطباعة تصور خارج
-       الصورة... كيف اسوي الإعدادات» راحت لتعديل صورة قديمة): سؤال مساعدة
-       يحوي كلمات صور عرضًا (تصور/الصورة/تعديل) — نمنع توجيهه للصور حين لا
-       يوجد مرفق صورة جديد. علاماته: شكوى/سؤال «كيف/ليش» عن إعداد أو ميزة. */
-    /* v-support-multi: كلمات الشكوى/السؤال بلغات المقيمين أيضًا (إنجليزي،
-       أوردو، هندي، بنغالي...) حتى لا يُوجَّه سؤال دعم للصور بأي لغة. */
-    const __supIssueRe = /(?:عندي|فيه|صار|طلع|يطلع|ما\s*(?:يشتغل|يفتح|يظهر)|مايشتغل|مايفتح|تعذّ?ر|خطأ|مشكل[ةه]|عالق|problem|issue|error|not\s*work|doesn'?t\s*work|can'?t|unable|مسئلہ|مسئله|خرابی|काम नहीं|समस्या|সমস্যা)/i;
-    const __supTopicRe = /(الطباع[ةه]|الإعدادات|الاعدادات|الآيفون|الايفون|الأندرويد|الاندرويد|الكمبيوتر|المتصفح|الشاشة|الشاشه|التطبيق|الحساب|الإشعارات|الاشعارات|الصوت|الكاميرا|الموقع|الشبك[ةه]|الواي\s*فاي|print|setting|iphone|android|screen|camera|account|notification|wifi|wi-fi|app\b|براوزر|سیٹنگ|प्रिंट|सेटिंग|প্রিন্ট|সেটিং)/i;
-    const __supHowRe = /(?:^|[\s،,])(?:كيف|ليش|وش\s*السبب|ايش\s*السبب|why|how|kaise|kaisay|kese|कैसे|کیسے|কিভাবে)[\s\S]{0,60}(الطباع[ةه]|الإعدادات|الاعدادات|أسوي|اسوي|أعمل|اعمل|أضبط|اضبط|أفعّ?ل|افعل|settings?|print|enable|change|fix|setup|set\s*up)/i;
-    const __isSupportQ = !!(text && !__srcImg && ((__supIssueRe.test(text) && __supTopicRe.test(text)) || __supHowRe.test(text)));
-    /* v-text-replace (لقطة المالك: «حوز الكلام الي تحت» قُرئت «انقل النصّ تحت» فتلخبطت الكتابة): حذف الكتابة التي رسمناها
-       = الرجوع للأساس النظيف محليًّا، بلا مولّد يعيد رسم الصورة. */
-    if((!__srcImg || (__srcImg._fromMemory && !__srcImg._screenshot)) && window.__imageTextRemoveIntent && window.__imageTextRemoveIntent(text) && __textLayerOwnsImage(cur)){
-      try{ thinkingDiv && thinkingDiv.remove(); }catch(_){ typeof __swallow === 'function' && __swallow(_, 'app-09-attach:4882'); /* guard-ok — cleanup, intentional */ }
-      const __rl = cur.imageTextLayer, __rm = __rl.baseMime || 'image/png';
-      cur.messages.push({ role:'assistant', content:'', attachments:[{ name:'image.png', isImage:true, mime:__rm, dataUrl:'data:' + __rm + ';base64,' + __rl.baseB64 }] });
-      cur.lastEditedImage = { b64:__rl.baseB64, mime:__rm };
-      cur.imageTextLayer = null;
-      cur.lastMsgWasImageEdit = true;
-      renderAll(); saveState();
-      return;
-    }
-    /* v-font-ask (لقطة عمران: «عدل الخط» وحدها راحت لمحرر الصور فطلعت
-       «مشغولة»): أمر الخط الناقص يسأل محليًا عن الخط واللون والمكان —
-       ويعرض الخطوط الأربعة (v-image-fonts) — بدل مغامرة توليد. */
-    if(!__ownerProvTurn /* v-owner-solo-all: مزوّده يسأل بنفسه */ && /^\s*(?:عدل|عدّل|غير|غيّر|تعديل)\s*(?:الخط|النص|الكتاب[ةه])\s*[.!؟?]*\s*$/i.test(text || '') && cur.imageTextLayer && cur.imageTextLayer.baseB64){
-      try{ thinkingDiv && thinkingDiv.remove(); }catch(_){ typeof __swallow === 'function' && __swallow(_, 'app-09-attach:4895'); /* guard-ok — cleanup, intentional */ }
-      cur.messages.push({role:'assistant',content: lang==='ar'
-        ? 'أبشر! قل لي وش تبي بالضبط وأعدّله فورًا على نفس الصورة ✍️\n\n• الخط: ديواني · فارسي · كوفي · ثلث\n• اللون: ذهبي · أبيض · أسود · أخضر · أزرق · أحمر · بيج\n• المكان: الأعلى · الوسط · الأسفل\n\nمثال: «غيّر الخط إلى ديواني ولونه ذهبي في الوسط»'
-        : 'Sure! Tell me exactly what to change ✍️ Font: diwani · farsi · kufi · thuluth — Color: gold · white · black · green · blue · red — Position: top · middle · bottom'});
-      renderAll(); saveState();
-      return;
-    }
-    // 🖊️ v727: «تعديل» أو «عدل» لوحدها بعد صورة → نسأل محليًا وش التعديل بدل رد دردشة عشوائي
-    if(!__ownerProvTurn /* v-owner-solo-all */ && /^\s*(?:تعديل|عدل|عدّل|edit)\s*[.!؟?]*\s*$/i.test(text || '') && ((cur.lastEditedImage && cur.lastEditedImage.b64) || pendingAttachments.some(a => a.isImage) || __srcImg)){
-      try{ thinkingDiv && thinkingDiv.remove(); }catch(_){ typeof __swallow === 'function' && __swallow(_, 'app-09-attach:4904'); /* guard-ok — cleanup, intentional */ }
-      cur.messages.push({role:'assistant',content: lang==='ar' ? 'تمام — اكتب وش التعديل اللي تبيه على الصورة (مثال: شيل الخلفية، غيّر اللون، اكتب اسم…) ✏️' : 'Sure — describe the edit you want on the image ✏️'});
-      renderAll(); saveState();
-      return;
-    }
-    const __codeWordRe = /(كود|تطبيق|موقع|صفحة|(?:^|[^\u0600-\u06FF])زر(?=\s)|لعبة|سكربت|code|app|website|page|button|game|script)/i; /* v-ad-route-zr (تدقيق ١٨–١٩ أكتوبر): «زر» كلمةً وحدها — «لاندكروزر للبيع» كانت كودًا فسقط الإعلان للمحادثة */
-    /* v-analysis-words (لقطة المالك ٦ سبتمبر: «عطني تحليل عن اليد كامل فقط» بعد تعديل صورة صار توليد صورة): الاسم «تحليل»
-       والشرح والتلخيص والاستخراج والتقييم طلبات قراءة لا تعديل — تخرج من بوّابة «أي رسالة بعد صورة = تعديل». */
-    /* v-talk-words (لقطة «قولي عن تنبؤا» بعد صورة → توليد صورة): أفعال الحديث والتوقع طلبات جواب نصي. بحدود صريحة كي لا تُلتقط
-       «قلل الإضاءة» و«قلب الصورة» و«وضح الصورة» (تعديلات). */
-    /* v-att-ocr (مسبار التوجيه ١١ أكتوبر، b4/b5/c9): مع صورة مرفقة «حول اللي في الصورة لنص» و«حول الكلام اللي فيها لنص اقدر انسخه» صارتا تعديلًا مدفوعًا،
-       و«اكتب النص اللي في الصورة» كتابةً على الصورة. نسخ النصّ من الصورة قراءةٌ: «حوّل … لنص/إلى نص»، «انسخ النص»، «اكتب النص/الكلام اللي في(ها)».
-       «اكتب عليها…» و«حول النص للون الأحمر» تبقيان تعديلًا (لا «لـنص» بعد حوّل، ولا «اللي في» بعد اكتب النص). */
-    const __ATT_VISION_RE = /(?:^|[\s،,])(?:حول|حوّل|حولي|حوّلي|حولها|حوّلها|حوله|حوّله)(?:\s+[^\s،,.!؟?]+){0,6}?\s+(?:لل?|لـ|الى\s*|إلى\s*)(?:ال)?(?:نص|نصّ|نصوص|text)(?=$|[\s،,.!؟?])|(?:^|[\s،,])(?:انسخ|أنسخ|انسخلي|انسخ\s+لي)\s+(?:ال)?(?:نص|نصّ|كلام|مكتوب)(?=$|[\s،,.!؟?])|(?:^|[\s،,])(?:اكتب|أكتب|اكتبلي|اكتب\s+لي)\s+(?:ال)?(?:نص|نصّ|كلام|مكتوب)\s+(?:اللي|الي|الذي|الموجود)\s+(?:فيها|عليها|في\s+(?:ال)?صور[ةه]|على\s+(?:ال)?صور[ةه]|بالصور[ةه]|بخط\s+(?:ال)?يد)(?=$|[\s،,.!؟?])(?![^،,.!؟?]*(?:بخط|بلون|بحجم|ذهبي|أكبر|اكبر|أوضح|اوضح|أصغر|اصغر))|\b(?:convert|turn)\b[^?]{0,30}\bto\s+text\b|\bcopy\s+the\s+text\b|(ترجم|translate|اقرأ|اقري|إقرأ|قراءة|\bread\b|وصف|اوصف|صف\s|describe|حلل|حلّل|تحليل|analyz|اشرح|اشرحي|شرح|فسّر|فسر|تفسير|لخّص|لخص|ملخص|تلخيص|summar|explain|استخرج|استخراج|extract|رأيك|رايك|تقييم|قيّم|قارن|compare|(?:^|[\s،,])(?:قول|قولي|قلي|قل\s+لي|احكي|احك|احكيلي|كلمني|خبرني|اخبرني|أخبرني|حدثني|حدّثني|جاوب|جاوبني|اجب|أجب|توقع|توقّع|تنبأ|تنبؤ|تنبؤا|تنبؤات|توقعات|نصيحة|انصحني|أنصحني)(?=$|[\s،,.!؟?])|\btell\s+me\b|\bpredict|\badvi[cs]e\b|(?:^|[\s،,])(?:وين|فين|شلون|ليش|متى|هل|وش|ايش|أيش|شو|كيف|ماذا)(?=[\s؟?]|$)|مواصفات|مواصفه|مواصفة|سعر|سعره|بكم|كم\s*سعر|نوع|موديل|ماركة|ماركه|جهاز|معلومات\s*عن|متابعة|إجراء|اجراء|إجراءات|اجراءات|معاملة|معامله|خدمة|خدمه|طلب|حجز|موعد|رخصة|رخصه|شهادة|شهاده|فاتورة|فاتوره|سداد|استعلام|منصة|منصه|بوابة|بوابه|حساب|باي\s*بال|بايبال|paypal|بنك|تجاري|اشتراك|تفعيل|تسجيل|إعدادات|اعدادات|رصيد|فلوس|أموال|اموال|جوجل\s*بلاي|قوقل|google\s*play|app\s*store|\baccount\b|\bsettings\b|sign\s*up|log\s*in)/i; // v719: أسئلة الحسابات والخدمات مع صورة = سؤال محادثة، ليست تعديل صورة. v-assistant2: أضيف مواصفات/سعر/نوع/موديل/إجراءات/خدمة = سؤال مساعد لا توليد صورة
-    const __nanoQ = /[؟?]\s*$|^\s*(?:وش|شو|ايش|أيش|ليش|كيف|متى|وين|فين|هل|مين|كم|لماذا|ماذا|why|how|what|where|when|who)(?=$|[\s،,])/i;
-    // 🧠 v293: أي صورة مرفقة جديدة تنحفظ كآخر صورة في المحادثة
-    if(__srcImg && !__srcImg._fromMemory){
-      cur.lastEditedImage = { b64: (__srcImg.dataUrl || '').split(',')[1] || '', mime: __srcImg.mime || 'image/png' };
-      /* v-guide: لقطة شاشة = جلسة إرشاد — الشاشة تبقى حاضرة أمام النموذج في الأدوار
-         التالية. بدونها كان «عندي بالهاتف» يصل بلا صورة فيجيب من معلوماته العامة. */
-      if(__srcImg._screenshot && !__ownerUiShot /* v-owner-ui-shot-client: لقطة يُطلب تعديلها ليست جلسة إرشاد — المتابعة («نعم نفّذ») تكمل الكود لا تعيد اللقطة مع «المساعد البصري» */){ cur.guideShot = { b64: (__srcImg.dataUrl || '').split(',')[1] || '', mime: __srcImg.mime || 'image/png' }; cur.guideOn = true; cur.guideTurns = 0; }
-      else { cur.guideShot = null; cur.guideOn = false; }
-      cur.imageEditInstructions = [];
-      cur.imageEditSource = null;
-      cur.imageTurns = []; /* v-image-memory: مصدر جديد = سلسلة جديدة */
-      cur.imageTextLayer = null;
-      cur.adMode = null; // صورة جديدة = وضع إعلان جديد
-    }
-    const __followUp = !__srcImg && cur.lastEditedImage && cur.lastMsgWasImageEdit && __IMG_FOLLOW;
-    // 🌟 v605 — ترقية المشهد. «أعطني الأفضل» و«طبّق التوصيات» كانت تسقط
-    // للدردشة (اعطني داخل __IMGF_NOT_RE) فيرجع كلام بلا صورة؛ ولو وصلت لمسار
-    // التعديل فالبند ٧ في buildEditPrompt يأمر بإرجاع الصورة كما هي. هذا مسار
-    // منفصل: نفس المكان ونفس الزاوية + ترقية كاملة، وبلا إعادة رفع الصورة.
-    const __IMG_UPGRADE_RE = /(?:^|[\s،,])(?:أعطني|اعطني|عطني|أعطيني|اعطيني|أبي|ابي|أبغى|ابغى|أبغي|ابغي|أريد|اريد|ودّي|ودي|هات)\s*(?:لي\s*)?(?:نسخ[ةه]\s*)?(?:ال)?(?:أفضل|افضل|أحسن|احسن|أرقى|ارقى|أجمل|اجمل)(?=$|[\s،,.!?؟])|(?:^|[\s،,])(?:طبّق|طبق|نفّذ|نفذ|سوّي|سوي)\s*(?:لي\s*)?(?:كل\s*)?(?:ال)?(?:توصيات|اقتراحات|تحسينات|ترقي[ةه]|خطوات)(?=$|[\s،,.!?؟])|(?:^|[\s،,])(?:حسّن|حسن|طوّر|طور|جدّد|جدد|جمّل|جمل|رقّي)(?:ها|ه|\s*(?:ال)?(?:صور[ةه]|غرف[ةه]|مكان|مشهد|ديكور|تصميم|جلس[ةه]|صال[ةه]))(?=$|[\s،,.!?؟])|(?:^|[\s،,])(?:خلّها|خلها|خلّه|خله|اجعلها|اجعله|صيّرها|سوّها)\s*(?:ال)?(?:أفضل|افضل|أحسن|احسن|فخم[ةه]|فخم|أرقى|ارقى|أجمل|اجمل|راقي[ةه])(?=$|[\s،,.!?؟])|(?:apply\s+(?:the\s+)?(?:recommendations|suggestions|upgrades)|(?:make|upgrade|improve|enhance)\s+(?:it|the\s+(?:room|space|place|scene|photo|image))|give\s+me\s+(?:the\s+)?best|best\s+version)/i;
-    const __IMG_UPGRADE_SRC = (!__srcImg && !(cur.lastEditedImage && cur.lastEditedImage.b64)) ? latestOriginalUserImage(cur) : null;
-    const __IMG_UPGRADE_NOT_RE = /(?:^|[\s،,])(?:ابحث|دور|بحث|معلومات|سعر|أسعار|اسعار|أخبار|اخبار|طقس|فندق|مطعم|طيران|وظيف[ةه]|search|find|news|weather|price|hotel|flight)(?=$|[\s،,.!?؟])|[؟?]\s*$/i;
-    /* v-bold-wins (المالك: «أفضل من هذي» رجّع نفس الصورة): طلب المقارنة «أفضل/أقوى
-       من هذي» = إعادة تخيّل جريئة لا ترقية محافظة — نستثنيه من مسار ترقية المشهد
-       ليعامله الخادم كإعادة تصوّر. «أعطني الأفضل» (للغرف) يبقى ترقية كما هو. */
-    const __IMG_REIMAGINE_HINT = /(?:أقوى|اقوى|(?:أفضل|افضل|أحسن|احسن)\s*من|فكرة\s*(?:أقوى|اقوى|أبدع|ابدع)|من\s*هذي|من\s*هذه|من\s*هذا)(?=$|[\s،,.!؟?])/.test(text || '');
-    const __IMG_UPGRADE = !!(text && text.length <= 140 && __IMG_UPGRADE_RE.test(text) && !__IMG_REIMAGINE_HINT && !__IMG_UPGRADE_NOT_RE.test(text) && !__codeWordRe.test(text) && !__IMGF_NEW_RE.test(text) && (__srcImg || (cur.lastEditedImage && cur.lastEditedImage.b64) || __IMG_UPGRADE_SRC));
-    const __IMG_ELEVATE = !!(text && text.length <= 140 && __IMG_REIMAGINE_HINT && !__IMG_UPGRADE_NOT_RE.test(text) && !__codeWordRe.test(text) && !__IMGF_NEW_RE.test(text) && (__srcImg || (cur.lastEditedImage && cur.lastEditedImage.b64) || __IMG_UPGRADE_SRC));
-    // v311: رسالة تفاصيل إضافية أثناء تصميم إعلان قائم → تكمل التصميم نفسه.
-    if(text && cur.adMode && !cur.awaitingAdMode && !__codeWordRe.test(text) && text.indexOf('ملاحظة للنظام') === -1){
-      text += '\n(ملاحظة للنظام: هذه تفاصيل إضافية للإعلان قيد التصميم — أكمل/حدّث تصميم الإعلان الكامل بهذه التفاصيل حسب قالب ' + (cur.adMode === 'inside' ? 'INSIDE فوق صورة المستخدم background-image:url(\'__USER_IMAGE__\')' : 'OUTSIDE مع src="__USER_IMAGE__"') + ' وأعد الملف كاملًا. ممنوع البحث في الإنترنت وممنوع عرض إعلانات مواقع أخرى وممنوع الرد بنص فقط)';
-    }
-    // 📄 v314: «حطه في PDF / حوله PDF» → التطبيق نفسه يجهز PDF من آخر رد
-    if(text && !__srcImg && !cur.awaitingAdMode && !(__ownerProvTurn && omranOwnerAppNoun(text)) /* v-owner-solo-all: «زر PDF في الإعدادات» طلب على تطبيقه لمزوّده، و«حط الردّ PDF» تصدير كما كان */ && /(بي\s*دي\s*[اإ]ف|pdf)/i.test(text) && /(حط|حوّ?ل|سو|سوّ?ي|اعمل|أعمل|صدّ?ر|نزّ?ل|انزل|أنزل|اطبع|جهّ?ز|ممكن|ابي|أبي|ابغي|أبغي|اريد|أريد|عطني|أعطني|هات|save|make|convert|export|put)/i.test(text)){
-      let __pdfSrc = null;
-      for(let __i = cur.messages.length - 1; __i >= 0; __i--){
-        const __m = cur.messages[__i];
-        if(__m.role !== 'user' && __m.content && !__m._loading && !__m._diag && !__m._sys && String(__m.content).length > 60){ __pdfSrc = String(__m.content); break; } // v-chat-sys-msg: لا سطر تشخيص ولا رسالة تطبيق
-      }
-      if(__pdfSrc){
-        exportTextAsPdf(__pdfSrc); __run.localDone = true; /* v-chat-sys-msg: مخرج مقصود بلا ردّ — لا «تشخيص الرد الغائب» */
-        renderAll(); saveState();
-        return;
-      }
-    }
-    // 🪧 v300: سؤال داخل/خارج قبل تصميم إعلان على صورة مرفقة
-    const __adIntentRe = /(إعلان|اعلان|أعلان|للبيع|للإيجار|للايجار)/i;
-    /* v-route-ad (تدقيق التوجيه ١٠ أكتوبر): كلمة «إعلان/للبيع/للإيجار» وحدها كانت تكفي لصورة إعلان «للبيع» حين يتعذّر المصنّف
-       (لا مفتاح، مهلة ٢٫٥ث، أو السقف اليوميّ) — «اكتب لي إعلان وظيفة محاسب»، «لخص النص التالي: أعلنت دائرة…»، «أبي أعرف أسعار
-       الفلل للإيجار»، «كم سعر إعلان في جريدة الخليج»، «ترجم الإعلان هذا» صارت صور إعلان بعنوان جملة المستخدم.
-       مسار صورة الإعلان الآن فقط لإعلان بيع/إيجار صريح بتفاصيله (سعر/موديل/غرف/رقم)، أو فعل صنع + «إعلان»، أو مصنّف قال image؛
-       والكتابة/الترجمة/التلخيص/السؤال عن السعر محادثة دائمًا. «اعلان سيارة للبيع لكزس موديل 2020 السعر 90 الف» كما كانت. */
-    const __rtAdNoRe = /^\s*(?:كم|بكم|سعر|أسعار|اسعار)(?=$|[\s،,.:!؟?])|(?:^|[\s،,.!؟?:])(?:اكتب|أكتب|اكتبي|اكتبلي|أكتبلي|تكتب|ترجم|ترجملي|ترجمه|ترجمها|لخص|لخّص|لخصلي|لخّصلي|أسعار|اسعار)(?=$|[\s،,.:!؟?])|(?:أبي|ابي|أبغى|ابغى|أبغي|ابغي|ودي|ودّي|حاب|أريد|اريد)\s+(?:أعرف|اعرف)(?=$|[\s،,.!؟?])/i;
-    const __rtAdListing = /(?:لل?بيع|للإيجار|للايجار|للأجار|للاجار)/i.test(text || '') && /[0-9٠-٩]|غرف|موديل|السعر|درهم|ريال|للتواصل|واتساب|واتس/i.test(text || '');
-    const __rtAdMake = /(?:^|[\s،,.!؟?])(?:صمم|صمّم|صممي|سوّ|سو|سوي|سوّي|سولي|سوّلي|سويلي|اعمل|أعمل|اعملي|اصنع|أصنع|انشئ|أنشئ|جهز|جهّز|أبي|ابي|أبغى|ابغى|أبغي|ابغي|أريد|اريد|بغيت|ودي|ودّي|عطني|أعطني|اعطني|ابا|أبا|design|make|create)\s+(?:(?:لي|لنا|me)\s+)?(?:(?:a|an)\s+)?(?:[^\s،,.!؟?]+\s+)?(?:إعلان|اعلان|أعلان|ad\b)/i.test(text || '');
-    /* المراجعة العدائيّة قبل الدمج: (١) صورة سيّارة/عقار مرفقة + «للبيع» أو «سيارة للبيع» وحدها كانت تذهب للمحادثة (المصنّف لا يُنادى مع
-       صورة فلا تفاصيل ولا مصنّف) — صورة جديدة مرفقة + كلمة إعلان = الإعلان كما كان، إلّا السؤال والكتابة/الترجمة/التلخيص.
-       (٢) إعلان صريح بتفاصيله يغلب كلمات السعر («للإيجار شقق… أسعار مناسبة للتواصل 050…»، «سعر حرق للبيع ايفون 2500 درهم»)؛
-       الكتابة والترجمة والتلخيص تبقى محادثة دائمًا. */
-    const __rtAdHardNo = /(?:^|[\s،,.!؟?:])(?:اكتب|أكتب|اكتبي|اكتبلي|أكتبلي|تكتب|ترجم|ترجملي|ترجمه|ترجمها|لخص|لخّص|لخصلي|لخّصلي)(?=$|[\s،,.:!؟?])/i;
-    const __rtAdImg = !!(__srcImg && !__srcImg._fromMemory && !/[؟?]\s*$/.test(text || ''));
-    const __rtAdOk = !__rtAdHardNo.test(text || '') && (__rtAdListing || (!__rtAdNoRe.test(text || '') && (__mediaLane === 'image' || __rtAdMake || __rtAdImg)));
-    if(text && cur.awaitingAdMode){
-      // v311: «ثنتين/الاثنين/كلاهما» = داخل (صورة كاملة + كل التفاصيل فوقها).
-      const __ansInside = /(داخل|فوق|عليها|على الصور|ثنتين|ثنتينهم|الاثنين|الإثنين|الثنتين|كلاهما|كليهما|الكل|both|inside)/i.test(text);
-      const __ansOutside = !__ansInside && /(خارج|برا|بره|براها|تحت|حول|outside)/i.test(text);
-      if(!__ansInside && !__ansOutside){
-        // v311: رد غامض → نعيد السؤال باختصار بدل ما يضيع الطلب.
-        cur.messages.push({ role: 'assistant', content: (lang === 'ar' ? 'رد بكلمة وحدة بس: **داخل** (كل التفاصيل مكتوبة فوق الصورة) أو **خارج** (الصورة بروحها والتفاصيل تحتها).' : 'One word please: **inside** (details written over the photo) or **outside** (photo alone, details below it).') });
-        renderAll(); saveState();
-        return;
-      }
-      cur.awaitingAdMode = false;
-      const __orig = cur.pendingAdText || '';
-      cur.pendingAdText = null;
-      if(__ansInside){
-        cur.adMode = 'inside';
-        if(__orig) text = __orig;
-        if(cur.lastEditedImage && cur.lastEditedImage.b64){
-          text += '\n(ملاحظة للنظام: المستخدم أرفق صورة لهذا الإعلان — اجعلها خلفية البوستر الكاملة باستخدام background-image:url(\'__USER_IMAGE__\') بالضبط، وصمم الإعلان الكامل حسب قالب INSIDE: كل التفاصيل والسعر وأي أرقام أعطاها المستخدم على بطاقات زجاجية أنيقة فوق الصورة — ممنوع الاكتفاء بلافتة أو كلمة وحدة)';
-        }
-      } else {
-        cur.adMode = 'outside';
-        if(__orig) text = __orig;
-        if(cur.lastEditedImage && cur.lastEditedImage.b64){
-          text += '\n(ملاحظة للنظام: المستخدم أرفق صورة لهذا الإعلان — اجعلها صورة البطل باستخدام src="__USER_IMAGE__" بالضبط، والتفاصيل خارج الصورة حسب قالب OUTSIDE)';
-        }
-      }
-    } else if(text && cur.__stPending && (/^\s*([1-9]|1[0-9])\s*$/.test(text) || /فضاء|كواكب|صاروخ|ديناصور|دايناصور|أميرة|اميرة|برنسيس|ملكة|كرة|كوره|رياضة|رياضه|بحر|سمك|قرش|شاطئ|سيار|سباق|يونيكورن|قوس قزح|حيوان|غابة|باندا|ورد|زهور|فراش|تراث|صقر|روبوت|حلوى|حلويات|كيك|دونات|كلاسيكي|مدرسي كلاسيكي|كرومي|ماي ملدي|ميلودي|هالو كاتي|هيلو كيتي|كيتي|الدبب|دببة|قيمنق|قيمنج|جيمنج|جيمر|بلايستيشن|أنمي|انمي|مانجا|ستريت|سكيت|قرافيتي|جرافيتي|مغامر|طعوس|دباب|اوف رود|أوف رود|أساطير|اساطير|ذئب|تنين|بناتي|استاتيك|اسثتيك|فاشن|موضة|موضه|مكياج|فاجئني|عشوائي/i.test(text)) && text.length < 60){
-      // 🏷️ v732: المستخدم اختار ثيم الطوابع من قائمة الاقتراحات
-      const __sp = cur.__stPending; cur.__stPending = null;
-      const __numMap = {1:'فضاء',2:'ديناصور',3:'أميرة',4:'كرة',5:'بحر',6:'سيارة سباق',7:'يونيكورن',8:'حيوانات',9:'ورد',10:'مدرسي كلاسيكي',11:'تراث صقر',12:'روبوت',13:'حلويات',14:'فراشة',15:'كرومي',16:'ماي ملدي',17:'هالو كاتي',18:'الدببة الثلاثة'};
-      const __nm = text.match(/^\s*([1-9]|1[0-4])\s*$/);
-      const __stHint = __nm ? __numMap[Number(__nm[1])] : text;
-      __showImgLoading(thinkingDiv, 'جارٍ تصميم الطوابع', 'Designing stamps');
-      try{
-        const __stBody = { name:__sp.name, school:__sp.school, subject:__sp.subject, hint:__stHint, imageBase64:__sp.b64, mimeType:__sp.mime, token:authGet('aiapp_auth_token'), guestId:window.getGuestId() };
-        const __stRes = await fetch('/api/tools?action=stamps',{method:'POST',headers:{'Content-Type':'application/json'},signal:__runCtl.signal,body:JSON.stringify(__stBody)});
-        const __stData = await __stRes.json().catch(()=>({}));
-        if(!__stRes.ok || !__stData.imageBase64){
-          thinkingDiv.remove();
-          cur.messages.push({role:'assistant',content:omranStampFailText(__stData)});
-        } else {
-          thinkingDiv.remove();
-          const __stMime = __stData.mimeType||'image/webp';
-          cur.lastEditedImage={b64:__stData.imageBase64,mime:__stMime};
-          cur.lastMsgWasImageEdit=true;
-          cur.messages.push({role:'assistant',content:'',attachments:[{name:'stamps.webp',isImage:true,mime:__stMime,dataUrl:'data:'+__stMime+';base64,'+__stData.imageBase64}]});
-        }
-      }catch(__e){
-        if(__e&&__e.name==='AbortError') return;
-        thinkingDiv.remove();
-        cur.messages.push({role:'assistant',content:omranStampFailText(null)});
-      }
-      renderAll(); saveState();
-      return;
-    } else if(text && !__ownerProvTurn /* v-owner-solo-all: مزوّد المالك يرسمها بأداته (وبوّابة الرسم المدفوع) لا محرّك الطوابع الثابت */ && /(?:^|[\s،,.])(طوابع|ملصقات|ستيكرات|استيكرات)|\b(?:(?:name|school)\s+)?(?:stamps|stickers)\b|\b(?:name|school)\s+labels\b/i.test(text) /* v-stamps-i18n: والإنجليزيّ */ && !cur.adMode && !cur.awaitingAdMode && !__codeWordRe.test(text) && !__IMG_EDIT_VERB_RE.test(text) && !__IMGF_NOT_RE.test(text) && !__adIntentRe.test(text)){
+/* v-send-split (تقييم الصيانة ٥: «دالّة إرسال واحدة ٣٦٠٠ سطر»): أكبر فروع __sendPromptCore المستقلّة صارت دوالّ مسمّاة قبلها.
+   كلّ فرع نُقل يقرأ متغيّرات الإرسال ولا يعيد تعيين أيّ منها (فُحص بمحلّل acorn: tests/send-split.test.cjs)، فتمريرها قيمًا
+   يساوي الإغلاق الأصليّ. */
+const __SEND_FALLTHRU = Object.freeze({ fallthrough: true });
+/* v-send-split: طوابع المدرسة (v725): صورة الطفل واسمه ← ورقة طوابع — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRouteStamps({ __run, __runCtl, __showImgLoading, __srcImg, cur, imageAttachments, renderAll, text, thinkingDiv }){
       // 🏷️ v725: طوابع المدرسة — صورة الطفل + اسمه → ورقة طوابع جاهزة للطباعة والقص
       // الصورة: إما مرفقة حالاً (__srcImg) أو آخر صورة معدّلة (cur.lastEditedImage)
       const __stSrcB64   = (__srcImg && __srcImg.dataUrl) ? __srcImg.dataUrl.split(',')[1] : (cur.lastEditedImage && cur.lastEditedImage.b64 ? cur.lastEditedImage.b64 : '');
@@ -5399,150 +4457,11 @@ function __friendlyErr(e){
       }
       renderAll(); saveState();
       return;
-    } else if(text && __adIntentRe.test(text) && !__blockAutoImage && __mediaLane !== 'none' /* v-media-gate */ && !(__mediaLane === 'video' || /(?:إعلان|اعلان)\s*(?:فيديو|ڤيديو)|(?:فيديو|ڤيديو)\s*(?:إعلان|اعلان|إعلاني|اعلاني|دعائي|ترويجي)|\bvideo\s+ad\b|\bad\s+video\b/i.test(text)) /* v-video-ad-route: «إعلان فيديو» ليس صورة إعلان؛ «للبيع ايفون يصور فيديو 4K» تبقى إعلانًا */ && __rtAdOk /* v-route-ad */ && !__explodedTurn /* v-chat-exploded */ && !cur.adMode && !cur.awaitingAdMode && !__codeWordRe.test(text) && !/(داخل|خارج)/i.test(text)){
-      // v695: إعلان → /api/tools?action=adimage (gpt-image-2) بجودة احترافية حقيقية
-      const __wM  = text.match(/(?:مطلوب|السعر|ب\s*(?:فقط)?)\s*([\d,،\s]+(?:الف|ألف|k)?)/i);
-      const __mmM = text.match(/(?:الممشى|ممشى)\s*([\d,،\s]+(?:الف|ألف|k)?)/i);
-      const __yrM = text.match(/(?:موديل|سنة|عام|model|year)\s*(\d{4})/i);
-      const __phM = text.match(/((?:\+971|\+966|\+965|\+973|\+968|\+974|05|00966|00971)\d[\d\s\-]{6,})/);
-      let __clnTitle = text.replace(/\n[\s\S]*/,'').replace(/(إعلان|اعلان|لل?بيع|لي\s*البيع|للإيجار|مطلوب[\s\d,،الفk]*|السعر[\s\d,،الفk]*|الممشى[\s\d,،الفk]*(?:كم)?|ممشى[\s\d,،الفk]*(?:كم)?|موديل\s*\d+|سنة\s*\d+|عام\s*\d+|رقم\s*(?:ال)?توا\S*|للتواصل|اتصل\s*(?:على)?|جوال|هاتف|واتساب|(?:\+?\d[\d\s\-]{6,})|المعاين[ةه][^\n]{0,40}|قابل\s*لل?تفاوض|خليجي|المكينة\s*نظيفة|نظيفة?|عدد\s*الغرف\s*\d*|\d+\s*غرف|دورات\s*(?:ال)?مياه\s*\d*|\d+\s*دورات\s*(?:ال)?مياه|مع\s*مجلس|ومجلس|مجلس|مع\s*مسبح|ومسبح|مسبح)\s*/gi,' ').replace(/[.،,:]+/g,' ').replace(/\s{2,}/g,' ').replace(/(?:^|\s)(مع|و|في)\s*$/,'').trim();
-      if(__clnTitle.length>40){ __clnTitle = __clnTitle.slice(0,40).replace(/\s\S*$/,''); }
-      const __adTitle = __clnTitle || (lang==='ar'?'للبيع':'For Sale');
-      const __adPrice = __wM ? __wM[1].trim() : '';
-      const __adPhone = __phM ? __phM[0].replace(/[\s\-]/g,'') : '';
-      const __rmM = text.match(/(?:عدد\s*الغرف|الغرف)\s*(\d+)|(\d+)\s*غرف/);
-      const __wcM = text.match(/(\d+)?\s*دورات\s*(?:ال)?مياه\s*(\d+)?/);
-      const __adChips = [__yrM?('الموديل '+__yrM[1]):'', __mmM?('المسافة المقطوعة '+__mmM[1].trim()+' كم'):'', /خليجي/.test(text)?'المواصفات خليجي':'', /نظيف/.test(text)?'المكينة نظيفة':'', __rmM?('الغرف '+(__rmM[1]||__rmM[2])):'', __wcM?('دورات المياه'+((__wcM[1]||__wcM[2])?(' '+(__wcM[1]||__wcM[2])):'')):'', /مجلس/.test(text)?'مجلس':'', /مسبح/.test(text)?'مسبح':''].filter(Boolean).slice(0,5);
-      const __adSpecs = '';
-      const __adKick  = /(إيجار|للإيجار)/i.test(text)?'للإيجار': (/مطلوب/i.test(text) && !/مطلوب\s*[\d٠-٩]/.test(text))?'مطلوب':'للبيع';
-      const __adLook  = /(شقة|شقه|فيلا|عقار|بيت|منزل|أرض|ارض)/i.test(text)?'royal': /(جوال|ايفون|سامسونج)/i.test(text)?'minimal':'neon';
-      // صورة المستخدم إذا أرفق واحدة
-      const __adUserB64 = (__srcImg && cur.lastEditedImage && cur.lastEditedImage.b64) ? cur.lastEditedImage.b64 : null;
-      const __adUserMime= (__srcImg && cur.lastEditedImage && cur.lastEditedImage.mime) ? cur.lastEditedImage.mime : 'image/jpeg';
-      // v705: نفس بطاقة توليد الصور الرمادية (نقاط تتنفس) — طلب عمران «اريد نفس هذي»
-      window.__adProgressTimer = null;
-      __showImgLoading(thinkingDiv, 'جارٍ إنشاء الصورة', 'Generating image');
-      try{
-        const __adCat = /(سكن\s*عمال|غرف\s*عمال|معسكر\s*(?:عمال|سكن)|worker\s*housing|labou?r\s*camp)/i.test(text)?'worker'
-          : /(صيدل|دواء|أدوية|توصيل\s*(?:دواء|صيدل)|pharmacy|medicine\s*delivery)/i.test(text)?'pharmacy'
-          : /(شقة|شقه|فيلا|عقار|بيت|منزل|أرض|ارض)/i.test(text)?'estate'
-          : /(سيارة|سياره|لاندكروزر|تويوتا|نيسان|جيب|باترول|لكزس|مرسيدس|بي ام|موتر)/i.test(text)?'car':'other';
-        const __adNote = /(تفاوض|قابل للتفاوض)/i.test(text)?'قابل للتفاوض':'';
-        const __ftM = text.match(/(المعاين[ةه][^\n.،,]{0,30})/);
-        const __adFoot = __ftM ? __ftM[1].trim() : '';
-        const __bgM = text.match(/(?:غير|غيّر|بدل|بدّل|اجعل|خل|خلي|خلّي|مع|ب)?\s*(?:ال)?خلفي[ةه]\s*[:\-]?\s*([^\n.،,؟!]{2,60})/);
-        const __adBg = __bgM ? __bgM[1].trim() : '';
-        const __adBody = { title:__adTitle, spec:__adSpecs, kick:__adKick, price:__adPrice, unit:'درهم', tel:__adPhone, look:__adLook, ac:'#FFD700', ratio:'square', lang:'ar', chips:__adChips, note:__adNote, foot:__adFoot, cat:__adCat, bg:__adBg, fx:omranAdFx(text), token:authGet('aiapp_auth_token'), guestId:window.getGuestId() };
-        if(__adUserB64){ __adBody.imageBase64=__adUserB64; __adBody.mimeType=__adUserMime; }
-        const __adRes = await fetch('/api/tools?action=adimage',{method:'POST',headers:{'Content-Type':'application/json'},signal:__runCtl.signal,body:JSON.stringify(__adBody)});
-        const __adData = await __adRes.json().catch(()=>({}));
-        clearInterval(window.__adProgressTimer);
-        if(!__adRes.ok || !__adData.imageBase64){
-          const __errMsg = __adData.error === 'unavailable' ? t('svcPaused') : (lang === 'ar' ? (__adData.message_ar || 'خطأ غير معروف') : t('voiceImageFailed')); // v-credit-out · v-rest-fixes: message_ar العربيّ في الواجهة الإنجليزيّة
-          thinkingDiv.remove(); cur.adMode=null;
-          cur.messages.push({role:'assistant',content:lang==='ar'?('تعذّر تصميم الإعلان: '+__errMsg):'Ad design failed: '+__errMsg});
-        } else {
-          thinkingDiv.remove();
-          const __adMime2 = __adData.mimeType||'image/webp';
-          cur.lastEditedImage={b64:__adData.imageBase64,mime:__adMime2};
-          cur.lastMsgWasImageEdit=true; cur.adMode=null;
-          cur.messages.push({role:'assistant',content:'',attachments:[{name:'ad.webp',isImage:true,mime:__adMime2,dataUrl:'data:'+__adMime2+';base64,'+__adData.imageBase64}]});
-        }
-      }catch(__e){
-        clearInterval(window.__adProgressTimer);
-        if(__e&&__e.name==='AbortError') return;
-        thinkingDiv.remove(); cur.adMode=null;
-        cur.messages.push({role:'assistant',content:lang==='ar'?'تعذّر تصميم الإعلان، حاول مجدداً.':'Ad design failed.'});
-      }
-      renderAll(); saveState();
-      return;
-    } else if(text && !__blockAutoImage && !__ownerUiShot /* v-owner-ui-shot-client: لقطة يُطلب تعديلها في الكود لا تُضمَّن صورةً في تصميم */ && (__srcImg || __followUp) && /(لوجو|شعار|logo|أيقون|ايقون|صمم|صمّم|تصميم|بطاقة|دعوة|بوستر|غلاف|بنر|نفس هذ|design)/i.test(text) && !cur.adMode && !cur.awaitingAdMode && text.indexOf('ملاحظة للنظام') === -1 && !(text.length <= 300 && !__codeWordRe.test(text) && !__ATT_VISION_RE.test(text) && !__nanoQ.test(text))){
-      // نمط نانو: رسالة قصيرة مع صورة (مرفقة أو من الذاكرة) بلا كلمة كود = تعديل صورة، لا تُطوَّل بملاحظة النظام حتى لا تُحرَم من مسار الصور.
-      // 🎨 v328: صورة/شعار مرفق + طلب تصميم → صورة المستخدم تُضمَّن كما هي — ممنوع إعادة رسمها
-      text += '\n(ملاحظة للنظام: المستخدم أرفق صورة/شعارًا — إذا كان ردك تصميمًا أو كودًا يجب استخدام صورته نفسها كما هي عبر src="__USER_IMAGE__" أو background-image:url(\'__USER_IMAGE__\') بالضبط، والتطبيق يستبدلها بالصورة الحقيقية تلقائيًا. ممنوع منعًا باتًا استبدال صورة المستخدم بلوجو أو صورة من تصميمك أو من الإنترنت — صورة المستخدم هي الأصل الرسمي وتظهر بدون أي تشويه أو قلب أو قص)';
-    }
-    // 🖼️ صورة مرفقة بدون أي نص → v-img-wire: تُحلَّل بالنموذج دائمًا، لا ردّ جاهز محلّيّ
-    if(__srcImg && !(text || '').trim()){
-      cur.lastEditedImage = { b64: (__srcImg.dataUrl || '').split(',')[1] || '', mime: __srcImg.mime || 'image/png' };
-      cur.lastMsgWasImageEdit = true;
-      /* v-img-wire (لقطة المالك ١٢ سبتمبر: أرسل اللقطة بلا نصّ فجاءه «وصلتني الصورة 👍
-         شو تبي أسوي فيها؟» ثلاث مرّات بلا أيّ تحليل): الردّ الجاهز كان يُقال محلّيًّا
-         لكلّ محادثة بلا سياق نصّيّ حديث — وهي الحالة الغالبة عند إرسال لقطة شاشة —
-         فلا يرى النموذج الصورة أصلًا. الآن الصورة بلا نصّ = طلب تحليل كامل يُرسل
-         للنموذج دائمًا؛ ومع سياق نصّيّ حديث تُقرأ في ضوئه (v716). النصّ بصوت
-         المستخدم لا «ملاحظة للنظام» حتّى يبقى السجلّ طبيعيًّا عند أيّ مزوّد. */
-      var __imgCtx = (cur.messages || []).slice(-6).filter(function(m){
-        return m && m !== __nextUserMessage && typeof m.content === 'string' && m.content.trim().length >= 12
-          && m.content.indexOf('وصلتني الصورة') === -1 && m.content.indexOf('Got the image') === -1;
-      });
-      text = __imgCtx.length
-        ? ((lang === 'ar')
-          ? 'أرفقت هذه الصورة استكمالًا لكلامنا أعلاه: اقرأها كاملة أوّلًا (كلّ نصّ فيها حرفيًّا، وأيّ تنبيه أو رسالة خطأ قبل غيره)، ثمّ حلّلها في ضوء آخر موضوع بيننا وأعطني الجواب العمليّ مباشرة — لا تسألني ماذا أريد أن أفعل بها.'
-          : 'I attached this image as a follow-up to our conversation above: read it fully first (every text verbatim, any alert or error message before anything else), then analyze it in the context of our last topic and give me the practical answer directly. Do not ask what I want to do with it.')
-        : ((lang === 'ar')
-          ? 'حلّل هذه الصورة بالتفصيل: اقرأ كلّ نصّ فيها حرفيًّا، وإن كان فيها تنبيه أو رسالة خطأ فابدأ به واشرح سببه وحلّه، ثمّ اشرح ما يظهر فيها وما الخطوة العمليّة التالية — لا تسألني ماذا أريد أن أفعل بها.'
-          : 'Analyze this image in detail: read every text in it verbatim; if it shows an alert or error message, start with it and explain its cause and solution; then explain what is shown and the practical next step. Do not ask what I want to do with it.');
-    }
-    // 🎬 v363: شخصية كرتونية تتكلم من الدردشة مباشرة — صورة → كرتون (Gemini) → فيديو ناطق (Runway)
-    let __charImg = __srcImg
-      ? { b64: (__srcImg.dataUrl || '').split(',')[1] || '', mime: __srcImg.mime || 'image/png' }
-      : (cur.lastEditedImage ? { b64: cur.lastEditedImage.b64, mime: cur.lastEditedImage.mime || 'image/png' } : null);
-    const __talkCharRe = /(شخصية|شخصيه|كرتون|كارتون|كرتوني|كرتونية|كارتونية|character|cartoon|avatar|أفتار|افتار)/i;
-    const __speakRe = /(تتكلم|يتكلم|تحكي|يحكي|تتحدث|يتحدث|ناطق|ناطقة|يقول|تقول|talk|talking|speak|speaking|say)/i;
-    const __talkCharIntent = !__ownerProvTurn /* v-prov-self */ && !!text && !__codeWordRe.test(text) && __talkCharRe.test(text) && __speakRe.test(text);
-    let __alreadyCartoon = false;
-    // 🎬 v367: طلب شخصية تتكلم بدون صورة مرفقة → افتح مكتبة شخصيات جاهزة يختار منها (أو يرفع صورته)
-    window.pickTalkCharacter = window.pickTalkCharacter || function(isAr){
-      return new Promise(function(resolve){
-        const chars = [
-          {id:'c1', name:omranAttachT('axAttachTcEmiratiMan', 'شاب إماراتي', 'Emirati man')},
-          {id:'c2', name:omranAttachT('axAttachTcEmiratiWoman', 'فتاة إماراتية', 'Emirati woman')},
-          {id:'c3', name:omranAttachT('axAttachTcRobot', 'روبوت', 'Robot')},
-          {id:'c4', name:omranAttachT('axAttachTcBoy', 'ولد', 'Boy')},
-          {id:'c5', name:omranAttachT('axAttachTcGirl', 'بنت', 'Girl')},
-          {id:'c6', name:omranAttachT('axAttachTcGrandpa', 'جدّ', 'Grandpa')}
-        ];
-        const ov = document.createElement('div');
-        ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:18px;';
-        const dir=(isAr || (typeof lang !== 'undefined' && lang === 'ur'))?'rtl':'ltr'; /* v-audit-attach: الأورديّة نصّها من اليمين */
-        let grid='';
-        chars.forEach(function(c){
-          grid += '<button class="__pcItem" data-id="'+c.id+'" style="position:relative;border:2px solid rgba(255,255,255,.12);background:#111;border-radius:14px;padding:0;overflow:hidden;cursor:pointer;display:block;">' /* v-photo-only (المالك ١٧ أكتوبر): الصورة وحدها والاسم فوق أسفلها لا تحتها */
-            + '<img src="/assets/characters/'+c.id+'.png" style="display:block;width:100%;aspect-ratio:9/16;object-fit:cover;background:#111;" loading="lazy">'
-            + '<span style="position:absolute;inset:auto 0 0 0;padding:16px 4px 6px;font-size:11.5px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9);background:linear-gradient(0deg,rgba(0,0,0,.85),rgba(0,0,0,0));pointer-events:none;">'+c.name+'</span></button>';
-        });
-        ov.innerHTML='<div dir="'+dir+'" style="width:100%;max-width:380px;max-height:88vh;overflow:auto;background:#1c1c24;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:18px;color:#fff;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,.5);">'
-          + '<div style="font-size:16px;font-weight:700;margin-bottom:4px;">'+omranAttachT('axAttachTcPickTitle', 'اختر شخصية تتكلم', 'Pick a talking character')+' 🎭</div>'
-          + '<div style="font-size:12px;opacity:.7;margin-bottom:14px;">'+omranAttachT('axAttachTcPickSub', 'اختر شخصية جاهزة، أو ارفع صورتك.', 'Pick a ready character, or upload your photo.')+'</div>'
-          + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;">'+grid+'</div>'
-          + '<button id="__pcUpload" style="width:100%;padding:11px;border-radius:12px;border:1px dashed rgba(168,130,255,.5);background:rgba(168,130,255,.08);color:#c9b3ff;font-size:12.5px;cursor:pointer;margin-bottom:10px;">📎 '+omranAttachT('axAttachTcUploadOwn', 'أو ارفع صورتك بدل ذلك', 'Or upload your own photo')+'</button>'
-          + '<button id="__pcCancel" style="width:100%;padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:transparent;color:#aaa;font-size:13px;cursor:pointer;">'+omranAttachT('cancel', 'إلغاء', 'Cancel')+'</button>'
-          + '</div>';
-        document.body.appendChild(ov);
-        function done(v){ try{document.body.removeChild(ov);}catch(_){ __swallow(_, "misc:app-09-attach#15"); }; resolve(v); }
-        ov.querySelectorAll('.__pcItem').forEach(function(b){ b.onclick=function(){ done({id:b.getAttribute('data-id')}); }; });
-        ov.querySelector('#__pcUpload').onclick=function(){ done('upload'); };
-        ov.querySelector('#__pcCancel').onclick=function(){ done(null); };
-        ov.addEventListener('click', function(e){ if(e.target===ov) done(null); });
-      });
-    };
-    if(__talkCharIntent && !(__charImg && __charImg.b64)){
-      const __pick = await window.pickTalkCharacter(lang==='ar');
-      if(__pick === null){ __run.localDone = true; thinkingDiv && thinkingDiv.remove(); return; } // v-chat-sys-msg: الإلغاء بلا تشخيص
-      if(__pick === 'upload'){
-        cur.messages.push({ role:'assistant', content:'📎 ' + omranAttachT('axAttachTcAttachHint', 'ارفع صورتك من زر المشبك ثم أعد نفس الطلب مع الجملة اللي تبي الشخصية تقولها.', 'Attach your photo, then resend the same request with the line you want the character to say.') });
-        thinkingDiv && thinkingDiv.remove(); renderAll(); saveState(); return;
-      }
-      try{
-        const __pr = await fetch('/assets/characters/'+__pick.id+'.png');
-        const __pb = await __pr.blob();
-        const __pd = await new Promise(function(res){ const fr=new FileReader(); fr.onload=function(){res(fr.result);}; fr.readAsDataURL(__pb); });
-        __charImg = { b64: (String(__pd).split(',')[1]||''), mime:'image/png' };
-        __alreadyCartoon = true;
-      }catch(_){ thinkingDiv && thinkingDiv.remove(); cur.messages.push({ role:'assistant', content:'⚠️ ' + omranAttachT('axAttachTcLoadFail', 'تعذّر تحميل الشخصية، جرّب مرة ثانية.', 'Could not load the character, try again.') }); renderAll(); saveState(); return; }
-    }
-    const __wantsTalkChar = __talkCharIntent && !!(__charImg && __charImg.b64);
-    if(__wantsTalkChar){
+    
+}
+/* v-send-split: شخصيّة تتكلّم من صورة — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRouteTalkChar({ __alreadyCartoon, __charImg, __friendlyErr, __run, __runCtl, cur, renderAll, text, thinkingDiv }){
       let __dialogue = '';
       const __dm = text.match(/(?:يقول|تقول|قول(?:ي|ه|ها)?|says?|:|：)\s*[:：]?\s*(.+)$/i);
       if(__dm && __dm[1]) __dialogue = __dm[1].trim().replace(/^["'«»\s]+|["'«»\s]+$/g,'');
@@ -5653,50 +4572,11 @@ function __friendlyErr(e){
       cur.lastMsgWasImageEdit = false;
       renderAll(); saveState();
       return;
-    }
-    // 🏠 طلب توليد صورة جديدة انطلاقًا من صورة مرفقة (مثال: مخطط منزل + "عطني تصميم خارجي")
-    const __imgGenIntentRe = /^\s*صور[هة]\s+\S|(?:^|[\s.,،!؟?])(?:صوّر|صور|صوره|صورة|تصور)\s?لي\s+\S|(?:^|[\s،,.!؟?()\"'«»:؛-])(عطني|أعطني|اعطني|هات|ابا|أبا|ابي|أبي|ابغي|أبغي|اريد|أريد|سو|سوي|سوّي|اعمل|أعمل|give me|make me|i want|show me)\s+(?:لي\s+)?.{0,20}?(تصميم|تصور|منظر|واجهة|صوره?|رسمة|شكل|design|render|view|image|picture|visual)/i;
-    // 🎬 فيديو من المحادثة مباشرة: صورة + "سوي فيديو/حركها" → Runway image_to_video،
-    // وبدون صورة مع طلب فيديو صريح → text_to_video. (كل الأقسام في مكان واحد)
-    const __videoWordRe = /فيديو|ڤيديو|\bvideo\b/i;
-    /* v-animate-word: «حرك» كلمةً قائمة (مع و/ف اختياريّة) لا مقطعًا داخل «محرك/متحرك/الحركة» — لا `\b` للعربيّة في JS.
-       «انته اي محرك» بعد تعديل صورة كان يطلق فيديو مدفوعًا من آخر صورة. */
-    /* v-animate-phrase (مسبار التوجيه ١١ أكتوبر، b4/c7/c8): مع صورة «خل الصورة تتحرك»، «خلها تتحرك»، «ابيها تتحرك»، «خلها متحركة»، «سوها فيديو»
-       كانت تعديلًا مدفوعًا للصورة. الصيغ المتصرّفة مقيّدة بعبارة («خلها/ابيها/اجعلها + تتحرك/متحركة»، «سوها/حولها + فيديو») لا كلمةً وحدها:
-       «متحرك» و«يتحرك» وحدهما يبقيان لا تحريكًا (v-animate-word). الفيديو يمرّ بتأكيد الكلفة 428 من الخادم كما كان. */
-    const __animateRe = /(?:^|[^\u0600-\u06FF])[وف]?(?:حرك|حرّك)|(?:^|[^\u0600-\u06FF])(?:خل|خلي|خلّي|خلها|خلّها|خليها|خلّيها|خله|خلّه|خليه|ابيها|أبيها|ابغاها|أبغاها|ابغيها|أبغيها|اريدها|أريدها|اجعلها|اجعله)\s+(?:(?:ال)?صور[ةه]\s+)?(?:تتحرك|تتحرّك|يتحرك|يتحرّك|متحرك[ةه]?|متحرّك[ةه]?)|(?:^|[^\u0600-\u06FF])(?:سوها|سوّها|سويها|سوّيها|حولها|حوّلها|خلها|خلّها|خليها|اجعلها)\s+(?:لي\s+)?(?:لـ?|الى\s+|إلى\s+)?(?:فيديو|ڤيديو|مقطع|كليب)|\banimate/i;
-    const __vidSrc = __srcImg
-      ? { b64: (__srcImg.dataUrl || '').split(',')[1] || '', mime: __srcImg.mime || 'image/png' }
-      : (__explodedTurn && omranExplodedPrevImage(cur)) ? await omranExplodedPrevSrc(omranExplodedPrevImage(cur)) /* v-chat-exploded-prev */ : (cur.lastEditedImage ? { b64: cur.lastEditedImage.b64, mime: cur.lastEditedImage.mime || 'image/png' } : null);
-    const __wantsVideo = __explodedTurn /* v-chat-exploded */ || !!text && !__codeWordRe.test(text) && __mediaLane !== 'none' && __mediaLane !== 'image' /* v-media-gate */ && (
-      (__videoWordRe.test(text) && (__routeCmdRe.test(text) || /(حول|حوّل|حوله|حوّله|ولد|ولّد|انتج|أنتج|اطلع لي|طلع لي|generate|convert|turn)/i.test(text) || /(فيديو|ڤيديو|video)\s+(عن|يظهر|فيه|about|of|showing)\s+\S/i.test(text))) ||
-      (!!__vidSrc && (__srcImg || cur.lastMsgWasImageEdit) && __animateRe.test(text))
-    );
-    // v204: a request like just "اريد فيديو" / "سوي فيديو" (no actual subject)
-    // used to fall straight into real Runway/Veo generation — burning credits
-    // on a random default scene. Strip the trigger words/pronouns/punctuation
-    // and require at least 2 remaining meaningful words before generating;
-    // otherwise ask what the video/image should be about instead of calling
-    // the generation API. Only applies to the text_to_video path (no source
-    // image) — when an image is attached/animated, the image itself is the
-    // subject, so this check is skipped for that flow.
-    /* v-vague-guard (مسبار التوجيه ١١ أكتوبر، b6/c8: «ابي صورة»، «ابغى رسمة»، «سو لي رسمة»، «ارسم لي شي»، «make me a video» تولّد صورة أو فيديو
-       عشوائيًّا مدفوعًا): كانت الكلمات العربيّة كلّها بين `\b…\b` فلا يُحذف منها شيء، و«كلمتان على الأقلّ» تجعل «ابي صورة» غير مبهمة.
-       الحدود يدويّة الآن، والحشو أوسع (أفعال الرغبة والطلب المهذّب، شي/رسمة/تصميم، make/me/a)، والمبهم = لا تبقى كلمة موضوع واحدة
-       («صورة قطة» يبقى منها «قطة» فتُرسم). السؤال نفسه القائم («صورة عن شو؟»/«فيديو عن شو؟»)، بلا نصّ جديد. */
-    const __mediaTriggerWordsRe = /[؟?!.,،؛:]|(?:^|[\s،,.!؟?()"'«»:؛-])(?:اريد|أريد|ابي|أبي|ابغى|ابغي|أبغى|أبغي|ابغا|أبغا|ابا|أبا|ودي|ودّي|نبي|نبغى|نبغي|بدي|بغيت|حاب|حابب|سوي|سوّي|سو|سوّ|سولي|سويلي|سوّيلي|اعمل|أعمل|اعملي|اصنع|أصنع|انشئ|أنشئ|ولد|ولّد|ارسم|أرسم|ارسمي|ارسملي|ترسم|ترسمي|صمم|صمّم|صممي|صمملي|تصمم|تصمّم|تسوي|تسوّي|تعمل|اعطني|أعطني|عطني|هات|ممكن|تقدر|تكفى|تكفين|ياليت|يا\s*ليت|ياريت|يا\s*ريت|لو\s*سمحت|من\s*فضلك|بليز|لي|لى|إلي|الي|ليا|انا|أنا|شي|شيء|اي|أي|فيديو|ڤيديو|مقطع|كليب|صورة|صوره|رسمة|رسمه|تصميم|video|clip|image|picture|photo|pic|drawing|make|create|generate|draw|give|me|a|an|some|something|any|please)(?=$|[\s،,.!؟?()"'«»:؛-])/gi;
-    function __isVagueMediaRequest(raw){
-      const core = String(raw || '').replace(__mediaTriggerWordsRe, ' ').replace(/\s+/g, ' ').trim();
-      return !core;
-    }
-    const __videoHasConcreteSubject = !!(__vidSrc && (__srcImg || cur.lastMsgWasImageEdit) && __animateRe.test(text || ''));
-    if(__wantsVideo && !__videoHasConcreteSubject && __isVagueMediaRequest(text)){
-      cur.messages.push({ role: 'assistant', content: omranAttachT('axAttachVidAskWhat', 'فيديو عن شو؟ وصفلي المشهد اللي تبيه', 'A video about what? Describe the scene you want') + ' 🎬' });
-      renderAll(); saveState();
-      thinkingDiv && thinkingDiv.remove();
-      return;
-    }
-    if(__wantsVideo){
+    
+}
+/* v-send-split: فيديو من المحادثة — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRouteVideo({ __animateRe, __explodedTurn, __friendlyErr, __run, __runCtl, __srcImg, __vidSrc, cur, renderAll, text, thinkingDiv }){
       chatPhase('🎬', omranAttachT('axAttachVidCreating', 'جاري إنشاء الفيديو… قد يستغرق ١–٣ دقائق', 'Creating video… this can take 1–3 minutes'), thinkingDiv);
       try{
         const __vp = { promptText: text.slice(0, 900), duration: 5, ratio: '1280:720', token: authGet('aiapp_auth_token') }; if(__explodedTurn) __vp.fx = 'exploded'; /* v-chat-exploded: بلا صورة تصل يرفضه الخادم قبل الخصم — لا فيديو نصّيّ لكلمة «فكّكه» */
@@ -5767,86 +4647,11 @@ function __friendlyErr(e){
       cur.lastMsgWasImageEdit = false;
       renderAll(); saveState();
       return;
-    }
     
-// v660 + v-img-dots-plus: الرسم نفسه في __omranImgDots (خارج هذه الدالّة) ليبلغه كلّ مسار صورة
-function __showImgLoading(el, ar, en, key){ /* v-img-edit-label: key = مفتاح عنوان المسار بالـ١٤ لغة (التعديل وحده يمرّره) — العربيّة عنوانه الممرَّر */
-  const _st = chatStatus;
-  if(_st && !_st.isReleased()){ try{ _st.release(); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'app-09-attach:5583'); /* guard-ok — cleanup, intentional */ } }
-  __omranImgDots(el, __mine(), key ? ((typeof lang === 'undefined' || lang === 'ar') ? ar : t(key)) : '');
 }
-
-    // v579: صورة مرفقة + طلب قصير (مثلًا بعد زرّ «تعديل») = تعديل عليها افتراضيًّا — إلّا سؤال/بحث/فيديو/شكر/صورة جديدة/قراءة-ترجمة-وصف.
-    const __ATT_EDIT = !!(__srcImg && !__srcImg._fromMemory && text && text.length <= 220 && __imgEditRe.test(text) && (!__IMGF_NOT_RE.test(text) || __IMG_EDIT_VERB_RE.test(text)) && !__IMGF_NEW_RE.test(text) && !__ATT_VISION_RE.test(text) && !__codeWordRe.test(text));
-    /* v-nano-chat (المالك: «نفس فكرة نانو»): كتطبيق Gemini — صورة مرفقة مع أي طلب قصير ليس سؤالًا ولا كودًا
-       = صورة جديدة من الفكرة نفسها؛ وأي رسالة قصيرة بعد صورة أنتجناها = تعديل عليها بلا إعادة رفع. */
-    // صورة بلا طلب، أو معها سؤال/طلب قراءة = تحليل. أي أمر غير استفهامي يعدّل
-    // نفس الصورة مباشرة، حتى لو كانت لقطة شاشة أو لم تأتِ من زر «تعديل».
-    const __SHOT_ANALYZE = !!(__srcImg && !__srcImg._fromMemory && __srcImg._screenshot && !__IMG_UPGRADE && !__IMG_ELEVATE && !__imgEditRe.test(text || '') && !__IMGF_NEW_RE.test(text || '') && (!String(text || '').trim() || __nanoQ.test(text) || __ATT_VISION_RE.test(text)));
-    // v-att-edit-intent (شكوى المالك «أعطيك صورة وتغيّر الصورة ليش»): صورة مرفقة
-    // + أيّ نصّ (حتى «1024 w × 500 h») كانت تُعتبَر أمر تعديل تلقائيًّا فتُشوَّه
-    // صورته. الآن التعديل الافتراضيّ يشترط نيّة تعديل/أسلوب صريحة؛ وغير كذا تذهب
-    // الصورة للتحليل/الإجابة (لا تُعدَّل).
-    const __editStyleIntent = __imgEditRe.test(text) || __IMG_CREATIVE_RE.test(text) || /(?:^|[\s،,])(?:أحمر|احمر|أزرق|ازرق|أخضر|اخضر|أصفر|اصفر|أسود|اسود|أبيض|ابيض|برتقالي|بنفسجي|وردي|زهري|ذهبي|فضي|رمادي|بني|سماوي|تركوازي|فاتح|غامق|أكبر|اكبر|أصغر|اصغر|أطول|أعرض|أوضح|خلفية|إضاءة|اضاءة|ظل|red|blue|green|yellow|black|white|orange|purple|pink|gold|silver|gray|grey|brown|bigger|smaller|larger|lighter|darker|brighter|background|shadow)(?=$|[\s،,.!؟?])/i.test(text || '');
-    const __ATT_DEFAULT = !!(__srcImg && !__srcImg._fromMemory && String(text || '').trim() && __editStyleIntent && !__SHOT_ANALYZE && !__nanoQ.test(text) && !__ATT_VISION_RE.test(text) && !__codeWordRe.test(text) && !__IMGF_NEW_RE.test(text));
-    // بعد أول تعديل تبقى آخر نتيجة هي المصدر. لا نفرض عدد كلمات، كي تعمل أوامر
-    // متتابعة قصيرة مثل «أحمر» و«أكبر» مهما طال تسلسل التعديلات.
-    // v-follow-edit-intent: المتابعة على آخر صورة مولّدة تشترط نيّة تعديل/أسلوب
-    // صريحة (__editStyleIntent المعرّف أعلى) — «كبّرها/خلها أحمر/3d» تعمل، و«الفئة»
-    // ونحوها لا تولّد شيئًا.
-    /* v-img-loop (المالك ٢٣ سبتمبر: «عند رفع الصور أريد كذا وكذا لين أوصل للصورة المطلوبة»): مسبار ١٤ متابعة بعد صورة —
-       ٥ منها («أكثر واقعية»، «نفس الشي بس مبتسمة»، «لا، الخلفية فقط»، «حلوة بس الإضاءة قوية») ذهبت للمحادثة لأنّ نيّة
-       التعديل قائمة كلمات («واقعي» لا تطابق «واقعية»، «إضاءة» لا تطابق «الإضاءة»). كتطبيقات الصور الكبرى: بعد صورة مباشرةً
-       أيّ رسالة قصيرة ليست سؤالًا ولا شكرًا ولا طلب صورة جديدة ولا كودًا = تعديل على آخر نسخة. */
-    /* v-ack-one: قائمة الشكر الحرفيّة (__ackOnly) صارت __OMRAN_ACK_RE المشتركة (قبل __IMGF_NOT_RE) */
-    const __FOLLOW_ANY = !!((!__srcImg || __srcImg._fromMemory) && cur.lastMsgWasImageEdit && cur.lastEditedImage && cur.lastEditedImage.b64 && String(text || '').trim() && text.length <= 300 && !__OMRAN_ACK_RE.test(text) && !__nanoQ.test(text) && !__ATT_VISION_RE.test(text) && !__codeWordRe.test(text) && !__IMGF_NEW_RE.test(text) && !__rtWriteAsk /* v-route-write */ && !__rtTextRev && !__rtAfterTextOut /* v-route-sticky */);
-    const __FOLLOW_DEFAULT = __FOLLOW_ANY || !!((!__srcImg || __srcImg._fromMemory) && cur.lastMsgWasImageEdit && cur.lastEditedImage && cur.lastEditedImage.b64 && String(text || '').trim() && text.length <= 1200 && __editStyleIntent && !__nanoQ.test(text) && !__ATT_VISION_RE.test(text) && !__codeWordRe.test(text) && !__IMGF_NEW_RE.test(text) && !__OMRAN_ACK_RE.test(text) /* v-ack-one: كان فيتو بـ\b ميّت بعد العربيّة */ && !__rtWriteAsk /* v-route-write */ && !__rtTextRev /* v-route-sticky */);
-    /* v-fresh-gen-wins (شكوى المالك: «عطني صور» مع صورة مرفقة كانت تُعدّل
-       اللقطة بدل توليد صور جديدة → نتيجة زفت). طلب توليد صريح («عطني/ولّد/
-       ارسم صورة») بلا أي فعل تعديل وبلا إشارة للمرفق = توليد جديد نظيف
-       يتجاهل المرفق، إلّا لو كتب المستخدم فعل تعديل صريح أو أشار للصورة. */
-    const __refersAttachment = /هذه?\s*الصور|هذي\s*الصور|هالصور|علي?ها|في?ها|من?ها|نفس\s*(?:الصور|الشكل|هذ)|\bthis\s*(?:image|picture|photo)\b|\bit\b/i.test(text || '');
-    /* v-style-word-edit (رد «زفت»: «3d» مع صورة راح للنموذج النصي فشرح أي أداة
-       تُستعمل بدل التنفيذ): كلمة أسلوب قصيرة مع صورة مرفقة — أو بعد صورة
-       معدّلة للتو — = تحويل أسلوب فوري في محرر الصور، بلا حاجة لفعل «عدّل». */
-    const __STYLE_RE = /(^|[\s،,])(3d|ثلاثي|مجسم|مجسّم|كرتون|كارتون|أنيمي|انمي|بيكسار|ديزني|زيتي|مائي|رصاص|بكسل|بيكسل|سايبر|نيون|كوميك|كومكس|مانجا|فانتازيا|واقعي|ستايل|أسلوب|اسلوب|نمط|anime|cartoon|pixar|disney|pixel|cyberpunk|neon|comic|manga|fantasy|watercolor|sketch|realistic|render|style)(?=$|[\s،,.!?؟])/i;
-    const __styleShort = !!(text && text.length <= 80 && __STYLE_RE.test(text) && !__ATT_VISION_RE.test(text) && !__codeWordRe.test(text) && !/[؟?]\s*$/.test(text));
-    const __ATT_STYLE = !!(__srcImg && !__srcImg._fromMemory && __styleShort);
-    const __STYLE_FOLLOW = !!(!__srcImg && __styleShort && cur.lastEditedImage && cur.lastEditedImage.b64 && cur.lastMsgWasImageEdit && !__rtTextRev /* v-route-sticky: «بأسلوب رسمي» بعد قصيدة للنصّ */);
-    const __freshGenWins = !!(text && __srcImg && !__srcImg._fromMemory
-      && __imgGenIntentRe.test(text)
-      && !__imgEditRe.test(text) && !__IMG_UPGRADE && !__IMG_ELEVATE && !__IMG_FOLLOW && !__ATT_EDIT && __IMGF_NEW_RE.test(text)
-      && !__refersAttachment && !__cardTidyIntent(text)
-      && !/(شهادة|بطاقة|دعوة|بوستر|إعلان|اعلان|لوجو|شعار|بنر|غلاف|للتواصل|poster|logo|banner|certificate|card|invitation)/i.test(text));
-    /* v-img-undo (مسبار المتابعات: «رجعها زي أول» ذهبت للمحادثة — لا تراجع إطلاقًا): الرجوع للنسخة السابقة («زي أول»،
-       «رجعها»، «تراجع») أو الأصليّة («الأصلية»، «الأولى») من صور المحادثة نفسها — فوريّ بلا نداء محرّك، وتصير هي
-       المصدر للتعديل التالي. */
-    const __undoRe = /^\s*(?:رجّ?ع(?:ها)?|ارجع(?:ها)?|تراجع|الغ[يِ]?\s*(?:التعديل|آخر\s*تعديل)|undo|go\s*back|revert)(?=$|[\s،,.!])|زي\s*(?:أول|اول|قبل|ما\s*كانت)|(?:النسخة|الصورة)\s*(?:السابقة|الأولى|الاولى|الأصلية|الاصلية)|(?:لل|ل)(?:أصلية|اصلية|أولى|اولى)/i;
-    if(text && text.length <= 80 && (!__srcImg || __srcImg._fromMemory) && omranUndoHasImages(cur) /* v-undo-anydevice */ && (!__ownerProvTurn || omranOwnerUndoIsImage(cur.messages)) /* v-owner-solo-all */ && __undoRe.test(text) && !__nanoQ.test(text)){
-      const __chain = [];
-      /* v-mem-guard2: صور خارج نافذة العرض تعود لمعرّفها في المخزن — تبقى في السلسلة وتُقرأ منه حين تُختار */
-      cur.messages.forEach(m => { if(m && Array.isArray(m.attachments)) m.attachments.forEach(a => { if(a && a.isImage && (/^data:image\//.test(a.dataUrl || '') || (a.vaultId && !a.purged))) __chain.push(a); }); });
-      const __wantOrig = /(أصلي|اصلي|أولى|اولى|original)/i.test(text); // «للأصلية» و«الأصلية» و«الأولى»
-      const __pick = __wantOrig ? __chain[0] : __chain[__chain.length - 2];
-      if(!__pick || __pick === __chain[__chain.length - 1]){
-        cur.messages.push({ role: 'assistant', content: t('imgUndoNone') });
-        thinkingDiv && thinkingDiv.remove();
-        renderAll(); saveState();
-        return;
-      }
-      {
-        if(__pick.vaultId && !__isBigDataImg(__pick.dataUrl)){ try{ await __vaultRead(__pick); }catch(e){ __swallow(e, 'img:undo-vault'); } } /* v-undo-anydevice: المصغّرة (المزامنة) ليست الأصل — المخزن أوّلًا */
-        if(!/^data:image\//.test(__pick.dataUrl || '')){ cur.messages.push({ role: 'assistant', content: t('imgUndoNone') }); thinkingDiv && thinkingDiv.remove(); renderAll(); saveState(); return; }
-        const __mm = (__pick.dataUrl.match(/^data:([^;]+);base64,/) || [])[1] || 'image/png';
-        cur.messages.push({ role: 'assistant', content: t(__wantOrig ? 'imgUndoOrig' : 'imgUndoPrev'), attachments: [{ name: 'image.png', isImage: true, mime: __mm, dataUrl: __pick.dataUrl }] });
-        cur.lastEditedImage = { b64: __pick.dataUrl.split(',')[1] || '', mime: __mm };
-        cur.lastMsgWasImageEdit = true;
-        thinkingDiv && thinkingDiv.remove();
-        renderAll(); saveState();
-        return;
-      }
-    }
-    if(!__freshGenWins && !__SHOT_ANALYZE && !(__srcImg && __srcImg._guide) && text && !__OMRAN_ACK_RE.test(text) /* v-ack-one: «خلاص بس» تطابق «خل» ومعها صورة الذاكرة */ && !cur.adMode && !__isSupportQ && !__blockAutoImage && __mediaLane !== 'none' /* v-media-gate */ && (__IMG_UPGRADE || __IMG_ELEVATE || __IMG_FOLLOW || __ATT_EDIT || __ATT_DEFAULT || __FOLLOW_DEFAULT || __ATT_STYLE || __STYLE_FOLLOW || (__srcImg && !__srcImg._fromMemory && __cardTidyIntent(text)) || (window.__omMode === 'image_mix' && __srcImg && !__srcImg._fromMemory) /* v-img-mix: الوضع الصريح + صورة مرفقة = تعديل عليها */ || __imgEditRe.test(text) || __imgGenIntentRe.test(text) || /(شهادة|بطاقة|دعوة|بوستر|إعلان|اعلان|لوجو|شعار|بنر|غلاف|تصميم|للتواصل|poster|logo|banner|design)/i.test(text)) && !__codeWordRe.test(text) && !omranOfficeFileAsk(text) && !__ATT_VISION_RE.test(text) && !/^(?:وش|شو|ايش|أيش|ليش|كيف|متى|وين|فين|هل|مين|كم|why|how|what|where|when|who)/i.test(text) /* v-arabic-wordb: «ما\b|من\b» لم تطابقا قطّ، وحُذفتا لا أُحييتا: «ما ابي الخلفية» و«من غير خلفية» تعديلان */ && !/[؟?]\s*$/.test(text) && (__srcImg || __followUp || __IMG_FOLLOW || __STYLE_FOLLOW || __FOLLOW_DEFAULT || ((__IMG_UPGRADE || __IMG_ELEVATE) && ((cur.lastEditedImage && cur.lastEditedImage.b64) || __IMG_UPGRADE_SRC)))){
+/* v-send-split: تعديل صورة أو تطويرها — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRouteImageEdit({ __IMG_ELEVATE, __IMG_UPGRADE, __IMG_UPGRADE_SRC, __friendlyErr, __runCtl, __showImgLoading, __srcImg, chatStatus, cur, imageAttachments, renderAll, text, thinkingDiv }){
       __showImgLoading(thinkingDiv, (__IMG_UPGRADE || __IMG_ELEVATE) ? 'جاري تطوير الصورة…' : 'جاري تعديل الصورة…', (__IMG_UPGRADE || __IMG_ELEVATE) ? 'Improving the image…' : 'Editing image…', 'stEditImage');
       const __upgSrc = (!__srcImg && (__IMG_UPGRADE || __IMG_ELEVATE) && !(cur.lastEditedImage && cur.lastEditedImage.b64)) ? __IMG_UPGRADE_SRC : null;
       const __b64 = __srcImg ? ((__srcImg.dataUrl || '').split(',')[1] || '') : (__upgSrc ? ((__upgSrc.dataUrl || '').split(',')[1] || '') : ((cur.lastEditedImage && cur.lastEditedImage.b64) || ''));
@@ -6330,156 +5135,11 @@ function __showImgLoading(el, ar, en, key){ /* v-img-edit-label: key = مفتا�
       }
       renderAll(); saveState();
       return;
-    }
-    // 🏗️ v260: طلب تصميم معماري نصي من المحادثة (تصميم/مخطط + غرف/فيلا/بيت...)
-    // → مخطط 2D + واجهة خارجية + مواصفات نصية من المزود — كلها في رد واحد.
-    let __archImagesDone = false;
-    const __designDocRe = /(شهادة|بطاقة|دعوة|بوستر|إعلان|اعلان|لوجو|شعار|بنر|غلاف|سيرة ذاتية|certificate|invitation|poster|logo|banner|\bcv\b|resume)/i;
-    const __archVerbRe = /(تصميم|صمم|صمّم|صممي|مخطط|اسكتش|ابني|أبني|نبني|بناء|ارسمي|ارسم(?!ي)|أرسم(?!ي))/i;
-    const __archHomeRe = /(غرف|غرفة|غرفتين|صالة|صاله|فيلا|فله|فلة|بيت|منزل|شقة|شقه|ملحق|مجلس|استراحة|عمارة|مزرعة|دور\s?أرضي|واجهة|villa|floor\s?plan|house\s?design|apartment\s?design)/i;
-    // ⛔ طلبات الإيجار/البيع/الأسعار = بحث حي، مو تصميم معماري.
-    const __archExcludeRe = /(ايجار|إيجار|اجار|أجار|تأجير|تاجير|استئجار|للبيع|شراء|اشتري|بكم|سعر|أسعار|اسعار|rent|for\s?sale|price)/i;
-    // 🏗️ v297: متابعة قصيرة بعد تصميم معماري («طابق 1»، «الواجهة»، «الدور الثاني»...) تكمل نفس المسار.
-    const __archFollowRe = /(طابق|الطابق|دور|الدور|واجهة|الواجهة|مخطط|المخطط|خارطة|توزيع|غرف|غرفة|مجلس|صالة|صاله|مطبخ|حمام|حديقة|مدخل|سور|مواقف|ملحق|سطح|قبو|الشكل الخارجي|شكل خارجي|floor|facade|plan|garden|entrance|roof|basement|exterior)/i;
-    // ✅ v303: «نعم/ابدأ/يلا/تمام» بعد رد معماري = تنفيذ فوري (مخطط + واجهة) بلا أسئلة.
-    const __archAffirmRe = /^\s*(نعم|أجل|اجل|ايه|إيه|اي نعم|اوك|أوك|اوكي|أوكي|تمام|زين|طيب|يلا|يالله|ابدا|ابدأ|أبدأ|ابدي|كمل|أكمل|اكمل|نفذ|نفّذ|سو|سوها|yes|ok|okay|go|start|sure|continue)[\s.!،؟]*$/i;
-    // ✅ v303: لو الرد الأخير من المساعد كان مواصفات معمارية نصية (بدون صور)، نعتبره سياق معماري حتى لو lastArchText فاضي.
-    /* ✅ v-arch-topic (لقطة المالك ٦ سبتمبر: «نعم» بعد ردّ عن شاحن BYD رسم مخطط كراج وواجهة، وكُتب نصّ الردّ كله داخل صورة
-       الواجهة): «تثبيت» كانت تُقرأ «بيت» و«مواصفات الشاحن» كانت تُعدّ سياقًا معماريًا لأن JS بلا حدود كلمات عربية. الآن:
-       كلمات البناء بحدود صريحة، و«نعم» بعد ردّ ينتهي بسؤال عن موضوع آخر جوابٌ لذلك السؤال لا موافقة على المخطط. */
-    const __archStrongRe = /(?:^|[\s،,.:؛()«»"'\-])(?:ال|لل|بال|وال|و)?(?:فيلا|فله|فلة|منزل|بيت|بيوت|شقة|شقه|عمارة|ملحق|استراحة|مخطط|مخططات|واجهة(?!\s*(?:المستخدم|مستخدم|برمجي))|واجهات|توزيع\s*داخلي|دور\s?أرضي|الشكل\s*الخارجي|م²|متر\s*مربع)(?:ي|ك|نا|كم|ها|ه)?(?=$|[\s،,.:؛()«»"'\-!؟?])|\b(?:floor\s?plan|facade|exterior|villa)\b/i;
-    const __lastAskedOffTopic = (m) => {
-      const c = String((m && m.content) || '').trim();
-      const q = Math.max(c.lastIndexOf('؟'), c.lastIndexOf('?'));
-      if(q < 0 || q < c.length - 200) return false;
-      const st = Math.max(c.lastIndexOf('\n', q - 1), c.lastIndexOf('.', q - 1), c.lastIndexOf('!', q - 1), c.lastIndexOf('؟', q - 1), c.lastIndexOf('?', q - 1)) + 1;
-      const sent = c.slice(st, q);
-      return !__archStrongRe.test(sent) && !/(?:أبدأ|ابدأ|ابدا|نبدأ|أنفذ|انفذ|أرسم|ارسم|أسوي|اسوي|نكمل|أكمل|اكمل|أصمم|اصمم|نصمم|أكمّل|start|proceed|begin|go\s*ahead|draw)/i.test(sent);
-    };
-    let __lastAsst = null;
-    try{ __lastAsst = [...cur.messages].reverse().find(m => m && m.role === 'assistant' && typeof m.content === 'string') || null; }catch(e){ __swallow(e, 'arch:last-asst'); }
-    let __archCtxText = cur.lastArchText || '';
-    if(!__archCtxText){
-      try{
-        const __la = __lastAsst;
-        if(__la && __la.content.length > 250 && __archStrongRe.test(__la.content) && !/```/.test(__la.content) && !/(function|class |const |import |namespace|#include|برمج|كود|code|script|API|SDK|C#|C\+\+|Python|Java(?:Script)?)/i.test(__la.content)){
-          /* نصّ وصفي بلا ماركداون: الجداول والعناوين كانت تُرسم حرفيًا داخل صورة الواجهة */
-          __archCtxText = __la.content.replace(/[#*|_`>]+|-{3,}/g, ' ').replace(/\s+/g, ' ').slice(0, 1500);
-        }
-      }catch(e){ __swallow(e, "misc:app-09-attach#18"); }
-    }
-    // ✅ v373: السياق المعماري صالح فقط إذا كان آخر رد مساعد بنفس الموضوع —
-    // «نعم» بعد رد عن فنادق/مواضيع ثانية ممنوع يرجّع تصميم فيلا قديم من lastArchText.
-    if(__archCtxText){
-      try{
-        const __laChk = __lastAsst;
-        if(!__laChk || !__archStrongRe.test(__laChk.content) || /(function|class |const |import |namespace|#include|برمج|كود|code|script|API|SDK|C#|C\+\+|Python|Java(?:Script)?)/i.test(__laChk.content)){
-          __archCtxText = '';
-          cur.lastArchText = '';
-        }
-      }catch(e){ __swallow(e, "misc:app-09-attach#19"); }
-    }
-    const __archAffirm = !!(__archCtxText && text && __archAffirmRe.test(text) && !__lastAskedOffTopic(__lastAsst));
-    const __archFollowUp = !!(__archCtxText && text && !__srcImg && !__followUp &&
-       !__codeWordRe.test(text) && !__designDocRe.test(text) && !__archExcludeRe.test(text) &&
-       (__archAffirm || (text.length < 120 && __archFollowRe.test(text))));
-    // v-arch-doclen (لقطة المالك: نصّ ديني/سردي طويل رسم مخطط فيلا): «بناء
-    // السفينة» يطابق فعل البناء و«البيت الحرام» يطابق كلمة البيت، وregex العربي
-    // بلا حدود كلمات فتلتقط الكلمتين داخل السرد. طلب التصميم الحقيقي أمرٌ قصير
-    // («صمّم فيلا دورين ٤ غرف»)، لا وثيقة ملصوقة. حدّ ٥٠٠ حرف يمنع الوثيقة من
-    // إطلاق المخطط، ويُبقي كلّ طلبات التصميم الفعليّة تعمل (المتابعة لها حدّها).
-    const __archReqOk = text.length < 500 && __archVerbRe.test(text) && __archHomeRe.test(text) && !__archExcludeRe.test(text);
-    if(text && !__srcImg && !__blockAutoImage && __mediaLane !== 'none' /* v-media-gate */ && !__followUp && !__codeWordRe.test(text) && !__designDocRe.test(text) &&
-       (__archReqOk || __archFollowUp)){
-      const __archText = __archFollowUp ? (__archAffirm ? __archCtxText : (__archCtxText + ' — والمطلوب الآن تحديدًا: ' + text)) : text;
-      cur.lastArchText = __archFollowUp ? __archCtxText : text;
-      let __archErr = ''; const __archGen = async (label, prompt) => { /* v-img-fail-say: آخر رمز فشل لسطر ما بعد الصورتين */
-        __showImgLoading(thinkingDiv, label, label); // v-img-box: المربّع بدل سطر «⚙️»
-        let __d = {}; let __k = false;
-        try{
-          for(let __t3 = 0; __t3 < 3 && !__k; __t3++){
-            // ✅ v301: مهلة متزايدة بين المحاولات — أخطاء Gemini المؤقتة (429/500)
-            // كانت تفشّل صورة الواجهة بصمت عند محاولتين متتاليتين بدون انتظار.
-            if(__t3) await new Promise(r => setTimeout(r, 1500 * __t3));
-            const __r = await fetch('/api/maha-image', {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              signal: __runCtl.signal,
-              body: JSON.stringify({ prompt: prompt.slice(0, 1800), token: authGet('aiapp_auth_token'), guestId: window.getGuestId() }),
-            });
-            __d = await __r.json().catch(() => ({}));
-            __k = __r.ok && !!__d.imageBase64; if(!__k) __archErr = (__d && __d.error) || __r.status;
-            if(!__k && (__r.status === 402 || (__r.status === 422 && __d.retryable === false) || __d.billed === true || __d.error === 'unavailable')) break; // v-unchanged-cap: ردّ نهائيّ — لا خصم ثانٍ وثالث بلا صورة
-          }
-        }catch(e){ if(e && e.name === 'AbortError') throw e; }
-        return __k ? __d : null;
-      };
-      try{
-        let __floorsCount = 0;
-        const __fm = __archText.match(/(\d{1,4}|واحد|وحده|وحدة|اثنين|ثنتين|ثلاث(?:ة)?|أربع(?:ة)?|اربع(?:ة)?)\s*(?:طوابق|طابق|أدوار|ادوار|دور|floors?|stor(?:y|ies))/i) || __archText.match(/(?:طابق|دور)\s*(واحد|1|١)/); /* v-quad-fix: \d{1,4} بدل \d+ — كانت O(n²) على تتابع أرقام طويل */
-        if(__fm){ const __w = __fm[1]; __floorsCount = /^\d+$/.test(__w) ? parseInt(__w) : ({'واحد':1,'وحده':1,'وحدة':1,'١':1,'1':1,'اثنين':2,'ثنتين':2,'ثلاث':3,'ثلاثة':3,'أربع':4,'أربعة':4,'اربع':4,'اربعة':4}[__w] || 0); }
-        if(!__floorsCount && /أرضي|ارضي/.test(__archText)) __floorsCount = 1;
-        const __floorRule = __floorsCount ? (' STRICT REQUIREMENT: the building must have EXACTLY ' + __floorsCount + ' floor(s)' + (__floorsCount === 1 ? ' — single-story ground-level building only, absolutely no upper floor, no first floor windows above, flat single-level roofline' : '') + '. Do not add extra floors.') : '';
-        // ✅ v304: مطابقة حرفية — موقع المسبح + عدد مواقف السيارات في صورة الواجهة.
-        let __poolRule = '';
-        if(/مسبح|حوض\s*سباح|swimming\s?pool|\bpool\b/i.test(__archText)){
-          __poolRule = /داخلي|وسط|حوش|فناء|courtyard|central|inner/i.test(__archText)
-            ? ' STRICT: the swimming pool is located in an INNER COURTYARD at the CENTER of the building, surrounded by the house wings — it must NOT appear in front of the villa; show it glimpsed through the central courtyard.'
-            : ' STRICT: include the swimming pool exactly where the request places it — do not relocate it.';
-        }
-        let __garageRule = '';
-        const __gm = __archText.match(/(?:كراج|جراج|مواقف|موقف|garage|carport|parking)[^\d٠-٩]{0,15}(\d+|١|٢|٣|٤|واحد|وحدة|اثنتين|اثنين|سيارتين|ثلاث(?:ة)?|أربع(?:ة)?|اربع(?:ة)?)|(\d+|سيارتين|ثلاث|أربع|اربع)\s*سيار(?:ات|ة)/i);
-        if(__gm){
-          const __gw = __gm[1] || __gm[2];
-          const __gn = /^\d+$/.test(__gw) ? parseInt(__gw) : ({'١':1,'٢':2,'٣':3,'٤':4,'واحد':1,'وحدة':1,'اثنين':2,'اثنتين':2,'سيارتين':2,'ثلاث':3,'ثلاثة':3,'أربع':4,'أربعة':4,'اربع':4,'اربعة':4}[__gw] || 0);
-          if(__gn) __garageRule = ' STRICT: the garage/carport must fit EXACTLY ' + __gn + ' car(s) — show ' + __gn + ' parking bay(s), not more, not fewer.';
-        }
-        const __planImg = await __archGen(
-          lang === 'ar' ? '📐 جاري رسم المخطط 2D…' : '📐 Drawing 2D floor plan…',
-          'Professional 2D architectural floor plan, top-down view, CAD blueprint style, for this request: "' + __archText + '". Clean technical drawing, every room labeled in Arabic with its area in square meters, dimensions in meters on all walls, furniture layout drawn inside rooms, thin black lines with soft pastel colored room fills, white background, no 3D, no photo. STRICTLY FORBIDDEN: any company names, brand names, phone numbers, account numbers, placeholder text, or watermarks anywhere in the image — the only text allowed is Arabic room labels, areas, and wall dimensions.');
-        if(__planImg){
-          const __pm = __planImg.mimeType || 'image/png';
-          cur.messages.push({ role: 'assistant', content: (lang === 'ar' ? '📐 المخطط 2D بالمقاسات:' : '📐 2D floor plan with dimensions:'), attachments: [{ name: 'plan-2d.png', isImage: true, mime: __pm, dataUrl: 'data:' + __pm + ';base64,' + __planImg.imageBase64 }] });
-          renderAll(); saveState();
-        }
-        const __extImg = (__archFollowUp && !__archAffirm && !/واجهة|الواجهة|خارجي|الشكل|facade|exterior/i.test(text)) ? null : await __archGen(
-          lang === 'ar' ? '🏠 جاري توليد الواجهة الخارجية…' : '🏠 Generating exterior facade…',
-          'Photorealistic exterior architectural photograph of the finished building.' + __floorRule + __poolRule + __garageRule + ' Request (a written description only — never print, write or render any of its words, headings, tables or numbers as text inside the photo; the photo must contain no text at all): "' + __archText + '". STRICT CONSISTENCY REQUIREMENT: this exterior photo must depict the exact same building described in the request and its 2D floor plan — same number of floors, same entrances (including a separate majlis/guest entrance if mentioned), same garage/carport, swimming pool and outdoor kitchen only if mentioned, same facade materials and window sizes as specified. Do NOT invent floors, wings, or elements not in the request. Modern UAE/Gulf villa facade, sand-tone and stone finishes with dark window frames, covered entrance, landscaped front yard, clear daytime sky, ultra realistic professional real-estate photo, no text, no watermark.');
-        if(__extImg){
-          const __em = __extImg.mimeType || 'image/png';
-          cur.messages.push({ role: 'assistant', content: (lang === 'ar' ? '🏠 الشكل الخارجي:' : '🏠 Exterior view:'), attachments: [{ name: 'exterior.png', isImage: true, mime: __em, dataUrl: 'data:' + __em + ';base64,' + __extImg.imageBase64 }] });
-          cur.lastEditedImage = { b64: __extImg.imageBase64, mime: __em };
-          renderAll(); saveState();
-        }
-        __archImagesDone = !!(__planImg || __extImg); if(!__archImagesDone){ cur.messages.push({ role: 'assistant', content: omranImgFailLine(__archErr) }); renderAll(); saveState(); } /* v-img-fail-say: الفشل يُقال قبل أن يكمل المسار للمحادثة */
-      }catch(e){
-        if(e && e.name === 'AbortError'){ renderAll(); saveState(); return; }
-      }
-      if(__archImagesDone){
-        // ✅ v301: المسار المعماري نفّذ الطلب فعلًا (مخطط + واجهة) — تُلغى بوابة
-        // البناء والطلب المعلّق نهائيًا حتى لا يسأل مزود ثانٍ «تبيني أبدأ البناء؟».
-        __gateNoBuild = false;
-        try{ window.__pendingBuildPrompt = null; localStorage.removeItem('aiapp_pending_build'); }catch(e){ __swallow(e, "misc:app-09-attach#20"); }
-        chatPhase('✍️', lang === 'ar' ? 'جاري كتابة المواصفات…' : 'Writing the specifications…', thinkingDiv);
-      }
-      // لا return هنا — يكمل للمزود عشان يكتب المواصفات النصية تحت الصور.
-    }
-    // 🏛️ v225: طلب نصي بنية صورة بدون أي صورة مرفقة (تصور معماري/منظور/ارسم...)
-    // → توليد صورة فعلي بـ Gemini بدل رد نظري أو وعود فارغة من المزود.
-    /* v-img-one-road (المالك ٢٣ سبتمبر «وحّد طرق بناء الصور في طريق واحد»): مسبار ٣٠ طلبًا — «ولّد صورة»، «تخيّل مدينة»، «لوحة
-       زيتيّة»، «خلفية جوال»، «generate an image of» كانت تذهب لأداة المحادثة (بلا مربّع ولا تقرير ولا حلقة تعديل)، و«أبي صورة
-       قطة» لبحث صور الإنترنت. كلّ طلب صورة جديدة يمرّ الآن بالبانِي نفسه: مربّع · تقرير · متابعة وتراجع. */
-    const __unifiedBuildRe = /(?:^|[\s،,])(?:ولّد|ولد|اصنع|أنشئ|انشئ|سوّ?ي|سو|اعمل|أعمل|صمّ?م|ارسمي|ارسم(?!ي)|أرسم(?!ي)|generate|create|make|draw|render)\s*(?:لي\s*)?(?:صور[ةه]|صوره|رسم[ةه]|لوح[ةه]|خلفي[ةه]|خريط[ةه](?!\s*(?:ذهني|مفاهيم|طريق|الطريق|طرق|موقع|الموقع|جوجل|قوقل))|خرائط(?!\s*(?:ذهني|مفاهيم|جوجل|قوقل))|an?\s+map|map|an?\s+image|an?\s+picture|an?\s+illustration|image|picture|illustration|wallpaper)(?=$|[\s،,.!])|(?:^|[\s،,])(?:أبي|ابي|ابغى|أبغى|أبغي|ابغي|اريد|أريد|عطني|أعطني|اعطني|هات|بدي|ودي)\s*(?:لي\s*)?خريط[ةه](?=[^]*?(?:قديم|عتيق|تاريخي|أثري|اثري|مرسوم|ملوّن|ملون|بالألوان|بالالوان|كتاب[ةه]|بالرسم|رسم[ةه]|صور[ةه]))|(?:^|[\s،,])(?:ممكن|تقدر|تقدرين|تكفى|تكفين|لو\s*سمحت|من\s*فضلك|يا\s*ليت|ياليت|يا\s*ريت|ياريت)\s+(?:ترسم|ترسمي|تصمم|تصمّم|تسوي|تسوّي|تعمل|تعملي|تولد|تولّد)\s*(?:لي\s*)?(?:صور[ةه]|صوره|رسم[ةه])(?=$|[\s،,.!])|(?:^|[\s،,])(?:صوّ?رني|صوّر\s*لي)|(?:^|[\s،,])(?:أبي|ابي|ابغى|أبغى|أبغي|ابغي|اريد|أريد|عطني|أعطني|اعطني|هات|بدي|ودي)\s*(?:لي\s*)?(?:صور[ةه]|صوره|رسم[ةه])(?=$|[\s،,.!])|(?:^|[\s،,])(?:لوح[ةه]\s*(?:زيتي[ةه]|مائي[ةه]|فني[ةه])|خلفي[ةه]\s*(?:جو[ّا]?ل|للجوال|شاش[ةه]|للشاش[ةه]|موبايل|ايفون|آيفون)|منظر\s*طبيعي|wallpaper)|(?:^|[\s،,])تخيّ?ل\s+(?!لو|إن|ان|انك|إنك|معي|معاي|أن|اني|إني)\S|\b(?:an?|the)\s+(?:image|picture|illustration)\s+of\b/i;
-    const __txtOnlyImgRe = /^\s*صور[هة]\s+\S|(تصور|منظور|بورتريه|ارسمي|ارسم(?!ي)|أرسم(?!ي)|رسمة|معماري|معمارية|واجهات\s|تصميم\s*(?:لي\s*)?صوره?|صمم\s*(?:لي\s*)?صوره?|توليد\s*صوره?|(?:انشئ|أنشئ|انشاء|إنشاء|اصنع)\s*(?:لي\s*)?صوره?|صوره?\s*(?:من|عن)\s*الخيال|خيال\s*علمي|render|perspective|elevation|concept\s?art|\bdraw\b|\bpainting\b)/i;
-    /* v-route-design (تدقيق التوجيه ١٠ أكتوبر): «صمّم لي بوستر لليوم الوطني»، «صمّم لي بطاقة تهنئة»، «سوّ لي لوجو لمقهى»،
-       «Make me a logo» كانت تُسأل «تبيني أبدأ البناء الحين؟» على المسار القديم بلا أدوات، و«نعم» بعدها تبني صفحة HTML للبوستر.
-       فعل تصميم صريح + اسم تصميم مفعولًا به = البانِي المباشر نفسه (v-img-one-road: مربّع · تقرير · متابعة وتراجع)؛
-       فعل الرغبة («أبي بوستر/انفوجرافيك») فقط إن قال المصنّف image. «اكتب لي دعوة/شهادة» كتابة لا تصميم (ليس «اكتب» هنا)،
-       و«شهادة خبرة/راتب» و«دعوة لاجتماع» وثائق لا تصاميم. */
-    const __rtDesignMakeRe = /(?:^|[\s،,.!؟?])(?:(?:ممكن|تقدر|تقدرين|تكفى|تكفين|لو\s*سمحت|من\s*فضلك|يا\s*ليت|ياليت|يا\s*ريت|ياريت)\s+(?:تصمم|تصمّم|تصممي|ترسم|ترسمي|تسوي|تسوّي|تعمل|تعملي)|صمم|صمّم|صممي|صمملي|سوّ|سو|سوي|سوّي|سولي|سوّلي|سويلي|اعمل|أعمل|اعملي|اصنع|أصنع|انشئ|أنشئ|ارسم|أرسم|ارسمي|ارسملي|ولّد|ولد|جهز|جهّز|design|make|create|draw|generate)\s+(?:(?:لي|لنا|me|us)\s+)?(?:(?:a|an|the|new|nice|simple|modern)\s+)?(?:تصميم\s+)?(?:ال)?(?:بوستر|ملصق|ستيكر|استيكر|فلاير|بنر|بانر|غلاف|شعار|لوجو|لوقو|لوغو|بطاق[ةه]|كرت|دعو[ةه](?!\s*(?:لل?اجتماع|اجتماع))|شهاد[ةه](?!\s*(?:خبر|راتب|لمن))|تهنئ[ةه]|انفوجرافيك|إنفوجرافيك|انفوغرافيك|poster|flyer|banner|cover|logo|card|invitation|certificate|infographic)(?=$|[\s،,.!؟?:])/i;
-    const __rtDesignWantRe = /(?:^|[\s،,.!؟?])(?:أبي|ابي|أبغى|ابغى|أبغي|ابغي|ابغا|أريد|اريد|بغيت|ودي|ودّي|نبي|نبغى|بدي|حاب|حابب|عطني|أعطني|اعطني|هات|ابا|أبا|i\s+want|i\s+need|give\s+me)\s+(?:(?:لي|لنا)\s+)?(?:(?:a|an)\s+)?(?:تصميم\s+)?(?:ال)?(?:بوستر|ملصق|ستيكر|استيكر|فلاير|بنر|بانر|غلاف|شعار|لوجو|لوقو|لوغو|بطاق[ةه]|كرت|دعو[ةه](?!\s*(?:لل?اجتماع|اجتماع))|شهاد[ةه](?!\s*(?:خبر|راتب|لمن))|تهنئ[ةه]|انفوجرافيك|إنفوجرافيك|انفوغرافيك|poster|flyer|banner|cover|logo|card|invitation|certificate|infographic)(?=$|[\s،,.!؟?:])/i;
-    const __rtDesignImg = !!(text && !__nanoQ.test(text) && (__rtDesignMakeRe.test(text) || (__mediaLane === 'image' && __rtDesignWantRe.test(text))));
-    if(text && !__blockAutoImage && __mediaLane !== 'none' && __mediaLane !== 'video' /* v-media-gate */ && (!__srcImg || __freshGenWins) && !__followUp && !__archImagesDone && !__codeWordRe.test(text) && (!__designDocRe.test(text) || __explicitImageTextRequest || __rtDesignImg) &&
-       (__rtDesignImg /* v-route-design */ || __explicitImageTextRequest || omranLaneImgAsk(text, __mediaLane) /* rel-1 · rel-5 */ || __txtOnlyImgRe.test(text) || (__imgGenIntentRe.test(text) && /صور|رسمة|منظر|تصور|image|picture|visual/i.test(text)) || (__unifiedBuildRe.test(text) && !__nanoQ.test(text)))){
+    
+}
+/* v-send-split: توليد صورة جديدة من النصّ — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRouteImageGen({ __isVagueMediaRequest, __runCtl, __showImgLoading, cur, renderAll, text, thinkingDiv }){
       /* v-img-bare (مسبار الصور ٢٣ سبتمبر): «ارسم» وحدها كانت تُرسل للمولّد بلا موضوع فترسم شيئًا عشوائيًّا —
          فعل رسم بلا موضوع يُسأل عنه كالطلب المبهم. */
       const __bareDraw = /^\s*(?:ارسم|أرسم|ارسمي|ارسم\s*لي|ارسملي|رسمة|رسمه|صمم|صمّم|draw|imagine)\s*[.!؟?]*\s*$/i.test(text);
@@ -6545,388 +5205,11 @@ function __showImgLoading(el, ar, en, key){ /* v-img-edit-label: key = مفتا�
       }
       renderAll(); saveState();
       return;
-    }
-    // 🧠 v574: صورة محفوظة في المحادثة تبقى قابلة للمتابعة حتى لو مرّت رسائل بينها،
-    // فلا يُطلب من المستخدم إرسال صورته مرّة ثانية بعد كل تعديلين.
-    if(!(cur.lastEditedImage && cur.lastEditedImage.b64)) cur.lastMsgWasImageEdit = false;
-    // v464 — حقن ذكي: قواعد البناء الثقيلة تُرسل فقط عند طلب بناء/تصميم فعلي.
-    // الأسئلة العادية تحصل على system prompt خفيف = ردود أفضل + ما يشفّر.
-    const __bldRe = /(ابني|ابن\s|بناء|نبني|اعمل|أعمل|سوي|سوّي|(?:^|[\s،,])سوّ?(?=$|[\s،,])|صمم|صمّم|انشئ|أنشئ|انشاء|إنشاء|اصنع|عدل|عدّل|طور|طوّر|اضف|أضف|كمل|أكمل|build|create|make|design|develop|fix|add|update|improve)/i; // v-arabic-wordb: «سو\b» كانت لا تطابق أبدًا
-    const __appWd = /(تطبيق|موقع|لعبة|برنامج|بوت|صفحة|أداة|app|website|game|bot|page|tool|clone)/i;
-    const __dsnRe = /(إعلان|بوستر|شهادة|بطاقة|دعوة|لوجو|شعار|بنر|غلاف|منشور|poster|flyer|certificate|card|invitation|logo|banner|cover)/i;
-    /* v-pasted-no-design (شكوى المالك «مافي أي رد» على لصق قصّة نوح): كلمة
-       «دعوة» داخل القصّة كانت تُطابق __dsnRe فيُفعَّل مسار البناء/الملصق
-       (DESIGN_POSTER_RULE)، فيردّ النموذج بكتلة كود ```html (ملصق) بدل نصّ —
-       والعميل يوجّه الكود للمعاينة لا لفقاعة المحادثة، فيبدو «ما فيه ردّ».
-       النصّ الملصوق الطويل تحليلٌ لا طلب تصميم: نُعرّف __pastedDoc هنا (نُقل من
-       الأسفل) ونستثنيه من البناء والتصميم كي يمرّ للبروم الخفيف ويردّ نصًّا. */
-    const __pastedDoc = !!(text && !(imageAttachments.length && !__textAtPush) /* v-img-wire: طلب تحليل الصورة المولَّد ليس نصًّا ملصوقًا */ && !__strongBuildRe.test(text) && (text.length > 400 || text.split('\n').length >= 6 || /\b(issue|suggestion|rejected|review|error|exception|traceback|report|dear|regards)\b/i.test(text)));
-    const __designAskRe = /(صمم|صمّم|صممي|اصنع|ابغى|ابي|أبي|أبغى|سو|سوّ?ي|اعمل|أعمل|عطني|أعطني|هات|ارسم|صم?ّ?ملي|بوستر|تصميم|design|make|create)\s*(?:لي\s*)?(?:[^\n]{0,20})?(إعلان|بوستر|شهادة|بطاقة|دعوة|لوجو|شعار|بنر|غلاف|منشور|poster|flyer|certificate|card|invitation|logo|banner|cover)/i;
-    // النصّ الملصوق لا يُفعّل البناء إطلاقًا؛ وكلمات التصميم لا تُفعّله إلا بطلبٍ
-    // صريح («صمّم بطاقة»)، لا مجرّد ورود «دعوة/بطاقة» داخل جملة سرديّة.
-    const __needsBuild = !__pastedDoc && !__fileAnalyze && ((__bldRe.test(text) && __appWd.test(text)) || (__dsnRe.test(text) && __designAskRe.test(text)) || !!cur.code || !!window.__buildOfferApproved);
-    // v469: Q&A = بروم خفيف مثل ChatGPT؛ البناء = تعليمات كاملة.
-    let __sys;
-    if(__needsBuild){
-      __sys = t('systemPrompt') + APP_IDENTITY_NOTE + CONVERSATION_QUALITY_RULE + TOPIC_FOLLOW_RULE + BUILD_COMPLETENESS_RULE + NO_FAKE_EDIT_RULE + CHAT_STYLE_RULE + APP_CAPABILITY_RULE;
-      if(__dsnRe.test(text) && __designAskRe.test(text)) __sys += DESIGN_POSTER_RULE;
-    } else {
-      __sys = 'أنت مساعد ذكي في تطبيق om ai من فريق om ai.' + CONVERSATION_QUALITY_RULE +
-        '\n[قواعد سياق المحادثة]:\n' +
-        '- التأكيد القصير بعد سؤال منك (نعم/تمام/يلا/أوكي) موافقة؛ أكمل فورًا.\n' +
-        '- لا تنادِ المستخدم باسم إلا إذا كان محفوظًا في ذاكرته أو ذكره في هذه المحادثة.\n' +
-        '- الرسالة القصيرة قد تكون متابعة للموضوع السابق؛ افهمها من السياق بدل معاملتها كموضوع عشوائي.\n' +
-        '- السؤال العادي أو النقاش يُجاب عنه نصيًّا بلا كود ما لم يطلب المستخدم البناء صراحة.\n' +
-        '- التطبيق يوفّر توليد الصور والفيديو وPDF؛ استخدم القدرة المناسبة بدل ادعاء العجز.\n' +
-        '- التحية الخالصة لها رد قصير مستقل. أمّا سؤال المجاملة أو المتابعة مثل «كيف الحال؟» فأجب عنه كحديث مستمر بلا إعادة تحية أو عرض خدمة.';
-    }
-    /* v-reply-lang2 (تدقيق المالك ٢٩ أغسطس: «على حسب السؤال — كل واحد ولغته»):
-       الأساس لغة رسالة المستخدم نفسها، أيًّا كانت لغة الواجهة. لغة الواجهة
-       احتياط فقط حين لا تُعرف لغة الرسالة (أرقام، إيموجي، كلمة غامضة).
-       القواعد الملحقة العربية كانت تجرّ النموذج للعربي — هذه توقفه. */
-    const __LANG_NAMES = { ar:'Arabic', en:'English', zh:'Chinese', hi:'Hindi', es:'Spanish', fr:'French', bn:'Bengali', ru:'Russian', ur:'Urdu', id:'Indonesian', fil:'Filipino', tr:'Turkish', ne:'Nepali', ml:'Malayalam' };
-    const __uiLangName = __LANG_NAMES[(typeof lang !== 'undefined' && lang) ? lang : 'ar'] || 'Arabic';
-    __sys += '\nREPLY LANGUAGE RULE (mandatory, highest priority): ALWAYS write your ENTIRE reply in the SAME language the user\'s latest message is written in — whoever writes in Malayalam gets Malayalam, whoever writes in French gets French, and so on, regardless of the app UI language. The fact that the instructions above are written in Arabic or English does NOT mean you should reply in them. Only when the message\'s language cannot be determined (numbers, emoji, a name, an ambiguous short word), fall back to the app UI language, which is ' + __uiLangName + '. Never default to Arabic unless the user wrote in Arabic or that fallback applies.';
-    // الدور الاجتماعي القصير يُعزل عن الذاكرة والمواضيع السابقة، لكن سؤال الحال
-    // يبقى استمرارًا للمحادثة لا تحية جديدة.
-    const __quietSocialTurn = isPureGreeting(text) || isCasualCheckIn(text);
-    /* v-style-rebirth: التوجيه القديم كان يفرض «كلمة إلى ثلاث بلا سؤال» فخرجت
-       التحية جافة حتى من النموذج — المالك رفضها. الآن بروح المجلس. */
-    if(isPureGreeting(text)){
-      __sys = 'المستخدم أرسل تحية لفظية خالصة. رحّب به ترحيبًا حارًّا راقيًا بروح المجلس فيه حضور وشخصية — جملة أو جملتان بلا صيغة محفوظة — واسأله سؤالًا واحدًا طبيعيًّا عن حاله أو يومه. ممنوع «كيف أقدر أساعدك؟» الرسمية وعرض الخدمات، وممنوع فتح مواضيع قديمة أو استخدام الذاكرة.';
-    } else if(isCasualCheckIn(text)){
-      __sys = 'هذا سؤال حال ضمن محادثة مستمرة، وليس تحية جديدة. أجب عن حالك بدفء وحضور — جملتان أو ثلاث فيها روح — واسأله عن حاله أو يومه بسؤال واحد طبيعي. لا تبدأ بتحية جديدة، ولا تعرض المساعدة، ولا تذكر أي مشروع أو اهتمام أو موضوع سابق، ولا تلتزم صيغة محفوظة.';
-    }
-    /* v-clean-slate: __sys (كتاب قواعد العميل الثابت) يُوسم static — مسار العقل
-       الواحد يرشّحه (هوية النظام هناك من الخادم القصير)، والمسار الاحتياطي
-       القديم يبقى عليه. التوجيهات السياقية لكل دور (تحية، بناء، صورة) تمر. */
-    /* v-static-leak (لقطة المالك: Groq 400 «property '__static' is unsupported»): الخاصيّة
-       كانت تُرسل مع الرسالة إلى المزوّدات الصارمة على المسار الاحتياطيّ. الترشيح صار بالهويّة. */
-    const __staticSys = {role: 'system', content: __sys};
-    const apiMessages = [__staticSys];
-    /* v-topic-switch (شكوى المالك: يغيّر الموضوع فيجيه جواب الأول والثاني معًا):
-       TOPIC_FOLLOW_RULE كان داخل النظام الثابت الذي يُرشَّح عن مسار الأدوات —
-       نسخة قصيرة غير ثابتة تصل المسارين، وتأتي أخيرة فتغلب. */
-    /* v-pasted-analyze (لقطة المالك: لصق تقرير رفض هواوي فبنى النموذج تطبيقًا
-       بدل تحليله — رأى «Submit an app with … features» فاعتبره طلب بناء):
-       نص طويل ملصوق (تقرير/رسالة/سجل/خطأ) بلا أمر بناء صريح = تحليل وشرح
-       وخطوات، لا بناء ولا كود. (عُرّف __pastedDoc أعلى — v-pasted-no-design) */
-    if(__pastedDoc && !(__ownerProvTurn && cur.code) /* v-owner-solo-all: سجلّ ملصوق على مشروع المالك المفتوح يُصلَح برقعة — لا «بلا كود» */) apiMessages.push({role: 'system', content: 'رسالة المستخدم الأخيرة نصٌّ ملصوق (تقرير أو رسالة أو سجل أخطاء) وليست طلب بناء. حلّله: ماذا يعني، ما السبب، وما الخطوات العملية المطلوبة من المستخدم بالترتيب — بلغة المستخدم. ممنوع منعًا باتًا بناء تطبيق أو صفحة أو أي كتلة كود ردًّا عليه، حتى لو ورد فيه «app» أو «feature» أو «submit» — إلا إذا كتب المستخدم بنفسه أمر بناء صريحًا.'});
-    /* v-topic-memory: الصياغة القديمة «أجب عن الأخيرة وحدها… التاريخ خلفيّة فقط» علّمت النموذج النسيان. */
-    if(!__quietSocialTurn) apiMessages.push({role: 'system', content: 'قاعدة الموضوع (أولوية قصوى): رسالة المستخدم الأخيرة تحدّد الموضوع الحاليّ. إن كانت موضوعًا جديدًا فأجب عنه وحده ولا تكمل السابق ولا تخلطه به من تلقاء نفسك. وإن عادت إلى موضوع سابق في هذه المحادثة فأنت تذكره كاملًا بتفاصيله وتبني عليه — لا تقل إنّك لا تعرفه ولا تطلب إعادته. تاريخ المحادثة كلّه ذاكرتك الحاضرة، لا قائمة مهام تُعاد.', __topicRule: true});
-    const __siteGuideTurn = !__quietSocialTurn && !!text && OMRAN_SITE_GUIDE_RE.test(text) && !(__ownerProvTurn && (__ownerAppPlace || cur.code)); // v-site-guide3 · v-owner-solo-all: طلب المالك على تطبيقه ليس دليل موقع خارجيّ
-    if(__siteGuideTurn) apiMessages.push({role: 'system', content: OMRAN_SITE_GUIDE_NOTE});
-    // 🤝 v345: المستخدم وافق على عرض بناء قدّمه المزود في رده السابق — يبنيه الآن كاملًا.
-    if(window.__buildOfferApproved){
-      apiMessages.push({role: 'system', content: 'BUILD-OFFER APPROVAL (highest priority): In your PREVIOUS assistant message you offered to build a specific tool/app for the user and asked permission to start. The user has just approved. Build EXACTLY the tool/app you offered in that previous message NOW — completely, as ONE working single-file ```html app in this reply. Do NOT re-explain, do NOT repeat your earlier advice, do NOT ask again, and NEVER return to any earlier request that was rejected. Just build the offered tool fully.' + (omranEditBigOpen(cur) ? OMRAN_EDIT_APPROVE_NOTE : '')});
-      window.__buildOfferApproved = false;
-    }
-    // 🏗️ v260: الصور المعمارية انعرضت فوق — المزود يكتب المواصفات فقط.
-    if(__archImagesDone){
-      apiMessages.push({role: 'system', content: 'IMPORTANT CONTEXT FOR THIS TURN ONLY: a 2D architectural floor plan image AND a photorealistic exterior facade image were ALREADY generated and shown to the user above for their request. Do NOT say you cannot draw, do NOT tell the user to rephrase, do NOT promise images. Your job now: write ONLY the full written specifications in Arabic for this design — التوزيع الداخلي بالمساحات بالمتر المربع لكل غرفة، المواصفات الداخلية (أرضيات، أسقف، إضاءة، تكييف، نوافذ)، المواصفات الخارجية (واجهة، مواد، سور، مواقف)، وتوصية واحدة حاسمة في النهاية. Start directly with the specifications.'});
-    }
-    // 👁️ صورة مرفقة مع السؤال → أمر صريح بتحليلها بالتفصيل وعدم الرد الفارغ
-    if(imageAttachments.length){
-      apiMessages.push({role: 'system', content: 'The user has ATTACHED an image with this message. You MUST look at the attached image carefully and answer based on its actual visual content in detail (identify objects, brands, models, text, measurements — whatever is relevant to the question). Never say you cannot see images, never give a generic answer that ignores the image, and never reply with empty or evasive text.'});
-    }
-    /* 📰 v-news-intent (شكوى المالك: «اخبار العالمي» فُهمت نادي النصر واختُرعت
-       نتائج مباريات): طلب أخبار عام = أخبار دولية حقيقية من بحث حي — لا نادٍ
-       رياضي إلا إذا سمّاه المستخدم بنفسه، ولا اختراع خبر بلا مصدر أبدًا. */
-    if(text && /(اخبار|أخبار|الاخبار|الأخبار|\bnews\b)/i.test(text)
-      && !/(النصر|الهلال|الاتحاد|الأهلي|الاهلي|ريال|برشلونة|دوري|مباراة|مباريات|كورة|كرة|لاعب|فريق|نادي|رياضة|رياضية|football|soccer|match|league|team|club|sport)/i.test(text)){
-      apiMessages.push({role: 'system', content: 'طلب المستخدم أخبارًا عامة. «أخبار العالم/العالمية/العالمي/آخر الأخبار» تعني عناوين الأخبار الدولية العامة (سياسة، اقتصاد، أحداث كبرى) — وليست أخبار أي نادٍ رياضي: كلمة «العالمي» وحدها ليست نادي النصر. ابحث الآن بحثًا حيًّا عن أحدث العناوين وقدّم ٥-٧ عناوين موجزة بمصادرها. ممنوع منعًا باتًا اختراع أي خبر أو نتيجة مباراة أو تاريخ من ذاكرتك — إذا لم يتوفر لك بحث حي فقل ذلك بصراحة بجملة واحدة.'});
-    }
-    // v686: وضع الإعلان — فرض توليد HTML إعلان فوراً بدون نص
-    if(cur.adMode === 'inside' || cur.adMode === 'outside'){
-      const __hasUserImg = !!(cur.lastEditedImage && cur.lastEditedImage.b64);
-      const __bgRule = __hasUserImg
-        ? "Use background-image:url('__USER_IMAGE__') — the app automatically replaces this token with the user's real photo."
-        : "No user photo available. Create a STUNNING CSS-only cinematic background: use a radial or linear gradient matching the product vibe (cars → dark charcoal + gold shimmer; real estate → deep navy + warm amber; phone → near-black + electric blue; default → dark slate + gold). Add a subtle CSS animation (slow shimmer or pulse). Make it look premium.";
-      apiMessages.push({role:'system', content:`ADVERTISEMENT POSTER DESIGN — HIGHEST PRIORITY
-
-You are a world-class Arabic advertising designer. Build a jaw-dropping, print-ready HTML advertisement RIGHT NOW.
-
-BACKGROUND RULE: ${__bgRule}
-
-REQUIRED OUTPUT FORMAT:
-\`\`\`html
-<!DOCTYPE html>
-<html dir="rtl" lang="ar">
-<head>
-<meta charset="UTF-8">
-<style>
-  /* 800×800px, dark luxury aesthetic, glass-morphism cards, gold accents */
-</style>
-</head>
-<body>
-  <!-- Full-screen background, then overlay, then content -->
-  <!-- Product title prominent at top -->
-  <!-- Details in frosted glass cards in the middle/lower section -->
-  <!-- WhatsApp CTA button at bottom if phone number in text -->
-  <!-- Subtle "om ai" brand mark -->
-</body>
-</html>
-\`\`\`
-
-DESIGN RULES (non-negotiable):
-1. 800×800px — no scrollbars (overflow:hidden on body)
-2. Rich dark background — photo or CSS gradient, NEVER plain white or grey
-3. Glass-morphism info cards: background:rgba(255,255,255,0.1); backdrop-filter:blur(16px); border:1px solid rgba(255,255,255,0.2); border-radius:16px
-4. Gold accent color: #FFD700 for prices and labels
-5. White bold Arabic titles with text-shadow for legibility
-6. Grid of 2-4 cards showing all numerical details (price, year, mileage, rooms, area, specs…)
-7. If a phone number is in the text → WhatsApp green CTA button at bottom
-8. RTL layout, Arabic-first typography
-9. Zero lorem ipsum — use ONLY real data from the user's message
-10. Output ONLY the \`\`\`html block — absolutely no text before or after it`});
-    }
-    // 🧠 الذاكرة طويلة المدى لا تدخل التحية أو سؤال الحال؛ كلاهما لا يحتاج
-    // مشاريع المستخدم واهتماماته، وكانت هي مصدر فتح المواضيع القديمة.
-    const __memMsg = __quietSocialTurn ? null : memorySystemMsg();
-    if(__memMsg) apiMessages.push(__memMsg);
-    if(cur.code){
-      apiMessages.push({role: 'assistant', content: '```' + (cur.codeType === 'python' ? 'python' : 'html') + '\n' + codeForApi(cur.code) + '\n```'});
-    }
-    // Only the last few turns are sent (plus the current full code above) so that
-    // long-running projects (many edit rounds) don't blow past provider token
-    // limits and silently fail with no result.
-    // If the CURRENT message is just a plain question (not itself a build
-    // request), strip out any earlier "build me an app/bot/site" user turns
-    // from the history sent to the provider. Otherwise a model can see that
-    // old, already-fulfilled build request sitting in the history and decide
-    // to "helpfully" resume building it alongside the answer to the new,
-    // unrelated question - producing a reply that mixes a real answer with
-    // leftover app-building text the user never asked for this turn.
-    const __historyBuildRe = /بوت|تطبيق|برنامج|موقع|صفحة|\bapp\b|\bwebsite\b|\bpage\b|\bbot\b/i;
-    // ⚠️ البناء لا يبدأ إلا بأمر صريح (ابنِ/اعمل/سوّي...) + كلمة تطبيق/موقع/بوت.
-    // مجرد ذكر "موقع" أو "تطبيق" في سؤال عادي (مثل "فكرة عن هذا الموقع") لا يشغّل البناء.
-    const __buildCmdRe = /(ابني|ابن\s|بناء|نبني|اعمل|أعمل|سوي|سوّي|صمم|صمّم|انشئ|أنشئ|انشاء|إنشاء|اصنع|اضف|أضف|عدل|عدّل|طور|طوّر|حدث|حدّث|كمل|أكمل|اكمل|build|create|make|design|develop|add|update|improve|fix)/i;
-    const __curIsBuildTask = __historyBuildRe.test(text) && __buildCmdRe.test(text);
-    // Keep merged-answer messages (isMergeHeader) in history: they ARE the
-    // assistant's reply in ask-all mode. Without them, old user questions
-    // look unanswered, so providers "helpfully" re-answer them and mix topics.
-    // ردود المزود المختار ✅ (فقاعة مزود واحد بدون رأس دمج في نفس الدفعة) يجب أن
-    // تبقى في الذاكرة، وإلا تبدو أسئلة المستخدم القديمة بلا جواب فيعيد المزود
-    // الرد عليها ويخلط المواضيع.
-    let __historyMsgs = cur.messages.filter(m =>
-      !m.providerLabel || m.isMergeHeader ||
-      // 🧠 إصلاح الذاكرة (٧ أغسطس ٢٠٢٦): كان الشرط يشترط askAllReply — وهي false
-      // لكل ردّ عاديّ منذ v463، فكانت كل ردود المساعد تسقط من السياق: المستخدم يسأل
-      // والتطبيق لا يتذكّر أنه أجاب. الآن يبقى كل ردّ حقيقيّ، ويسقط فقط الفاشل
-      // والجاري وردود دفعة «اسأل الكل» التي لها رأس دمج يمثّلها.
-      (!m._failed && !m._loading &&
-        !(m.batchId && cur.messages.some(x => x !== m && x.isMergeHeader && x.batchId === m.batchId)))
-    );
-    if(!__curIsBuildTask){
-      // ✅ v323: آخر 5 رسائل تبقى كاملة في الذاكرة حتى لو فيها كلمات بناء —
-      // حذفها كان يقطع سياق الموضوع الجاري (طلب تصميم ثم متابعة قصيرة).
-      const __keepFrom = __historyMsgs.length - 5;
-      // v654 — الحذف فقط لأوامر البناء الفعلية (كلمة بناء + أمر صريح): مجرد ذكر
-      //    «موقع/تطبيق» في رسالة قديمة كان يمسحها من الذاكرة فينسى النموذج المحادثة.
-      __historyMsgs = __historyMsgs.filter((m, __i) => { if(__i >= __keepFrom || m.role !== 'user') return true; const __t = (m.apiText !== undefined ? m.apiText : (m.content || '')); return !(__historyBuildRe.test(__t) && __buildCmdRe.test(__t)); });
-    }
-    /* v-topic-memory (شكوى المالك «أبدّل الموضوع وأرجع للي قبله فكأنّي ما سألته شي»): لا يُحذف
-       شيء من التاريخ؛ الكاشف يصنّف الرسالة الحاليّة ويضيف تعليمة الدور فقط: موضوع جديد → لا
-       تكمل السابق لكن احفظه؛ عودة لموضوع أقدم → استدعِ سؤاله وجوابه نصًّا ولا تقل إنّك لا تذكره.
-       لا يمسّ التعديل على كود المشروع ولا موافقة البناء ولا تعديل رسالة سابقة ولا الدور الاجتماعيّ. */
-    try{
-      if(typeof window.omranTopicSwitch === 'function' && !__quietSocialTurn && !__routeFix && !__editIntent && !__editVerbHit /* rel-4 */ && !window.__buildOfferApproved && !__editedOriginal && __historyMsgs.length > 1){
-        const __txt = (m) => String(__stripCodeForHistory(m.role === 'user' ? 'user' : 'assistant', (m.apiText !== undefined ? m.apiText : (m.content || ''))) || '');
-        const __prevs = __historyMsgs.slice(0, -1);
-        const __users = __prevs.map((m, i) => ({ m, i })).filter(x => x.m.role === 'user');
-        const __pu = __users[__users.length - 1];
-        const __pa = __pu ? __prevs.slice(__pu.i + 1).filter(m => m.role !== 'user').slice(-1)[0] : null;
-        const __olderUsers = __users.slice(0, -1).reverse().slice(0, 40);
-        const __d = window.omranTopicSwitch(text, __pu ? __txt(__pu.m) : '', __pa ? __txt(__pa) : '', __olderUsers.map(x => __txt(x.m)));
-        if(__d.kind === 'new'){
-          apiMessages.push({ role: 'system', content: 'ملاحظة هذا الدور: رسالة المستخدم الأخيرة موضوع جديد مختلف عمّا قبله. أجب عنه وحده كاملًا، ولا تكمل الموضوع السابق ولا تشير إليه من تلقاء نفسك. لكن تاريخ المحادثة كلّه يبقى في ذاكرتك: إن عاد المستخدم إلى أيّ موضوع سابق لاحقًا فأنت تذكره بتفاصيله.' });
-          try{ if(typeof chatStatus !== 'undefined' && chatStatus){ const __s = chatStatus.step('🧭', omranAttachT('axAttachNewTopic', 'موضوع جديد', 'New topic')); __s.done(); } }catch(e){ __swallow(e, 'topic:status'); }
-        } else if(__d.kind === 'back'){
-          let __recall = '';
-          const __hit = __d.backIndex >= 0 ? __olderUsers[__d.backIndex] : null;
-          if(__hit){
-            const __ans = __prevs.slice(__hit.i + 1).find(m => m.role !== 'user');
-            __recall = '\nسؤاله السابق كان: «' + __txt(__hit.m).slice(0, 400) + '»' + (__ans ? '\nوجوابك عليه (مختصرًا): «' + __txt(__ans).slice(0, 1500) + '»' : '');
-          }
-          apiMessages.push({ role: 'system', content: 'ملاحظة هذا الدور: المستخدم يعود إلى موضوع سابق في هذه المحادثة نفسها. أنت تذكر ذلك الموضوع كاملًا مع ما قيل فيه؛ ابنِ على ما سبق مباشرةً، ولا تقل إنّك لا تذكره ولا تطلب منه إعادته، ولا تخلطه بالموضوع الذي جاء بينهما.' + __recall });
-          try{ if(typeof chatStatus !== 'undefined' && chatStatus){ const __s = chatStatus.step('🔁', omranAttachT('axAttachBackTopic', 'عودة إلى موضوع سابق', 'Back to an earlier topic')); __s.done(); } }catch(e){ __swallow(e, 'topic:status'); }
-        }
-      }
-    }catch(e){ __swallow(e, 'topic:notes'); }
-    // 🔒 الصور تُرسل فقط مع الرسالة الحالية (الأخيرة) — صور الرسائل القديمة
-    // لا تُعاد إرسالها أبدًا حتى لا يظل المزود يحلل صورة قديمة بدل السؤال الجديد.
-    let __histOffset = 0; /* v-tokens-window: عدد رسائل المحادثة قبل أوّل دور يُرسل — الخادم يثبّت به بداية نافذة التاريخ فتُقرأ من الكاش */
-    {
-      /* v-owner-memory (المالك ٢٢ سبتمبر «المحادثة شبه ضعيفة»): للمالك المحادثة كاملة كالتطبيقات الأصليّة —
-         ٢٠٠ دور حتّى ٤٠٠ ألف حرف، والردّ السابق بكوده ونصّه كاملًا ما لم يكن للمحادثة مشروع (كوده يُرسل منفصلًا). */
-      const __ownerCtx = (typeof omranOwnerUi === 'function' && omranOwnerUi());
-      const MAX_TURNS = __ownerCtx ? 200 : 24;        // عدد أدوار المحادثة المرسلة كاملة
-      const MAX_CHARS = __ownerCtx ? 400000 : 90000;  // سقف حجم السياق الكلي
-      const MAX_PER_MSG = __ownerCtx ? 60000 : 7000;  // سقف الرسالة الواحدة (بلا قص من المنتصف)
-
-      // ① مرساة الموضوع: أوائل رسائل المحادثة تبقى كتعليمة نظام قصيرة
-      //    حتى لا يضيع موضوع المحادثة الأصلي بعد عشرات الرسائل.
-      if(__historyMsgs.length > MAX_TURNS){
-        const __openers = __historyMsgs.slice(0, __historyMsgs.length - MAX_TURNS).filter(m => m.role === 'user').slice(0, 3);
-        if(__openers.length){
-          const __anchorTxt = __openers.map(m => {
-            let s = String(__stripCodeForHistory('user', (m.apiText !== undefined ? m.apiText : m.content)) || '').replace(/\b\S{1,120}\.(jpg|jpeg|png|webp|gif)\b/gi, '(صورة)'); /* v-quad-fix: \S{1,120} بدل \S+ — كانت O(n²) على نصّ طويل بلا مسافات */
-            return '- ' + (s.length > 300 ? s.slice(0, 300) + '…' : s);
-          }).join('\n');
-          apiMessages.push({role: 'system', content: '📌 موضوع هذه المحادثة الأصلي (للرجوع إليه عند الأسئلة المتصلة فقط):\n' + __anchorTxt + '\n⛔ لا تفتح موضوعًا قديمًا من نفسك إذا كان سؤال المستخدم الجديد غير متعلق به.'});
-        }
-      }
-
-      // ② أدوار محادثة حقيقية بدل ضغط السجل في رسالة system واحدة.
-      //    هذا هو الإصلاح الأساسي: النموذج يرى محادثة، لا تعليمات.
-      let __turns = [];
-      /* v-history-files: الرسالة المحفوظة تحمل نصّ المستخدم وحده، فالملفّ المرفق كان يصل
-         في دوره فقط ثمّ يغيب — «وش في السطر كذا؟» بعده بلا ملفّ. الكامل من IndexedDB
-         (textFullId) أو المرفق الصغير نفسه، والأحدث أولًا ضمن ميزانيّة تحفظ سقف السياق. */
-      const __histFiles = new Map();
-      if(!__quietSocialTurn || __ownerCtx){
-        let __fileBudget = __ownerCtx ? 200000 : 40000;
-        const __withFiles = __historyMsgs.slice(-MAX_TURNS).filter(m => m && m.role === 'user' && m !== __nextUserMessage
-          && m.apiText === undefined && Array.isArray(m.attachments) && m.attachments.some(a => a && !a.isImage && !a.isVideo && typeof a.text === 'string'));
-        for(let __k = __withFiles.length - 1; __k >= 0 && __fileBudget > 0; __k--){
-          const m = __withFiles[__k];
-          let __out = '';
-          for(const a of m.attachments){
-            if(!a || a.isImage || a.isVideo || typeof a.text !== 'string' || __fileBudget <= 0) continue;
-            let __body = a.text;
-            if(a.textFullId && typeof idbGet === 'function'){
-              try{ const __full = await idbGet(a.textFullId); if(typeof __full === 'string' && __full.length > __body.length) __body = __full; }
-              catch(e){ __swallow(e, 'history:file-full'); }
-            }
-            if(__body.length > __fileBudget) __body = __body.slice(0, __fileBudget) + '\n… [بقيّة الملفّ لم تُرسل في هذا الدور لطول المحادثة — الملفّ عند المستخدم كامل غير مقطوع]';
-            __fileBudget -= __body.length;
-            __out += '\n\n📄 ' + (a.name || 'file') + ':\n```\n' + __body + '\n```';
-          }
-          if(__out) __histFiles.set(m, __out);
-        }
-      }
-      if(!__quietSocialTurn || __ownerCtx){ // v-owner-memory: للمالك «زين/ممتاز» وسط الشغل تحمل التاريخ
-        __historyMsgs.slice(-MAX_TURNS).forEach(m => {
-          if(!m || m._loading || m._failed) return;
-          const role = (m.role === 'user') ? 'user' : 'assistant';
-          const __src = (m.apiText !== undefined ? m.apiText : m.content);
-          let txt = String(__stripCodeForHistory(role, (role === 'assistant' && !m.code && cur.code) ? String(__src || '').replace(/```[\s\S]*?```/g, '[مقتطف كود في الردّ — لم يُطبَّق على المشروع]') : __src, __ownerCtx ? (cur.code ? 'text' : 'all') : '') || '').trim(); // v-chat-edit
-          if(!txt) return;
-          txt = txt.replace(/\b\S+\.(jpg|jpeg|png|webp|gif)\b/gi, '(صورة سابقة)');
-          if(txt.length > MAX_PER_MSG) txt = txt.slice(0, MAX_PER_MSG) + '…'; // قص من الآخر فقط
-          if(__histFiles.has(m)) txt += __histFiles.get(m);
-          const prev = __turns[__turns.length - 1];
-          if(prev && prev.role === role) prev.content += '\n\n' + txt; // دمج بدل الرفض
-          else __turns.push({role, content: txt});
-        });
-      }
-
-      // ③ الرسالة الحالية دائمًا آخر دور
-      const __lastM = __historyMsgs[__historyMsgs.length - 1];
-      /* v-img-wire: apiText (نصّ الملفّات المرفقة + بادئة الوضع + ملاحظات الدور + طلب
-         تحليل الصورة) كان يُحسب ولا يُرسل — كان يُرسل content الفقاعة («مرفقات») —
-         فلا يصل للنموذج لا الملفّ ولا التعليمة. الآن يُرسل مع الدور الحاليّ، وما
-         أُضيف إلى text بعد الدفع يُلحق به. */
-      const __curApiText = (function(){
-        try{
-          var base = String(apiText || ''), now = String(text || ''), delta = '';
-          if(now !== __textAtPush) delta = (now.indexOf(__textAtPush) === 0) ? now.slice(__textAtPush.length) : now;
-          delta = delta.trim();
-          var out = !delta ? base : (!base ? delta : (__textAtPush ? (base + '\n\n' + delta) : (delta + '\n\n' + base)));
-          if(out.length > 200000) out = out.slice(0, 200000) + '\n… (قُصّ النصّ لطوله)';
-          if(cur && cur.code && cur.codeType !== 'python' && cur.code.length > OMRAN_EDIT_BIG) out += omranEditAsk(cur.code.length); // v-chat-edit
-          return out;
-        }catch(e){ return String(apiText || ''); }
-      })();
-      if(__lastM){
-        const __curText = (__lastM === __nextUserMessage && __curApiText) ? __curApiText : String((__lastM.apiText !== undefined ? __lastM.apiText : __lastM.content) || '');
-        if(__turns.length && __turns[__turns.length - 1].role === __lastM.role) __turns.pop();
-        __turns.push({role: __lastM.role, content: __curText});
-      }
-
-      // ④ تنظيف: يبدأ بـ user، ويبقى ضمن سقف الحجم
-      const __turnsBefore = __turns.length;
-      while(__turns.length && __turns[0].role !== 'user') __turns.shift();
-      const __size = () => __turns.reduce((n, m) => n + m.content.length, 0);
-      while(__turns.length > 2 && __size() > MAX_CHARS) __turns.splice(0, 2); // زوجًا للحفاظ على التناوب
-      while(__turns.length && __turns[0].role !== 'user') __turns.shift();
-      __histOffset = Math.max(0, __historyMsgs.length - MAX_TURNS) + (__turnsBefore - __turns.length); // ما قبل الشريحة + ما قُصّ من أوّلها
-
-      // ⑤ الصور على الرسالة الأخيرة فقط (v687: في وضع الإعلان لا ترسل الصورة)
-      const __lastTurn = __turns[__turns.length - 1];
-      /* v-img-wire: apiImages لم يكن يُكتب في أيّ مكان، فكانت الصور المرفقة لا تصل
-         للنموذج إطلاقًا (المسار المباشر ومسار الاحتياط كلاهما يقرأ images من هنا)
-         وتعليمة «الصورة مرفقة» تُرسل بلا صورة فيؤلّف النموذج وصفًا. صور هذا الدور
-         (المرفقة أو المستدعاة من الذاكرة) تُلحق بالدور الأخير. */
-      const __turnImgs = (__lastM && __lastM.apiImages && __lastM.apiImages.length) ? __lastM.apiImages
-        : ((__lastM === __nextUserMessage) ? imageAttachments.filter(function(a){ return a && a.isImage && a.dataUrl; }).slice(0, 6).map(function(a){ return { dataUrl: a.dataUrl, mime: a.mime || 'image/png', name: a.name || '', fromMemory: !!a._fromMemory }; }) : []);
-      if(__lastTurn && __lastTurn.role === 'user' && !cur.adMode && __turnImgs.length) await omranApplyChatImgBudget(__lastTurn, __turnImgs, __turns); // v-chat-img-budget
-
-      __turns.forEach(m => apiMessages.push(m));
-    }
-
-    // 🔍 قراءة وتحليل قوي للصور المرفقة: تعليمة رؤية شاملة تُحقن فقط عند وجود صورة
-    if(imageAttachments.length && !cur.adMode && !__ownerUiShot && imageAttachments.some(a => a && a._screenshot)){
-      // v-visual-assist: دور المساعد البصري للقطات الواجهات (لا لقطة المالك التي يطلب تعديلها — تلك تعديل كود لا إرشاد)
-      apiMessages.push({role: 'system', content: lang === 'ar'
-        ? 'أنت المساعد البصري داخل تطبيق om ai. المرفق لقطة شاشة لواجهة. القواعد:\n• اعتمد على ما يظهر في اللقطة فقط، لا على ذاكرتك عن شكل البرنامج في أجهزة أخرى.\n• احفظ سياق المحادثة كاملًا: نوع الجهاز (جوال أو كمبيوتر)، لغة الواجهة، اسم البرنامج، هدف المستخدم، وكل خطوة سبق أن أعطيتها — حتى لو لم يذكرها في رسالته الأخيرة. الرسالة القصيرة مثل «ما فهمت» تعني إعادة الشرح لنفس الموقف لا بدء موضوع جديد.\n• إذا كان الجهاز جوالًا فممنوع ذكر اختصارات الكيبورد (Ctrl / Alt / Shift / Delete) — أعطِ البديل باللمس من القوائم.\n• إذا كانت الواجهة بالعربية فاذكر أسماء الأزرار بالعربية كما تظهر فيها.\n• اذكر اسم الزر بنصه الحرفي كما يظهر في اللقطة، ثم موضعه على الشاشة (أعلى اليمين، أسفل اليسار...).\n• إذا كانت الميزة التي يسأل عنها غير موجودة في هذا البرنامج فقل ذلك صراحةً في أول سطر، ثم اذكر البرنامج الذي فيه الميزة فعلًا. «غير موجودة» جواب صحيح ومقبول.\n• ممنوع اقتراح أداة وظيفتها مختلفة لمجرد تشابه الاسم أو الأيقونة أو قربها في القائمة.\n• ممنوع منعًا باتًا توجيه المستخدم إلى أداة تحذف أو تغيّر المحتوى نهائيًا (Redact / Flatten / Apply / Delete) كبديل عن ميزة سأل عنها — تُذكر فقط إذا طلبها بنفسه صراحةً.\n• خطوة واحدة في كل رد، ثم اطلب لقطة جديدة للتحقق. إذا بدت الشاشة الجديدة كالسابقة فالخطوة فشلت — أعطِ طريقة بديلة لا نفس الكلام.\n• إذا لم تجد العنصر في اللقطة فقل ذلك واطلب لقطة أوضح — ممنوع «دوّر على» أو «جرّب تضغط» أو «أحيانًا». الفشل الممنوع هنا هو إرسال المستخدم إلى زر خاطئ، لا الاعتراف بعدم وجود الميزة.'
-        : 'You are the visual assistant inside the om ai app. Rely ONLY on what is visible in the screenshot, never on your memory of how the program looks elsewhere. Keep the FULL conversation context: device type, UI language, app name, the user goal, and every step you already gave — a short message like "I do not understand" means re-explain the same situation, not start a new topic. On a phone, NEVER give keyboard shortcuts (Ctrl / Alt / Shift / Delete) — give the touch alternative from the menus. Quote button labels verbatim as they appear, in the UI language, then give their position on screen. If the feature the user asks about does not exist in this program, say so plainly in the first line and name the program that does have it — "it does not exist here" is a correct answer. Never suggest a different-purpose tool because its name, icon or menu position looks similar, and never point the user to a destructive tool (Redact / Flatten / Apply / Delete) as a substitute for a feature they asked about. One step per reply, then ask for a fresh screenshot; if the new screen looks unchanged the step failed — give a different route, not the same words. If you cannot find the element in the screenshot, say so and ask for a clearer one — never "look around" or "try tapping". The forbidden failure here is sending the user to the wrong button, not admitting a feature is missing.'});
-    }
-    if(imageAttachments.length && !cur.adMode){
-      apiMessages.push({role: 'system', content: 'صورة مرفقة — القاعدة الأولى والأهم:\n0) إذا كتب المستخدم مع الصورة سؤالًا أو طلبًا محددًا فأجب عن طلبه هو فقط، مباشرة وباختصار مفيد — ممنوع منعًا باتًا نسخ نصوص الصورة كاملة أو سرد تحليل شامل (عناصر/ألوان/تقييم/خطوات) لم يطلبه. التحليل الشامل أدناه يُطبَّق فقط إذا أرسل الصورة بلا طلب محدد أو طلب صراحةً «حلّل الصورة».\n1) عند التحليل الشامل فقط: اقرأ كل نص ظاهر في الصورة بدقّة (عربي أو إنجليزي أو أي لغة) واذكر منه المهمّ فقط — نسخ نصوص الصورة كاملةً حرفيًا فقط إن طلبه المستخدم صراحةً («وش مكتوب»، «انسخ النص»، «ترجم»).\n2) عند التحليل الشامل فقط: حلّل الصورة بعمق: العناصر، الأشخاص، الألوان، المكان، السياق، الأرقام، الجداول، أي أخطاء أو ملاحظات مهمة، واستنتاجاتك.\n3) في كل الحالات، الإجابة تكون مربوطة بالصورة نفسها: حدّد لنفسك أي شاشة/صفحة بالضبط تظهر في الصورة (اسم التطبيق والقسم) بلا وصفها في الردّ، ثم أعط الخطوة الدقيقة انطلاقًا من هذه الشاشة بالذات — سمِّ الزر أو الخيار الظاهر في الصورة حرفيًا الذي يضغطه المستخدم، وإذا كان المطلوب غير موجود في هذه الشاشة قل له بوضوح: «هذا غير موجود هنا، ارجع/ادخل على …» بخطوة واحدة محددة. ممنوع سرد كل الطرق والأماكن الممكنة — طريق واحد دقيق فقط.\n3ب) إذا أعاد المستخدم إرسال نفس الصورة بعد إجابة سابقة فمعناها أن إجابتك ما كانت دقيقة كفاية — ممنوع تكرار نفس الإجابة؛ دقّق في الصورة أكثر وأعطه خطوة أدق وأكثر تحديدًا، أو اسأله سؤالًا واحدًا قصيرًا يحدد وين توقف.\n4) لا تقل أبدًا "لا أستطيع رؤية الصورة" — الصورة أمامك، حلّلها مباشرة.' +
-        // v604 — المشاهد والأماكن والديكور: الأربع الأولى تعطي وصفًا محايدًا بلا
-        // تسمية نمط ولا تقييم ولا توصية عمليّة، وتجرّ حشوًا جنائيًّا (غياب أشخاص/علامات).
-        '\n5) عند التحليل الشامل فقط: إذا كانت الصورة مكانًا أو غرفة أو ديكورًا أو واجهة أو مبنى أو حديقة أو أثاثًا أو تصميمًا معماريًا فالتقرير إلزاميًا بهذا الترتيب: ① سمِّ النمط التصميميّ باسمه المعروف (Japandi أو Minimal أو Scandinavian أو Industrial أو Boho أو Classic أو Modern Luxury أو غيره) وسبب التصنيف. ② العناصر: الأرضيّة والجدران والإضاءة ودرجة حرارتها والأثاث والأقمشة والنباتات ولوحة الألوان. ③ نقاط القوّة ثمّ ملاحظات التحسين بصراحة بلا مجاملة. ④ تقييم من 10 لكلّ بند: الفكرة العامّة، تناسق الألوان، الإضاءة، الفخامة والذوق النهائيّ. ⑤ قائمة ترقية عمليّة: من 4 إلى 6 خطوات محدّدة قابلة للتنفيذ (قطعة أو لون أو إضاءة أو نسيج) مع أثر كلّ خطوة.' +
-        '\n6) ممنوع الحشو: لا تذكر غياب نصّ أو أشخاص أو علامات تجاريّة أو أطراف أجسام أو انعكاسات لا قيمة لها إلّا إذا سأل المستخدم عنها، ولا تنهِ ردّك بسؤال عن خدمة أخرى — أنهِ بالخلاصة أو التقييم.'});
-    }
-
-    // For plain questions (not app-building tasks), ground the answer in a
-    // real live web search when the question looks like it needs current/
-    // factual info, so providers don't guess or drift onto an unrelated
-    // topic. Reuses the same Tavily/Google-backed /api/search endpoint and
-    // keyword heuristic already used for مها's voice tab.
-    // 📚🖼️ Feature ②: kept in the outer scope (not just this `if` block) so
-    // the assistant message(s) pushed further below (single-provider reply
-    // and/or Ask-All merge reply) can attach __searchData.sources /
-    // __searchData.images for the ChatGPT-style image strip + source badges.
-    let __searchData = null;
-    // 👋 التحية اللفظية وحدها: رد قصير طبيعي بلا صيغة محفوظة.
-    // سؤال المجاملة («كيف الحال؟») يبقى محادثة متصلة ولا يدخل هذا المسار.
-    if(isPureGreeting(text)){
-      apiMessages.push({role: 'system', content: 'رسالة المستخدم الأخيرة تحية لفظية فقط وليست سؤالًا. رحّب به ترحيبًا حارًّا راقيًا بروح المجلس فيه حضور وشخصية بلغة المستخدم — جملة أو جملتان بلا صيغة ثابتة — واسأله سؤالًا واحدًا طبيعيًّا عن حاله أو يومه. ممنوع عرض الخدمات أو الأمثلة، وممنوع فتح موضوع سابق أو استخدام الذاكرة.'});
-    }
-    /* v-one-brain: طبقة البحث الاستباقي في العميل حُذفت كليًا بقرار المالك.
-       كانت تخمّن «هل هذا بحث؟» بمئات الأنماط وتحجز النموذج وتبحث مرتين —
-       الآن عقل واحد: النموذج يقرر بنفسه ويبحث بأداته، وبطاقات «المصادر»
-       تأتي من نتائج بحثه عبر حدث sources في البث. */
-
-    // 📋 تقسيم المهام: للطلبات الكبيرة، نضع خطة خطوات ونتابعها حتى النهاية
-    let __taskPlan = null, __planMsg = null;
-    // 📋 v345: خطة العمل تظهر فقط في وضع «اسأل الكل» الصريح (متعدد المزودين) —
-    // في وضع الكينج يبني Claude وحده، فتظل الخطة يتيمة فارغة (⬜⬜) بلا تحقّق.
-    // لذلك نمنعها نهائيًا للمزود الواحد حتى لا تطلع خطة فارغة للمزودين غير Claude.
-    if(__askAllExplicit && askAll && __curIsBuildTask && text.length >= 12){
-      try{
-        __planMsg = { role: 'assistant', content: taskTxt('planning'), providerLabel: '📋' };
-        cur.messages.push(__planMsg);
-        renderMessages(true);
-        __taskPlan = await planBuildSteps(text);
-        if(__taskPlan && __taskPlan.length >= 2){
-          __planMsg.content = formatTaskPlan(__taskPlan, null);
-          apiMessages.push({ role: 'system', content: 'UNIFIED BUILD BLUEPRINT - this is the single agreed spec. Every builder MUST follow it exactly (same app, same screens, same style) - do not invent a different concept:\n' + (__taskPlan.__spec || '') + 'Steps - the final single HTML file MUST implement ALL of them:\n' + __taskPlan.map((s, i) => (i + 1) + '. ' + s).join('\n') });
-        } else {
-          cur.messages = cur.messages.filter(m => m !== __planMsg);
-          __taskPlan = null; __planMsg = null;
-        }
-        renderMessages(true);
-      }catch(planErr){
-        console.warn('[taskPlan] skipped:', planErr);
-        if(__planMsg){ cur.messages = cur.messages.filter(m => m !== __planMsg); __planMsg = null; }
-        __taskPlan = null;
-      }
-    }
-
-    if(askAll){
+    
+}
+/* v-send-split: «اسأل الكلّ»: عدّة مزوّدين ثمّ دمج الإجابات — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRouteAskAll({ __askAllExplicit, __fileAnalyze, __friendlyErr, __gateNoBuild, __histOffset, __planMsg, __runCtl, __searchData, __sigFn, __siteGuideTurn, __staticSys, __strongBuildRe, __taskPlan, apiMessages, cur, customProviders, renderAll, renderMessages, text }){
       // v426 — الأربعة المعتمدون فقط يعملون بمفاتيح المالك (قرار عمران ٦ أغسطس).
       const hasClaude = localStorage.getItem('aiapp_include_claude') !== 'false';
       const hasGemini = localStorage.getItem('aiapp_include_gemini') !== 'false';
@@ -7549,6 +5832,1797 @@ DESIGN RULES (non-negotiable):
         renderMessages(true);
         saveState();
       }
+    
+  return __SEND_FALLTHRU;
+}
+/* v-send-split: (v-send-split-2) طلب فيديو صريح من المحادثة («سوّ فيديو…» وليس سؤالًا) — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRouteVideoAsk({ promptEl, text }){
+    promptEl.value = '';
+    /* v-video-photo-identity: «سوّي فيديو لي وأنا أمشي في دبي» + صورة كان يُرمى فيها كلام المستخدم كلّه
+       ويُستبدل بوصف آليّ للصورة من عشرين كلمة — فيخرج فيديو لا يطلبه، وأمره يصف الشخص نصًّا بدل أن يحرّكه.
+       كلام المستخدم يبقى أمر الفيديو متى قال شيئًا غير «سوّ فيديو من الصورة»؛ الوصف الآليّ لذاك وحده. */
+    const __VID_FILLER = /^(?:اعمل|اصنع|سوّي|سوي|سولي|سوّ|سو|سوّلي|سويلي|سوّيلي|سوولي|اسوي|أنشئ|انشئ|ولّد|ولد|أبغى|ابغى|أبغي|ابغي|ابغا|أبغا|ابي|أبي|ابا|أبا|نبي|نبغى|ودي|بغيت|أريد|اريد|حاب|أحتاج|احتاج|طلعلي|طلع|صنعلي|لي|ليا|فيديو|فيديوهات|فيلم|مقطع|مقاطع|كليب|أنيميشن|انيميشن|من|منها|هذي|هذه|هذا|ذي|هاي|هاذي|بهذي|لهذي|حق|حقي|حقتي|عن|لو|سمحت|فضلك|ممكن|تكفى|تكفا|بليز|يعافيك|يخليك|create|make|generate|produce|a|an|the|of|from|me|my|this|that|photo|pic|image|picture|video|clip|film|reel|short|animation|please|for|it)$/i;
+    const __VID_PHOTO_WORD = /^[وبل]{0,2}(?:ال|هال|ل)?صور(?:ة|ه|تي|ي|ته)?$/;
+    /* كلمة حقيقيّة = حرفان على الأقلّ (عربيّ/لاتينيّ)، ليست حشوًا ولا «الصورة» بأشكالها — «رقص»/«بحر» كلام، والرموز لا. */
+    const __vidOwnWordsOf = function(t){
+      return String(t || '').split(/[\s،,.!؟?()"'«»:؛\-]+/).filter(function(w){
+        return /[ء-يA-Za-z]{2,}/.test(w) && !__VID_FILLER.test(w) && !__VID_PHOTO_WORD.test(w);
+      });
+    };
+    const __vidOwnWords = __vidOwnWordsOf(text);
+    const __heroAtt = pendingAttachments.find(function(a){ return a.isImage && a.dataUrl; }) || omranLastImageHero(getCurrent(), text, __vidOwnWords.length); /* rel-2: والصورة المولَّدة الأخيرة */
+    if(__heroAtt && __heroAtt.dataUrl && __vidOwnWords.length > 0){
+      window.omranOpenVideoMaker(text, __heroAtt.dataUrl, __heroAtt.mime || 'image/jpeg');
+    } else if(__heroAtt && __heroAtt.dataUrl){
+      // صورة مرفقة — نولّد prompt إنجليزي دقيق منها أولاً
+      (async function(){
+        try{
+          const __statusEl = document.getElementById('videoMakerStatus');
+          // افتح المودال فوراً بنص مؤقت
+          window.omranOpenVideoMaker('', __heroAtt.dataUrl, __heroAtt.mime || 'image/jpeg');
+          // اعرض رسالة تحميل
+          if(__statusEl){ __statusEl.textContent = '🔍 ' + omranAttachT('axAttachAnalyzingImage', 'جاري تحليل الصورة...', 'Analyzing image...'); /* v-audit-attach (cli-chat-attach-8): كان عربيًّا لكلّ لغة غير الإنجليزيّة */ __statusEl.style.display = 'block'; }
+          const b64 = __heroAtt.dataUrl.indexOf(',') !== -1 ? __heroAtt.dataUrl.split(',')[1] : __heroAtt.dataUrl;
+          const res = await fetch('/api/video-prompt', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ imageBase64: b64, mime: __heroAtt.mime || 'image/jpeg', token: authGet('aiapp_auth_token') || '' }), /* v-video-open-lock: الخادم يشترط الجلسة وسقفًا يوميًّا */
+          });
+          if(res.ok){
+            const d = await res.json();
+            if(d.prompt){
+              const vpEl = document.getElementById('videoMakerPrompt');
+              if(vpEl) vpEl.value = d.prompt;
+            }
+          }
+          if(__statusEl){ __statusEl.textContent = ''; __statusEl.style.display = 'none'; }
+        }catch(e){ typeof __swallow === 'function' && __swallow(e, 'app-09-attach:4232'); /* guard-ok — يفتح المودال على أي حال */ }
+      })();
+    } else {
+      // بدون صورة — افتح مباشرة بنص المستخدم
+      window.omranOpenVideoMaker(text, null, null);
+    }
+    try{ if(typeof window.__clearAttachments === 'function') window.__clearAttachments(); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'app-09-attach:4238'); /* guard-ok */ }
+    return;
+  
+}
+/* v-send-split: (v-send-split-2) جلب شعار أو صورة حقيقيّة من البحث — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRoutePhotoFetch({ __isLogoFetch, cur, renderAll, renderMessages, text, thinkingDiv }){
+      const __logoMsg = { role: 'assistant', content: '🔍 ' + (__isLogoFetch ? omranAttachT('axAttachLogoFetching', 'أجيب لك الشعار الأصلي من البحث…', 'Fetching the original logo from live search…') : omranAttachT('axAttachImgsFetching', 'أجيب لك صور حقيقية من البحث…', 'Fetching real images from live search…')), _loading: true };
+      cur.messages.push(__logoMsg);
+      renderMessages(true);
+      // v-photo-ctx: «عطني صور السيارة» بعد نقاش عن ليوبارد 8 كانت تجيب سيارات
+      // عشوائية — البحث كان بالكلمات الحرفية. الطلب القصير المُشير (السيارة ·
+      // الفندق · هذي…) يُثرى بموضوع آخر رسالة مستخدم سابقة فتُطلب صور
+      // الموضوع نفسه لا الكلمة العامة.
+      // v-photo-clean: «صور لي هواتف هواوي» أعادت صفر صور — كلمات «صور/لي»
+      // تخرّب بحث الصور في كل المزوّدين. يُبحث عن الشيء نفسه لا عن كلمة «صور».
+      let __photoQ = text.replace(/عطني|أعطني|اعطني|هات|جيب|ابغي|أبي|اريد|أريد|وريني|أرني|ارني|اعرض/g, '')
+        .replace(/(^|\s)(صور|صورة|صوره|photos?|images?|pictures?|لي|لى|بعض|شوية|شوي)(?=\s|$)/gi, ' ')
+        .replace(/\s+/g, ' ').trim();
+      if(!__photoQ) __photoQ = text.replace(/عطني|أعطني|اعطني|هات|جيب/g, '').trim();
+      try{
+        if(!__isLogoFetch && __photoQ.length < 45 && /(السيار|الفندق|المطعم|المكان|الجهاز|المنتج|الهاتف|الجوال|الشق|الفيلا|الطائر|هذي|هذه|هذا|نفسه|نفسها)/.test(text)){
+          const __prevU = [...cur.messages].reverse().find(m => m && m.role === 'user' && typeof m.content === 'string' && m.content.trim() !== text.trim() && m.content.trim().length > 4);
+          if(__prevU) __photoQ = __prevU.content.replace(/\s+/g, ' ').trim().slice(0, 70) + ' ' + __photoQ;
+        }
+      }catch(e){ __swallow(e, 'photo:ctx'); }
+      try{
+        const __lr = await fetch('/api/search', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: __photoQ + (__isLogoFetch ? ' logo png' : ''), images: true, lang, token: authGet('aiapp_auth_token'), guestId: window.getGuestId() })
+        });
+        const __ld = await __lr.json();
+        const __imgs = (await __omranImgsThatLoad((Array.isArray(__ld.images) ? __ld.images : []).slice(0, 6), 6000)).slice(0, 4); // v-photo-honest: ما يفتح فعلًا وحده
+        if(__imgs.length){
+          __logoMsg._loading = false;
+          __logoMsg.content = __isLogoFetch ? omranAttachT('axAttachLogoFound', 'هذا الشعار الأصلي من البحث المباشر 👇 اضغط على الصورة لعرضها كبيرة، أو حمّلها مباشرة.', 'Here is the original logo from live search 👇 Tap the image to view it large, or download it directly.') : omranAttachT('axAttachImgsFound', 'هذي صور حقيقية من البحث المباشر 👇 اضغط على أي صورة لعرضها كبيرة، أو حمّلها مباشرة.', 'Here are real images from live search 👇 Tap any image to view it large, or download it directly.');
+          __logoMsg.attachments = __imgs.map((u, i) => ({ isImage: true, dataUrl: (typeof u === 'string' ? u : (u && u.url) || ''), name: (__isLogoFetch ? 'logo-' : 'photo-') + (i + 1) + '.png' })).filter(a => a.dataUrl);
+        } else if(__isLogoFetch){
+          __logoMsg._loading = false;
+          __logoMsg.content = omranAttachT('axAttachLogoNotFound', 'ما حصلت الشعار في البحث المباشر 😕 جرب تكتب اسم الجهة بشكل أوضح (مثال: "شعار شرطة دبي").', 'Could not find the logo via live search 😕 Try writing the organization name more clearly (e.g. "Dubai Police logo").');
+        } else {
+          /* v-photo-fallthrough (عقل واحد): فشل جلب الصور لا يعود رسالة فشل
+             مخزنة — الطلب يمرّ للنموذج فيرسم المطلوب أو يتصرف بذكائه. */
+          cur.messages = cur.messages.filter(m => m !== __logoMsg);
+          renderMessages(true);
+          throw { __fallthrough: true };
+        }
+      }catch(e){
+        if(e && e.__fallthrough){
+          /* يكمل المسار الطبيعي للنموذج تحت */
+        } else if(__isLogoFetch){
+          __logoMsg._loading = false;
+          __logoMsg.content = omranAttachT('axAttachLogoFetchFail', 'تعذر جلب الشعار الآن — جرب مرة ثانية.', 'Could not fetch the logo right now — try again.');
+        } else {
+          cur.messages = cur.messages.filter(m => m !== __logoMsg);
+          renderMessages(true);
+        }
+      }
+      const __photoHandled = cur.messages.includes(__logoMsg);
+      if(__photoHandled){
+        renderAll(); saveState();
+        thinkingDiv && thinkingDiv.remove();
+        return;
+      }
+      /* لم يُعالج — يسقط للنموذج (عقل واحد) */
+    
+  return __SEND_FALLTHRU;
+}
+/* v-send-split: (v-send-split-2) وضع الإعلان: بوستر HTML فورًا — كانت فرعًا داخل __sendPromptCore (سطوره كما هي). تقرأ ما يلزمها من حالة الإرسال ولا تعيد تعيينه؛
+   «return» فيها ينهي الإرسال كما كان، ونهايتها بلا return تعيد __SEND_FALLTHRU فيكمل __sendPromptCore بعد الفرع. */
+async function __sendRouteAdPoster({ apiMessages, cur }){
+      const __hasUserImg = !!(cur.lastEditedImage && cur.lastEditedImage.b64);
+      const __bgRule = __hasUserImg
+        ? "Use background-image:url('__USER_IMAGE__') — the app automatically replaces this token with the user's real photo."
+        : "No user photo available. Create a STUNNING CSS-only cinematic background: use a radial or linear gradient matching the product vibe (cars → dark charcoal + gold shimmer; real estate → deep navy + warm amber; phone → near-black + electric blue; default → dark slate + gold). Add a subtle CSS animation (slow shimmer or pulse). Make it look premium.";
+      apiMessages.push({role:'system', content:`ADVERTISEMENT POSTER DESIGN — HIGHEST PRIORITY
+
+You are a world-class Arabic advertising designer. Build a jaw-dropping, print-ready HTML advertisement RIGHT NOW.
+
+BACKGROUND RULE: ${__bgRule}
+
+REQUIRED OUTPUT FORMAT:
+\`\`\`html
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<style>
+  /* 800×800px, dark luxury aesthetic, glass-morphism cards, gold accents */
+</style>
+</head>
+<body>
+  <!-- Full-screen background, then overlay, then content -->
+  <!-- Product title prominent at top -->
+  <!-- Details in frosted glass cards in the middle/lower section -->
+  <!-- WhatsApp CTA button at bottom if phone number in text -->
+  <!-- Subtle "om ai" brand mark -->
+</body>
+</html>
+\`\`\`
+
+DESIGN RULES (non-negotiable):
+1. 800×800px — no scrollbars (overflow:hidden on body)
+2. Rich dark background — photo or CSS gradient, NEVER plain white or grey
+3. Glass-morphism info cards: background:rgba(255,255,255,0.1); backdrop-filter:blur(16px); border:1px solid rgba(255,255,255,0.2); border-radius:16px
+4. Gold accent color: #FFD700 for prices and labels
+5. White bold Arabic titles with text-shadow for legibility
+6. Grid of 2-4 cards showing all numerical details (price, year, mileage, rooms, area, specs…)
+7. If a phone number is in the text → WhatsApp green CTA button at bottom
+8. RTL layout, Arabic-first typography
+9. Zero lorem ipsum — use ONLY real data from the user's message
+10. Output ONLY the \`\`\`html block — absolutely no text before or after it`});
+    
+  return __SEND_FALLTHRU;
+}
+async function __sendPromptCore(){
+  /* v-parallel-chats: هذا الطلب يخصّ المحادثة التي بدأ فيها. الرسم باسمَي renderAll/renderMessages مظلَّل هنا:
+     يرسم فقط إن كانت محادثته هي المعروضة، وإلّا يحدّث القائمة الجانبيّة وحدها — فلا يكتب طلب في الخلفيّة
+     فوق المحادثة التي يقرؤها المستخدم، ولا يحرّك تمريرها. */
+  const __startPid = (typeof state !== 'undefined' && state) ? state.currentId : null;
+  let __runPid = null;
+  const __mine = () => !__runPid || String(state.currentId) === String(__runPid);
+  const renderAll = function(){
+    if(__mine()) return __omranRenderAllNow.apply(null, arguments);
+    try{ renderHistory(); __omranSyncRunView(); }catch(e){ __swallow(e, 'chat:bg-render'); }
+  };
+  const renderMessages = function(){ if(__mine()) return __omranRenderMessagesNow.apply(null, arguments); };
+  // ✅ v301: قفل الإرسال أثناء التوليد — Enter أو أي ضغطة إضافية لا ترسل
+  // الطلب مرة ثانية (كان زر الإرسال ينقفل لكن Enter يظل شغالًا فيتكرر الطلب).
+  // 🔓 v583 — قفل يتيم: الزرّ يبقى معطّلًا لو جُمّدت الصفحة أو انقطعت الشبكة
+  // أثناء توليد صورة (المتصفّح لا يُنهي الوعد ⇒ finally لا يعمل). لو ما فيه
+  // طلب جارٍ فعلًا، فُكّ القفل بدل ما يصير الزرّ «شكل بلا فعل» (بلاغ عمران).
+  try{
+    const __sb = $('#btnSend');
+    if(__sb && __sb.disabled){
+      if(typeof genAbortController !== 'undefined' && genAbortController) return;
+      __sb.disabled = false;
+      __sb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>' /* v-send-plane: سهم الإرسال طائرة ورقية كما في صورة المالك */;
+    }
+  }catch(e){ __swallow(e, "misc:app-09-attach#6"); }
+  const promptEl = $('#prompt');
+  let text = promptEl.value.trim();
+  if(!text && pendingAttachments.length === 0) return;
+  /* v-secret-vault (طلب المالك: «حقل خاصّ مشفّر لحفظ الأسرار بدل كتابته نصًّا خامًا بالمحادثة»):
+     توكن GitHub أو مفتاح API ملصوق في الرسالة لا يُرسل للنموذج ولا يُحفظ في المحادثة.
+     المالك يُعرض عليه حفظه في الخزنة المشفّرة؛ غيره يُنبَّه ويُحذف السرّ من نصّه.
+     الأنماط نفسها في الخادم (_msgs.js redactSecrets) شبكةَ أمان للحزم القديمة. */
+  try{
+    const __secRe = /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-ant-[A-Za-z0-9_\-]{20,}|sk-[A-Za-z0-9_\-]{32,}|AIza[0-9A-Za-z_\-]{30,})\b/g;
+    const __found = text.match(__secRe);
+    if(__found && __found.length){
+      const __isAr = (lang === 'ar');
+      const __gh = __found.find(function(s){ return /^(gh[pousr]_|github_pat_)/.test(s); });
+      const __ownerUi = String(authGet('aiapp_username') || '').trim().toLowerCase() === 'omran';
+      text = text.replace(__secRe, '[' + omranAttachT('axAttachSecretTag', 'سرّ حُذف من الرسالة', 'secret removed') + ']').trim();
+      promptEl.value = text;
+      if(__gh && __ownerUi && typeof window.omranVaultStore === 'function'){
+        if(confirm(__isAr ? 'رصدتُ توكن GitHub في رسالتك. أحفظه في خزنة الأسرار المشفّرة بدل إرساله للمحادثة؟' : 'A GitHub token was detected in your message. Save it in the encrypted secrets vault instead of sending it to the chat?')){
+          window.omranVaultStore('github_token', __gh).then(function(r){
+            try{ settingsToast(r && r.ok ? (__isAr ? '🔐 حُفظ توكن GitHub في الخزنة' : '🔐 GitHub token saved to the vault') : ((__isAr ? '⚠️ تعذّر الحفظ: ' : '⚠️ Save failed: ') + ((r && r.error) || ''))); }catch(e){ __swallow(e, 'vault:toast'); }
+          });
+        }
+      } else {
+        try{ settingsToast('🔒 ' + omranAttachT('axAttachSecretToast', 'حُذف السرّ من رسالتك — الأسرار لا تُكتب في المحادثة', 'The secret was removed from your message — never paste secrets in chat')); }catch(e){ __swallow(e, 'vault:toast2'); }
+      }
+      if(!text && pendingAttachments.length === 0) return;
+    }
+  }catch(e){ __swallow(e, 'vault:intercept'); }
+  if(pendingAttachments.some(a => a.pending)){
+    alert(omranAttachT('axAttachWaitPending', 'الرجاء الانتظار حتى تنتهي معالجة المرفقات', 'Please wait until the attachments finish processing')); // v-audit-attach (cli-chat-attach-8): PDF معلَّق ليس «أرشيفًا»
+    return;
+  }
+  /* v-video-watch: فيديو مرفق = يُشاهَد ويُسمَع (app-32) — قبل بوّابات الوسائط كي لا يُفهم «وش يقول في الفيديو؟» طلبَ إنشاء فيديو. */
+  const __vwAtt = pendingAttachments.find(a => a && a.isVideoWatch);
+  if(typeof window.omranVideoWriteSend === 'function' && omranVideoWriteGate(text, __vwAtt)){ await window.omranVideoWriteSend(text, __vwAtt); return; } if(__vwAtt && typeof window.omranVideoWatchSend === 'function'){ await window.omranVideoWatchSend(text, __vwAtt); return; }
+
+  /* v-media-gate: طبقتان قبل أيّ مسار وسائط كلماتيّ — (١) كلام «عن» الوسائط = لا إنشاء؛ (٢) وإلّا المصنّف الرخيص
+     على الخادم. يُستدعى فقط حين تحوي الرسالة كلمة وسائط وبلا صورة مرفقة؛ تعذّره = null فتحكم التعابير المضيَّقة. */
+  let __mediaLane = null;
+  /* v-prov-self (المالك ١١ أكتوبر «كلّ واحد ونفسه… من غير لفّ ودوران»، ولقطة Groq وصورة «غير الاشكال» يبنيها محرّك آخر): للمالك والمزوّد
+     المختار يحمل الأدوات، لا مسار وسائط في الواجهة يسبقه — لا مصنّف خفيّ، ولا تعديل/رسم/فيديو مباشر. الطلب يصل المزوّد نفسه فيقرّر
+     ويرسم أو يعدّل بأداته ويقول بأيّ محرّك. يبقى كما كان: أوضاع «+» التي يختارها المالك بيده، وClaude Code، والوكيل، والأدوات المطفأة،
+     وتحويل الصيغة المحلّيّ (كانفس في المتصفّح، لا محرّك). */
+  const __ownerProvTurn = (function(){
+    try{
+      if(!(typeof omranOwnerUi === 'function' && omranOwnerUi())) return false;
+      if((window.__omMode && window.__omMode !== 'web' && window.__omMode !== 'think') || window.__chatToolsOn === false) return false; // v-owner-solo-all: «بحث الويب» و«التفكير العميق» لا يختاران محرّكًا — المزوّد يبقى صاحب الطلب
+      const __p = localStorage.getItem('aiapp_provider') || (typeof omranDefaultProv === 'function' ? omranDefaultProv() : 'openai'); /* v-grok-first */
+      if(window.__agentModeOn === true && __p === 'claude') return false;
+      if(typeof TOOL_PROVIDERS === 'undefined' || TOOL_PROVIDERS.indexOf(__p) === -1) return false;
+      if(pendingAttachments.some(a => a && a.isImage) && __imgFormatIntent(text)) return false; if(omranExplodedAsk(text, pendingAttachments.some(a => a && a.isImage) || !!omranExplodedPrevImage(getCurrent()))) return false; /* v-chat-exploded: صورة + «فكّكه» = فيديو التفكيك نفسه للمالك أيضًا (أمره ٢٠ نوفمبر «في المحادثة»)، لا وصف يخمّنه المزوّد */
+      return true;
+    }catch(e){ __swallow(e, 'ui:prov-self'); return false; }
+  })();
+  try{
+    const __mediaHasImg = pendingAttachments.some(a => a && a.isImage);
+    if(__ownerProvTurn) __mediaLane = 'none';
+    else if(text && !__mediaHasImg && __MEDIA_WORD_RE.test(text)){
+      __mediaLane = __MEDIA_TALK_RE.test(text) ? 'none' : (__MEDIA_MAKE_RE.test(text) ? await omranMediaIntent(text) : null); /* v-chat-fast */
+    }
+  }catch(e){ __mediaLane = null; }
+  /* v-owner-ui-shot-client: لقطة المالك + أمر على عنصر فيها = تعديل التطبيق — لا صور ولا فيديو ولا إعلان في هذا الدور،
+     فيصل الطلب للمحادثة حيث يقرأ المزوّد الكود ويعدّله (ملاحظة UI_SHOT_NOTE في الخادم).
+     إعادة التوليد والتحرير بلا مرفق جديد تعيد مرفقات الرسالة الأصليّة (attachmentsForMsg أدناه) — تُفحص هي نفسها هنا. */
+  const __gateAtts = pendingAttachments.length ? pendingAttachments : (function(){
+    try{
+      const r = window.__chatEditRequest, c = getCurrent();
+      const m = (r && c && r.projectId === c.id && Number.isInteger(r.index)) ? c.messages[r.index] : null;
+      return (m && m.role === 'user' && Array.isArray(m.attachments)) ? m.attachments : [];
+    }catch(e){ return []; }
+  })();
+  const __ownerUiShot = omranOwnerUiShotTurn(text, __gateAtts.filter(a => a && a.isImage).slice(-1)[0]);
+  if(__ownerUiShot) __mediaLane = 'none'; const __explodedTurn = !__ownerUiShot && omranExplodedAsk(text, __gateAtts.some(a => a && a.isImage) || !!omranExplodedPrevImage(getCurrent())); /* v-chat-exploded-prev: أو صورته في رسالة سابقة قريبة */ /* v-chat-exploded: صورة + طلب تفكيك = فيديو التفكيك في المحادثة (يغلب إعلان الفيديو وصانع الفيديو وصورة الإعلان) */ const __adVideoTurn = !__ownerUiShot && !__explodedTurn && omranAdVideoAsk(text, __gateAtts.some(a => a && a.isImage)); if(__adVideoTurn) __mediaLane = 'none'; /* v-chat-ad-video: إعلان الفيديو للمحادثة وأداتها — لا مسار وسائط في الواجهة */
+  window.__ownerUiShotTurn = __ownerUiShot; /* يُرسل مع طلب المحادثة (app-18) */
+  window.__mediaGate = __mediaLane; /* للتشخيص */
+  // 🎬 v525: اكتشاف طلب إنشاء فيديو → فتح صانع الفيديو مباشرة
+  // إذا فيه صورة: نحلّلها بـ AI ليطلع prompt إنجليزي دقيق بدل نص المستخدم الخام
+  // v-video-ad-route: «سوّ لي فيديو إعلان لمطعم» — «سوّ/سو» لم تكن في القائمة فيسقط الطلب لمسار الإعلان فيخرج صورة إعلان بدل فيديو.
+  // البديل الأخير لـ«سوّ/سو» مع كلمات الفيديو الصريحة وحدها: «سو لي مقطع صوتي» و«سو لي shortcut» ليست فيديو.
+  /* v-want-verbs (مسبار التوجيه ١١ أكتوبر، c8: «ودي فيديو لسيارة…»، «نبي فيديو قصير…»، «ابي كليب…» تذهب للمحادثة، و«ممكن تعمل لي فيديو»
+     كذلك): أفعال الرغبة الخليجيّة (ابي/ودي/نبي/بدي/ابغا) مع أخواتها القائمة، والمخاطَب المهذّب («تسوي/تعمل») بعد أداة طلب فقط
+     (ممكن/تقدر/تكفى/لو سمحت/يا ليت) — «شرح لي طريقة تسوي فيديو» ليست طلبًا. وفرع «فيديو قصير/سينمائي/عن…» كان ميّتًا (\b قبل حرف عربيّ
+     لا يطابق أبدًا): صار بعد أداة طلب («ممكن فيديو قصير لشخص…»)، لا وسط أيّ جملة («رأيك في فيلم عن الحرب» ليست طلب فيديو). v-vid-make-en (تدقيق ١٨–١٩ أكتوبر): «Make me a video of…» بدأ فيديو مدفوعًا بدل الصانع — الفرع الإنجليزيّ الأوّل يشترط الاسم بعد الفعل مباشرة، فالأخير يقبل me/us وأداة التعريف وصفة قصيرة. */
+  const __VID_MAKE_RE = /(?:^|[\s،,.!؟?()\"'«»:؛-])(?:(?:اعمل|اصنع|سوّي|سوي|سولي|أنشئ|انشئ|ولّد|ولد|طلعلي|طلع\s+لي|صنعلي|(?:ممكن|تقدر|تقدرين|تكفى|تكفين|لو\s*سمحت|من\s*فضلك|يا\s*ليت|ياليت|يا\s*ريت|ياريت)\s+(?:تسوي|تسوّي|تسويلي|تسوّيلي|تعمل|تعملي|تصنع|تولد|تولّد)|create|make|generate|produce)\s*(?:لي\s*)?(?:فيديو|فيديوهات|فيلم|مقطع|مقاطع|كليب|أنيميشن|انيميشن|animation|video|clip|film|reel|short)|(?:أبغى|ابغى|أبغي|ابغي|ابغا|أبغا|بغيت|أريد|اريد|ابي|أبي|ابا|أبا|ودي|ودّي|نبي|نبغى|نبغي|بدي|حاب|أحتاج|احتاج)\s*(?:لي\s*)?(?:فيديو|فيديوهات|كليب|أنيميشن|انيميشن|animation|video|clip|reel|short|(?:فيلم|مقطع|مقاطع|film)(?![^،,.!؟?]*(?:من\s+(?:ال)?(?:قصيد|رواي|سور[ةه]|كتاب|اغني|أغني)|اشوف|أشوف|نشوف|انصحني|أنصحني|صوتي))))|(?:^|[\s،,.!؟?])(?:ممكن|تكفى|تكفين|لو\s*سمحت|من\s*فضلك|يا\s*ليت|ياليت|يا\s*ريت|ياريت)\s+(?:فيلم|فيديو|مقطع)\s+(?:نفس|مثل|شبه|يوضح|يبيّن|يشرح|سينمائي|قصير|احترافي|عن\s|عمراني|فيه)|^(?:فيلم|فيديو|مقطع)\s+.{4,}|(?:^|[\s،,.!؟?()\"'«»:؛-])(?:سوّ|سو)\s*(?:لي\s*)?(?:مقطع\s+|مقاطع\s+)?(?:فيديو|فيديوهات|فيلم|كليب|أنيميشن|انيميشن)|(?:^|[\s,.!?()\"'«»:;-])(?:create|make|generate|produce)\s+(?:(?:me|us)\s+)?(?:(?:an?|the)\s+)?(?:(?:short|quick|cinematic)\s+)?(?:video|clip|film|reel|animation)\b/i;
+  const __VID_Q_RE    = /^(?:كيف|ما|وش|ايش|أيش|هل|لماذا|why|how|what|can\s+i|where)\s|[؟?]\s*$/;
+  if(text && !__explodedTurn /* v-chat-exploded: «سوّ فيديو يفكّكه» في المحادثة لا في الصانع */ && __VID_MAKE_RE.test(text) && !__VID_Q_RE.test(text) && __mediaLane !== 'none' && __mediaLane !== 'image' /* v-media-gate */ && typeof window.omranOpenVideoMaker === 'function'){
+    const __r = await __sendRouteVideoAsk({ promptEl, text });
+    if(__r !== __SEND_FALLTHRU) return __r;
+  }
+
+  // 🔒 بوابة البناء الطبيعية: أول طلب بناء → المزود يناقش الفكرة ويختم رده
+  // بسؤال «تبيني أبدأ البناء؟». البناء الفعلي لا يبدأ إلا بعد موافقة صريحة
+  // (نعم/ابدأ/سو...) في الرسالة التالية — بدون أي أزرار أو شرائط.
+  // فعل بناء صريح في بداية الرسالة + موضوع بعده = طلب بناء حتى لو الموضوع
+  // غير موجود في القوائم (ساعة، حاسبة، آلة حاسبة...). يغطي فجوة القوائم الثابتة.
+  /* v-route-gate (تدقيق التوجيه ١٠ أكتوبر، مسبار ١١٥ رسالة لمستخدمة عاديّة): الذيل المفتوح «فعل + أيّ شيء» (.{2,}) جعل أشيع
+     صيغة طلب خليجيّة بناءً — «سوي لي ملخص لاجتماع اليوم»، «سوي لي جدول مقارنة»، «اعمل لي ايميل ترحيب»، «Make me a logo» كانت
+     تُجاب «تبيني أبدأ البناء الحين؟» على المسار القديم بلا أدوات (لا بحث ولا صور). البناء الآن فقط حين يكون المفعول به
+     شيئًا يُبنى فعلًا (موقع/تطبيق/لعبة/بوت/صفحة/أداة/برنامج/سكربت/حاسبة/ساعة/متجر…) بعد الفعل مباشرةً
+     (مع «لي/me» وصفات إنجليزيّة قبل الاسم). المخرجات النصّيّة تذهب للمحادثة بأدواتها. */
+  const __strongBuildRe = /^\s*(?:(?:ممكن|ممكنك|لو\s*سمحت|من\s*فضلك|بليز|please|can\s*you|could\s*you|أبغى|ابغى|أبغي|ابغي|أبي|ابي|بغيت|أريد|اريد|ودّي|ودي|حاب|حابب|تقدر|تقدرين|أحتاج|احتاج|يا\s*ريت|ياريت|i\s*want|i\s*need)\s+){0,3}(?:تسوي|تسوّي|تسويلي|تصمم|تصمّم|تصميم|تبني|تبنيلي|تعمل|تعملي|تنشئ|تصنع|ابني|ابنيلي|نبني|اعمل|أعمل|سوي|سوّي|سولي|سوّلي|صمم|صمّم|انشئ|أنشئ|اصنع|build|create|make|design)\s+(?:(?:لي|لنا|ليا|إلي|الي|me|us)\s+)?(?:(?!(?:of|about|for|on|in|with|from|to|that|which|and)\b)[a-z][\w'-]*\s+){0,3}(?:ال)?(?:موقع|مواقع|تطبيق|تطبيقات|لعب[ةه]|ألعاب|العاب|بوت|شات\s*بوت|صفح[ةه]|أدا[ةه]|ادا[ةه]|أدوات|ادوات|برنامج|برامج|سكربت|سكريبت|(?:آل[ةه]|ال[ةه])\s*حاسب[ةه]|حاسب[ةه]|ساع[ةه]|متجر|لوح[ةه]\s*تحكم|داشبورد|apps?|application|web\s*site|website|site|web\s*page|webpage|page|games?|bot|chatbot|tool|script|program|calculator|clock|timer|dashboard|store|extension)(?![ء-يa-z])/i;
+  /* v-route-want (إعادة التقييم ١٠ أكتوبر، ١١ من ١٢ حالة): «عطني/أبي/ممكن + موقع/تطبيق/برنامج/أداة/صفحة/لعبة» بلا فعل بناء صريح كانت تُسأل
+     «تبيني أبدأ البناء؟» على المسار القديم بلا أدوات — «عطني موقع مركز خدمة العملاء»، «ابي موقع السفارة الهندية»، «أبي أفضل تطبيق لتعلم الإنجليزي»،
+     «ممكن تقترح لي برنامج»، «أبي لعبة أنزلها لولدي». جلبٌ لا بناء حين: تنزيل (أنزلها/حمّل) بلا وصف صنع، أو بحث/توصية (رابط/أعرف/تقترح/«أفضل تطبيق») بلا وصف صنع
+     ولا ملكيّة، أو «عطني/هات» أو «موقع/صفحة/تطبيق + جهة قائمة» (السفارة/الهيئة/وزارة…) بلا ملكيّة ولا استنساخ. «أبي تطبيق ملاحظات»، «اريد موقع لشركتي»، «ابي موقع»،
+     «عطني موقع لمطعمي»، «ابي موقع لمطعمي فيه رابط واتساب»، «ابي نسخة من انستقرام» تبقى بناءً؛ والدالّة نفسها تحرس شبكة استرجاع الطلب المعلّق («تمام» بعد جواب البحث ليست موافقة)؛
+     وفعل البناء الصريح (ابني/سوّي/صمّم…) والمشروع المفتوح (كود حاضر = تعديل) كما كانا. */
+  const __rtBuildVerbRe = /(ابني|ابن\s|تبني|تعمل|تنشئ|تصنع|بناء|نبني|اعمل|أعمل|سوي|سوّي|صمم|صمّم|انشئ|أنشئ|انشاء|إنشاء|اصنع|سولي|سوّلي|اضف|أضف|عدل|عدّل|طور|طوّر|حدث|حدّث|build|create|make|design|develop)|(?:^|[\s،,])سوّ?(?=$|[\s،,])/i;
+  const __rtGiveRe = /(?:^|[\s،,])(?:عطني|أعطني|اعطني|تعطيني|عطيني|هات|هاتي|جيب|give\s+me)(?=$|[\s،,])/i;
+  const __rtDlRe = /(?:^|[\s،,.!؟?])(?:أنزل|انزل|نزّل|أحمل|احمل|حمّل)(?:ه|ها|هم)?(?=$|[\s،,.!؟?])/i; // فعل التنزيل («أنزلها لولدي»): جلب حتّى مع المستفيد؛ «صفحة تحميل لتطبيقي» صنع
+  const __rtLookupRe = /(?:^|[\s،,.!؟?])(?:رابط|لينك|link|أعرف|اعرف|تقترح|تقترحين|اقترح|أنصح|انصح|تنصح|تنصحني|ترشح|رشح|رشّح|recommend|suggest|best)(?=$|[\s،,.!؟?])/i; // يُفحص قبل اسم البناء وحده: «ابي رابط موقع الهيئة» بحث، «ابي تطبيق يرسل رابط الدفع» صنع
+  const __rtBestRe = /(?:أفضل|افضل|أحسن|احسن)\s+(?:موقع|مواقع|تطبيق|تطبيقات|برنامج|برامج|لعب[ةه]|ألعاب|العاب|أدا[ةه]|ادا[ةه])/;
+  const __rtNounRe = /(?:موقع|مواقع|تطبيق|برنامج|لعب[ةه]|بوت|صفح[ةه]|أدا[ةه]|ادا[ةه]|متجر|\bapps?\b|website|\bsite\b|\bpage\b|\bgame\b|\bbot\b|\btool\b)/i;
+  const __rtNotLookupRe = /(?:صفح[ةه]|موقع|page)\s+(?:رابط|لينك|link)(?![ء-يa-z])|(?:^|[\s،,.!؟?])و?(?:ما|مو|مب|لا|ماني)\s+(?:أعرف|اعرف)(?=$|[\s،,.!؟?])|link\s+(?:shortener|in\s+bio)|لينك\s+تري/gi; // «صفحة لينك» صنع و«(و)ما اعرف برمجة» نفي — تُحذف قبل الفحص (بلا lookbehind: سفاري قبل 16.4 يرفض الحزمة كلّها)
+  const __rtEntityRe = /(?:موقع|مواقع|صفح[ةه]|رابط|تطبيق)\s+(?:ال(?:وزار|هيئ|سفار|قنصلي|دائر|بلدي|مستشف|جامع[ةه]|شرط|محكم|محاكم|مطار(?![ء-ي])|بنك|مصرف|حكوم|مجلس|ديوان)|(?:وزار[ةه]|هيئ[ةه]|سفار[ةه]|قنصلي[ةه]|بلدي[ةه]|شرط[ةه])\s+[ء-ي]{2,}|(?:بنك|مصرف|مستشف[ىي]|جامع[ةه]|دائر[ةه]|محكم[ةه]|مجلس|ديوان|مطار)\s+(?:دبي|أبوظبي|ابوظبي|الشارقة|عجمان|راشد|زايد|خليفة|الإمارات|الامارات)(?![ء-ي]))/; // جهة قائمة: «موقع السفارة»، «موقع وزارة الصحة»، «مستشفى راشد» — لا «بنك الأسئلة» ولا «مجلس الطلاب» ولا «حساب الدائرة»
+  const __rtMineRe = /(?:^|[\s،,])(?:ل[ء-ي]{2,}(?:ي|نا)|حق(?:ت)?(?:ي|نا)|حگ(?:ت)?(?:ي|نا)|(?:حق|حگ)(?:ت)?\s+[ء-ي]{2,}(?:ي|نا))(?=$|[\s،,.!؟?])|\bfor\s+(?:my|our)\b/i; // ملكيّة بعد الاسم («لمطعمي/حقتي/حق مطعمي») = صنع؛ «هات لي» ليست ملكيّة
+  const __rtFeatureRe = /(?:^|[\s،,])و?(?:فيه|فيها|منه|منها|به|بها|عليه|عليها|يعرض|تعرض|يحسب|تحسب|مثل|زي|نسخ[ةه]|كلون)(?=$|[\s،,])|\b(?:clone|like|with)\b/i; // وصف صنع: «موقع فيه رابط واتساب»، «انزل عليه المنتجات»، «اعرف منه»، «نسخة من انستقرام»
+  const __rtCloneRe = /(?:^|[\s،,])(?:مثل|زي|نسخ[ةه]|كلون)(?=$|[\s،,])|\b(?:clone|like)\b/i;
+  const __rtIsLookup = (t, code) => {
+    t = String(t || '');
+    if(!t || code || __rtBuildVerbRe.test(t)) return false;
+    const feat = __rtFeatureRe.test(t), mine = __rtMineRe.test(t);
+    if(__rtDlRe.test(t) && !feat) return true;
+    const nm = __rtNounRe.exec(t), pre = (nm ? t.slice(0, nm.index) : t).replace(__rtNotLookupRe, ' ');
+    if((__rtLookupRe.test(pre) || __rtBestRe.test(t)) && !feat && !mine) return true;
+    return !!((__rtGiveRe.test(t) || __rtEntityRe.test(t)) && !mine && !__rtCloneRe.test(t));
+  };
+  const __rtCurP = ((typeof __startPid !== 'undefined' && __startPid && typeof state !== 'undefined' && state && Array.isArray(state.projects)) ? state.projects.find(p => p && p.id === __startPid) : null) || getCurrent(); // المحادثة التي كُتبت فيها الرسالة (v-parallel-chats) لا الظاهرة بعد انتظار المصنّف
+  const __rtWantLookup = __rtIsLookup(text, __rtCurP && __rtCurP.code);
+  // 🖼️ v330: متابعة بعد تعديل صورة (بدون مرفق جديد) → مسار تعديل الصورة مباشرة
+  // بآخر صورة محفوظة — ممنوع بوابة البناء وممنوع خطة عمل («ضيفه الرابط» كانت
+  // تروح للبوابة فيرسم المزود الصورة من خياله بدل تعديل الأصلية).
+  // v577: قائمة سوداء للمتابعة — هذه وحدها تخرج من «تعديل نفس الصورة».
+  /* v-route-write (تدقيق التوجيه ١٠ أكتوبر): «اكتب لي قصيدة قصيرة عن الصقر» بعد صورة مولَّدة كانت تذهب لخطّ الكتابة على
+     الصورة (تُطبع القصيدة على الصقر بدل أن تُجاب)، و«اكتب لي دعوة لاجتماع/شهادة خبرة» تصير صورة حين يتعذّر المصنّف.
+     طلب كتابة وثيقة (قصيدة/إيميل/رسالة/مقال/خطاب/تقرير…، أو «اكتب لي نص/تهنئة») بلا إشارة إلى الصورة
+     (عليها/فيها/الصورة/على البطاقة/نصّ بين علامتي تنصيص) = محادثة. «اكتب عليها…» و«اكتب «عيد مبارك»» تبقى كتابة على الصورة. */
+  const __rtWriteVerbRe = /(?:^|[\s،,.!؟?])(?:اكتب|أكتب|اكتبي|اكتبلي|أكتبلي|تكتب|تكتبلي|نكتب|write|compose|draft)(?=$|[\s،,.:!؟?])/i;
+  const __rtImgRefRe = /عليها|فوقها|تحتها|فيها|عليه(?=$|[\s،,.!؟?])|(?:ال|لل|بال)صور[ةه]|صورتي|هالصور|(?:على|في|فوق|تحت|داخل)\s*(?:ال)?(?:بطاق[ةه]|بوستر|تصميم|خلفي[ةه]|لوح[ةه]|شعار|لوجو)|[«»"“”]|\b(?:it|image|picture|photo)\b/i;
+  const __rtDocNounRe = /(?:^|[\s،,.])(?:ال)?(?:قصيد[ةه]|قصائد|شعر|إيميل|ايميل|رسال[ةه]|مقال[ةه]?|خطاب|تغريد[ةه]|تقرير|قص[ةه]|بوست|منشور|كابشن|poem|email|letter|essay|article|story|tweet|report|post|caption)(?=$|[\s،,.:!؟?])|(?:(?:اكتب|أكتب|اكتبي|تكتب)\s*لي|اكتبلي|أكتبلي|تكتبلي)\s+(?:نص|تهنئ[ةه])(?=$|[\s،,.:!؟?])/i;
+  /* المراجعة: «اكتب رسالة رمضان كريم بخط ذهبي» و«اكتب رسالة: عيد مبارك» بعد صورة كتابةٌ عليها (خطّ/لون/نقطتان) لا وثيقة */
+  const __rtStyleCueRe = /بخط|بالخط|خط\s*(?:ديواني|كوفي|فارسي|ثلث|رقعة|عريض|ذهبي)|بلون|باللون|ذهبي|فضي|[:：]/;
+  /* v-route-suggest (المدوّنة العمياء ٢): بعد صورة شعار «اقترح لي اسم للنادي» صارت تعديلًا على الصورة فجرّت ما بعدها («عطني خمس أسماء ثانية»، «الثالث حلو»).
+     طلب اقتراح نصّيّ (اسم/أسماء/عبارة/سلوقن) بلا إشارة للصورة ولا فعل وضع (حطّه/اكتبه) جوابٌ بالكلام؛ «عطني فكرة ثانية» تبقى لقطة بصريّة جديدة (__IMG_CREATIVE_RE). */
+  const __rtSuggestRe = /(?:^|[\s،,.!؟?])(?:اقترح|أقترح|اقترحي|تقترح|عطني|أعطني|اعطني|عطيني|هات|suggest|give\s+me)\s+(?:(?:لي|لنا|me|us)\s+)?(?:[^\s،,.!؟?]+\s+){0,2}?(?:اسم|اسماء|أسماء|عبار[ةه]|عبارات|سلوقن|سلوغن|names?|slogans?)(?=$|[\s،,.!؟?])/i;
+  const __rtPutRe = /(?:^|[\s،,.!؟?])و?(?:حط|حطه|حطها|حطيه|اكتب|اكتبه|اكتبها|ضيف|ضيفه|ضيفها|أضف|اضف|ضعه|ضعها|خل|خله|خلها|put|add|write)(?=$|[\s،,.!؟?])/i; // «اقترح اسم واكتبه على الشعار» تعديل لا اقتراح
+  const __rtWriteAsk = !!(text && (__rtWriteVerbRe.test(text) && __rtDocNounRe.test(text) || (__rtSuggestRe.test(text) && !__rtPutRe.test(text))) && !__rtImgRefRe.test(text) && !__rtStyleCueRe.test(text));
+  /* v-route-sticky: طلب مخرَج نصّيّ (ملخص/معلومات/نبذة/شرح/مقال…) بلا إشارة للصورة لا تُرفق له صورة الذاكرة — فيصل مسار النصّ بلا صورة وتنتهي سلسلة الصورة
+     (كان «سوي لي ملخص عن تاريخ الاتحاد» بعد البوستر يحمل الصورة فيبقى «بالإنجليزي» بعده تعديلًا عليها). */
+  const __rtTextOutRe = /(?:^|[\s،,.!؟?])(?:اكتب|أكتب|اكتبي|اكتبلي|سوي|سوّي|سولي|اعمل|أعمل|عطني|أعطني|اعطني|هات|ابي|أبي|ابغى|أبغى|اريد|أريد|ابا|أبا|ابغا|أبغا|ابغي|أبغي|ودي|ودّي|نبي|نبغى|بدي)\s+(?:(?:لي|لنا)\s+)?(?:[^\s،,.!؟?]+\s+)?(?:ملخص|تلخيص|معلومات|نبذ[ةه]|شرح|مقال[ةه]?|قصيد[ةه]|إيميل|ايميل|رسال[ةه]|تقرير|بوست|منشور|تغريد[ةه]|خطاب|قص[ةه]|كابشن|نقاط)(?=$|[\s،,.!؟?])/i;
+  const __rtTextOut = !!(text && (__rtWriteAsk || (__rtTextOutRe.test(text) && !__rtImgRefRe.test(text))));
+  /* v-route-sticky (المدوّنة العمياء + أربع مراجعات عدائيّة): «اختصرها/خله أقصر/بالإنجليزي/بأسلوب رسمي» بعد «اكتب لي قصيدة/بوست/ملخص» كانت تعدّل آخر صورة
+     (lastMsgWasImageEdit تبقى مرفوعة بعد الدور النصّيّ). مراجعة نصّيّة لا تذكر الصورة، ورسالة المستخدم السابقة طلب مخرَج نصّيّ (أو مراجعات نصّيّة متتالية بعده)
+     = للنصّ لا للصورة. العلامة نفسها لا تُمسّ: «خلها بالليل/الخلفية بحر/كرتون» بعد القصيدة تعدّل الصورة كما في main، و«حلوة» بينهما تُرجع سلوك main. */
+  const __rtTextRevRe = /(?:^|[\s،,.!؟?])(?:اختصر|اختصره|اختصرها|اختصري|لخص|لخّص|لخصه|لخصها|قصّر|قصره|قصرها|أقصر|اقصر|أطول|اطول|طوّل|طوله|طولها|ترجم|ترجمه|ترجمها|ترجمي|بالإنجليزي|بالانجليزي|بالإنقليزي|بالعربي|بالفرنسي|رسمي|أرسمي|أسلوب|اسلوب|بأسلوب|باسلوب|صياغ[ةه]|صيغ[ةه]|نقاط|بنقاط|shorter|longer|translate|english|formal)(?=$|[\s،,.!؟?])/i;
+  const __rtIsTextOut = (t) => !!(t && !__rtImgRefRe.test(t) && ((__rtWriteVerbRe.test(t) && __rtDocNounRe.test(t) && !__rtStyleCueRe.test(t)) || __rtTextOutRe.test(t) || (__rtSuggestRe.test(t) && !__rtPutRe.test(t))));
+  const __rtQRe = /[؟?]\s*$|^\s*(?:وش|شو|ايش|إيش|ليش|كيف|متى|وين|هل|مين|كم|ماهو|ماهي|what|why|how|when|where|who)(?=$|[\s،,])/i; // سؤال يُجاب نصًّا
+  const __rtContRe = /^\s*(?:كمل|كمّل|كمل لي|زيد|وبعد|continue|more)\s*[.!؟?]*\s*$/i;
+  const __rtDocNameRe = /(?:^|[\s،,.!؟?])(?:ال)?(?:قصيد[ةه]|إيميل|ايميل|رسال[ةه]|مقال[ةه]?|بوست|منشور|ملخص|تقرير|كابشن|الكلام|الشرح|الجواب|الرد|الردّ)(?=$|[\s،,.!؟?])/i; // «اختصر القصيدة» تسمّي النصّ
+  const __rtCtx = (() => { // سياق الأدوار السابقة: strict = طلب مخرَج نصّيّ صريح (أو اقتراح أسماء)، any = أو سؤال يُجاب نصًّا — عبر المراجعات و«كمل»
+    const out = { strict: false, any: false };
+    try{
+      const ms = ((typeof __rtCurP !== 'undefined' && __rtCurP) || getCurrent() || {}).messages || [];
+      let hops = 0;
+      for(let i = ms.length - 1; i >= 0 && hops < 5; i--){
+        const m = ms[i]; if(!m || m.role !== 'user') continue;
+        const u = String(m.content || ''); if(u === String(text) && i === ms.length - 1) continue; // الرسالة الحاليّة إن دُفعت
+        hops++;
+        if(__rtIsTextOut(u)){ out.strict = out.any = true; break; }
+        if(__rtQRe.test(u) && !__rtImgRefRe.test(u)){ out.any = true; break; }
+        if((__rtTextRevRe.test(u) && !__rtImgRefRe.test(u)) || __rtContRe.test(u)) continue;
+        break;
+      }
+    }catch(e){ __swallow(e, 'route:text-ctx'); }
+    return out;
+  })();
+  const __rtTextRev = !!(text && __rtTextRevRe.test(text) && !__rtImgRefRe.test(text) && (__rtCtx.any || __rtDocNameRe.test(text)));
+  const __rtAfterTextOut = __rtCtx.strict; // بعد طلب نصّيّ صريح: الالتقاط الشامل (__FOLLOW_ANY) مطفأ — «الثالث حلو» بعد «عطني خمس أسماء» للنصّ، والتعديل الصريح يبقى
+  /* «اكتب لي دعوة/شهادة/بطاقة…» في أوّل الرسالة = وثيقة تُكتب، لا تصميم بنصّ (فعل التصميم «صمّم/سوّ» يبقى صورة) */
+  const __rtWriteDocAsk = !!(text && !__rtImgRefRe.test(text) && /^\s*(?:(?:ممكن|لو\s*سمحت|من\s*فضلك|بليز|please|ساعدني)\s+)?(?:اكتب|أكتب|اكتبي|اكتبلي|أكتبلي|تكتب|تكتبلي|write)\s*(?:لي\s*|لنا\s*|me\s+)?(?:(?:a|an)\s+)?(?:ال)?(?:دعو[ةه]|شهاد[ةه]|بطاق[ةه]|تهنئ[ةه]|كرت|invitation|certificate|card)(?=$|[\s،,.:!؟?])/i.test(text));
+  const __IMGF_NEW_RE = /(?:صورة|صوره|بطاق[ةه]|بوستر|ملصق|شهاد[ةه]|غلاف|بنر|لوجو|شعار|image|picture|card|poster)\s*(?:جديد[ةه]|ثاني[ةه]|أخرى|اخرى|new|another)(?=$|[\s،,.!?؟])|(?:^|[\s،,])(?:ارسم|أرسم|اصنع|انشئ|أنشئ|صمم|صمّم|ولّد|ولد|draw|create|generate|design)\s*(?:لي\s*)?(?:صورة|صوره|بطاق[ةه]|بوستر|ملصق|شهاد[ةه]|غلاف|بنر|لوجو|شعار|image|picture|card|poster|logo|banner)(?=$|[\s،,.!?؟])|(?:^|[\s،,])(?:صوّر|صور|صوره|صورة|تصور)\s?لي\s+\S/i; // v659: «صوّر لي X» = صورة جديدة، لا تعديل على السابقة
+  /* v-ack-one (مسبار التوجيه ١١ أكتوبر، c8: ٧ من ١٠ رسائل شكر بعد صورة مولَّدة صارت تعديلًا مدفوعًا): قائمة شكر/موافقة واحدة
+     بدل ثلاث (__IMGF_NOT_RE، __ackOnly الحرفيّتين، وفيتو __FOLLOW_DEFAULT الميّت بـ\b). كلمة شكر/موافقة وبعدها مقوّيات ومجاملات فقط
+     («شكرا وايد»، «تسلم ايدك»، «مشكور ما قصرت»، «يعطيك العافية وايد حلوة»، «thanks a lot»، «تمام كذا»، «خلاص بس»).
+     أيّ كلمة أخرى بعدها تُبقي الرسالة تعديلًا: «تمام بس كبر الشعار»، «حلوة بس الإضاءة قوية»، «لا، الخلفية فقط». */
+  const __OMRAN_ACK_RE = /^\s*(?:هلا(?:\s*والله)?|مرحبا|السلام\s*عليكم|شكرا+|شكرًا|شكراً|مشكو+ر|مشكور[ةه]|تسلم|تسلمين|تسلمي|تسلم\s*(?:ايدك|إيدك|يدك|يمينك)|سلمت\s*(?:ايدك|يدك|يمينك)|يعطيك\s*العافي[ةه]|الله\s*يعطيك\s*العافي[ةه]|الله\s*يسلمك|الله\s*يعافيك|الله\s*يخليك|ما\s*قصّ?رت|ما\s*شاء\s*الله|ماشاء\s*الله|ماشالله|تبارك\s*الله|و?الله|تمام|ممتاز[ةه]?|رائع[ةه]?|روع[ةه]|جميل[ةه]?|حلو+[ةه]?|زين|طيب|كفو|اوك|أوك|اوكي|أوكي|نعم|ايه|أيه|ايوه|أيوه|يب|لا|خلاص|بس|ok|okay|thanks|thank\s*you|thx|nice|great|perfect|cool|awesome|good|yes|no)(?:[\s،,.!~]+و?(?:شكرا+|شكرًا|مشكور|تسلم|يعطيك\s*العافي[ةه]|الله\s*يسلمك|الله\s*يعافيك|ما\s*قصّ?رت|و?الله|تمام|ممتاز[ةه]?|رائع[ةه]?|جميل[ةه]?|حلو+[ةه]?|زين|خلاص|بس|لا|نعم|ايه|أيه|كذا|وايد|واجد|كثير|جزيلا|جزيلاً|جزيلًا|مر[ةها]|حيل|بالحيل|جدا|جدًا|جداً|حبيبي|حبيبتي|اخوي|أخوي|اختي|أختي|يا\s+[^\s،,.!؟?]+|a\s*lot|so\s*much|very\s*much|again|bro|man|thanks|thank\s*you|ok|okay|no|yes|nice|great|perfect))*[\s.!،,~…👍👌🙏❤️♥️🌹😍🥰😊💯✨🔥]*$/i;
+  /* v-ack-one: فرع الشكر الحرفيّ هنا صار __OMRAN_ACK_RE المشترك («شكرا وايد» بعد صورة كانت تعديلًا لأنّها ليست «شكرا» حرفًا) */
+  const __IMGF_NOT_RE = new RegExp(/^(?:وش|شو|ايش|أيش|ليش|كيف|متى|وين|فين|هل|مين|كم|لماذا|ماذا|ما|من|why|how|what|where|when|who)(?=$|[\s،,.!?؟])|[؟?]\s*$|(?:^|[\s،,])(?:ابحث|دور|اعطني|أعطني|معلومات|سعر|أسعار|اسعار|فندق|فنادق|مطعم|مطاعم|طيران|تذاكر|وظيف[ةه]|وظائف|عقار|شق[ةه]|سيار[ةه]|سيارات|أخبار|اخبار|طقس|أسهم|اسهم|ذهب|search|find|price|hotel|restaurant|flight|news|weather)(?=$|[\s،,.!?؟])|(?:^|[\s،,])(?:فيديو|حركها|حركه|حرك|صوت|video|animate|audio)(?=$|[\s،,.!?؟])/.source + '|' + __OMRAN_ACK_RE.source, 'i');
+  // v725: أمر تعديل صريح يتغلّب على فلتر «سؤال معلومات» — «غيّر السيارة» و«شيل السعر» تعديلان لا بحث
+  const __IMG_EDIT_VERB_RE = /(عدل|عدّل|تعديل|غير|غيّر|بدل|بدّل|امسح|احذف|ازل|أزل|شيل|صغر|صغّر|كبر|كبّر|اجعل|\bedit\b|\bchange\b|\bremove\b|\bdelete\b)/i;
+  const __IMG_FOLLOW = (function(){
+    try{
+      const c = getCurrent();
+      if(!c || !c.lastMsgWasImageEdit || !c.lastEditedImage || !c.lastEditedImage.b64) return false;
+      if(__rtWriteAsk || __rtTextRev /* v-route-sticky */) return false; // v-route-write: طلب كتابة وثيقة بلا إشارة للصورة = محادثة لا كتابة عليها
+      if(pendingAttachments.some(a => a.isImage)) return false;
+      if(!text || text.length > 220) return false;
+      if(/بوت|تطبيق|برنامج|موقع|صفحة|لعبة|لعبه|سكربت|\bapp\b|\bwebsite\b|\bpage\b|\bbot\b|\bgame\b|\bscript\b|\bcode\b|كود/i.test(text)) return false;
+      if(typeof window.__isExplicitImageEdit === 'function' && window.__isExplicitImageEdit(text)) return true;
+      // v577: «سوي التسريحه ذيل حصان» كانت تسقط للدردشة فترسم شخصًا جديدًا.
+      // الافتراضيّ الآن: تعديل على نفس الصورة، إلّا إذا طلبت صورة جديدة أو سألت.
+      if(__IMGF_NEW_RE.test(text) || (__IMGF_NOT_RE.test(text) && !__IMG_EDIT_VERB_RE.test(text))) return false;
+      const __wc = String(text).trim().split(/\s+/).filter(Boolean);
+      if(__wc.length < 2 && String(text).trim().length < 12) return false;
+      // السطر المحذوف كان: if(typeof window.__isExplicitImageEdit === 'function') return true;
+      // كان يُعيد true لأي رسالة بمجرد وجود الدالة، متجاوزاً فلتر __editVerb+__priorRef.
+      const __editVerb = /(عدل|عدّل|غير|غيّر|بدل|بدّل|امسح|احذف|ازل|أزل|شيل|أضف|اضف|ضيف|حط|اكتب|أكتب|خل|اجعل|كبر|كبّر|صغر|صغّر|\bedit\b|\bchange\b|\bremove\b|\badd\b|\bput\b|\bwrite\b)/i;
+      // «عليها|فيها|منها» + لواحق فعلية شائعة («اجعلها/كبّرها/غيّرها...»)
+      const __priorRef = /(الصورة\s+السابقة|الصوره\s+السابقه|هذه\s+الصورة|هذي\s+الصورة|هالصورة|عليها|فيها|منها|اجعلها|كبّرها|كبرها|صغّرها|صغرها|غيّرها|غيرها|عدّلها|عدلها|احذفها|امسحها|بدّلها|بدلها|شيلها|حطّها|حطها|خذها|ازلها|أزلها|\bit\b|this\s+(?:image|picture)|previous\s+(?:image|picture))/i;
+      return __editVerb.test(text) && __priorRef.test(text);
+    }catch(e){ return false; }
+  })();
+  const __entryImageTextSpec = window.__parseImageTextSpec ? window.__parseImageTextSpec(text) : { wantsText:false };
+  const __explicitImageTextRequest = !!(__entryImageTextSpec.wantsText &&
+    /(?:صورة|صوره|بطاقة|بطاقه|دعوة|دعوه|بوستر|ملصق|شهادة|شهاده|غلاف|بنر|شعار|لوجو|image|picture|card|invitation|poster|banner|cover|logo)/i.test(text) &&
+    !/(?:تطبيق|برنامج|موقع|صفحة|لعبة|سكربت|كود|\bapp\b|\bwebsite\b|\bpage\b|\bgame\b|\bscript\b|\bcode\b)/i.test(text)
+    && !__rtWriteDocAsk /* v-route-write: «اكتب لي دعوة لاجتماع» وثيقة تُكتب لا تصميم */);
+  let __gateNoBuild = false;
+  let __gateApprovedText = null; // ما كتبه المستخدم فعلًا (نعم/ابدأ) ليُعرض كما هو
+  let __ownerBuildAsk = false; // v-claude-code-level: طلب بناء المالك (بلا دور استئذان) — إشارة اعتماد الكود مشروعًا
+  {
+    /* v-route-gate: أسماء التصميم (بوستر/شعار/لوجو/بطاقة/دعوة/شهادة/تهنئة) خرجت من كلمات البناء — «صمّم لي بوستر لليوم الوطني»
+       كانت تُسأل «تبيني أبدأ البناء الحين؟» ثمّ «نعم» تبني صفحة HTML. طلب التصميم يذهب للبانِي المباشر (v-route-design أدناه). */
+    const GATE_BUILD_RE = /بوت|تطبيق|برنامج|موقع|صفحة|لعبة|لعبه|العاب|ألعاب|أداة|اداة|نسخة|نسخه|\bapp\b|\bwebsite\b|\bpage\b|\bbot\b|\bgame\b|\btool\b|\bclone\b/i;
+    const GATE_CMD_RE = /(ابني|ابن\s|بناء|نبني|اعمل|أعمل|سوي|سوّي|صمم|صمّم|انشئ|أنشئ|انشاء|إنشاء|اصنع|ممكن|ابغي|أبغي|ابغى|أبغى|ابي(?!ض)|أبي(?!ض)|بغيت|اريد|أريد|عطني|أعطني|اعطني|هات|سولي|سوّلي|build|create|make|design|develop|\bwant\b|\bgive\b|\bcan you\b)/i;
+    const GATE_FIX_RE = /(صلح|أصلح|اصلح|إصلاح|اصلاح|خطأ|خطا|أخطاء|اخطاء|مشكل|عطل|توقف|خرب|ما\s*يشتغل|مو\s*شغال|لا\s*يعمل|\bfix\b|\berror\b|\bbug\b|\bdebug\b|\bbroken\b)/i;
+    /* v-loc-not-build (لقطة المالك ١ أكتوبر: «دي تو دي عجمان — عطني الموقع» فرجع ردّ فارغ): «موقع» + «عطني» كانتا تفتحان
+       بوّابة البناء فتُطفأ الأدوات (لا بحث) ويُطلب من النموذج «تبيني أبدأ البناء؟». «الموقع/موقعه» المعرّف أو المضاف طلبُ
+       مكان أو رابط موجود لا بناء موقع — يُحذف من نصّ الفحص ما لم يكن في الرسالة فعل بناء صريح (ابني/سوّي/صمّم…). */
+    const GATE_HARD_RE = /(ابني|ابن\s|بناء|نبني|اعمل|أعمل|سوي|سوّي|صمم|صمّم|انشئ|أنشئ|انشاء|إنشاء|اصنع|سولي|سوّلي|build|create|make|design|develop)/i;
+    const __gateText = (text && !GATE_HARD_RE.test(text)) ? String(text).replace(/(?:ال|بال|لل)موقع(?![ء-ي])|موقع(?:ه|ها|هم|هن|ك|كم|ي|نا)(?![ء-ي])/g, ' ') : text;
+    const GATE_APPROVE_RE = /^\s*(نعم|أجل|اجل|اي(?:ه|وه|وا)?|إيه?|أيوه|ايوه|يلا|يالله|ابدأ|أبدأ|ابدا|ابدي|ابنيه?|ابنيها|سو|سوه|سوها|سويها|سوي|تمام|اوك|أوك|اوكي|اوكيه|موافق|زين|طيب|وافقت|yes|ok|okay|go|start|build)[\sء-ي!.،؟]{0,30}$/i;
+    // الطلب المعلّق يُحفظ في localStorage أيضًا حتى لا يضيع عند تحديث الصفحة
+    // بين سؤال «تبيني أبدأ؟» وموافقة المستخدم.
+    let __pend = window.__pendingBuildPrompt;
+    if(!__pend){ try{ __pend = localStorage.getItem('aiapp_pending_build') || null; }catch(e){ __swallow(e, "misc:app-09-attach#7"); } }
+    // رسالة تحتوي طلب بناء كامل (فعل + موضوع مثل «ابني لي لعبة») = طلب جديد،
+    // وليست موافقة قصيرة مثل «نعم/ابدأ» — حتى لو بدأت بكلمة تشبه الموافقة.
+    // v285: نص ملصوق (طويل/متعدد الأسطر/قوائم وإشعارات 📋⬜) بدون فعل بناء صريح
+    // في البداية = ليس طلب بناء أبدًا — يروح نقاش عادي فقط.
+    const __looksPasted = !!(text && !__strongBuildRe.test(text) && (
+      text.length > 400 ||
+      text.split('\n').length >= 6 ||
+      /[📋⬜☐🔹▪•✔️]/.test(text) ||
+      /^\s*(?:[-*]|\d+[.)])\s+\S.*\n\s*(?:[-*]|\d+[.)])\s+\S/m.test(text)
+    ));
+    const __isFullBuildReq = !!(text && !__looksPasted && ((GATE_BUILD_RE.test(__gateText) && GATE_CMD_RE.test(text) && !__rtWantLookup /* v-route-want */) || __strongBuildRe.test(text)));
+    // 🤝 v345: موافقة قصيرة («نعم/تمام/يلا») بعد عرض بناء من المزود نفسه في
+    // رده السابق («أقدر أبنيلك أداة... تبيني أبدأ فيها؟») = موافقة تنفيذ فورية
+    // على ما عرضه المزود، لا إعادة تشغيل الطلب السابق المرفوض.
+    let __offerApproved = false;
+    if(text && !__isFullBuildReq && GATE_APPROVE_RE.test(text)){
+      try{
+        const __gp = getCurrent();
+        const __ms = __gp ? __gp.messages : [];
+        const __lastA = [...__ms].reverse().find(m => m.role === 'assistant' && m.content && !m.code);
+        const OFFER_RE = /(تبيني\s*أبدأ|تبيني\s*ابدأ|تبي\s*أبدأ|تبغى\s*أبدأ|أبنيلك|ابنيلك|أبنيها|ابنيها|أسويها|اسويها|أسوي\s*لك|اسوي\s*لك|نبدأ\s*فيها|أبدأ\s*فيها|تبيني\s*أسوي|تبيني\s*اسوي|تبيني\s*أبنيها|أبدأ\s*البناء|shall i build|want me to build|start building)/i;
+        if(__lastA && OFFER_RE.test(String(__lastA.content))) __offerApproved = true;
+      }catch(e){ __swallow(e, "misc:app-09-attach#8"); }
+    }
+    // شبكة أمان إضافية: لو ضاع الطلب المعلّق نهائيًا، نسترجعه من آخر رسالة
+    // بناء كتبها المستخدم في نفس المشروع.
+    if(!__pend && !__offerApproved && text && !__isFullBuildReq && !(typeof omranOwnerUi === 'function' && omranOwnerUi()) && GATE_APPROVE_RE.test(text)){
+      try{
+        const __gp = getCurrent();
+        const __ms = __gp ? __gp.messages : [];
+        // آخر طلب بناء كتبه المستخدم في هذا المشروع
+        const __cand = [...__ms].reverse().find(m => {
+          const __t = String(m.apiText !== undefined ? m.apiText : (m.content || ''));
+          return m.role === 'user' && GATE_BUILD_RE.test(__t) && GATE_CMD_RE.test(__t);
+        });
+        // v-route-want: «تمام/زين/شكرًا» بعد جواب بحث ليست موافقة على بناء ما بُحث عنه — ولا على طلب أقدم منه
+        const __lastU = (__cand && !__rtIsLookup(String(__cand.apiText !== undefined ? __cand.apiText : (__cand.content || '')), __gp && __gp.code)) ? __cand : null;
+        if(__lastU){
+          const __idx = __ms.lastIndexOf(__lastU);
+          // إذا ما انبنى كود فعلي بعد ذلك الطلب → «ابدأ» معناها الموافقة على بنائه
+          const __builtAfter = __ms.slice(__idx + 1).some(m => m.role !== 'user' && m.code);
+          if(!__builtAfter) __pend = String(__lastU.apiText !== undefined ? __lastU.apiText : __lastU.content);
+        }
+      }catch(e){ __swallow(e, "misc:app-09-attach#9"); }
+    }
+    const __setPend = (v)=>{ window.__pendingBuildPrompt = v; try{ if(v) localStorage.setItem('aiapp_pending_build', v); else localStorage.removeItem('aiapp_pending_build'); }catch(e){ __swallow(e, "save:app-09-attach#10"); } };
+    if(__offerApproved && text && !__isFullBuildReq && !(typeof omranOwnerUi === 'function' && omranOwnerUi()) /* v-owner-solo-all: «نعم»/«نعم ادمج» من المالك تصل الخادم ومزوّده كما كتبها — بوّابة «ادمج» تقرأ كلامه هو، ومزوّده يرى عرضه في السجلّ */ && GATE_APPROVE_RE.test(text)){
+      // موافقة على عرض المزود نفسه → يبني بالضبط ما عرضه، فورًا وبالكامل.
+      __gateApprovedText = text;
+      text = 'نعم، ابدأ الآن ببناء الأداة/التطبيق الذي عرضته في ردك السابق بالكامل.';
+      window.__buildOfferApproved = true;
+      __setPend(null);
+    } else if(__pend && text && !__isFullBuildReq && !(typeof omranOwnerUi === 'function' && omranOwnerUi()) && GATE_APPROVE_RE.test(text)){
+      // موافقة → نفّذ طلب البناء الأصلي كاملًا الآن (ويظهر بالمحادثة ما كتبه المستخدم فقط).
+      __gateApprovedText = text;
+      text = __pend;
+      __setPend(null);
+    } else if(text && !__IMG_FOLLOW && !__explicitImageTextRequest && !__looksPasted && ((GATE_BUILD_RE.test(__gateText) && GATE_CMD_RE.test(text) && !__rtWantLookup /* v-route-want */) || __strongBuildRe.test(text)) && !GATE_FIX_RE.test(text)
+      && !(typeof omranOwnerUi === 'function' && omranOwnerUi()) /* v-claude-code-level (المالك: «ولا يبني ولا يقرى»): لا دور استئذان للمالك — طلبه أمر، يُبنى في الدور نفسه بالأدوات */
+      && !omranEditBigOpen(getCurrent())){ // v-chat-edit: «ممكن تغيّر … في اللعبة» على تصميم كبير تعديلٌ برقع، لا بناء يُستأذن
+      __setPend(text);
+      __gateNoBuild = true;
+    } else if(text){
+      __setPend(null);
+    }
+    /* v-claude-code-level: «أبي لعبة ثعبان» كانت تمرّ بالبوّابة فتُعلَّم بـ«نعم»؛ المالك بلا بوّابة الآن، فتُحفظ نيّة البناء هنا
+       بشرط البوّابة نفسه — والسؤال («how does the app build…»، «كيف…») ليس طلب بناء. */
+    __ownerBuildAsk = !!(typeof omranOwnerUi === 'function' && omranOwnerUi() && (__offerApproved /* v-owner-solo-all: موافقته على عرض بناء — بلا تبديل كلامه */ || __isFullBuildReq && !__IMG_FOLLOW && !__explicitImageTextRequest && !GATE_FIX_RE.test(text)
+      && (__strongBuildRe.test(text) || !/^\s*(?:وش|شو|ايش|إيش|أيش|ليش|ليه|كيف|متى|وين|فين|هل|مين|كم|لماذا|ماذا|how|what|why|where|when|who|which|does|do|is|are)(?=$|[\s،,.!?؟])/i.test(text))));
+  }
+
+  // Guest gate: users without an account get GUEST_MSG_LIMIT free messages,
+  // then must log into an existing account (or sign up) to keep chatting.
+  if(!authGet('aiapp_auth_token')){
+    if(window.getGuestMsgCount() >= window.GUEST_MSG_LIMIT){
+      window.requireLogin('guestLimit');
+      return;
+    }
+    window.incrementGuestMsgCount();
+  }
+
+  try{ window.__fbCountMsg && window.__fbCountMsg(); }catch(_){ __swallow(_, "auth:app-09-attach#11"); }
+
+  /* v-parallel-chats: لو انتقل المستخدم أثناء التصنيف تبقى الرسالة في محادثتها التي كُتبت فيها */
+  let cur = (__startPid && String(state.currentId) !== String(__startPid))
+    ? (state.projects.find(p => p && p.id === __startPid) || getCurrent()) : getCurrent();
+  if(!cur){
+    const id = 'p_' + Date.now();
+    cur = {id, title: (text || (pendingAttachments[0] && pendingAttachments[0].name) || 'مشروع').slice(0, 30), messages: [], code: '', codeType: 'html'};
+    state.projects.push(cur);
+    state.currentId = id;
+  }
+  __runPid = cur.id;
+  const __editReq = window.__chatEditRequest;
+  const __editIndex = (__editReq && __editReq.projectId === cur.id && Number.isInteger(__editReq.index) &&
+    __editReq.index >= 0 && __editReq.index < cur.messages.length && cur.messages[__editReq.index].role === 'user') ? __editReq.index : -1;
+  const __editedOriginal = __editIndex >= 0 ? cur.messages[__editIndex] : null;
+  if(cur.messages.length === 0 && !cur.inspire){ // تجربة «الإلهام» تبقى باسمها عند أوّل تعديل
+    cur.title = (text || (pendingAttachments[0] && pendingAttachments[0].name) || 'مشروع').slice(0, 30);
+  }
+
+  // عند إعادة التوليد نعيد استخدام مرفقات السؤال الأصلي؛ وعند التحرير مع
+  // مرفقات جديدة نعتمد الجديدة. هكذا لا تضيع الصورة/الملف بصمت.
+  const attachmentsForMsg = pendingAttachments.length ? pendingAttachments.slice() :
+    (__editedOriginal && Array.isArray(__editedOriginal.attachments) ? __editedOriginal.attachments.slice() : []);
+  /* v-regen-fullfile: المرفق المحفوظ معاينة ٦٠٠٠ حرف (v-attach-light) — إعادة التوليد والتحرير
+     كانت ترسلها للنموذج فيقول «الملفّ مقطوع». النصّ الكامل يُستعاد من IndexedDB في نسخة. */
+  for(let __i = 0; __i < attachmentsForMsg.length; __i++){
+    const __a = attachmentsForMsg[__i];
+    if(!__a || !__a.textFullId || typeof idbGet !== 'function') continue;
+    try{
+      const __full = await idbGet(__a.textFullId);
+      if(typeof __full === 'string' && __full.length > String(__a.text || '').length) attachmentsForMsg[__i] = Object.assign({}, __a, { text: __full });
+    }catch(e){ __swallow(e, 'upload:regen-fullfile'); }
+  }
+  const imageAttachments = attachmentsForMsg.filter(a => a.isImage);
+  const textAttachments = attachmentsForMsg.filter(a => !a.isImage);
+  /* v-file-analyze: ملف نصّي/كودي مرفق بلا أمر بناء صريح = طلب تحليل لا بناء.
+     بدونه كان وجود كود سابق في المشروع (cur.code) يكفي لتصنيف الرسالة بناءً،
+     فيُلصَق تحذير «لم يصل كود من المزوّد» في ذيل تحليل صحيح تمامًا. */
+  const __fileAnalyze = !!(textAttachments.length && !__strongBuildRe.test(text)
+    && !/(?:ابني|ابن\s|بناء|نبني|اعمل|أعمل|سوي|سوّي|صمم|صمّم|انشئ|أنشئ|اصنع|build|create|make|design)\s*(?:لي\s*)?[^\n]{0,20}(?:تطبيق|موقع|صفحة|لعبة|برنامج|بوت|أداة|اداة|app|website|page|game|bot|tool)/i.test(text || ''));
+
+  // Build the text sent to the AI: original text + any text-file contents appended as code blocks
+  let apiText = text;
+  try{ if(window.__omMode==='think') apiText = (lang==='ar'?'فكّر بعمق خطوة بخطوة، وحلّل الاحتمالات قبل أن تجيب.\n\n':'Think deeply, step by step, before answering.\n\n') + apiText; else if(window.__omMode==='learn') apiText = (lang==='ar'?'اشرح لي كمعلّم صبور: خطوات مرقّمة، أمثلة بسيطة، ثمّ سؤال يختبر فهمي.\n\n':'Teach me patiently: numbered steps, simple examples, then one question.\n\n') + apiText; }catch(e){ typeof __swallow === 'function' && __swallow(e, 'app-09-attach:4513'); /* guard-ok — cleanup, intentional */ }
+  textAttachments.forEach(a => {
+    apiText += (apiText ? '\n\n' : '') + '📄 ' + a.name + ':\n```\n' + a.text + '\n```';
+  });
+  // 🛠️ أدوات إضافية: بيانات CSV/Excel → ملخص إحصائي + تعليمة تحليل بجداول Markdown
+  const dataAttachments = textAttachments.filter(a => /\.(csv|tsv|xlsx)$/i.test(a.name || ''));
+  if(dataAttachments.length){
+    dataAttachments.forEach(a => {
+      if(/\.(csv|tsv)$/i.test(a.name || '')){
+        const s = summarizeCsvText(a.text || '');
+        if(s) apiText += '\n\n📊 ' + a.name + ' (quick stats):\n' + s;
+      }
+    });
+    apiText += '\n\n[SYSTEM: The user attached data file(s). Analyze the data carefully and present your findings using clear Markdown tables, key statistics, and insights. Answer in the user\'s language.]';
+  }
+  if(imageAttachments.length){
+    apiText += (apiText ? '\n\n' : '') + '[' + t('imagesAttachedNote') + ': ' + imageAttachments.map(a => a.name).join(', ') + ']';
+  }
+
+  // 🧠 ذاكرة الصور (v293): طلب يذكر «الصورة/صورتي» بدون مرفق جديد → أرفق آخر
+  // صورة من المحادثة تلقائيًا (للتعديل أو السؤال) حتى لو مرّت رسائل نصية بينهما.
+  try{
+    const __memRefRe = /(الصورة|الصوره|هالصورة|هالصوره|صورتي|بالصورة|بالصوره|للصورة|للصوره|نفس الصورة|نفس الصوره|نفس الشعار|هالشعار|شعاري|الشعار السابق|الشعار اللي|الشعار الي|نفس اللوجو|هاللوجو|اللوجو اللي|اللوجو الي|the image|this image|that image|the photo|this photo|the picture|this picture|same logo|this logo|that logo)/i;
+    if(!imageAttachments.length && cur.lastEditedImage && cur.lastEditedImage.b64 && text && __memRefRe.test(text)){
+      imageAttachments.push({ isImage: true, name: 'memory.png', mime: cur.lastEditedImage.mime || 'image/png', dataUrl: 'data:' + (cur.lastEditedImage.mime || 'image/png') + ';base64,' + cur.lastEditedImage.b64, _fromMemory: true });
+    }
+    // v473c: بعد «وصلتني الصورة» أي رسالة تالية قصيرة تُرفق الصورة المحفوظة تلقائياً
+    // v-memory-one-hop: قفزة واحدة فقط — الدور السابق مباشرةً حمل صورة حقيقيّة (v574 يبقي العلم
+    // مرفوعًا عبر الرسائل، فكان أيّ نصّ قصير يعيد الصورة إلى الأبد). الإشارة الصريحة أعلاه تبقى دائمًا.
+    if(!imageAttachments.length && cur.lastEditedImage && cur.lastEditedImage.b64 && !__rtWriteAsk /* v-route-write */ && !__rtTextOut && !__rtTextRev /* v-route-sticky */ && cur.lastMsgWasImageEdit && text && text.length <= 220 && omranPrevTurnHadImage(cur.messages)){
+      imageAttachments.push({ isImage: true, name: 'memory.png', mime: cur.lastEditedImage.mime || 'image/png', dataUrl: 'data:' + (cur.lastEditedImage.mime || 'image/png') + ';base64,' + cur.lastEditedImage.b64, _fromMemory: true });
+      /* الصورة أُرفقت بالتخمين لا بالطلب: النموذج يتجاهلها بصمت إن لم تكن الرسالة عنها (بدل «الصورة المرفقة لا علاقة لها…») */
+      apiText += (apiText ? '\n\n' : '') + '[ملاحظة للنموذج: الصورة memory.png أُرفقت تلقائيًّا من ذاكرة المحادثة لأنّ الرسالة قد تشير إليها. إن كانت الرسالة لا تخصّ الصورة فتجاهلها تمامًا: لا تذكرها ولا تصفها ولا تقل إنّها لا علاقة لها بالسؤال، وأجب عن الرسالة وحدها.]';
+    }
+    /* v-img-mix (مراجعة): في وضع «دمج نانو + GPT» بعد صورة، رسالة ليست طلب صورة جديدة = تعديل على آخر نسخة. التقرير رسالة منفصلة
+       بعد الصورة فكان فحص «الدور السابق حمل صورة» يفشل، فتُرسم صورة جديدة من «خلها سوداء» وحدها. */
+    if(!imageAttachments.length && window.__omMode === 'image_mix' && cur.lastEditedImage && cur.lastEditedImage.b64 && cur.lastMsgWasImageEdit && text && text.length <= 300 && !__IMGF_NEW_RE.test(text)){
+      imageAttachments.push({ isImage: true, name: 'memory.png', mime: cur.lastEditedImage.mime || 'image/png', dataUrl: 'data:' + (cur.lastEditedImage.mime || 'image/png') + ';base64,' + cur.lastEditedImage.b64, _fromMemory: true });
+    }
+    /* v-guide: نعيد نفس اللقطة مع الرسائل التالية داخل جلسة الإرشاد، وإلا أجاب
+       النموذج من ذاكرته عن شكل البرنامج بدل الشاشة التي أمام المستخدم.
+       السقف (٦ أدوار / ٤٠٠ حرف) يحدّ تكلفة إعادة الإرسال. */
+    if(!imageAttachments.length && cur.guideOn && cur.guideShot && cur.guideShot.b64 && text && text.length <= 400 && (cur.guideTurns || 0) < 6){
+      cur.guideTurns = (cur.guideTurns || 0) + 1;
+      imageAttachments.push({ isImage: true, name: 'screen.png', mime: cur.guideShot.mime || 'image/png', dataUrl: 'data:' + (cur.guideShot.mime || 'image/png') + ';base64,' + cur.guideShot.b64, _fromMemory: true, _screenshot: true, _guide: true });
+      }
+  }catch(e){ __swallow(e, "upload:app-09-attach#12"); }
+  const __textAtPush = String(text || ''); // v-img-wire: مرجع لحساب ما يُضاف إلى النصّ لاحقًا في هذا الدور
+  const __nextUserMessage = {role: 'user', content: (__gateApprovedText || text) || (t('imagesAttachedNote')), attachments: attachmentsForMsg.length ? attachmentsForMsg : undefined};
+  if(__editIndex >= 0){
+    // ChatGPT-like branch semantics في مخزن خطّي: التعديل يلغي الردود اللاحقة
+    // ثم يولّد جوابًا جديدًا من الرسالة المعدّلة، بلا نسخ السؤال مرتين.
+    cur.messages.splice(__editIndex, cur.messages.length - __editIndex, __nextUserMessage);
+  } else {
+    cur.messages.push(__nextUserMessage);
+  }
+  cur.updatedAt = Date.now(); // v-chat-order: آخر محادثة كتب فيها المستخدم تصعد أوّل القائمة
+  document.body.classList.remove('omranWelcome');
+  try{
+    const __hw = document.getElementById('huaweiHeroWrap'); if(__hw) __hw.style.setProperty('display', 'none', 'important');
+    const __hero = document.getElementById('omranHero'); if(__hero) __hero.style.setProperty('display', 'none', 'important');
+    const __tools = document.getElementById('sectionsToolsOverlay'); if(__tools) __tools.classList.remove('show');
+  }catch(_e){ typeof __swallow === 'function' && __swallow(_e, 'app-09-attach:4575'); /* guard-ok */ }
+  /* v-attach-light (بلاغ المالك «الشاشة تثقل لما أرفع ملفات»): نصّ المرفق الكامل
+     (قد يبلغ مئات الكيلوبايتات للملف) لزِم فقط لبناء apiText لهذا الدور — وقد بُني
+     أعلاه بالكامل والنموذج سيستلمه. الإبقاء عليه كاملًا داخل كل رسالة يُضخّم الحالة
+     فيُثقل كلّ حفظ/نسخ/مزامنة/رسم، فيتجمّد التمرير والتطبيق كله عند تراكم الملفات.
+     نُبقي معاينةً خفيفة فقط في الرسالة المحفوظة؛ الإرسال الحاليّ يستخدم apiText
+     الكامل بلا تأثّر (السجل اللاحق يقصّ لكلّ رسالة أصلًا). */
+  try{
+    (attachmentsForMsg || []).forEach(a => {
+      if(a && !a.isImage && !a.isVideo && typeof a.text === 'string' && a.text.length > 6000){
+        /* v-attach-viewfull (المالك «الملفّ غير كامل في العارض»): كان يُقصّ إلى ٦٠٠٠ حرف
+           لتخفيف حالة الرسائل، فيظهر ناقصًا عند إعادة فتحه في تبويب «الكود». الآن النصّ
+           الكامل يُحفظ مرّة واحدة في IndexedDB (خارج الحالة الثقيلة) والرسالة تحمل معاينة
+           خفيفة + معرّف الاستعادة؛ العارض يفتح الكامل من المخزن (app-04). الإرسال للنموذج
+           لا يتأثّر — يُبنى من المرفق الكامل قبل هذا التخفيف. */
+        try{
+          if(!a.textFullId){
+            var __tid = 'atxt-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+            if(typeof idbSet === 'function'){ idbSet(__tid, a.text).catch(function(){ /* المخزن قد يكون مقفلًا — تبقى المعاينة */ }); a.textFullId = __tid; }
+          }
+        }catch(e2){ typeof __swallow === 'function' && __swallow(e2, 'app-09-attach:4595'); /* المعاينة تكفي عند تعذّر المخزن */ }
+        /* البطاقة تعرض حجم الملفّ وأسطره الحقيقيّة لا حجم المعاينة */
+        try{ a.fullBytes = new Blob([a.text]).size; }catch(e3){ a.fullBytes = a.text.length; }
+        a.fullLines = a.text.split('\n').length;
+        a.text = a.text.slice(0, 6000) + '\n… (اختُصر للعرض — انقر لفتح الملفّ كاملًا)';
+      }
+    });
+  }catch(e){ typeof __swallow === 'function' && __swallow(e, 'app-09-attach:4602'); /* guard-ok — التخفيف تحسينيّ */ }
+  window.__chatEditRequest = null;
+  setChatEditNotice(false);
+  promptEl.value = '';
+  try{ window.__promptAutoGrow && window.__promptAutoGrow(); }catch(e){ __swallow(e, "upload:app-09-attach#13"); }
+  try{ $('#btnSend').classList.remove('ready'); }catch(e){ __swallow(e, "upload:app-09-attach#14"); }
+  pendingAttachments = [];
+  renderAttachStrip();
+  // v462: توقيت — CSS class msg-anim يضاف أثناء بناء العنصر لمدة 800ms
+  window.__userAnimUntil = Date.now() + 800;
+  renderAll();
+  saveState();
+
+  const sendBtn = $('#btnSend');
+  sendBtn.disabled = true;
+  sendBtn.innerHTML = '<span class="spinner"></span>';
+
+  // Let the ⏹️ button cancel this in-flight request; it lights up while
+  // generating so the user knows they can stop it and edit their message.
+
+  /* v-parallel-chats: متحكّم هذا الطلب وحده باسم محادثته؛ المرآة genAbortController وزرّ الإيقاف يتبعان المعروضة */
+  const __runCtl = new AbortController();
+  const __run = __omranRunStart(cur.id, __runCtl);
+  // دوالّ المزوّدين تأخذ إشارة الإيقاف من ردّ النداء (onDelta.__signal) لا من المرآة العامّة
+  const __sigFn = (fn) => { try{ if(fn){ fn.__signal = __runCtl.signal; fn.__status = chatStatus; fn.__chat = cur; /* v-img-run-bind */ } }catch(e){ __swallow(e, 'chat:run-sig'); } return fn; };
+  /* v-diag-turn (تشخيص «النص الطويل ما يرد»): نلتقط نتيجة الدور لنعرف السبب
+     الحقيقي — لو انتهى الدور بلا رد ظاهر نعرض سطرًا فيه المزوّد وطول الرد والوقت
+     والخطأ. طول رد>0 بلا ظهور = عطل عرض؛ طول 0 = المزوّد رجّع فارغًا؛ خطأ = مهلة/شبكة. */
+  window.__diagTurn = { t0: Date.now(), provider: '', replyLen: -1, err: '', toolsErr: '', path: '' };
+/* v-err-human: أخطاء الشبكة العابرة كانت تنزل خامًا في المحادثة
+   («⚠️ Load failed» عند مستخدمة حقيقية) — تُترجم لعربي واضح مع إرشاد. */
+function __friendlyErr(e){
+  var m = (e && e.message) ? String(e.message) : String(e || '');
+  if(/Load failed|Failed to fetch|NetworkError|network error|The Internet connection|cancelled|ERR_NETWORK|ERR_INTERNET/i.test(m)){
+    return omranAttachT('axAttachNetDrop', // v-audit-attach: كان عربيًّا/إنجليزيًّا فقط
+      'انقطع الاتصال لحظة أثناء الرد 📡 — أعد إرسال سؤالك وسيصلك الجواب.',
+      'Connection dropped for a moment 📡 — resend your question.');
+  }
+  return m;
+}
+
+  const thinkingDiv = document.createElement('div');
+  thinkingDiv.className = 'msg assistant'; thinkingDiv.style.contentVisibility = 'visible'; // v-chat-wait: على cv-ok تبقى الفقاعة الجديدة ٤px حتّى يُرسم إطار، فيقع التمرير قبل نموّها وتنقصّ تحت الصندوق
+  if(__mine()) messagesEl.appendChild(thinkingDiv);
+  // v-parallel-chats: الإزالة المقصودة تُعلَّم فلا تُعاد الفقاعة حين يرجع المستخدم إلى المحادثة
+  thinkingDiv.remove = function(){ thinkingDiv.__gone = true; try{ if(thinkingDiv.__thinkBox) thinkingDiv.__thinkBox.remove(); }catch(e){ __swallow(e, 'chat:think-box'); } return Element.prototype.remove.call(thinkingDiv); };
+  __run.thinking = thinkingDiv;
+  thinkingDiv.__signal = __runCtl.signal;
+  // شريط الحالة: يُظهر خطوات العمل بدل انتظار صامت. v-chat-wait: «يعمل…» فورًا (كان «جارٍ البناء...» ثابتًا لكلّ رسالة حتّى يردّ الخادم)
+  const chatStatus = makeChatStatus(thinkingDiv); chatStatus.phase('✦', t('cwWorking'));
+  window.__chatStatus = chatStatus; // v-parallel-chats: للمسارات القديمة؛ هذا الطلب يكتب في شريطه هو (chatStatus)
+  if(__mine()) anchorLastUserMsgTop(thinkingDiv);
+
+  // A "continue with this only" selection (one or more providers picked from a
+  // previous ask-all round) always takes priority: it lets the user keep
+  // chatting with a custom subset of providers without needing to re-check
+  // "ask all". If nothing is pinned, fall back to the ask-all checkbox.
+  let customProviders = (cur.continueProviders && cur.continueProviders.length) ? cur.continueProviders.slice() : null;
+  // 🎭 فريق العمل الثلاثي (خطة المدرب عمران):
+  //   1. نقاش/أسئلة عادية  → Gemini Flash (مجاني وسريع) واحتياطه Claude Haiku.
+  //   2. إصلاح/تعديل كود موجود → Claude Sonnet "خلف الكواليس".
+  //   3. بناء تطبيق/موقع/بوت  → اسأل الكل بالدمج (بدون أي تغيير).
+  /* v-route-gate: أسماء التصميم خرجت من هنا أيضًا — بعد خروجها من البوّابة كانت «ممكن تكتب لي دعوة» و«أبغى بوستر» ستسقط
+     إلى «اسأل الكل» القديم بتعليمة «This turn is a BUILD request» فتُبنى صفحة HTML؛ تذهب للمحادثة بأدواتها أو للبانِي. */
+  const __routeBuildRe = /بوت|تطبيق|برنامج|موقع|صفحة|لعبة|لعبه|العاب|ألعاب|أداة|اداة|نسخة|نسخه|\bapp\b|\bwebsite\b|\bpage\b|\bbot\b|\bgame\b|\btool\b|\bclone\b/i;
+  const __routeFixRe = /(صلح|أصلح|اصلح|إصلاح|اصلاح|خطأ|خطا|أخطاء|اخطاء|مشكل|عطل|توقف|خرب|ما\s*يشتغل|مو\s*شغال|لا\s*يعمل|\bfix\b|\berror\b|\bbug\b|\bdebug\b|\bbroken\b)/i;
+  // ✏️ نية تعديل على المشروع المفتوح: فعل تعديل (عدّل/غيّر/حط/بدل/خل...) +
+  // عنصر داخل التصميم (نص/شعار/لون/خلفية/زر...) → يروح لمسار التعديل الحقيقي
+  // (Claude + الكود الحالي + إلزام إرجاع الملف كاملاً) بدل وضع النقاش الممنوع
+  // فيه الأكواد — هذا كان سبب رد "تم عدّلت" الوهمي بدون أي تغيير فعلي.
+  const __editVerbRe = /(عدل|عدّل|غير|غيّر|بدل|بدّل|ضيف|أضف|اضف|حط|خل|اجعل|زيد|زد|كبر|كبّر|صغر|صغّر|لون|لوّن|احذف|امسح|ازل|أزل|شل|شيل|رتب|حسن|حسّن|كتب|اكتب|أكتب|وضح|وضّح|\badd\b|\bchange\b|\bedit\b|\breplace\b|\bremove\b|\bmake\b|\bset\b|\bput\b)/i;
+  const __editObjRe = /(نص|كلام|كلمة|جملة|عبارة|شعار|لوجو|لون|ألوان|الوان|خلفية|صورة|زر|عنوان|اسم|أسماء|اسماء|تصميم|صفحة|خط|حجم|مكان|رقم|تاريخ|شكل|أيقونة|ايقونة|إطار|اطار|بطاقة|بوستر|دعوة|شهادة|مستطيل|مربع|دائرة|دايرة|خانة|خانه|عنصر|قسم|جزء|سطر|جدول|قائمة|أصفر|اصفر|أحمر|احمر|أخضر|اخضر|أزرق|ازرق|ذهبي|فضي|أسود|اسود|أبيض|ابيض|بنفسجي|وردي|برتقالي|\btext\b|\blogo\b|\bcolor\b|\bbackground\b|\bbutton\b|\btitle\b|\bfont\b|\bimage\b|\bname\b|\bbox\b|\brectangle\b|\bcircle\b|\bsection\b|\brow\b)/i;
+  // سؤال استفهامي واضح (شو/كيف/ليش...) = نقاش، مو أمر تعديل.
+  /* v-arabic-wordb: كان `\b` بعد الكلمات العربيّة فلا يطابق سؤالًا عربيًّا واحدًا — «كيف اضيف ميزة البحث؟» والمشروع مفتوح كانت أمر تعديل للكود */
+  const __questionStartRe = /^(?:شو|وش|ايش|إيش|كيف|ليش|ليه|هل(?!\s+(?:تقدر|تقدرين|ممكن|بإمكانك|بامكانك|تستطيع|تستطيعين|يمكنك)(?=$|[\s،,]))|متى|وين|كم|ما هو|ماهو|من هو)(?=$|[\s،,.!؟?])|^(?:what|how|why|when|where|who)\b/i; /* rel-4: «هل تقدر/هل ممكن تضيف…» طلب تعديل لا سؤال */
+  // مشروع مفتوح + فعل تعديل → مسار التعديل الحقيقي حتى لو العنصر مو في القائمة
+  // (كان "شيل المستطيل الأصفر" يروح للنقاش فيرد "شلت" بدون أي كود — خطأ 26/7).
+  /* v-img-write-first (لقطة عمران: أرفق صورته وطلب الكتابة عليها فرسم
+     التطبيق طفلًا آخر): وجود كود سابق بالمحادثة كان يخطف «اكتب عليها…»
+     لمسار تعديل الكود. صورة مرفقة + نية كتابة = الكتابة على صورته هو،
+     ولها الأسبقية المطلقة على أي مسار كود. */
+  const __imgWriteAsk = !!(pendingAttachments.some(a => a.isImage)) && /(اكتب|أكتب|حط\s|ضيف|أضف|اضف|write|put|add)/i.test(text || '');
+  const __editVerbHit = !!cur.code && __editVerbRe.test(text), __editIntent = !__imgWriteAsk && __editVerbHit && (__editObjRe.test(text) || (!__questionStartRe.test(text.trim()) && text.trim().length <= 90)); /* rel-4: __editVerbHit يفتو «موضوع جديد» على المشروع المفتوح */
+  const __routeFix = (__routeFixRe.test(text) || __editIntent) && !!cur.code && !__imgWriteAsk;
+  // البناء لا يبدأ إلا بفعل أمر صريح (ابني/بناء/سوي/اعمل...) + كلمة تطبيق/موقع/بوت.
+  const __routeCmdRe = /(ابني|ابن\s|بناء|نبني|اعمل|أعمل|سوي|سوّي|صمم|صمّم|انشئ|أنشئ|انشاء|إنشاء|اصنع|اضف|أضف|عدل|عدّل|طور|طوّر|حدث|حدّث|كمل|أكمل|اكمل|ممكن|ابغي|أبغي|ابغى|أبغى|ابي(?!ض)|أبي(?!ض)|بغيت|اريد|أريد|عطني|أعطني|اعطني|(?:^|\s)و?هات(?!ف)|سولي|سوّلي|(?:^|\s)سو\s|build|create|make|design|develop|add|update|improve|\bwant\b|\bgive\b|\bcan you\b)/i;
+  // 🚫 قرار نهائي (26/7): "اسأل الكل" ملغي بالكامل — لا زر ولا كتابة.
+  // كلود يبني ويرد بروحه دائمًا (وGPT احتياط صامت إذا فشل).
+  const __askAllExplicit = false;
+  customProviders = null;
+  /* v665 — «في المحادثة الطويلة يطلع الكينج» (شكوى عمران ٩ سبتمبر):
+     شرط البناء كان يكفيه أن يجد اسم بناء + فعل أمر في أي موضع من النصّ، فقصّة
+     نوح (١٩٣٠ حرفًا) طابقت «دعوه» داخل «يدعوهم» (الموضع ٩١٩) و«بناء» من
+     «بناء السفينة» (الموضع ١٧١٩) → askAll=true → الردّ طلع بطاقة مزوّد بوسم
+     «الكينج» بلا تمرير يتبع الردّ. في الطلب الحقيقيّ الفعل والاسم متجاوران
+     (قياس: «ابني لي تطبيق»=٥ · «تصمم لي بطاقة»=٧)، وفي السرد متباعدان
+     (نوح=٢٣١). فللنصوص الطويلة نشترط الجوار أو الصدر — صفر تغيير في
+     المطابقات نفسها، والرسائل ≤٢٢٠ حرفًا على سلوكها القديم بالضبط. */
+  const __buildIntentShape = (() => {
+    try{
+      const __t = String(text || '').trim();
+      if(__t.length <= 220) return true;
+      const __idx = (re) => {
+        const __g = new RegExp(re.source, 'gi'), __out = [];
+        let __m;
+        while((__m = __g.exec(__t))){
+          __out.push(__m.index);
+          if(__g.lastIndex <= __m.index) __g.lastIndex = __m.index + 1;
+          if(__out.length > 400) break;
+        }
+        return __out;
+      };
+      const __cmds = __idx(__routeCmdRe), __nouns = __idx(__routeBuildRe);
+      if(!__cmds.length || !__nouns.length) return false;
+      // ١) جوار: فعل أمر واسم بناء داخل ٦٠ حرفًا = طلب صريح.
+      for(const __c of __cmds){ for(const __n of __nouns){ if(Math.abs(__c - __n) <= 60) return true; } }
+      // ٢) صدر: فعل الأمر في أوّل ٦٠ حرفًا واسم البناء في أوّل ٢٥٠.
+      if(__cmds[0] <= 60 && __nouns[0] <= 250) return true;
+      return false;
+    }catch(e){ return true; } // guard-ok: أي خطأ → السلوك القديم بالضبط
+  })();
+  const askAll = !!customProviders || __askAllExplicit || (!(typeof omranOwnerUi === 'function' && omranOwnerUi()) /* v-owner-solo: البناء الضمنيّ يفرض كلود — المالك على مزوّده */ && !__gateNoBuild && !__gateApprovedText && !__fileAnalyze && ((__routeBuildRe.test(text) && __routeCmdRe.test(text) && __buildIntentShape && !__rtWantLookup /* v-route-want */) || __strongBuildRe.test(text)) && !__routeFix);
+  // آخر نص كامل وصل من البث؛ نحتفظ به إذا أوقف المستخدم التوليد.
+  let __lastStreamPartial = '', __lastStreamRaw = ''; /* v-turn-close: الخام لسطر الخادم بعد الإيقاف */
+  if(askAll) chatStatus.phase('✦', t('building')); // v-chat-wait: «جارٍ البناء...» لمسار البناء وحده
+
+  try{
+    // v-social-alive: الردود المخزنة الحرفية حُذفت نهائيًا بطلب
+    // المالك — «انا اكلم الذكاء الاصطناعي مش قوالب». كل تحية تمر للنموذج
+    // ببصمة الشخصية، والخادم يعزلها عن الذاكرة والمواضيع القديمة بنفسه.
+    // v-cc-chat: وضع «Claude Code» من قائمة @ (المالك وحده) — الرسالة إلى Claude Code
+    // على خادمه عبر المرحّل، والردّ رسالة عاديّة هنا؛ الكلمات الآمرة (انشر/ادمج…) من الصندوق نفسه.
+    // v-cc-images: اللقطة المرفقة تذهب إلى Claude Code ليراها (كما يراها المالك في الويب) لا إلى مسار الصور.
+    if(window.__omMode === 'cc' && window.omranCC){
+      await window.omranCC.runInChat(cur, apiText, thinkingDiv, chatStatus, imageAttachments);
+      return;
+    }
+    // 🤖 وكيل عمران: وضع الوكيل المستقل (Claude Sonnet 4 + أدوات) — يخطط ويبحث ويبني.
+    /* v-prov-self: الوكيل وكيلُ Claude — مع مزوّد آخر مختار يردّ المزوّد نفسه بأدواته (مسار المحادثة أدناه)، لا Claude بالخفاء */
+    if(window.__agentModeOn && !imageAttachments.length && (localStorage.getItem('aiapp_provider') || 'openai') === 'claude'){
+      await runOmranAgent(cur, apiText, thinkingDiv);
+      return;
+    }
+    // 🎯 v526: الوضع الصريح @صورة — يتخطّى كلّ الكواشف ويولّد مباشرة
+    // 🍌🤖 «نانو/GPT خام» (المالك): نصّ حرفيّ للمحرّك بلا تفسير، ومع صورة مرفقة أو بدونها.
+    if((window.__omMode === 'image_nano' || window.__omMode === 'image_gpt') && text){
+      try{ chatStatus.release(); }catch(e){ __swallow(e, 'img:plus-status'); } await omModeRawImage(cur, text, thinkingDiv, window.__omMode === 'image_gpt' ? 'gpt' : 'nano', imageAttachments); /* v-img-dots-plus: الشريط يُفكّ كـ__showImgLoading — وإلّا كتب chatPhase محادثة أخرى فوق المربّع */
+      return;
+    }
+    if(String(window.__omMode || '').indexOf('image') === 0 && apiText && !imageAttachments.length){
+      try{ chatStatus.release(); }catch(e){ __swallow(e, 'img:plus-status'); } await omModeGenerateImage(cur, apiText, thinkingDiv); /* v-img-dots-plus: كما فوق */
+      return;
+    }
+    // 🏛️ شعارات الجهات الحقيقية: "عطني شعار شرطة دبي" → جلب الشعار الأصلي
+    // من البحث المباشر وعرضه صورًا في الشات (بدون رسم نسخة مقلدة).
+    // "صمم لي لوجو" (تصميم جديد) يظل على مسار التصميم العادي.
+    const __logoFetchRe = /شعار|لوجو|\blogo\b/i;
+    /* v-route-logo (تدقيق التوجيه ١٠ أكتوبر): «سوّ لي لوجو لمقهى اسمه سنع» كانت تبحث عن شعار رسميّ فتردّ «ما حصلت الشعار
+       في البحث المباشر» — «سوّ/سو» لم تكن فعل تصميم هنا (بحدود كلمة كي لا تُقرأ «سوق» في «شعار سوق دبي الحرة»)، ولا «لمقهى/لكافيه/
+       لصالون/لعيادة/لمكتب…» هدفًا جديدًا. «عطني شعار شرطة دبي» تجلب الشعار الأصليّ كما كانت. */
+    const __logoDesignRe = /(صمم|صمّم|تصميم|ارسم|أرسم|ارسمي|ارسملي|ابتكر|انشئ|أنشئ|إنشاء|انشاء|اعمل|أعمل|سوي|سوّي|ابني|اقترح|\bdesign\b|\bcreate\b|\bmake\b|\binvent\b)|(?:^|[\s،,.!؟?])(?:سوّ|سو|سوّلي|سولي)(?=$|[\s،,.!؟?])/i;
+    // v295: 🖼️ بحث صور حقيقي عام — "عطني/هات/وريني صور [أي شي]" → صور حقيقية من النت
+    const __photoFetchRe = /(عطني|أعطني|اعطني|هات|جيب|وريني|أرني|ارني|اعرض|ابغي|أبي|ابي|اريد|أريد|show me|give me|find me)[^]{0,40}?(صور|صورة|photos?|images?|pictures?)/i;
+    const __genDrawRe = /(ارسم|ولّد|ولد لي|تخيل|اصنع|صمم|أنشئ صورة|انشئ صورة|generate|draw|imagine)/i;
+    // v322: "لوجو لتطبيقي/لشركتي/دعاية..." = تصميم جديد، مو بحث عن شعار رسمي موجود
+    const __logoNewRe = /(لتطبيق|لموقع|لشرك|لمشروع|لمتجر|لقناة|لبراند|لعلامت|لمطعم|لمحل|دعاي|اعلان|إعلان|جديد|خاص|هوية|براند|for my|my app|my site|my brand|my company|new logo|(لي|إلي|الي|حق|حگ)\s*(تطبيق|موقع|شرك|مشروع|متجر|قناة|براند|مطعم|محل))|(?:^|[\s،,.])ل(?:نادي|فريق|جمعي|مدرس|مؤسس|مركز|مقه[ىي]|كافي|كوفي|صالون|عياد|مكتب|مخبز|حلويات|محمص|مغسل|بقال|صيدلي|مطبخ|بوتيك|مشغل|ورش)/i; /* v-route-logo: «لوجو لمقهى/لكافيه/لصالون…» تصميم جديد — اللام أوّل الكلمة كي لا تُقرأ «المكتب الإعلامي» */
+    // v324: سؤال/متابعة عن شعار سبق ذكره بالمحادثة (وين الشعار اللي عطيتك...) = مو بحث — يروح للمزود عادي
+    const __logoRefRe = /(عطيتك|أعطيتك|اعطيتك|أرفقت|ارفقت|رفعت|حطيت|اللي عطيت|الي عطيت|وين|فين|ليش|ما استخدمت|مااستخدمت|استخدم|ضفه|أضفه|اضفه|حطه|بدله|غيره|عدله)/i;
+    // 🧭 v326 القبطان: بوابة بحث الشعارات الرسمية تفتح فقط في أول رسالة
+    // بمحادثة جديدة. محادثة فيها موضوع جاري = البوابة مقفولة نهائيًا مهما
+    // كانت الكلمات — «وين لوجو/هات الشعار» بنص المحادثة تروح للمزود يكمل
+    // على نفس الموضوع من السياق.
+    const __freshChat = cur.messages.filter(m => m.role === 'user').length <= 1;
+    /* v-owner-logo-place (مسبار التوجيه ١٠ أكتوبر): المالك «حط شعار الدائرة الاقتصادية في الصفحة الرئيسية» = تعديل في تطبيقه،
+       لا بحث صور شعارات — مكان من واجهة التطبيق في الطلب يُغلق بوّابة الجلب له. */
+    const __ownerAppPlace = String(authGet('aiapp_username') || '').trim().toLowerCase() === 'omran'
+      && /(?:الصفح[ةه]\s+الرئيسي[ةه]|التطبيق|الواجه[ةه]|الإعدادات|الاعدادات|القائم[ةه]|الشريط|الهيدر|الفوتر|الزر|زرّ|قسم|ادخل|(?:^|\s)(?:ت|ي)?حطّ?(?:لي|ها|هم)?(?=\s))/i.test(text); // v-photo-honest: «ادخل الديكور… تحطلي صور» تعديل في تطبيقه لا بحث صور
+    const __isLogoFetch = __freshChat && __logoFetchRe.test(text) && !__logoDesignRe.test(text) && !__logoNewRe.test(text) && !__logoRefRe.test(text) && !(cur && cur.code) && !__ownerAppPlace;
+    // v-design-img-followup (لقطات عمران ٢٧ أغسطس): «عطني صورة التصميم/الفكرة»
+    // بعد نقاش تصميم كان يُخطف لبحث صور حقيقية فيرجع صور أجنبية لا علاقة لها —
+    // الإشارة لتصميمٍ من المحادثة نفسها ليست بحثًا: تمر للنموذج فيرسمها.
+    const __designCtxRe = /التصميم|التصور|التصوّر|الفكر[ةه]|المخطط|تصميم(ك|ي|نا)|فكرت(ك|ي)|اللي (رسمت|صممت|فوق)|الي (رسمت|صممت|فوق)|نفس (التصميم|الفكر)/;
+    // v-photo-make (لقطة عمران: «صورة جميلة عليها دعاء الجمعة» رُدّت بفشل جلب):
+    // «صورة عليها/مكتوب عليها…» طلب صناعة لا جلب — يمر للنموذج فيرسمها.
+    const __photoMakeRe = /عليها|عليه\s|مكتوب|اكتب|دعاء|أدعي[ةه]|تهنئ|بطاق[ةه]|معايد|قالب|بوستر|منشور/i;
+    /* v-img-one-road: جلب صور الإنترنت فقط حين يُطلب صراحةً («صور حقيقية»، «من النت») أو بالجمع («عطني صور ليوبارد 8»)؛
+       المفرد («أبي صورة قطة») بناء. */
+    const __realPhotoCue = /(حقيقي|حقيقية|من\s*النت|من\s*الانترنت|من\s*الإنترنت|من\s*قوقل|من\s*جوجل|\breal\b|\bactual\b|from\s+the\s+(?:web|internet))/i.test(text) || /(?:^|[\s،,])(?:صور)(?!\s*لي(?:$|[\s،,.!]))(?=$|[\s،,.!])|\b(?:photos|pictures|images)\b/i.test(text);
+    const __isPhotoFetch = !__isLogoFetch && !__ownerAppPlace && __realPhotoCue && __photoFetchRe.test(text) && !__genDrawRe.test(text) && !__designCtxRe.test(text) && !__photoMakeRe.test(text) && !cur.adMode && !cur.awaitingAdMode;
+    if(!imageAttachments.length && !__editIntent && (__isLogoFetch || __isPhotoFetch)){
+      const __r = await __sendRoutePhotoFetch({ __isLogoFetch, cur, renderAll, renderMessages, text, thinkingDiv });
+      if(__r !== __SEND_FALLTHRU) return __r;
+    }
+    // 🖼️ تعديل الصور بالأوامر النصية: صورة مرفقة + طلب تعديل → Gemini يرجع الصورة معدّلة
+    // Follow-up edits on the same image work too ("زين، الحين كبّر الخط").
+    const __imgEditRe = /(?:^|[\s،,.!؟?()"'«»])(?:تعديل|عدل|عدّل|شيل|ابعد|أبعد|غير|غيّر|ضيف|أضف|اضف|حط|امسح|احذف|ازل|أزل|اجعل|خل|لون|لوّن|كبر|كبّر|صغر|صغّر|زخرف|اكتب|ارسم|حسن|حسّن|حول|حوّل|صمم|صمّم|نسق|نسّق|رتب|رتّب|ديكور|سوي|سوّي|سولي|دمج|ادمج|أدمج)|سو لي|\b(?:edit|change|add|put|remove|erase|make|recolor|write|draw|enhance|convert|transform|redesign|restyle|decor|merge|combine)\b/i; // v720: مطابقة على بداية كلمة فقط — «ادخل» ليست «خل» و«احوله» تبقى تمر عبر استثناء المواضيع
+    const __srcImg = imageAttachments.length ? imageAttachments[imageAttachments.length - 1] : null;
+    // v-no-img-on-paste (أمر المالك: «الصور بالطلب أو تعديل صورة مرفقة فقط»):
+    // نصّ ملصوق طويل (قصّة/شرح/تقرير) بلا صورة مرفقة وبلا طلب صريح للصورة = يُمنع
+    // أيّ توليد صورة تلقائيّ لهذا الدور. الطلب الصريح («ارسم/صمّم/اصنع لي صورة/
+    // بوستر/شعار») يبقى يعمل، وتعديل صورة مرفقة يبقى يعمل (شرطه __srcImg).
+    const __explicitImgReq = /(?:^|[\s،,.])(?:ارسمي|ارسم(?!ي)|أرسم(?!ي)|اصنع|اصنعي|انشئ|أنشئ|صمم|صمّم|صمّمي|ولّد|ولد|صوّر|صور)\s*(?:لي\s*)?[^\n]{0,25}?(?:صور|رسم|بوستر|ملصق|شعار|لوجو|بطاق|بنر|غلاف|تصميم|image|picture|poster|logo|banner|drawing)/i.test(text || '');
+    // نُعيد حساب «نصّ ملصوق» محليًّا لأنّ __looksPasted معرّف في كتلة أخرى أعلى
+    // (نطاق const مقفل) — لا نُشير إليه هنا (كان يسبّب __looksPasted is not defined).
+    const __pastedLike = !!(text && !__strongBuildRe.test(text) && (
+      text.length > 400 ||
+      text.split('\n').length >= 6 ||
+      /[📋⬜☐🔹▪•✔️]/.test(text) ||
+      /^\s*(?:[-*]|\d+[.)])\s+\S.*\n\s*(?:[-*]|\d+[.)])\s+\S/m.test(text)
+    ));
+    const __blockAutoImage = !!(__ownerProvTurn /* v-prov-self */ || __adVideoTurn /* v-chat-ad-video */ || (__pastedLike && !__srcImg && !__explicitImgReq));
+    /* v-support-q (لقطة عمران ١ سبتمبر: «عندي مشكلة في الطباعة تصور خارج
+       الصورة... كيف اسوي الإعدادات» راحت لتعديل صورة قديمة): سؤال مساعدة
+       يحوي كلمات صور عرضًا (تصور/الصورة/تعديل) — نمنع توجيهه للصور حين لا
+       يوجد مرفق صورة جديد. علاماته: شكوى/سؤال «كيف/ليش» عن إعداد أو ميزة. */
+    /* v-support-multi: كلمات الشكوى/السؤال بلغات المقيمين أيضًا (إنجليزي،
+       أوردو، هندي، بنغالي...) حتى لا يُوجَّه سؤال دعم للصور بأي لغة. */
+    const __supIssueRe = /(?:عندي|فيه|صار|طلع|يطلع|ما\s*(?:يشتغل|يفتح|يظهر)|مايشتغل|مايفتح|تعذّ?ر|خطأ|مشكل[ةه]|عالق|problem|issue|error|not\s*work|doesn'?t\s*work|can'?t|unable|مسئلہ|مسئله|خرابی|काम नहीं|समस्या|সমস্যা)/i;
+    const __supTopicRe = /(الطباع[ةه]|الإعدادات|الاعدادات|الآيفون|الايفون|الأندرويد|الاندرويد|الكمبيوتر|المتصفح|الشاشة|الشاشه|التطبيق|الحساب|الإشعارات|الاشعارات|الصوت|الكاميرا|الموقع|الشبك[ةه]|الواي\s*فاي|print|setting|iphone|android|screen|camera|account|notification|wifi|wi-fi|app\b|براوزر|سیٹنگ|प्रिंट|सेटिंग|প্রিন্ট|সেটিং)/i;
+    const __supHowRe = /(?:^|[\s،,])(?:كيف|ليش|وش\s*السبب|ايش\s*السبب|why|how|kaise|kaisay|kese|कैसे|کیسے|কিভাবে)[\s\S]{0,60}(الطباع[ةه]|الإعدادات|الاعدادات|أسوي|اسوي|أعمل|اعمل|أضبط|اضبط|أفعّ?ل|افعل|settings?|print|enable|change|fix|setup|set\s*up)/i;
+    const __isSupportQ = !!(text && !__srcImg && ((__supIssueRe.test(text) && __supTopicRe.test(text)) || __supHowRe.test(text)));
+    /* v-text-replace (لقطة المالك: «حوز الكلام الي تحت» قُرئت «انقل النصّ تحت» فتلخبطت الكتابة): حذف الكتابة التي رسمناها
+       = الرجوع للأساس النظيف محليًّا، بلا مولّد يعيد رسم الصورة. */
+    if((!__srcImg || (__srcImg._fromMemory && !__srcImg._screenshot)) && window.__imageTextRemoveIntent && window.__imageTextRemoveIntent(text) && __textLayerOwnsImage(cur)){
+      try{ thinkingDiv && thinkingDiv.remove(); }catch(_){ typeof __swallow === 'function' && __swallow(_, 'app-09-attach:4882'); /* guard-ok — cleanup, intentional */ }
+      const __rl = cur.imageTextLayer, __rm = __rl.baseMime || 'image/png';
+      cur.messages.push({ role:'assistant', content:'', attachments:[{ name:'image.png', isImage:true, mime:__rm, dataUrl:'data:' + __rm + ';base64,' + __rl.baseB64 }] });
+      cur.lastEditedImage = { b64:__rl.baseB64, mime:__rm };
+      cur.imageTextLayer = null;
+      cur.lastMsgWasImageEdit = true;
+      renderAll(); saveState();
+      return;
+    }
+    /* v-font-ask (لقطة عمران: «عدل الخط» وحدها راحت لمحرر الصور فطلعت
+       «مشغولة»): أمر الخط الناقص يسأل محليًا عن الخط واللون والمكان —
+       ويعرض الخطوط الأربعة (v-image-fonts) — بدل مغامرة توليد. */
+    if(!__ownerProvTurn /* v-owner-solo-all: مزوّده يسأل بنفسه */ && /^\s*(?:عدل|عدّل|غير|غيّر|تعديل)\s*(?:الخط|النص|الكتاب[ةه])\s*[.!؟?]*\s*$/i.test(text || '') && cur.imageTextLayer && cur.imageTextLayer.baseB64){
+      try{ thinkingDiv && thinkingDiv.remove(); }catch(_){ typeof __swallow === 'function' && __swallow(_, 'app-09-attach:4895'); /* guard-ok — cleanup, intentional */ }
+      cur.messages.push({role:'assistant',content: lang==='ar'
+        ? 'أبشر! قل لي وش تبي بالضبط وأعدّله فورًا على نفس الصورة ✍️\n\n• الخط: ديواني · فارسي · كوفي · ثلث\n• اللون: ذهبي · أبيض · أسود · أخضر · أزرق · أحمر · بيج\n• المكان: الأعلى · الوسط · الأسفل\n\nمثال: «غيّر الخط إلى ديواني ولونه ذهبي في الوسط»'
+        : 'Sure! Tell me exactly what to change ✍️ Font: diwani · farsi · kufi · thuluth — Color: gold · white · black · green · blue · red — Position: top · middle · bottom'});
+      renderAll(); saveState();
+      return;
+    }
+    // 🖊️ v727: «تعديل» أو «عدل» لوحدها بعد صورة → نسأل محليًا وش التعديل بدل رد دردشة عشوائي
+    if(!__ownerProvTurn /* v-owner-solo-all */ && /^\s*(?:تعديل|عدل|عدّل|edit)\s*[.!؟?]*\s*$/i.test(text || '') && ((cur.lastEditedImage && cur.lastEditedImage.b64) || pendingAttachments.some(a => a.isImage) || __srcImg)){
+      try{ thinkingDiv && thinkingDiv.remove(); }catch(_){ typeof __swallow === 'function' && __swallow(_, 'app-09-attach:4904'); /* guard-ok — cleanup, intentional */ }
+      cur.messages.push({role:'assistant',content: lang==='ar' ? 'تمام — اكتب وش التعديل اللي تبيه على الصورة (مثال: شيل الخلفية، غيّر اللون، اكتب اسم…) ✏️' : 'Sure — describe the edit you want on the image ✏️'});
+      renderAll(); saveState();
+      return;
+    }
+    const __codeWordRe = /(كود|تطبيق|موقع|صفحة|(?:^|[^\u0600-\u06FF])زر(?=\s)|لعبة|سكربت|code|app|website|page|button|game|script)/i; /* v-ad-route-zr (تدقيق ١٨–١٩ أكتوبر): «زر» كلمةً وحدها — «لاندكروزر للبيع» كانت كودًا فسقط الإعلان للمحادثة */
+    /* v-analysis-words (لقطة المالك ٦ سبتمبر: «عطني تحليل عن اليد كامل فقط» بعد تعديل صورة صار توليد صورة): الاسم «تحليل»
+       والشرح والتلخيص والاستخراج والتقييم طلبات قراءة لا تعديل — تخرج من بوّابة «أي رسالة بعد صورة = تعديل». */
+    /* v-talk-words (لقطة «قولي عن تنبؤا» بعد صورة → توليد صورة): أفعال الحديث والتوقع طلبات جواب نصي. بحدود صريحة كي لا تُلتقط
+       «قلل الإضاءة» و«قلب الصورة» و«وضح الصورة» (تعديلات). */
+    /* v-att-ocr (مسبار التوجيه ١١ أكتوبر، b4/b5/c9): مع صورة مرفقة «حول اللي في الصورة لنص» و«حول الكلام اللي فيها لنص اقدر انسخه» صارتا تعديلًا مدفوعًا،
+       و«اكتب النص اللي في الصورة» كتابةً على الصورة. نسخ النصّ من الصورة قراءةٌ: «حوّل … لنص/إلى نص»، «انسخ النص»، «اكتب النص/الكلام اللي في(ها)».
+       «اكتب عليها…» و«حول النص للون الأحمر» تبقيان تعديلًا (لا «لـنص» بعد حوّل، ولا «اللي في» بعد اكتب النص). */
+    const __ATT_VISION_RE = /(?:^|[\s،,])(?:حول|حوّل|حولي|حوّلي|حولها|حوّلها|حوله|حوّله)(?:\s+[^\s،,.!؟?]+){0,6}?\s+(?:لل?|لـ|الى\s*|إلى\s*)(?:ال)?(?:نص|نصّ|نصوص|text)(?=$|[\s،,.!؟?])|(?:^|[\s،,])(?:انسخ|أنسخ|انسخلي|انسخ\s+لي)\s+(?:ال)?(?:نص|نصّ|كلام|مكتوب)(?=$|[\s،,.!؟?])|(?:^|[\s،,])(?:اكتب|أكتب|اكتبلي|اكتب\s+لي)\s+(?:ال)?(?:نص|نصّ|كلام|مكتوب)\s+(?:اللي|الي|الذي|الموجود)\s+(?:فيها|عليها|في\s+(?:ال)?صور[ةه]|على\s+(?:ال)?صور[ةه]|بالصور[ةه]|بخط\s+(?:ال)?يد)(?=$|[\s،,.!؟?])(?![^،,.!؟?]*(?:بخط|بلون|بحجم|ذهبي|أكبر|اكبر|أوضح|اوضح|أصغر|اصغر))|\b(?:convert|turn)\b[^?]{0,30}\bto\s+text\b|\bcopy\s+the\s+text\b|(ترجم|translate|اقرأ|اقري|إقرأ|قراءة|\bread\b|وصف|اوصف|صف\s|describe|حلل|حلّل|تحليل|analyz|اشرح|اشرحي|شرح|فسّر|فسر|تفسير|لخّص|لخص|ملخص|تلخيص|summar|explain|استخرج|استخراج|extract|رأيك|رايك|تقييم|قيّم|قارن|compare|(?:^|[\s،,])(?:قول|قولي|قلي|قل\s+لي|احكي|احك|احكيلي|كلمني|خبرني|اخبرني|أخبرني|حدثني|حدّثني|جاوب|جاوبني|اجب|أجب|توقع|توقّع|تنبأ|تنبؤ|تنبؤا|تنبؤات|توقعات|نصيحة|انصحني|أنصحني)(?=$|[\s،,.!؟?])|\btell\s+me\b|\bpredict|\badvi[cs]e\b|(?:^|[\s،,])(?:وين|فين|شلون|ليش|متى|هل|وش|ايش|أيش|شو|كيف|ماذا)(?=[\s؟?]|$)|مواصفات|مواصفه|مواصفة|سعر|سعره|بكم|كم\s*سعر|نوع|موديل|ماركة|ماركه|جهاز|معلومات\s*عن|متابعة|إجراء|اجراء|إجراءات|اجراءات|معاملة|معامله|خدمة|خدمه|طلب|حجز|موعد|رخصة|رخصه|شهادة|شهاده|فاتورة|فاتوره|سداد|استعلام|منصة|منصه|بوابة|بوابه|حساب|باي\s*بال|بايبال|paypal|بنك|تجاري|اشتراك|تفعيل|تسجيل|إعدادات|اعدادات|رصيد|فلوس|أموال|اموال|جوجل\s*بلاي|قوقل|google\s*play|app\s*store|\baccount\b|\bsettings\b|sign\s*up|log\s*in)/i; // v719: أسئلة الحسابات والخدمات مع صورة = سؤال محادثة، ليست تعديل صورة. v-assistant2: أضيف مواصفات/سعر/نوع/موديل/إجراءات/خدمة = سؤال مساعد لا توليد صورة
+    const __nanoQ = /[؟?]\s*$|^\s*(?:وش|شو|ايش|أيش|ليش|كيف|متى|وين|فين|هل|مين|كم|لماذا|ماذا|why|how|what|where|when|who)(?=$|[\s،,])/i;
+    // 🧠 v293: أي صورة مرفقة جديدة تنحفظ كآخر صورة في المحادثة
+    if(__srcImg && !__srcImg._fromMemory){
+      cur.lastEditedImage = { b64: (__srcImg.dataUrl || '').split(',')[1] || '', mime: __srcImg.mime || 'image/png' };
+      /* v-guide: لقطة شاشة = جلسة إرشاد — الشاشة تبقى حاضرة أمام النموذج في الأدوار
+         التالية. بدونها كان «عندي بالهاتف» يصل بلا صورة فيجيب من معلوماته العامة. */
+      if(__srcImg._screenshot && !__ownerUiShot /* v-owner-ui-shot-client: لقطة يُطلب تعديلها ليست جلسة إرشاد — المتابعة («نعم نفّذ») تكمل الكود لا تعيد اللقطة مع «المساعد البصري» */){ cur.guideShot = { b64: (__srcImg.dataUrl || '').split(',')[1] || '', mime: __srcImg.mime || 'image/png' }; cur.guideOn = true; cur.guideTurns = 0; }
+      else { cur.guideShot = null; cur.guideOn = false; }
+      cur.imageEditInstructions = [];
+      cur.imageEditSource = null;
+      cur.imageTurns = []; /* v-image-memory: مصدر جديد = سلسلة جديدة */
+      cur.imageTextLayer = null;
+      cur.adMode = null; // صورة جديدة = وضع إعلان جديد
+    }
+    const __followUp = !__srcImg && cur.lastEditedImage && cur.lastMsgWasImageEdit && __IMG_FOLLOW;
+    // 🌟 v605 — ترقية المشهد. «أعطني الأفضل» و«طبّق التوصيات» كانت تسقط
+    // للدردشة (اعطني داخل __IMGF_NOT_RE) فيرجع كلام بلا صورة؛ ولو وصلت لمسار
+    // التعديل فالبند ٧ في buildEditPrompt يأمر بإرجاع الصورة كما هي. هذا مسار
+    // منفصل: نفس المكان ونفس الزاوية + ترقية كاملة، وبلا إعادة رفع الصورة.
+    const __IMG_UPGRADE_RE = /(?:^|[\s،,])(?:أعطني|اعطني|عطني|أعطيني|اعطيني|أبي|ابي|أبغى|ابغى|أبغي|ابغي|أريد|اريد|ودّي|ودي|هات)\s*(?:لي\s*)?(?:نسخ[ةه]\s*)?(?:ال)?(?:أفضل|افضل|أحسن|احسن|أرقى|ارقى|أجمل|اجمل)(?=$|[\s،,.!?؟])|(?:^|[\s،,])(?:طبّق|طبق|نفّذ|نفذ|سوّي|سوي)\s*(?:لي\s*)?(?:كل\s*)?(?:ال)?(?:توصيات|اقتراحات|تحسينات|ترقي[ةه]|خطوات)(?=$|[\s،,.!?؟])|(?:^|[\s،,])(?:حسّن|حسن|طوّر|طور|جدّد|جدد|جمّل|جمل|رقّي)(?:ها|ه|\s*(?:ال)?(?:صور[ةه]|غرف[ةه]|مكان|مشهد|ديكور|تصميم|جلس[ةه]|صال[ةه]))(?=$|[\s،,.!?؟])|(?:^|[\s،,])(?:خلّها|خلها|خلّه|خله|اجعلها|اجعله|صيّرها|سوّها)\s*(?:ال)?(?:أفضل|افضل|أحسن|احسن|فخم[ةه]|فخم|أرقى|ارقى|أجمل|اجمل|راقي[ةه])(?=$|[\s،,.!?؟])|(?:apply\s+(?:the\s+)?(?:recommendations|suggestions|upgrades)|(?:make|upgrade|improve|enhance)\s+(?:it|the\s+(?:room|space|place|scene|photo|image))|give\s+me\s+(?:the\s+)?best|best\s+version)/i;
+    const __IMG_UPGRADE_SRC = (!__srcImg && !(cur.lastEditedImage && cur.lastEditedImage.b64)) ? latestOriginalUserImage(cur) : null;
+    const __IMG_UPGRADE_NOT_RE = /(?:^|[\s،,])(?:ابحث|دور|بحث|معلومات|سعر|أسعار|اسعار|أخبار|اخبار|طقس|فندق|مطعم|طيران|وظيف[ةه]|search|find|news|weather|price|hotel|flight)(?=$|[\s،,.!?؟])|[؟?]\s*$/i;
+    /* v-bold-wins (المالك: «أفضل من هذي» رجّع نفس الصورة): طلب المقارنة «أفضل/أقوى
+       من هذي» = إعادة تخيّل جريئة لا ترقية محافظة — نستثنيه من مسار ترقية المشهد
+       ليعامله الخادم كإعادة تصوّر. «أعطني الأفضل» (للغرف) يبقى ترقية كما هو. */
+    const __IMG_REIMAGINE_HINT = /(?:أقوى|اقوى|(?:أفضل|افضل|أحسن|احسن)\s*من|فكرة\s*(?:أقوى|اقوى|أبدع|ابدع)|من\s*هذي|من\s*هذه|من\s*هذا)(?=$|[\s،,.!؟?])/.test(text || '');
+    const __IMG_UPGRADE = !!(text && text.length <= 140 && __IMG_UPGRADE_RE.test(text) && !__IMG_REIMAGINE_HINT && !__IMG_UPGRADE_NOT_RE.test(text) && !__codeWordRe.test(text) && !__IMGF_NEW_RE.test(text) && (__srcImg || (cur.lastEditedImage && cur.lastEditedImage.b64) || __IMG_UPGRADE_SRC));
+    const __IMG_ELEVATE = !!(text && text.length <= 140 && __IMG_REIMAGINE_HINT && !__IMG_UPGRADE_NOT_RE.test(text) && !__codeWordRe.test(text) && !__IMGF_NEW_RE.test(text) && (__srcImg || (cur.lastEditedImage && cur.lastEditedImage.b64) || __IMG_UPGRADE_SRC));
+    // v311: رسالة تفاصيل إضافية أثناء تصميم إعلان قائم → تكمل التصميم نفسه.
+    if(text && cur.adMode && !cur.awaitingAdMode && !__codeWordRe.test(text) && text.indexOf('ملاحظة للنظام') === -1){
+      text += '\n(ملاحظة للنظام: هذه تفاصيل إضافية للإعلان قيد التصميم — أكمل/حدّث تصميم الإعلان الكامل بهذه التفاصيل حسب قالب ' + (cur.adMode === 'inside' ? 'INSIDE فوق صورة المستخدم background-image:url(\'__USER_IMAGE__\')' : 'OUTSIDE مع src="__USER_IMAGE__"') + ' وأعد الملف كاملًا. ممنوع البحث في الإنترنت وممنوع عرض إعلانات مواقع أخرى وممنوع الرد بنص فقط)';
+    }
+    // 📄 v314: «حطه في PDF / حوله PDF» → التطبيق نفسه يجهز PDF من آخر رد
+    if(text && !__srcImg && !cur.awaitingAdMode && !(__ownerProvTurn && omranOwnerAppNoun(text)) /* v-owner-solo-all: «زر PDF في الإعدادات» طلب على تطبيقه لمزوّده، و«حط الردّ PDF» تصدير كما كان */ && /(بي\s*دي\s*[اإ]ف|pdf)/i.test(text) && /(حط|حوّ?ل|سو|سوّ?ي|اعمل|أعمل|صدّ?ر|نزّ?ل|انزل|أنزل|اطبع|جهّ?ز|ممكن|ابي|أبي|ابغي|أبغي|اريد|أريد|عطني|أعطني|هات|save|make|convert|export|put)/i.test(text)){
+      let __pdfSrc = null;
+      for(let __i = cur.messages.length - 1; __i >= 0; __i--){
+        const __m = cur.messages[__i];
+        if(__m.role !== 'user' && __m.content && !__m._loading && !__m._diag && !__m._sys && String(__m.content).length > 60){ __pdfSrc = String(__m.content); break; } // v-chat-sys-msg: لا سطر تشخيص ولا رسالة تطبيق
+      }
+      if(__pdfSrc){
+        exportTextAsPdf(__pdfSrc); __run.localDone = true; /* v-chat-sys-msg: مخرج مقصود بلا ردّ — لا «تشخيص الرد الغائب» */
+        renderAll(); saveState();
+        return;
+      }
+    }
+    // 🪧 v300: سؤال داخل/خارج قبل تصميم إعلان على صورة مرفقة
+    const __adIntentRe = /(إعلان|اعلان|أعلان|للبيع|للإيجار|للايجار)/i;
+    /* v-route-ad (تدقيق التوجيه ١٠ أكتوبر): كلمة «إعلان/للبيع/للإيجار» وحدها كانت تكفي لصورة إعلان «للبيع» حين يتعذّر المصنّف
+       (لا مفتاح، مهلة ٢٫٥ث، أو السقف اليوميّ) — «اكتب لي إعلان وظيفة محاسب»، «لخص النص التالي: أعلنت دائرة…»، «أبي أعرف أسعار
+       الفلل للإيجار»، «كم سعر إعلان في جريدة الخليج»، «ترجم الإعلان هذا» صارت صور إعلان بعنوان جملة المستخدم.
+       مسار صورة الإعلان الآن فقط لإعلان بيع/إيجار صريح بتفاصيله (سعر/موديل/غرف/رقم)، أو فعل صنع + «إعلان»، أو مصنّف قال image؛
+       والكتابة/الترجمة/التلخيص/السؤال عن السعر محادثة دائمًا. «اعلان سيارة للبيع لكزس موديل 2020 السعر 90 الف» كما كانت. */
+    const __rtAdNoRe = /^\s*(?:كم|بكم|سعر|أسعار|اسعار)(?=$|[\s،,.:!؟?])|(?:^|[\s،,.!؟?:])(?:اكتب|أكتب|اكتبي|اكتبلي|أكتبلي|تكتب|ترجم|ترجملي|ترجمه|ترجمها|لخص|لخّص|لخصلي|لخّصلي|أسعار|اسعار)(?=$|[\s،,.:!؟?])|(?:أبي|ابي|أبغى|ابغى|أبغي|ابغي|ودي|ودّي|حاب|أريد|اريد)\s+(?:أعرف|اعرف)(?=$|[\s،,.!؟?])/i;
+    const __rtAdListing = /(?:لل?بيع|للإيجار|للايجار|للأجار|للاجار)/i.test(text || '') && /[0-9٠-٩]|غرف|موديل|السعر|درهم|ريال|للتواصل|واتساب|واتس/i.test(text || '');
+    const __rtAdMake = /(?:^|[\s،,.!؟?])(?:صمم|صمّم|صممي|سوّ|سو|سوي|سوّي|سولي|سوّلي|سويلي|اعمل|أعمل|اعملي|اصنع|أصنع|انشئ|أنشئ|جهز|جهّز|أبي|ابي|أبغى|ابغى|أبغي|ابغي|أريد|اريد|بغيت|ودي|ودّي|عطني|أعطني|اعطني|ابا|أبا|design|make|create)\s+(?:(?:لي|لنا|me)\s+)?(?:(?:a|an)\s+)?(?:[^\s،,.!؟?]+\s+)?(?:إعلان|اعلان|أعلان|ad\b)/i.test(text || '');
+    /* المراجعة العدائيّة قبل الدمج: (١) صورة سيّارة/عقار مرفقة + «للبيع» أو «سيارة للبيع» وحدها كانت تذهب للمحادثة (المصنّف لا يُنادى مع
+       صورة فلا تفاصيل ولا مصنّف) — صورة جديدة مرفقة + كلمة إعلان = الإعلان كما كان، إلّا السؤال والكتابة/الترجمة/التلخيص.
+       (٢) إعلان صريح بتفاصيله يغلب كلمات السعر («للإيجار شقق… أسعار مناسبة للتواصل 050…»، «سعر حرق للبيع ايفون 2500 درهم»)؛
+       الكتابة والترجمة والتلخيص تبقى محادثة دائمًا. */
+    const __rtAdHardNo = /(?:^|[\s،,.!؟?:])(?:اكتب|أكتب|اكتبي|اكتبلي|أكتبلي|تكتب|ترجم|ترجملي|ترجمه|ترجمها|لخص|لخّص|لخصلي|لخّصلي)(?=$|[\s،,.:!؟?])/i;
+    const __rtAdImg = !!(__srcImg && !__srcImg._fromMemory && !/[؟?]\s*$/.test(text || ''));
+    const __rtAdOk = !__rtAdHardNo.test(text || '') && (__rtAdListing || (!__rtAdNoRe.test(text || '') && (__mediaLane === 'image' || __rtAdMake || __rtAdImg)));
+    if(text && cur.awaitingAdMode){
+      // v311: «ثنتين/الاثنين/كلاهما» = داخل (صورة كاملة + كل التفاصيل فوقها).
+      const __ansInside = /(داخل|فوق|عليها|على الصور|ثنتين|ثنتينهم|الاثنين|الإثنين|الثنتين|كلاهما|كليهما|الكل|both|inside)/i.test(text);
+      const __ansOutside = !__ansInside && /(خارج|برا|بره|براها|تحت|حول|outside)/i.test(text);
+      if(!__ansInside && !__ansOutside){
+        // v311: رد غامض → نعيد السؤال باختصار بدل ما يضيع الطلب.
+        cur.messages.push({ role: 'assistant', content: (lang === 'ar' ? 'رد بكلمة وحدة بس: **داخل** (كل التفاصيل مكتوبة فوق الصورة) أو **خارج** (الصورة بروحها والتفاصيل تحتها).' : 'One word please: **inside** (details written over the photo) or **outside** (photo alone, details below it).') });
+        renderAll(); saveState();
+        return;
+      }
+      cur.awaitingAdMode = false;
+      const __orig = cur.pendingAdText || '';
+      cur.pendingAdText = null;
+      if(__ansInside){
+        cur.adMode = 'inside';
+        if(__orig) text = __orig;
+        if(cur.lastEditedImage && cur.lastEditedImage.b64){
+          text += '\n(ملاحظة للنظام: المستخدم أرفق صورة لهذا الإعلان — اجعلها خلفية البوستر الكاملة باستخدام background-image:url(\'__USER_IMAGE__\') بالضبط، وصمم الإعلان الكامل حسب قالب INSIDE: كل التفاصيل والسعر وأي أرقام أعطاها المستخدم على بطاقات زجاجية أنيقة فوق الصورة — ممنوع الاكتفاء بلافتة أو كلمة وحدة)';
+        }
+      } else {
+        cur.adMode = 'outside';
+        if(__orig) text = __orig;
+        if(cur.lastEditedImage && cur.lastEditedImage.b64){
+          text += '\n(ملاحظة للنظام: المستخدم أرفق صورة لهذا الإعلان — اجعلها صورة البطل باستخدام src="__USER_IMAGE__" بالضبط، والتفاصيل خارج الصورة حسب قالب OUTSIDE)';
+        }
+      }
+    } else if(text && cur.__stPending && (/^\s*([1-9]|1[0-9])\s*$/.test(text) || /فضاء|كواكب|صاروخ|ديناصور|دايناصور|أميرة|اميرة|برنسيس|ملكة|كرة|كوره|رياضة|رياضه|بحر|سمك|قرش|شاطئ|سيار|سباق|يونيكورن|قوس قزح|حيوان|غابة|باندا|ورد|زهور|فراش|تراث|صقر|روبوت|حلوى|حلويات|كيك|دونات|كلاسيكي|مدرسي كلاسيكي|كرومي|ماي ملدي|ميلودي|هالو كاتي|هيلو كيتي|كيتي|الدبب|دببة|قيمنق|قيمنج|جيمنج|جيمر|بلايستيشن|أنمي|انمي|مانجا|ستريت|سكيت|قرافيتي|جرافيتي|مغامر|طعوس|دباب|اوف رود|أوف رود|أساطير|اساطير|ذئب|تنين|بناتي|استاتيك|اسثتيك|فاشن|موضة|موضه|مكياج|فاجئني|عشوائي/i.test(text)) && text.length < 60){
+      // 🏷️ v732: المستخدم اختار ثيم الطوابع من قائمة الاقتراحات
+      const __sp = cur.__stPending; cur.__stPending = null;
+      const __numMap = {1:'فضاء',2:'ديناصور',3:'أميرة',4:'كرة',5:'بحر',6:'سيارة سباق',7:'يونيكورن',8:'حيوانات',9:'ورد',10:'مدرسي كلاسيكي',11:'تراث صقر',12:'روبوت',13:'حلويات',14:'فراشة',15:'كرومي',16:'ماي ملدي',17:'هالو كاتي',18:'الدببة الثلاثة'};
+      const __nm = text.match(/^\s*([1-9]|1[0-4])\s*$/);
+      const __stHint = __nm ? __numMap[Number(__nm[1])] : text;
+      __showImgLoading(thinkingDiv, 'جارٍ تصميم الطوابع', 'Designing stamps');
+      try{
+        const __stBody = { name:__sp.name, school:__sp.school, subject:__sp.subject, hint:__stHint, imageBase64:__sp.b64, mimeType:__sp.mime, token:authGet('aiapp_auth_token'), guestId:window.getGuestId() };
+        const __stRes = await fetch('/api/tools?action=stamps',{method:'POST',headers:{'Content-Type':'application/json'},signal:__runCtl.signal,body:JSON.stringify(__stBody)});
+        const __stData = await __stRes.json().catch(()=>({}));
+        if(!__stRes.ok || !__stData.imageBase64){
+          thinkingDiv.remove();
+          cur.messages.push({role:'assistant',content:omranStampFailText(__stData)});
+        } else {
+          thinkingDiv.remove();
+          const __stMime = __stData.mimeType||'image/webp';
+          cur.lastEditedImage={b64:__stData.imageBase64,mime:__stMime};
+          cur.lastMsgWasImageEdit=true;
+          cur.messages.push({role:'assistant',content:'',attachments:[{name:'stamps.webp',isImage:true,mime:__stMime,dataUrl:'data:'+__stMime+';base64,'+__stData.imageBase64}]});
+        }
+      }catch(__e){
+        if(__e&&__e.name==='AbortError') return;
+        thinkingDiv.remove();
+        cur.messages.push({role:'assistant',content:omranStampFailText(null)});
+      }
+      renderAll(); saveState();
+      return;
+    } else if(text && !__ownerProvTurn /* v-owner-solo-all: مزوّد المالك يرسمها بأداته (وبوّابة الرسم المدفوع) لا محرّك الطوابع الثابت */ && /(?:^|[\s،,.])(طوابع|ملصقات|ستيكرات|استيكرات)|\b(?:(?:name|school)\s+)?(?:stamps|stickers)\b|\b(?:name|school)\s+labels\b/i.test(text) /* v-stamps-i18n: والإنجليزيّ */ && !cur.adMode && !cur.awaitingAdMode && !__codeWordRe.test(text) && !__IMG_EDIT_VERB_RE.test(text) && !__IMGF_NOT_RE.test(text) && !__adIntentRe.test(text)){
+      const __r = await __sendRouteStamps({ __run, __runCtl, __showImgLoading, __srcImg, cur, imageAttachments, renderAll, text, thinkingDiv });
+      if(__r !== __SEND_FALLTHRU) return __r;
+    } else if(text && __adIntentRe.test(text) && !__blockAutoImage && __mediaLane !== 'none' /* v-media-gate */ && !(__mediaLane === 'video' || /(?:إعلان|اعلان)\s*(?:فيديو|ڤيديو)|(?:فيديو|ڤيديو)\s*(?:إعلان|اعلان|إعلاني|اعلاني|دعائي|ترويجي)|\bvideo\s+ad\b|\bad\s+video\b/i.test(text)) /* v-video-ad-route: «إعلان فيديو» ليس صورة إعلان؛ «للبيع ايفون يصور فيديو 4K» تبقى إعلانًا */ && __rtAdOk /* v-route-ad */ && !__explodedTurn /* v-chat-exploded */ && !cur.adMode && !cur.awaitingAdMode && !__codeWordRe.test(text) && !/(داخل|خارج)/i.test(text)){
+      // v695: إعلان → /api/tools?action=adimage (gpt-image-2) بجودة احترافية حقيقية
+      const __wM  = text.match(/(?:مطلوب|السعر|ب\s*(?:فقط)?)\s*([\d,،\s]+(?:الف|ألف|k)?)/i);
+      const __mmM = text.match(/(?:الممشى|ممشى)\s*([\d,،\s]+(?:الف|ألف|k)?)/i);
+      const __yrM = text.match(/(?:موديل|سنة|عام|model|year)\s*(\d{4})/i);
+      const __phM = text.match(/((?:\+971|\+966|\+965|\+973|\+968|\+974|05|00966|00971)\d[\d\s\-]{6,})/);
+      let __clnTitle = text.replace(/\n[\s\S]*/,'').replace(/(إعلان|اعلان|لل?بيع|لي\s*البيع|للإيجار|مطلوب[\s\d,،الفk]*|السعر[\s\d,،الفk]*|الممشى[\s\d,،الفk]*(?:كم)?|ممشى[\s\d,،الفk]*(?:كم)?|موديل\s*\d+|سنة\s*\d+|عام\s*\d+|رقم\s*(?:ال)?توا\S*|للتواصل|اتصل\s*(?:على)?|جوال|هاتف|واتساب|(?:\+?\d[\d\s\-]{6,})|المعاين[ةه][^\n]{0,40}|قابل\s*لل?تفاوض|خليجي|المكينة\s*نظيفة|نظيفة?|عدد\s*الغرف\s*\d*|\d+\s*غرف|دورات\s*(?:ال)?مياه\s*\d*|\d+\s*دورات\s*(?:ال)?مياه|مع\s*مجلس|ومجلس|مجلس|مع\s*مسبح|ومسبح|مسبح)\s*/gi,' ').replace(/[.،,:]+/g,' ').replace(/\s{2,}/g,' ').replace(/(?:^|\s)(مع|و|في)\s*$/,'').trim();
+      if(__clnTitle.length>40){ __clnTitle = __clnTitle.slice(0,40).replace(/\s\S*$/,''); }
+      const __adTitle = __clnTitle || (lang==='ar'?'للبيع':'For Sale');
+      const __adPrice = __wM ? __wM[1].trim() : '';
+      const __adPhone = __phM ? __phM[0].replace(/[\s\-]/g,'') : '';
+      const __rmM = text.match(/(?:عدد\s*الغرف|الغرف)\s*(\d+)|(\d+)\s*غرف/);
+      const __wcM = text.match(/(\d+)?\s*دورات\s*(?:ال)?مياه\s*(\d+)?/);
+      const __adChips = [__yrM?('الموديل '+__yrM[1]):'', __mmM?('المسافة المقطوعة '+__mmM[1].trim()+' كم'):'', /خليجي/.test(text)?'المواصفات خليجي':'', /نظيف/.test(text)?'المكينة نظيفة':'', __rmM?('الغرف '+(__rmM[1]||__rmM[2])):'', __wcM?('دورات المياه'+((__wcM[1]||__wcM[2])?(' '+(__wcM[1]||__wcM[2])):'')):'', /مجلس/.test(text)?'مجلس':'', /مسبح/.test(text)?'مسبح':''].filter(Boolean).slice(0,5);
+      const __adSpecs = '';
+      const __adKick  = /(إيجار|للإيجار)/i.test(text)?'للإيجار': (/مطلوب/i.test(text) && !/مطلوب\s*[\d٠-٩]/.test(text))?'مطلوب':'للبيع';
+      const __adLook  = /(شقة|شقه|فيلا|عقار|بيت|منزل|أرض|ارض)/i.test(text)?'royal': /(جوال|ايفون|سامسونج)/i.test(text)?'minimal':'neon';
+      // صورة المستخدم إذا أرفق واحدة
+      const __adUserB64 = (__srcImg && cur.lastEditedImage && cur.lastEditedImage.b64) ? cur.lastEditedImage.b64 : null;
+      const __adUserMime= (__srcImg && cur.lastEditedImage && cur.lastEditedImage.mime) ? cur.lastEditedImage.mime : 'image/jpeg';
+      // v705: نفس بطاقة توليد الصور الرمادية (نقاط تتنفس) — طلب عمران «اريد نفس هذي»
+      window.__adProgressTimer = null;
+      __showImgLoading(thinkingDiv, 'جارٍ إنشاء الصورة', 'Generating image');
+      try{
+        const __adCat = /(سكن\s*عمال|غرف\s*عمال|معسكر\s*(?:عمال|سكن)|worker\s*housing|labou?r\s*camp)/i.test(text)?'worker'
+          : /(صيدل|دواء|أدوية|توصيل\s*(?:دواء|صيدل)|pharmacy|medicine\s*delivery)/i.test(text)?'pharmacy'
+          : /(شقة|شقه|فيلا|عقار|بيت|منزل|أرض|ارض)/i.test(text)?'estate'
+          : /(سيارة|سياره|لاندكروزر|تويوتا|نيسان|جيب|باترول|لكزس|مرسيدس|بي ام|موتر)/i.test(text)?'car':'other';
+        const __adNote = /(تفاوض|قابل للتفاوض)/i.test(text)?'قابل للتفاوض':'';
+        const __ftM = text.match(/(المعاين[ةه][^\n.،,]{0,30})/);
+        const __adFoot = __ftM ? __ftM[1].trim() : '';
+        const __bgM = text.match(/(?:غير|غيّر|بدل|بدّل|اجعل|خل|خلي|خلّي|مع|ب)?\s*(?:ال)?خلفي[ةه]\s*[:\-]?\s*([^\n.،,؟!]{2,60})/);
+        const __adBg = __bgM ? __bgM[1].trim() : '';
+        const __adBody = { title:__adTitle, spec:__adSpecs, kick:__adKick, price:__adPrice, unit:'درهم', tel:__adPhone, look:__adLook, ac:'#FFD700', ratio:'square', lang:'ar', chips:__adChips, note:__adNote, foot:__adFoot, cat:__adCat, bg:__adBg, fx:omranAdFx(text), token:authGet('aiapp_auth_token'), guestId:window.getGuestId() };
+        if(__adUserB64){ __adBody.imageBase64=__adUserB64; __adBody.mimeType=__adUserMime; }
+        const __adRes = await fetch('/api/tools?action=adimage',{method:'POST',headers:{'Content-Type':'application/json'},signal:__runCtl.signal,body:JSON.stringify(__adBody)});
+        const __adData = await __adRes.json().catch(()=>({}));
+        clearInterval(window.__adProgressTimer);
+        if(!__adRes.ok || !__adData.imageBase64){
+          const __errMsg = __adData.error === 'unavailable' ? t('svcPaused') : (lang === 'ar' ? (__adData.message_ar || 'خطأ غير معروف') : t('voiceImageFailed')); // v-credit-out · v-rest-fixes: message_ar العربيّ في الواجهة الإنجليزيّة
+          thinkingDiv.remove(); cur.adMode=null;
+          cur.messages.push({role:'assistant',content:lang==='ar'?('تعذّر تصميم الإعلان: '+__errMsg):'Ad design failed: '+__errMsg});
+        } else {
+          thinkingDiv.remove();
+          const __adMime2 = __adData.mimeType||'image/webp';
+          cur.lastEditedImage={b64:__adData.imageBase64,mime:__adMime2};
+          cur.lastMsgWasImageEdit=true; cur.adMode=null;
+          cur.messages.push({role:'assistant',content:'',attachments:[{name:'ad.webp',isImage:true,mime:__adMime2,dataUrl:'data:'+__adMime2+';base64,'+__adData.imageBase64}]});
+        }
+      }catch(__e){
+        clearInterval(window.__adProgressTimer);
+        if(__e&&__e.name==='AbortError') return;
+        thinkingDiv.remove(); cur.adMode=null;
+        cur.messages.push({role:'assistant',content:lang==='ar'?'تعذّر تصميم الإعلان، حاول مجدداً.':'Ad design failed.'});
+      }
+      renderAll(); saveState();
+      return;
+    } else if(text && !__blockAutoImage && !__ownerUiShot /* v-owner-ui-shot-client: لقطة يُطلب تعديلها في الكود لا تُضمَّن صورةً في تصميم */ && (__srcImg || __followUp) && /(لوجو|شعار|logo|أيقون|ايقون|صمم|صمّم|تصميم|بطاقة|دعوة|بوستر|غلاف|بنر|نفس هذ|design)/i.test(text) && !cur.adMode && !cur.awaitingAdMode && text.indexOf('ملاحظة للنظام') === -1 && !(text.length <= 300 && !__codeWordRe.test(text) && !__ATT_VISION_RE.test(text) && !__nanoQ.test(text))){
+      // نمط نانو: رسالة قصيرة مع صورة (مرفقة أو من الذاكرة) بلا كلمة كود = تعديل صورة، لا تُطوَّل بملاحظة النظام حتى لا تُحرَم من مسار الصور.
+      // 🎨 v328: صورة/شعار مرفق + طلب تصميم → صورة المستخدم تُضمَّن كما هي — ممنوع إعادة رسمها
+      text += '\n(ملاحظة للنظام: المستخدم أرفق صورة/شعارًا — إذا كان ردك تصميمًا أو كودًا يجب استخدام صورته نفسها كما هي عبر src="__USER_IMAGE__" أو background-image:url(\'__USER_IMAGE__\') بالضبط، والتطبيق يستبدلها بالصورة الحقيقية تلقائيًا. ممنوع منعًا باتًا استبدال صورة المستخدم بلوجو أو صورة من تصميمك أو من الإنترنت — صورة المستخدم هي الأصل الرسمي وتظهر بدون أي تشويه أو قلب أو قص)';
+    }
+    // 🖼️ صورة مرفقة بدون أي نص → v-img-wire: تُحلَّل بالنموذج دائمًا، لا ردّ جاهز محلّيّ
+    if(__srcImg && !(text || '').trim()){
+      cur.lastEditedImage = { b64: (__srcImg.dataUrl || '').split(',')[1] || '', mime: __srcImg.mime || 'image/png' };
+      cur.lastMsgWasImageEdit = true;
+      /* v-img-wire (لقطة المالك ١٢ سبتمبر: أرسل اللقطة بلا نصّ فجاءه «وصلتني الصورة 👍
+         شو تبي أسوي فيها؟» ثلاث مرّات بلا أيّ تحليل): الردّ الجاهز كان يُقال محلّيًّا
+         لكلّ محادثة بلا سياق نصّيّ حديث — وهي الحالة الغالبة عند إرسال لقطة شاشة —
+         فلا يرى النموذج الصورة أصلًا. الآن الصورة بلا نصّ = طلب تحليل كامل يُرسل
+         للنموذج دائمًا؛ ومع سياق نصّيّ حديث تُقرأ في ضوئه (v716). النصّ بصوت
+         المستخدم لا «ملاحظة للنظام» حتّى يبقى السجلّ طبيعيًّا عند أيّ مزوّد. */
+      var __imgCtx = (cur.messages || []).slice(-6).filter(function(m){
+        return m && m !== __nextUserMessage && typeof m.content === 'string' && m.content.trim().length >= 12
+          && m.content.indexOf('وصلتني الصورة') === -1 && m.content.indexOf('Got the image') === -1;
+      });
+      text = __imgCtx.length
+        ? ((lang === 'ar')
+          ? 'أرفقت هذه الصورة استكمالًا لكلامنا أعلاه: اقرأها كاملة أوّلًا (كلّ نصّ فيها حرفيًّا، وأيّ تنبيه أو رسالة خطأ قبل غيره)، ثمّ حلّلها في ضوء آخر موضوع بيننا وأعطني الجواب العمليّ مباشرة — لا تسألني ماذا أريد أن أفعل بها.'
+          : 'I attached this image as a follow-up to our conversation above: read it fully first (every text verbatim, any alert or error message before anything else), then analyze it in the context of our last topic and give me the practical answer directly. Do not ask what I want to do with it.')
+        : ((lang === 'ar')
+          ? 'حلّل هذه الصورة بالتفصيل: اقرأ كلّ نصّ فيها حرفيًّا، وإن كان فيها تنبيه أو رسالة خطأ فابدأ به واشرح سببه وحلّه، ثمّ اشرح ما يظهر فيها وما الخطوة العمليّة التالية — لا تسألني ماذا أريد أن أفعل بها.'
+          : 'Analyze this image in detail: read every text in it verbatim; if it shows an alert or error message, start with it and explain its cause and solution; then explain what is shown and the practical next step. Do not ask what I want to do with it.');
+    }
+    // 🎬 v363: شخصية كرتونية تتكلم من الدردشة مباشرة — صورة → كرتون (Gemini) → فيديو ناطق (Runway)
+    let __charImg = __srcImg
+      ? { b64: (__srcImg.dataUrl || '').split(',')[1] || '', mime: __srcImg.mime || 'image/png' }
+      : (cur.lastEditedImage ? { b64: cur.lastEditedImage.b64, mime: cur.lastEditedImage.mime || 'image/png' } : null);
+    const __talkCharRe = /(شخصية|شخصيه|كرتون|كارتون|كرتوني|كرتونية|كارتونية|character|cartoon|avatar|أفتار|افتار)/i;
+    const __speakRe = /(تتكلم|يتكلم|تحكي|يحكي|تتحدث|يتحدث|ناطق|ناطقة|يقول|تقول|talk|talking|speak|speaking|say)/i;
+    const __talkCharIntent = !__ownerProvTurn /* v-prov-self */ && !!text && !__codeWordRe.test(text) && __talkCharRe.test(text) && __speakRe.test(text);
+    let __alreadyCartoon = false;
+    // 🎬 v367: طلب شخصية تتكلم بدون صورة مرفقة → افتح مكتبة شخصيات جاهزة يختار منها (أو يرفع صورته)
+    window.pickTalkCharacter = window.pickTalkCharacter || function(isAr){
+      return new Promise(function(resolve){
+        const chars = [
+          {id:'c1', name:omranAttachT('axAttachTcEmiratiMan', 'شاب إماراتي', 'Emirati man')},
+          {id:'c2', name:omranAttachT('axAttachTcEmiratiWoman', 'فتاة إماراتية', 'Emirati woman')},
+          {id:'c3', name:omranAttachT('axAttachTcRobot', 'روبوت', 'Robot')},
+          {id:'c4', name:omranAttachT('axAttachTcBoy', 'ولد', 'Boy')},
+          {id:'c5', name:omranAttachT('axAttachTcGirl', 'بنت', 'Girl')},
+          {id:'c6', name:omranAttachT('axAttachTcGrandpa', 'جدّ', 'Grandpa')}
+        ];
+        const ov = document.createElement('div');
+        ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:18px;';
+        const dir=(isAr || (typeof lang !== 'undefined' && lang === 'ur'))?'rtl':'ltr'; /* v-audit-attach: الأورديّة نصّها من اليمين */
+        let grid='';
+        chars.forEach(function(c){
+          grid += '<button class="__pcItem" data-id="'+c.id+'" style="position:relative;border:2px solid rgba(255,255,255,.12);background:#111;border-radius:14px;padding:0;overflow:hidden;cursor:pointer;display:block;">' /* v-photo-only (المالك ١٧ أكتوبر): الصورة وحدها والاسم فوق أسفلها لا تحتها */
+            + '<img src="/assets/characters/'+c.id+'.png" style="display:block;width:100%;aspect-ratio:9/16;object-fit:cover;background:#111;" loading="lazy">'
+            + '<span style="position:absolute;inset:auto 0 0 0;padding:16px 4px 6px;font-size:11.5px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9);background:linear-gradient(0deg,rgba(0,0,0,.85),rgba(0,0,0,0));pointer-events:none;">'+c.name+'</span></button>';
+        });
+        ov.innerHTML='<div dir="'+dir+'" style="width:100%;max-width:380px;max-height:88vh;overflow:auto;background:#1c1c24;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:18px;color:#fff;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,.5);">'
+          + '<div style="font-size:16px;font-weight:700;margin-bottom:4px;">'+omranAttachT('axAttachTcPickTitle', 'اختر شخصية تتكلم', 'Pick a talking character')+' 🎭</div>'
+          + '<div style="font-size:12px;opacity:.7;margin-bottom:14px;">'+omranAttachT('axAttachTcPickSub', 'اختر شخصية جاهزة، أو ارفع صورتك.', 'Pick a ready character, or upload your photo.')+'</div>'
+          + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;">'+grid+'</div>'
+          + '<button id="__pcUpload" style="width:100%;padding:11px;border-radius:12px;border:1px dashed rgba(168,130,255,.5);background:rgba(168,130,255,.08);color:#c9b3ff;font-size:12.5px;cursor:pointer;margin-bottom:10px;">📎 '+omranAttachT('axAttachTcUploadOwn', 'أو ارفع صورتك بدل ذلك', 'Or upload your own photo')+'</button>'
+          + '<button id="__pcCancel" style="width:100%;padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:transparent;color:#aaa;font-size:13px;cursor:pointer;">'+omranAttachT('cancel', 'إلغاء', 'Cancel')+'</button>'
+          + '</div>';
+        document.body.appendChild(ov);
+        function done(v){ try{document.body.removeChild(ov);}catch(_){ __swallow(_, "misc:app-09-attach#15"); }; resolve(v); }
+        ov.querySelectorAll('.__pcItem').forEach(function(b){ b.onclick=function(){ done({id:b.getAttribute('data-id')}); }; });
+        ov.querySelector('#__pcUpload').onclick=function(){ done('upload'); };
+        ov.querySelector('#__pcCancel').onclick=function(){ done(null); };
+        ov.addEventListener('click', function(e){ if(e.target===ov) done(null); });
+      });
+    };
+    if(__talkCharIntent && !(__charImg && __charImg.b64)){
+      const __pick = await window.pickTalkCharacter(lang==='ar');
+      if(__pick === null){ __run.localDone = true; thinkingDiv && thinkingDiv.remove(); return; } // v-chat-sys-msg: الإلغاء بلا تشخيص
+      if(__pick === 'upload'){
+        cur.messages.push({ role:'assistant', content:'📎 ' + omranAttachT('axAttachTcAttachHint', 'ارفع صورتك من زر المشبك ثم أعد نفس الطلب مع الجملة اللي تبي الشخصية تقولها.', 'Attach your photo, then resend the same request with the line you want the character to say.') });
+        thinkingDiv && thinkingDiv.remove(); renderAll(); saveState(); return;
+      }
+      try{
+        const __pr = await fetch('/assets/characters/'+__pick.id+'.png');
+        const __pb = await __pr.blob();
+        const __pd = await new Promise(function(res){ const fr=new FileReader(); fr.onload=function(){res(fr.result);}; fr.readAsDataURL(__pb); });
+        __charImg = { b64: (String(__pd).split(',')[1]||''), mime:'image/png' };
+        __alreadyCartoon = true;
+      }catch(_){ thinkingDiv && thinkingDiv.remove(); cur.messages.push({ role:'assistant', content:'⚠️ ' + omranAttachT('axAttachTcLoadFail', 'تعذّر تحميل الشخصية، جرّب مرة ثانية.', 'Could not load the character, try again.') }); renderAll(); saveState(); return; }
+    }
+    const __wantsTalkChar = __talkCharIntent && !!(__charImg && __charImg.b64);
+    if(__wantsTalkChar){
+      const __r = await __sendRouteTalkChar({ __alreadyCartoon, __charImg, __friendlyErr, __run, __runCtl, cur, renderAll, text, thinkingDiv });
+      if(__r !== __SEND_FALLTHRU) return __r;
+    }
+    // 🏠 طلب توليد صورة جديدة انطلاقًا من صورة مرفقة (مثال: مخطط منزل + "عطني تصميم خارجي")
+    const __imgGenIntentRe = /^\s*صور[هة]\s+\S|(?:^|[\s.,،!؟?])(?:صوّر|صور|صوره|صورة|تصور)\s?لي\s+\S|(?:^|[\s،,.!؟?()\"'«»:؛-])(عطني|أعطني|اعطني|هات|ابا|أبا|ابي|أبي|ابغي|أبغي|اريد|أريد|سو|سوي|سوّي|اعمل|أعمل|give me|make me|i want|show me)\s+(?:لي\s+)?.{0,20}?(تصميم|تصور|منظر|واجهة|صوره?|رسمة|شكل|design|render|view|image|picture|visual)/i;
+    // 🎬 فيديو من المحادثة مباشرة: صورة + "سوي فيديو/حركها" → Runway image_to_video،
+    // وبدون صورة مع طلب فيديو صريح → text_to_video. (كل الأقسام في مكان واحد)
+    const __videoWordRe = /فيديو|ڤيديو|\bvideo\b/i;
+    /* v-animate-word: «حرك» كلمةً قائمة (مع و/ف اختياريّة) لا مقطعًا داخل «محرك/متحرك/الحركة» — لا `\b` للعربيّة في JS.
+       «انته اي محرك» بعد تعديل صورة كان يطلق فيديو مدفوعًا من آخر صورة. */
+    /* v-animate-phrase (مسبار التوجيه ١١ أكتوبر، b4/c7/c8): مع صورة «خل الصورة تتحرك»، «خلها تتحرك»، «ابيها تتحرك»، «خلها متحركة»، «سوها فيديو»
+       كانت تعديلًا مدفوعًا للصورة. الصيغ المتصرّفة مقيّدة بعبارة («خلها/ابيها/اجعلها + تتحرك/متحركة»، «سوها/حولها + فيديو») لا كلمةً وحدها:
+       «متحرك» و«يتحرك» وحدهما يبقيان لا تحريكًا (v-animate-word). الفيديو يمرّ بتأكيد الكلفة 428 من الخادم كما كان. */
+    const __animateRe = /(?:^|[^\u0600-\u06FF])[وف]?(?:حرك|حرّك)|(?:^|[^\u0600-\u06FF])(?:خل|خلي|خلّي|خلها|خلّها|خليها|خلّيها|خله|خلّه|خليه|ابيها|أبيها|ابغاها|أبغاها|ابغيها|أبغيها|اريدها|أريدها|اجعلها|اجعله)\s+(?:(?:ال)?صور[ةه]\s+)?(?:تتحرك|تتحرّك|يتحرك|يتحرّك|متحرك[ةه]?|متحرّك[ةه]?)|(?:^|[^\u0600-\u06FF])(?:سوها|سوّها|سويها|سوّيها|حولها|حوّلها|خلها|خلّها|خليها|اجعلها)\s+(?:لي\s+)?(?:لـ?|الى\s+|إلى\s+)?(?:فيديو|ڤيديو|مقطع|كليب)|\banimate/i;
+    const __vidSrc = __srcImg
+      ? { b64: (__srcImg.dataUrl || '').split(',')[1] || '', mime: __srcImg.mime || 'image/png' }
+      : (__explodedTurn && omranExplodedPrevImage(cur)) ? await omranExplodedPrevSrc(omranExplodedPrevImage(cur)) /* v-chat-exploded-prev */ : (cur.lastEditedImage ? { b64: cur.lastEditedImage.b64, mime: cur.lastEditedImage.mime || 'image/png' } : null);
+    const __wantsVideo = __explodedTurn /* v-chat-exploded */ || !!text && !__codeWordRe.test(text) && __mediaLane !== 'none' && __mediaLane !== 'image' /* v-media-gate */ && (
+      (__videoWordRe.test(text) && (__routeCmdRe.test(text) || /(حول|حوّل|حوله|حوّله|ولد|ولّد|انتج|أنتج|اطلع لي|طلع لي|generate|convert|turn)/i.test(text) || /(فيديو|ڤيديو|video)\s+(عن|يظهر|فيه|about|of|showing)\s+\S/i.test(text))) ||
+      (!!__vidSrc && (__srcImg || cur.lastMsgWasImageEdit) && __animateRe.test(text))
+    );
+    // v204: a request like just "اريد فيديو" / "سوي فيديو" (no actual subject)
+    // used to fall straight into real Runway/Veo generation — burning credits
+    // on a random default scene. Strip the trigger words/pronouns/punctuation
+    // and require at least 2 remaining meaningful words before generating;
+    // otherwise ask what the video/image should be about instead of calling
+    // the generation API. Only applies to the text_to_video path (no source
+    // image) — when an image is attached/animated, the image itself is the
+    // subject, so this check is skipped for that flow.
+    /* v-vague-guard (مسبار التوجيه ١١ أكتوبر، b6/c8: «ابي صورة»، «ابغى رسمة»، «سو لي رسمة»، «ارسم لي شي»، «make me a video» تولّد صورة أو فيديو
+       عشوائيًّا مدفوعًا): كانت الكلمات العربيّة كلّها بين `\b…\b` فلا يُحذف منها شيء، و«كلمتان على الأقلّ» تجعل «ابي صورة» غير مبهمة.
+       الحدود يدويّة الآن، والحشو أوسع (أفعال الرغبة والطلب المهذّب، شي/رسمة/تصميم، make/me/a)، والمبهم = لا تبقى كلمة موضوع واحدة
+       («صورة قطة» يبقى منها «قطة» فتُرسم). السؤال نفسه القائم («صورة عن شو؟»/«فيديو عن شو؟»)، بلا نصّ جديد. */
+    const __mediaTriggerWordsRe = /[؟?!.,،؛:]|(?:^|[\s،,.!؟?()"'«»:؛-])(?:اريد|أريد|ابي|أبي|ابغى|ابغي|أبغى|أبغي|ابغا|أبغا|ابا|أبا|ودي|ودّي|نبي|نبغى|نبغي|بدي|بغيت|حاب|حابب|سوي|سوّي|سو|سوّ|سولي|سويلي|سوّيلي|اعمل|أعمل|اعملي|اصنع|أصنع|انشئ|أنشئ|ولد|ولّد|ارسم|أرسم|ارسمي|ارسملي|ترسم|ترسمي|صمم|صمّم|صممي|صمملي|تصمم|تصمّم|تسوي|تسوّي|تعمل|اعطني|أعطني|عطني|هات|ممكن|تقدر|تكفى|تكفين|ياليت|يا\s*ليت|ياريت|يا\s*ريت|لو\s*سمحت|من\s*فضلك|بليز|لي|لى|إلي|الي|ليا|انا|أنا|شي|شيء|اي|أي|فيديو|ڤيديو|مقطع|كليب|صورة|صوره|رسمة|رسمه|تصميم|video|clip|image|picture|photo|pic|drawing|make|create|generate|draw|give|me|a|an|some|something|any|please)(?=$|[\s،,.!؟?()"'«»:؛-])/gi;
+    function __isVagueMediaRequest(raw){
+      const core = String(raw || '').replace(__mediaTriggerWordsRe, ' ').replace(/\s+/g, ' ').trim();
+      return !core;
+    }
+    const __videoHasConcreteSubject = !!(__vidSrc && (__srcImg || cur.lastMsgWasImageEdit) && __animateRe.test(text || ''));
+    if(__wantsVideo && !__videoHasConcreteSubject && __isVagueMediaRequest(text)){
+      cur.messages.push({ role: 'assistant', content: omranAttachT('axAttachVidAskWhat', 'فيديو عن شو؟ وصفلي المشهد اللي تبيه', 'A video about what? Describe the scene you want') + ' 🎬' });
+      renderAll(); saveState();
+      thinkingDiv && thinkingDiv.remove();
+      return;
+    }
+    if(__wantsVideo){
+      const __r = await __sendRouteVideo({ __animateRe, __explodedTurn, __friendlyErr, __run, __runCtl, __srcImg, __vidSrc, cur, renderAll, text, thinkingDiv });
+      if(__r !== __SEND_FALLTHRU) return __r;
+    }
+    
+// v660 + v-img-dots-plus: الرسم نفسه في __omranImgDots (خارج هذه الدالّة) ليبلغه كلّ مسار صورة
+function __showImgLoading(el, ar, en, key){ /* v-img-edit-label: key = مفتاح عنوان المسار بالـ١٤ لغة (التعديل وحده يمرّره) — العربيّة عنوانه الممرَّر */
+  const _st = chatStatus;
+  if(_st && !_st.isReleased()){ try{ _st.release(); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'app-09-attach:5583'); /* guard-ok — cleanup, intentional */ } }
+  __omranImgDots(el, __mine(), key ? ((typeof lang === 'undefined' || lang === 'ar') ? ar : t(key)) : '');
+}
+
+    // v579: صورة مرفقة + طلب قصير (مثلًا بعد زرّ «تعديل») = تعديل عليها افتراضيًّا — إلّا سؤال/بحث/فيديو/شكر/صورة جديدة/قراءة-ترجمة-وصف.
+    const __ATT_EDIT = !!(__srcImg && !__srcImg._fromMemory && text && text.length <= 220 && __imgEditRe.test(text) && (!__IMGF_NOT_RE.test(text) || __IMG_EDIT_VERB_RE.test(text)) && !__IMGF_NEW_RE.test(text) && !__ATT_VISION_RE.test(text) && !__codeWordRe.test(text));
+    /* v-nano-chat (المالك: «نفس فكرة نانو»): كتطبيق Gemini — صورة مرفقة مع أي طلب قصير ليس سؤالًا ولا كودًا
+       = صورة جديدة من الفكرة نفسها؛ وأي رسالة قصيرة بعد صورة أنتجناها = تعديل عليها بلا إعادة رفع. */
+    // صورة بلا طلب، أو معها سؤال/طلب قراءة = تحليل. أي أمر غير استفهامي يعدّل
+    // نفس الصورة مباشرة، حتى لو كانت لقطة شاشة أو لم تأتِ من زر «تعديل».
+    const __SHOT_ANALYZE = !!(__srcImg && !__srcImg._fromMemory && __srcImg._screenshot && !__IMG_UPGRADE && !__IMG_ELEVATE && !__imgEditRe.test(text || '') && !__IMGF_NEW_RE.test(text || '') && (!String(text || '').trim() || __nanoQ.test(text) || __ATT_VISION_RE.test(text)));
+    // v-att-edit-intent (شكوى المالك «أعطيك صورة وتغيّر الصورة ليش»): صورة مرفقة
+    // + أيّ نصّ (حتى «1024 w × 500 h») كانت تُعتبَر أمر تعديل تلقائيًّا فتُشوَّه
+    // صورته. الآن التعديل الافتراضيّ يشترط نيّة تعديل/أسلوب صريحة؛ وغير كذا تذهب
+    // الصورة للتحليل/الإجابة (لا تُعدَّل).
+    const __editStyleIntent = __imgEditRe.test(text) || __IMG_CREATIVE_RE.test(text) || /(?:^|[\s،,])(?:أحمر|احمر|أزرق|ازرق|أخضر|اخضر|أصفر|اصفر|أسود|اسود|أبيض|ابيض|برتقالي|بنفسجي|وردي|زهري|ذهبي|فضي|رمادي|بني|سماوي|تركوازي|فاتح|غامق|أكبر|اكبر|أصغر|اصغر|أطول|أعرض|أوضح|خلفية|إضاءة|اضاءة|ظل|red|blue|green|yellow|black|white|orange|purple|pink|gold|silver|gray|grey|brown|bigger|smaller|larger|lighter|darker|brighter|background|shadow)(?=$|[\s،,.!؟?])/i.test(text || '');
+    const __ATT_DEFAULT = !!(__srcImg && !__srcImg._fromMemory && String(text || '').trim() && __editStyleIntent && !__SHOT_ANALYZE && !__nanoQ.test(text) && !__ATT_VISION_RE.test(text) && !__codeWordRe.test(text) && !__IMGF_NEW_RE.test(text));
+    // بعد أول تعديل تبقى آخر نتيجة هي المصدر. لا نفرض عدد كلمات، كي تعمل أوامر
+    // متتابعة قصيرة مثل «أحمر» و«أكبر» مهما طال تسلسل التعديلات.
+    // v-follow-edit-intent: المتابعة على آخر صورة مولّدة تشترط نيّة تعديل/أسلوب
+    // صريحة (__editStyleIntent المعرّف أعلى) — «كبّرها/خلها أحمر/3d» تعمل، و«الفئة»
+    // ونحوها لا تولّد شيئًا.
+    /* v-img-loop (المالك ٢٣ سبتمبر: «عند رفع الصور أريد كذا وكذا لين أوصل للصورة المطلوبة»): مسبار ١٤ متابعة بعد صورة —
+       ٥ منها («أكثر واقعية»، «نفس الشي بس مبتسمة»، «لا، الخلفية فقط»، «حلوة بس الإضاءة قوية») ذهبت للمحادثة لأنّ نيّة
+       التعديل قائمة كلمات («واقعي» لا تطابق «واقعية»، «إضاءة» لا تطابق «الإضاءة»). كتطبيقات الصور الكبرى: بعد صورة مباشرةً
+       أيّ رسالة قصيرة ليست سؤالًا ولا شكرًا ولا طلب صورة جديدة ولا كودًا = تعديل على آخر نسخة. */
+    /* v-ack-one: قائمة الشكر الحرفيّة (__ackOnly) صارت __OMRAN_ACK_RE المشتركة (قبل __IMGF_NOT_RE) */
+    const __FOLLOW_ANY = !!((!__srcImg || __srcImg._fromMemory) && cur.lastMsgWasImageEdit && cur.lastEditedImage && cur.lastEditedImage.b64 && String(text || '').trim() && text.length <= 300 && !__OMRAN_ACK_RE.test(text) && !__nanoQ.test(text) && !__ATT_VISION_RE.test(text) && !__codeWordRe.test(text) && !__IMGF_NEW_RE.test(text) && !__rtWriteAsk /* v-route-write */ && !__rtTextRev && !__rtAfterTextOut /* v-route-sticky */);
+    const __FOLLOW_DEFAULT = __FOLLOW_ANY || !!((!__srcImg || __srcImg._fromMemory) && cur.lastMsgWasImageEdit && cur.lastEditedImage && cur.lastEditedImage.b64 && String(text || '').trim() && text.length <= 1200 && __editStyleIntent && !__nanoQ.test(text) && !__ATT_VISION_RE.test(text) && !__codeWordRe.test(text) && !__IMGF_NEW_RE.test(text) && !__OMRAN_ACK_RE.test(text) /* v-ack-one: كان فيتو بـ\b ميّت بعد العربيّة */ && !__rtWriteAsk /* v-route-write */ && !__rtTextRev /* v-route-sticky */);
+    /* v-fresh-gen-wins (شكوى المالك: «عطني صور» مع صورة مرفقة كانت تُعدّل
+       اللقطة بدل توليد صور جديدة → نتيجة زفت). طلب توليد صريح («عطني/ولّد/
+       ارسم صورة») بلا أي فعل تعديل وبلا إشارة للمرفق = توليد جديد نظيف
+       يتجاهل المرفق، إلّا لو كتب المستخدم فعل تعديل صريح أو أشار للصورة. */
+    const __refersAttachment = /هذه?\s*الصور|هذي\s*الصور|هالصور|علي?ها|في?ها|من?ها|نفس\s*(?:الصور|الشكل|هذ)|\bthis\s*(?:image|picture|photo)\b|\bit\b/i.test(text || '');
+    /* v-style-word-edit (رد «زفت»: «3d» مع صورة راح للنموذج النصي فشرح أي أداة
+       تُستعمل بدل التنفيذ): كلمة أسلوب قصيرة مع صورة مرفقة — أو بعد صورة
+       معدّلة للتو — = تحويل أسلوب فوري في محرر الصور، بلا حاجة لفعل «عدّل». */
+    const __STYLE_RE = /(^|[\s،,])(3d|ثلاثي|مجسم|مجسّم|كرتون|كارتون|أنيمي|انمي|بيكسار|ديزني|زيتي|مائي|رصاص|بكسل|بيكسل|سايبر|نيون|كوميك|كومكس|مانجا|فانتازيا|واقعي|ستايل|أسلوب|اسلوب|نمط|anime|cartoon|pixar|disney|pixel|cyberpunk|neon|comic|manga|fantasy|watercolor|sketch|realistic|render|style)(?=$|[\s،,.!?؟])/i;
+    const __styleShort = !!(text && text.length <= 80 && __STYLE_RE.test(text) && !__ATT_VISION_RE.test(text) && !__codeWordRe.test(text) && !/[؟?]\s*$/.test(text));
+    const __ATT_STYLE = !!(__srcImg && !__srcImg._fromMemory && __styleShort);
+    const __STYLE_FOLLOW = !!(!__srcImg && __styleShort && cur.lastEditedImage && cur.lastEditedImage.b64 && cur.lastMsgWasImageEdit && !__rtTextRev /* v-route-sticky: «بأسلوب رسمي» بعد قصيدة للنصّ */);
+    const __freshGenWins = !!(text && __srcImg && !__srcImg._fromMemory
+      && __imgGenIntentRe.test(text)
+      && !__imgEditRe.test(text) && !__IMG_UPGRADE && !__IMG_ELEVATE && !__IMG_FOLLOW && !__ATT_EDIT && __IMGF_NEW_RE.test(text)
+      && !__refersAttachment && !__cardTidyIntent(text)
+      && !/(شهادة|بطاقة|دعوة|بوستر|إعلان|اعلان|لوجو|شعار|بنر|غلاف|للتواصل|poster|logo|banner|certificate|card|invitation)/i.test(text));
+    /* v-img-undo (مسبار المتابعات: «رجعها زي أول» ذهبت للمحادثة — لا تراجع إطلاقًا): الرجوع للنسخة السابقة («زي أول»،
+       «رجعها»، «تراجع») أو الأصليّة («الأصلية»، «الأولى») من صور المحادثة نفسها — فوريّ بلا نداء محرّك، وتصير هي
+       المصدر للتعديل التالي. */
+    const __undoRe = /^\s*(?:رجّ?ع(?:ها)?|ارجع(?:ها)?|تراجع|الغ[يِ]?\s*(?:التعديل|آخر\s*تعديل)|undo|go\s*back|revert)(?=$|[\s،,.!])|زي\s*(?:أول|اول|قبل|ما\s*كانت)|(?:النسخة|الصورة)\s*(?:السابقة|الأولى|الاولى|الأصلية|الاصلية)|(?:لل|ل)(?:أصلية|اصلية|أولى|اولى)/i;
+    if(text && text.length <= 80 && (!__srcImg || __srcImg._fromMemory) && omranUndoHasImages(cur) /* v-undo-anydevice */ && (!__ownerProvTurn || omranOwnerUndoIsImage(cur.messages)) /* v-owner-solo-all */ && __undoRe.test(text) && !__nanoQ.test(text)){
+      const __chain = [];
+      /* v-mem-guard2: صور خارج نافذة العرض تعود لمعرّفها في المخزن — تبقى في السلسلة وتُقرأ منه حين تُختار */
+      cur.messages.forEach(m => { if(m && Array.isArray(m.attachments)) m.attachments.forEach(a => { if(a && a.isImage && (/^data:image\//.test(a.dataUrl || '') || (a.vaultId && !a.purged))) __chain.push(a); }); });
+      const __wantOrig = /(أصلي|اصلي|أولى|اولى|original)/i.test(text); // «للأصلية» و«الأصلية» و«الأولى»
+      const __pick = __wantOrig ? __chain[0] : __chain[__chain.length - 2];
+      if(!__pick || __pick === __chain[__chain.length - 1]){
+        cur.messages.push({ role: 'assistant', content: t('imgUndoNone') });
+        thinkingDiv && thinkingDiv.remove();
+        renderAll(); saveState();
+        return;
+      }
+      {
+        if(__pick.vaultId && !__isBigDataImg(__pick.dataUrl)){ try{ await __vaultRead(__pick); }catch(e){ __swallow(e, 'img:undo-vault'); } } /* v-undo-anydevice: المصغّرة (المزامنة) ليست الأصل — المخزن أوّلًا */
+        if(!/^data:image\//.test(__pick.dataUrl || '')){ cur.messages.push({ role: 'assistant', content: t('imgUndoNone') }); thinkingDiv && thinkingDiv.remove(); renderAll(); saveState(); return; }
+        const __mm = (__pick.dataUrl.match(/^data:([^;]+);base64,/) || [])[1] || 'image/png';
+        cur.messages.push({ role: 'assistant', content: t(__wantOrig ? 'imgUndoOrig' : 'imgUndoPrev'), attachments: [{ name: 'image.png', isImage: true, mime: __mm, dataUrl: __pick.dataUrl }] });
+        cur.lastEditedImage = { b64: __pick.dataUrl.split(',')[1] || '', mime: __mm };
+        cur.lastMsgWasImageEdit = true;
+        thinkingDiv && thinkingDiv.remove();
+        renderAll(); saveState();
+        return;
+      }
+    }
+    if(!__freshGenWins && !__SHOT_ANALYZE && !(__srcImg && __srcImg._guide) && text && !__OMRAN_ACK_RE.test(text) /* v-ack-one: «خلاص بس» تطابق «خل» ومعها صورة الذاكرة */ && !cur.adMode && !__isSupportQ && !__blockAutoImage && __mediaLane !== 'none' /* v-media-gate */ && (__IMG_UPGRADE || __IMG_ELEVATE || __IMG_FOLLOW || __ATT_EDIT || __ATT_DEFAULT || __FOLLOW_DEFAULT || __ATT_STYLE || __STYLE_FOLLOW || (__srcImg && !__srcImg._fromMemory && __cardTidyIntent(text)) || (window.__omMode === 'image_mix' && __srcImg && !__srcImg._fromMemory) /* v-img-mix: الوضع الصريح + صورة مرفقة = تعديل عليها */ || __imgEditRe.test(text) || __imgGenIntentRe.test(text) || /(شهادة|بطاقة|دعوة|بوستر|إعلان|اعلان|لوجو|شعار|بنر|غلاف|تصميم|للتواصل|poster|logo|banner|design)/i.test(text)) && !__codeWordRe.test(text) && !omranOfficeFileAsk(text) && !__ATT_VISION_RE.test(text) && !/^(?:وش|شو|ايش|أيش|ليش|كيف|متى|وين|فين|هل|مين|كم|why|how|what|where|when|who)/i.test(text) /* v-arabic-wordb: «ما\b|من\b» لم تطابقا قطّ، وحُذفتا لا أُحييتا: «ما ابي الخلفية» و«من غير خلفية» تعديلان */ && !/[؟?]\s*$/.test(text) && (__srcImg || __followUp || __IMG_FOLLOW || __STYLE_FOLLOW || __FOLLOW_DEFAULT || ((__IMG_UPGRADE || __IMG_ELEVATE) && ((cur.lastEditedImage && cur.lastEditedImage.b64) || __IMG_UPGRADE_SRC)))){
+      const __r = await __sendRouteImageEdit({ __IMG_ELEVATE, __IMG_UPGRADE, __IMG_UPGRADE_SRC, __friendlyErr, __runCtl, __showImgLoading, __srcImg, chatStatus, cur, imageAttachments, renderAll, text, thinkingDiv });
+      if(__r !== __SEND_FALLTHRU) return __r;
+    }
+    // 🏗️ v260: طلب تصميم معماري نصي من المحادثة (تصميم/مخطط + غرف/فيلا/بيت...)
+    // → مخطط 2D + واجهة خارجية + مواصفات نصية من المزود — كلها في رد واحد.
+    let __archImagesDone = false;
+    const __designDocRe = /(شهادة|بطاقة|دعوة|بوستر|إعلان|اعلان|لوجو|شعار|بنر|غلاف|سيرة ذاتية|certificate|invitation|poster|logo|banner|\bcv\b|resume)/i;
+    const __archVerbRe = /(تصميم|صمم|صمّم|صممي|مخطط|اسكتش|ابني|أبني|نبني|بناء|ارسمي|ارسم(?!ي)|أرسم(?!ي))/i;
+    const __archHomeRe = /(غرف|غرفة|غرفتين|صالة|صاله|فيلا|فله|فلة|بيت|منزل|شقة|شقه|ملحق|مجلس|استراحة|عمارة|مزرعة|دور\s?أرضي|واجهة|villa|floor\s?plan|house\s?design|apartment\s?design)/i;
+    // ⛔ طلبات الإيجار/البيع/الأسعار = بحث حي، مو تصميم معماري.
+    const __archExcludeRe = /(ايجار|إيجار|اجار|أجار|تأجير|تاجير|استئجار|للبيع|شراء|اشتري|بكم|سعر|أسعار|اسعار|rent|for\s?sale|price)/i;
+    // 🏗️ v297: متابعة قصيرة بعد تصميم معماري («طابق 1»، «الواجهة»، «الدور الثاني»...) تكمل نفس المسار.
+    const __archFollowRe = /(طابق|الطابق|دور|الدور|واجهة|الواجهة|مخطط|المخطط|خارطة|توزيع|غرف|غرفة|مجلس|صالة|صاله|مطبخ|حمام|حديقة|مدخل|سور|مواقف|ملحق|سطح|قبو|الشكل الخارجي|شكل خارجي|floor|facade|plan|garden|entrance|roof|basement|exterior)/i;
+    // ✅ v303: «نعم/ابدأ/يلا/تمام» بعد رد معماري = تنفيذ فوري (مخطط + واجهة) بلا أسئلة.
+    const __archAffirmRe = /^\s*(نعم|أجل|اجل|ايه|إيه|اي نعم|اوك|أوك|اوكي|أوكي|تمام|زين|طيب|يلا|يالله|ابدا|ابدأ|أبدأ|ابدي|كمل|أكمل|اكمل|نفذ|نفّذ|سو|سوها|yes|ok|okay|go|start|sure|continue)[\s.!،؟]*$/i;
+    // ✅ v303: لو الرد الأخير من المساعد كان مواصفات معمارية نصية (بدون صور)، نعتبره سياق معماري حتى لو lastArchText فاضي.
+    /* ✅ v-arch-topic (لقطة المالك ٦ سبتمبر: «نعم» بعد ردّ عن شاحن BYD رسم مخطط كراج وواجهة، وكُتب نصّ الردّ كله داخل صورة
+       الواجهة): «تثبيت» كانت تُقرأ «بيت» و«مواصفات الشاحن» كانت تُعدّ سياقًا معماريًا لأن JS بلا حدود كلمات عربية. الآن:
+       كلمات البناء بحدود صريحة، و«نعم» بعد ردّ ينتهي بسؤال عن موضوع آخر جوابٌ لذلك السؤال لا موافقة على المخطط. */
+    const __archStrongRe = /(?:^|[\s،,.:؛()«»"'\-])(?:ال|لل|بال|وال|و)?(?:فيلا|فله|فلة|منزل|بيت|بيوت|شقة|شقه|عمارة|ملحق|استراحة|مخطط|مخططات|واجهة(?!\s*(?:المستخدم|مستخدم|برمجي))|واجهات|توزيع\s*داخلي|دور\s?أرضي|الشكل\s*الخارجي|م²|متر\s*مربع)(?:ي|ك|نا|كم|ها|ه)?(?=$|[\s،,.:؛()«»"'\-!؟?])|\b(?:floor\s?plan|facade|exterior|villa)\b/i;
+    const __lastAskedOffTopic = (m) => {
+      const c = String((m && m.content) || '').trim();
+      const q = Math.max(c.lastIndexOf('؟'), c.lastIndexOf('?'));
+      if(q < 0 || q < c.length - 200) return false;
+      const st = Math.max(c.lastIndexOf('\n', q - 1), c.lastIndexOf('.', q - 1), c.lastIndexOf('!', q - 1), c.lastIndexOf('؟', q - 1), c.lastIndexOf('?', q - 1)) + 1;
+      const sent = c.slice(st, q);
+      return !__archStrongRe.test(sent) && !/(?:أبدأ|ابدأ|ابدا|نبدأ|أنفذ|انفذ|أرسم|ارسم|أسوي|اسوي|نكمل|أكمل|اكمل|أصمم|اصمم|نصمم|أكمّل|start|proceed|begin|go\s*ahead|draw)/i.test(sent);
+    };
+    let __lastAsst = null;
+    try{ __lastAsst = [...cur.messages].reverse().find(m => m && m.role === 'assistant' && typeof m.content === 'string') || null; }catch(e){ __swallow(e, 'arch:last-asst'); }
+    let __archCtxText = cur.lastArchText || '';
+    if(!__archCtxText){
+      try{
+        const __la = __lastAsst;
+        if(__la && __la.content.length > 250 && __archStrongRe.test(__la.content) && !/```/.test(__la.content) && !/(function|class |const |import |namespace|#include|برمج|كود|code|script|API|SDK|C#|C\+\+|Python|Java(?:Script)?)/i.test(__la.content)){
+          /* نصّ وصفي بلا ماركداون: الجداول والعناوين كانت تُرسم حرفيًا داخل صورة الواجهة */
+          __archCtxText = __la.content.replace(/[#*|_`>]+|-{3,}/g, ' ').replace(/\s+/g, ' ').slice(0, 1500);
+        }
+      }catch(e){ __swallow(e, "misc:app-09-attach#18"); }
+    }
+    // ✅ v373: السياق المعماري صالح فقط إذا كان آخر رد مساعد بنفس الموضوع —
+    // «نعم» بعد رد عن فنادق/مواضيع ثانية ممنوع يرجّع تصميم فيلا قديم من lastArchText.
+    if(__archCtxText){
+      try{
+        const __laChk = __lastAsst;
+        if(!__laChk || !__archStrongRe.test(__laChk.content) || /(function|class |const |import |namespace|#include|برمج|كود|code|script|API|SDK|C#|C\+\+|Python|Java(?:Script)?)/i.test(__laChk.content)){
+          __archCtxText = '';
+          cur.lastArchText = '';
+        }
+      }catch(e){ __swallow(e, "misc:app-09-attach#19"); }
+    }
+    const __archAffirm = !!(__archCtxText && text && __archAffirmRe.test(text) && !__lastAskedOffTopic(__lastAsst));
+    const __archFollowUp = !!(__archCtxText && text && !__srcImg && !__followUp &&
+       !__codeWordRe.test(text) && !__designDocRe.test(text) && !__archExcludeRe.test(text) &&
+       (__archAffirm || (text.length < 120 && __archFollowRe.test(text))));
+    // v-arch-doclen (لقطة المالك: نصّ ديني/سردي طويل رسم مخطط فيلا): «بناء
+    // السفينة» يطابق فعل البناء و«البيت الحرام» يطابق كلمة البيت، وregex العربي
+    // بلا حدود كلمات فتلتقط الكلمتين داخل السرد. طلب التصميم الحقيقي أمرٌ قصير
+    // («صمّم فيلا دورين ٤ غرف»)، لا وثيقة ملصوقة. حدّ ٥٠٠ حرف يمنع الوثيقة من
+    // إطلاق المخطط، ويُبقي كلّ طلبات التصميم الفعليّة تعمل (المتابعة لها حدّها).
+    const __archReqOk = text.length < 500 && __archVerbRe.test(text) && __archHomeRe.test(text) && !__archExcludeRe.test(text);
+    if(text && !__srcImg && !__blockAutoImage && __mediaLane !== 'none' /* v-media-gate */ && !__followUp && !__codeWordRe.test(text) && !__designDocRe.test(text) &&
+       (__archReqOk || __archFollowUp)){
+      const __archText = __archFollowUp ? (__archAffirm ? __archCtxText : (__archCtxText + ' — والمطلوب الآن تحديدًا: ' + text)) : text;
+      cur.lastArchText = __archFollowUp ? __archCtxText : text;
+      let __archErr = ''; const __archGen = async (label, prompt) => { /* v-img-fail-say: آخر رمز فشل لسطر ما بعد الصورتين */
+        __showImgLoading(thinkingDiv, label, label); // v-img-box: المربّع بدل سطر «⚙️»
+        let __d = {}; let __k = false;
+        try{
+          for(let __t3 = 0; __t3 < 3 && !__k; __t3++){
+            // ✅ v301: مهلة متزايدة بين المحاولات — أخطاء Gemini المؤقتة (429/500)
+            // كانت تفشّل صورة الواجهة بصمت عند محاولتين متتاليتين بدون انتظار.
+            if(__t3) await new Promise(r => setTimeout(r, 1500 * __t3));
+            const __r = await fetch('/api/maha-image', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              signal: __runCtl.signal,
+              body: JSON.stringify({ prompt: prompt.slice(0, 1800), token: authGet('aiapp_auth_token'), guestId: window.getGuestId() }),
+            });
+            __d = await __r.json().catch(() => ({}));
+            __k = __r.ok && !!__d.imageBase64; if(!__k) __archErr = (__d && __d.error) || __r.status;
+            if(!__k && (__r.status === 402 || (__r.status === 422 && __d.retryable === false) || __d.billed === true || __d.error === 'unavailable')) break; // v-unchanged-cap: ردّ نهائيّ — لا خصم ثانٍ وثالث بلا صورة
+          }
+        }catch(e){ if(e && e.name === 'AbortError') throw e; }
+        return __k ? __d : null;
+      };
+      try{
+        let __floorsCount = 0;
+        const __fm = __archText.match(/(\d{1,4}|واحد|وحده|وحدة|اثنين|ثنتين|ثلاث(?:ة)?|أربع(?:ة)?|اربع(?:ة)?)\s*(?:طوابق|طابق|أدوار|ادوار|دور|floors?|stor(?:y|ies))/i) || __archText.match(/(?:طابق|دور)\s*(واحد|1|١)/); /* v-quad-fix: \d{1,4} بدل \d+ — كانت O(n²) على تتابع أرقام طويل */
+        if(__fm){ const __w = __fm[1]; __floorsCount = /^\d+$/.test(__w) ? parseInt(__w) : ({'واحد':1,'وحده':1,'وحدة':1,'١':1,'1':1,'اثنين':2,'ثنتين':2,'ثلاث':3,'ثلاثة':3,'أربع':4,'أربعة':4,'اربع':4,'اربعة':4}[__w] || 0); }
+        if(!__floorsCount && /أرضي|ارضي/.test(__archText)) __floorsCount = 1;
+        const __floorRule = __floorsCount ? (' STRICT REQUIREMENT: the building must have EXACTLY ' + __floorsCount + ' floor(s)' + (__floorsCount === 1 ? ' — single-story ground-level building only, absolutely no upper floor, no first floor windows above, flat single-level roofline' : '') + '. Do not add extra floors.') : '';
+        // ✅ v304: مطابقة حرفية — موقع المسبح + عدد مواقف السيارات في صورة الواجهة.
+        let __poolRule = '';
+        if(/مسبح|حوض\s*سباح|swimming\s?pool|\bpool\b/i.test(__archText)){
+          __poolRule = /داخلي|وسط|حوش|فناء|courtyard|central|inner/i.test(__archText)
+            ? ' STRICT: the swimming pool is located in an INNER COURTYARD at the CENTER of the building, surrounded by the house wings — it must NOT appear in front of the villa; show it glimpsed through the central courtyard.'
+            : ' STRICT: include the swimming pool exactly where the request places it — do not relocate it.';
+        }
+        let __garageRule = '';
+        const __gm = __archText.match(/(?:كراج|جراج|مواقف|موقف|garage|carport|parking)[^\d٠-٩]{0,15}(\d+|١|٢|٣|٤|واحد|وحدة|اثنتين|اثنين|سيارتين|ثلاث(?:ة)?|أربع(?:ة)?|اربع(?:ة)?)|(\d+|سيارتين|ثلاث|أربع|اربع)\s*سيار(?:ات|ة)/i);
+        if(__gm){
+          const __gw = __gm[1] || __gm[2];
+          const __gn = /^\d+$/.test(__gw) ? parseInt(__gw) : ({'١':1,'٢':2,'٣':3,'٤':4,'واحد':1,'وحدة':1,'اثنين':2,'اثنتين':2,'سيارتين':2,'ثلاث':3,'ثلاثة':3,'أربع':4,'أربعة':4,'اربع':4,'اربعة':4}[__gw] || 0);
+          if(__gn) __garageRule = ' STRICT: the garage/carport must fit EXACTLY ' + __gn + ' car(s) — show ' + __gn + ' parking bay(s), not more, not fewer.';
+        }
+        const __planImg = await __archGen(
+          lang === 'ar' ? '📐 جاري رسم المخطط 2D…' : '📐 Drawing 2D floor plan…',
+          'Professional 2D architectural floor plan, top-down view, CAD blueprint style, for this request: "' + __archText + '". Clean technical drawing, every room labeled in Arabic with its area in square meters, dimensions in meters on all walls, furniture layout drawn inside rooms, thin black lines with soft pastel colored room fills, white background, no 3D, no photo. STRICTLY FORBIDDEN: any company names, brand names, phone numbers, account numbers, placeholder text, or watermarks anywhere in the image — the only text allowed is Arabic room labels, areas, and wall dimensions.');
+        if(__planImg){
+          const __pm = __planImg.mimeType || 'image/png';
+          cur.messages.push({ role: 'assistant', content: (lang === 'ar' ? '📐 المخطط 2D بالمقاسات:' : '📐 2D floor plan with dimensions:'), attachments: [{ name: 'plan-2d.png', isImage: true, mime: __pm, dataUrl: 'data:' + __pm + ';base64,' + __planImg.imageBase64 }] });
+          renderAll(); saveState();
+        }
+        const __extImg = (__archFollowUp && !__archAffirm && !/واجهة|الواجهة|خارجي|الشكل|facade|exterior/i.test(text)) ? null : await __archGen(
+          lang === 'ar' ? '🏠 جاري توليد الواجهة الخارجية…' : '🏠 Generating exterior facade…',
+          'Photorealistic exterior architectural photograph of the finished building.' + __floorRule + __poolRule + __garageRule + ' Request (a written description only — never print, write or render any of its words, headings, tables or numbers as text inside the photo; the photo must contain no text at all): "' + __archText + '". STRICT CONSISTENCY REQUIREMENT: this exterior photo must depict the exact same building described in the request and its 2D floor plan — same number of floors, same entrances (including a separate majlis/guest entrance if mentioned), same garage/carport, swimming pool and outdoor kitchen only if mentioned, same facade materials and window sizes as specified. Do NOT invent floors, wings, or elements not in the request. Modern UAE/Gulf villa facade, sand-tone and stone finishes with dark window frames, covered entrance, landscaped front yard, clear daytime sky, ultra realistic professional real-estate photo, no text, no watermark.');
+        if(__extImg){
+          const __em = __extImg.mimeType || 'image/png';
+          cur.messages.push({ role: 'assistant', content: (lang === 'ar' ? '🏠 الشكل الخارجي:' : '🏠 Exterior view:'), attachments: [{ name: 'exterior.png', isImage: true, mime: __em, dataUrl: 'data:' + __em + ';base64,' + __extImg.imageBase64 }] });
+          cur.lastEditedImage = { b64: __extImg.imageBase64, mime: __em };
+          renderAll(); saveState();
+        }
+        __archImagesDone = !!(__planImg || __extImg); if(!__archImagesDone){ cur.messages.push({ role: 'assistant', content: omranImgFailLine(__archErr) }); renderAll(); saveState(); } /* v-img-fail-say: الفشل يُقال قبل أن يكمل المسار للمحادثة */
+      }catch(e){
+        if(e && e.name === 'AbortError'){ renderAll(); saveState(); return; }
+      }
+      if(__archImagesDone){
+        // ✅ v301: المسار المعماري نفّذ الطلب فعلًا (مخطط + واجهة) — تُلغى بوابة
+        // البناء والطلب المعلّق نهائيًا حتى لا يسأل مزود ثانٍ «تبيني أبدأ البناء؟».
+        __gateNoBuild = false;
+        try{ window.__pendingBuildPrompt = null; localStorage.removeItem('aiapp_pending_build'); }catch(e){ __swallow(e, "misc:app-09-attach#20"); }
+        chatPhase('✍️', lang === 'ar' ? 'جاري كتابة المواصفات…' : 'Writing the specifications…', thinkingDiv);
+      }
+      // لا return هنا — يكمل للمزود عشان يكتب المواصفات النصية تحت الصور.
+    }
+    // 🏛️ v225: طلب نصي بنية صورة بدون أي صورة مرفقة (تصور معماري/منظور/ارسم...)
+    // → توليد صورة فعلي بـ Gemini بدل رد نظري أو وعود فارغة من المزود.
+    /* v-img-one-road (المالك ٢٣ سبتمبر «وحّد طرق بناء الصور في طريق واحد»): مسبار ٣٠ طلبًا — «ولّد صورة»، «تخيّل مدينة»، «لوحة
+       زيتيّة»، «خلفية جوال»، «generate an image of» كانت تذهب لأداة المحادثة (بلا مربّع ولا تقرير ولا حلقة تعديل)، و«أبي صورة
+       قطة» لبحث صور الإنترنت. كلّ طلب صورة جديدة يمرّ الآن بالبانِي نفسه: مربّع · تقرير · متابعة وتراجع. */
+    const __unifiedBuildRe = /(?:^|[\s،,])(?:ولّد|ولد|اصنع|أنشئ|انشئ|سوّ?ي|سو|اعمل|أعمل|صمّ?م|ارسمي|ارسم(?!ي)|أرسم(?!ي)|generate|create|make|draw|render)\s*(?:لي\s*)?(?:صور[ةه]|صوره|رسم[ةه]|لوح[ةه]|خلفي[ةه]|خريط[ةه](?!\s*(?:ذهني|مفاهيم|طريق|الطريق|طرق|موقع|الموقع|جوجل|قوقل))|خرائط(?!\s*(?:ذهني|مفاهيم|جوجل|قوقل))|an?\s+map|map|an?\s+image|an?\s+picture|an?\s+illustration|image|picture|illustration|wallpaper)(?=$|[\s،,.!])|(?:^|[\s،,])(?:أبي|ابي|ابغى|أبغى|أبغي|ابغي|اريد|أريد|عطني|أعطني|اعطني|هات|بدي|ودي)\s*(?:لي\s*)?خريط[ةه](?=[^]*?(?:قديم|عتيق|تاريخي|أثري|اثري|مرسوم|ملوّن|ملون|بالألوان|بالالوان|كتاب[ةه]|بالرسم|رسم[ةه]|صور[ةه]))|(?:^|[\s،,])(?:ممكن|تقدر|تقدرين|تكفى|تكفين|لو\s*سمحت|من\s*فضلك|يا\s*ليت|ياليت|يا\s*ريت|ياريت)\s+(?:ترسم|ترسمي|تصمم|تصمّم|تسوي|تسوّي|تعمل|تعملي|تولد|تولّد)\s*(?:لي\s*)?(?:صور[ةه]|صوره|رسم[ةه])(?=$|[\s،,.!])|(?:^|[\s،,])(?:صوّ?رني|صوّر\s*لي)|(?:^|[\s،,])(?:أبي|ابي|ابغى|أبغى|أبغي|ابغي|اريد|أريد|عطني|أعطني|اعطني|هات|بدي|ودي)\s*(?:لي\s*)?(?:صور[ةه]|صوره|رسم[ةه])(?=$|[\s،,.!])|(?:^|[\s،,])(?:لوح[ةه]\s*(?:زيتي[ةه]|مائي[ةه]|فني[ةه])|خلفي[ةه]\s*(?:جو[ّا]?ل|للجوال|شاش[ةه]|للشاش[ةه]|موبايل|ايفون|آيفون)|منظر\s*طبيعي|wallpaper)|(?:^|[\s،,])تخيّ?ل\s+(?!لو|إن|ان|انك|إنك|معي|معاي|أن|اني|إني)\S|\b(?:an?|the)\s+(?:image|picture|illustration)\s+of\b/i;
+    const __txtOnlyImgRe = /^\s*صور[هة]\s+\S|(تصور|منظور|بورتريه|ارسمي|ارسم(?!ي)|أرسم(?!ي)|رسمة|معماري|معمارية|واجهات\s|تصميم\s*(?:لي\s*)?صوره?|صمم\s*(?:لي\s*)?صوره?|توليد\s*صوره?|(?:انشئ|أنشئ|انشاء|إنشاء|اصنع)\s*(?:لي\s*)?صوره?|صوره?\s*(?:من|عن)\s*الخيال|خيال\s*علمي|render|perspective|elevation|concept\s?art|\bdraw\b|\bpainting\b)/i;
+    /* v-route-design (تدقيق التوجيه ١٠ أكتوبر): «صمّم لي بوستر لليوم الوطني»، «صمّم لي بطاقة تهنئة»، «سوّ لي لوجو لمقهى»،
+       «Make me a logo» كانت تُسأل «تبيني أبدأ البناء الحين؟» على المسار القديم بلا أدوات، و«نعم» بعدها تبني صفحة HTML للبوستر.
+       فعل تصميم صريح + اسم تصميم مفعولًا به = البانِي المباشر نفسه (v-img-one-road: مربّع · تقرير · متابعة وتراجع)؛
+       فعل الرغبة («أبي بوستر/انفوجرافيك») فقط إن قال المصنّف image. «اكتب لي دعوة/شهادة» كتابة لا تصميم (ليس «اكتب» هنا)،
+       و«شهادة خبرة/راتب» و«دعوة لاجتماع» وثائق لا تصاميم. */
+    const __rtDesignMakeRe = /(?:^|[\s،,.!؟?])(?:(?:ممكن|تقدر|تقدرين|تكفى|تكفين|لو\s*سمحت|من\s*فضلك|يا\s*ليت|ياليت|يا\s*ريت|ياريت)\s+(?:تصمم|تصمّم|تصممي|ترسم|ترسمي|تسوي|تسوّي|تعمل|تعملي)|صمم|صمّم|صممي|صمملي|سوّ|سو|سوي|سوّي|سولي|سوّلي|سويلي|اعمل|أعمل|اعملي|اصنع|أصنع|انشئ|أنشئ|ارسم|أرسم|ارسمي|ارسملي|ولّد|ولد|جهز|جهّز|design|make|create|draw|generate)\s+(?:(?:لي|لنا|me|us)\s+)?(?:(?:a|an|the|new|nice|simple|modern)\s+)?(?:تصميم\s+)?(?:ال)?(?:بوستر|ملصق|ستيكر|استيكر|فلاير|بنر|بانر|غلاف|شعار|لوجو|لوقو|لوغو|بطاق[ةه]|كرت|دعو[ةه](?!\s*(?:لل?اجتماع|اجتماع))|شهاد[ةه](?!\s*(?:خبر|راتب|لمن))|تهنئ[ةه]|انفوجرافيك|إنفوجرافيك|انفوغرافيك|poster|flyer|banner|cover|logo|card|invitation|certificate|infographic)(?=$|[\s،,.!؟?:])/i;
+    const __rtDesignWantRe = /(?:^|[\s،,.!؟?])(?:أبي|ابي|أبغى|ابغى|أبغي|ابغي|ابغا|أريد|اريد|بغيت|ودي|ودّي|نبي|نبغى|بدي|حاب|حابب|عطني|أعطني|اعطني|هات|ابا|أبا|i\s+want|i\s+need|give\s+me)\s+(?:(?:لي|لنا)\s+)?(?:(?:a|an)\s+)?(?:تصميم\s+)?(?:ال)?(?:بوستر|ملصق|ستيكر|استيكر|فلاير|بنر|بانر|غلاف|شعار|لوجو|لوقو|لوغو|بطاق[ةه]|كرت|دعو[ةه](?!\s*(?:لل?اجتماع|اجتماع))|شهاد[ةه](?!\s*(?:خبر|راتب|لمن))|تهنئ[ةه]|انفوجرافيك|إنفوجرافيك|انفوغرافيك|poster|flyer|banner|cover|logo|card|invitation|certificate|infographic)(?=$|[\s،,.!؟?:])/i;
+    const __rtDesignImg = !!(text && !__nanoQ.test(text) && (__rtDesignMakeRe.test(text) || (__mediaLane === 'image' && __rtDesignWantRe.test(text))));
+    if(text && !__blockAutoImage && __mediaLane !== 'none' && __mediaLane !== 'video' /* v-media-gate */ && (!__srcImg || __freshGenWins) && !__followUp && !__archImagesDone && !__codeWordRe.test(text) && (!__designDocRe.test(text) || __explicitImageTextRequest || __rtDesignImg) &&
+       (__rtDesignImg /* v-route-design */ || __explicitImageTextRequest || omranLaneImgAsk(text, __mediaLane) /* rel-1 · rel-5 */ || __txtOnlyImgRe.test(text) || (__imgGenIntentRe.test(text) && /صور|رسمة|منظر|تصور|image|picture|visual/i.test(text)) || (__unifiedBuildRe.test(text) && !__nanoQ.test(text)))){
+      const __r = await __sendRouteImageGen({ __isVagueMediaRequest, __runCtl, __showImgLoading, cur, renderAll, text, thinkingDiv });
+      if(__r !== __SEND_FALLTHRU) return __r;
+    }
+    // 🧠 v574: صورة محفوظة في المحادثة تبقى قابلة للمتابعة حتى لو مرّت رسائل بينها،
+    // فلا يُطلب من المستخدم إرسال صورته مرّة ثانية بعد كل تعديلين.
+    if(!(cur.lastEditedImage && cur.lastEditedImage.b64)) cur.lastMsgWasImageEdit = false;
+    // v464 — حقن ذكي: قواعد البناء الثقيلة تُرسل فقط عند طلب بناء/تصميم فعلي.
+    // الأسئلة العادية تحصل على system prompt خفيف = ردود أفضل + ما يشفّر.
+    const __bldRe = /(ابني|ابن\s|بناء|نبني|اعمل|أعمل|سوي|سوّي|(?:^|[\s،,])سوّ?(?=$|[\s،,])|صمم|صمّم|انشئ|أنشئ|انشاء|إنشاء|اصنع|عدل|عدّل|طور|طوّر|اضف|أضف|كمل|أكمل|build|create|make|design|develop|fix|add|update|improve)/i; // v-arabic-wordb: «سو\b» كانت لا تطابق أبدًا
+    const __appWd = /(تطبيق|موقع|لعبة|برنامج|بوت|صفحة|أداة|app|website|game|bot|page|tool|clone)/i;
+    const __dsnRe = /(إعلان|بوستر|شهادة|بطاقة|دعوة|لوجو|شعار|بنر|غلاف|منشور|poster|flyer|certificate|card|invitation|logo|banner|cover)/i;
+    /* v-pasted-no-design (شكوى المالك «مافي أي رد» على لصق قصّة نوح): كلمة
+       «دعوة» داخل القصّة كانت تُطابق __dsnRe فيُفعَّل مسار البناء/الملصق
+       (DESIGN_POSTER_RULE)، فيردّ النموذج بكتلة كود ```html (ملصق) بدل نصّ —
+       والعميل يوجّه الكود للمعاينة لا لفقاعة المحادثة، فيبدو «ما فيه ردّ».
+       النصّ الملصوق الطويل تحليلٌ لا طلب تصميم: نُعرّف __pastedDoc هنا (نُقل من
+       الأسفل) ونستثنيه من البناء والتصميم كي يمرّ للبروم الخفيف ويردّ نصًّا. */
+    const __pastedDoc = !!(text && !(imageAttachments.length && !__textAtPush) /* v-img-wire: طلب تحليل الصورة المولَّد ليس نصًّا ملصوقًا */ && !__strongBuildRe.test(text) && (text.length > 400 || text.split('\n').length >= 6 || /\b(issue|suggestion|rejected|review|error|exception|traceback|report|dear|regards)\b/i.test(text)));
+    const __designAskRe = /(صمم|صمّم|صممي|اصنع|ابغى|ابي|أبي|أبغى|سو|سوّ?ي|اعمل|أعمل|عطني|أعطني|هات|ارسم|صم?ّ?ملي|بوستر|تصميم|design|make|create)\s*(?:لي\s*)?(?:[^\n]{0,20})?(إعلان|بوستر|شهادة|بطاقة|دعوة|لوجو|شعار|بنر|غلاف|منشور|poster|flyer|certificate|card|invitation|logo|banner|cover)/i;
+    // النصّ الملصوق لا يُفعّل البناء إطلاقًا؛ وكلمات التصميم لا تُفعّله إلا بطلبٍ
+    // صريح («صمّم بطاقة»)، لا مجرّد ورود «دعوة/بطاقة» داخل جملة سرديّة.
+    const __needsBuild = !__pastedDoc && !__fileAnalyze && ((__bldRe.test(text) && __appWd.test(text)) || (__dsnRe.test(text) && __designAskRe.test(text)) || !!cur.code || !!window.__buildOfferApproved);
+    // v469: Q&A = بروم خفيف مثل ChatGPT؛ البناء = تعليمات كاملة.
+    let __sys;
+    if(__needsBuild){
+      __sys = t('systemPrompt') + APP_IDENTITY_NOTE + CONVERSATION_QUALITY_RULE + TOPIC_FOLLOW_RULE + BUILD_COMPLETENESS_RULE + NO_FAKE_EDIT_RULE + CHAT_STYLE_RULE + APP_CAPABILITY_RULE;
+      if(__dsnRe.test(text) && __designAskRe.test(text)) __sys += DESIGN_POSTER_RULE;
+    } else {
+      __sys = 'أنت مساعد ذكي في تطبيق om ai من فريق om ai.' + CONVERSATION_QUALITY_RULE +
+        '\n[قواعد سياق المحادثة]:\n' +
+        '- التأكيد القصير بعد سؤال منك (نعم/تمام/يلا/أوكي) موافقة؛ أكمل فورًا.\n' +
+        '- لا تنادِ المستخدم باسم إلا إذا كان محفوظًا في ذاكرته أو ذكره في هذه المحادثة.\n' +
+        '- الرسالة القصيرة قد تكون متابعة للموضوع السابق؛ افهمها من السياق بدل معاملتها كموضوع عشوائي.\n' +
+        '- السؤال العادي أو النقاش يُجاب عنه نصيًّا بلا كود ما لم يطلب المستخدم البناء صراحة.\n' +
+        '- التطبيق يوفّر توليد الصور والفيديو وPDF؛ استخدم القدرة المناسبة بدل ادعاء العجز.\n' +
+        '- التحية الخالصة لها رد قصير مستقل. أمّا سؤال المجاملة أو المتابعة مثل «كيف الحال؟» فأجب عنه كحديث مستمر بلا إعادة تحية أو عرض خدمة.';
+    }
+    /* v-reply-lang2 (تدقيق المالك ٢٩ أغسطس: «على حسب السؤال — كل واحد ولغته»):
+       الأساس لغة رسالة المستخدم نفسها، أيًّا كانت لغة الواجهة. لغة الواجهة
+       احتياط فقط حين لا تُعرف لغة الرسالة (أرقام، إيموجي، كلمة غامضة).
+       القواعد الملحقة العربية كانت تجرّ النموذج للعربي — هذه توقفه. */
+    const __LANG_NAMES = { ar:'Arabic', en:'English', zh:'Chinese', hi:'Hindi', es:'Spanish', fr:'French', bn:'Bengali', ru:'Russian', ur:'Urdu', id:'Indonesian', fil:'Filipino', tr:'Turkish', ne:'Nepali', ml:'Malayalam' };
+    const __uiLangName = __LANG_NAMES[(typeof lang !== 'undefined' && lang) ? lang : 'ar'] || 'Arabic';
+    __sys += '\nREPLY LANGUAGE RULE (mandatory, highest priority): ALWAYS write your ENTIRE reply in the SAME language the user\'s latest message is written in — whoever writes in Malayalam gets Malayalam, whoever writes in French gets French, and so on, regardless of the app UI language. The fact that the instructions above are written in Arabic or English does NOT mean you should reply in them. Only when the message\'s language cannot be determined (numbers, emoji, a name, an ambiguous short word), fall back to the app UI language, which is ' + __uiLangName + '. Never default to Arabic unless the user wrote in Arabic or that fallback applies.';
+    // الدور الاجتماعي القصير يُعزل عن الذاكرة والمواضيع السابقة، لكن سؤال الحال
+    // يبقى استمرارًا للمحادثة لا تحية جديدة.
+    const __quietSocialTurn = isPureGreeting(text) || isCasualCheckIn(text);
+    /* v-style-rebirth: التوجيه القديم كان يفرض «كلمة إلى ثلاث بلا سؤال» فخرجت
+       التحية جافة حتى من النموذج — المالك رفضها. الآن بروح المجلس. */
+    if(isPureGreeting(text)){
+      __sys = 'المستخدم أرسل تحية لفظية خالصة. رحّب به ترحيبًا حارًّا راقيًا بروح المجلس فيه حضور وشخصية — جملة أو جملتان بلا صيغة محفوظة — واسأله سؤالًا واحدًا طبيعيًّا عن حاله أو يومه. ممنوع «كيف أقدر أساعدك؟» الرسمية وعرض الخدمات، وممنوع فتح مواضيع قديمة أو استخدام الذاكرة.';
+    } else if(isCasualCheckIn(text)){
+      __sys = 'هذا سؤال حال ضمن محادثة مستمرة، وليس تحية جديدة. أجب عن حالك بدفء وحضور — جملتان أو ثلاث فيها روح — واسأله عن حاله أو يومه بسؤال واحد طبيعي. لا تبدأ بتحية جديدة، ولا تعرض المساعدة، ولا تذكر أي مشروع أو اهتمام أو موضوع سابق، ولا تلتزم صيغة محفوظة.';
+    }
+    /* v-clean-slate: __sys (كتاب قواعد العميل الثابت) يُوسم static — مسار العقل
+       الواحد يرشّحه (هوية النظام هناك من الخادم القصير)، والمسار الاحتياطي
+       القديم يبقى عليه. التوجيهات السياقية لكل دور (تحية، بناء، صورة) تمر. */
+    /* v-static-leak (لقطة المالك: Groq 400 «property '__static' is unsupported»): الخاصيّة
+       كانت تُرسل مع الرسالة إلى المزوّدات الصارمة على المسار الاحتياطيّ. الترشيح صار بالهويّة. */
+    const __staticSys = {role: 'system', content: __sys};
+    const apiMessages = [__staticSys];
+    /* v-topic-switch (شكوى المالك: يغيّر الموضوع فيجيه جواب الأول والثاني معًا):
+       TOPIC_FOLLOW_RULE كان داخل النظام الثابت الذي يُرشَّح عن مسار الأدوات —
+       نسخة قصيرة غير ثابتة تصل المسارين، وتأتي أخيرة فتغلب. */
+    /* v-pasted-analyze (لقطة المالك: لصق تقرير رفض هواوي فبنى النموذج تطبيقًا
+       بدل تحليله — رأى «Submit an app with … features» فاعتبره طلب بناء):
+       نص طويل ملصوق (تقرير/رسالة/سجل/خطأ) بلا أمر بناء صريح = تحليل وشرح
+       وخطوات، لا بناء ولا كود. (عُرّف __pastedDoc أعلى — v-pasted-no-design) */
+    if(__pastedDoc && !(__ownerProvTurn && cur.code) /* v-owner-solo-all: سجلّ ملصوق على مشروع المالك المفتوح يُصلَح برقعة — لا «بلا كود» */) apiMessages.push({role: 'system', content: 'رسالة المستخدم الأخيرة نصٌّ ملصوق (تقرير أو رسالة أو سجل أخطاء) وليست طلب بناء. حلّله: ماذا يعني، ما السبب، وما الخطوات العملية المطلوبة من المستخدم بالترتيب — بلغة المستخدم. ممنوع منعًا باتًا بناء تطبيق أو صفحة أو أي كتلة كود ردًّا عليه، حتى لو ورد فيه «app» أو «feature» أو «submit» — إلا إذا كتب المستخدم بنفسه أمر بناء صريحًا.'});
+    /* v-topic-memory: الصياغة القديمة «أجب عن الأخيرة وحدها… التاريخ خلفيّة فقط» علّمت النموذج النسيان. */
+    if(!__quietSocialTurn) apiMessages.push({role: 'system', content: 'قاعدة الموضوع (أولوية قصوى): رسالة المستخدم الأخيرة تحدّد الموضوع الحاليّ. إن كانت موضوعًا جديدًا فأجب عنه وحده ولا تكمل السابق ولا تخلطه به من تلقاء نفسك. وإن عادت إلى موضوع سابق في هذه المحادثة فأنت تذكره كاملًا بتفاصيله وتبني عليه — لا تقل إنّك لا تعرفه ولا تطلب إعادته. تاريخ المحادثة كلّه ذاكرتك الحاضرة، لا قائمة مهام تُعاد.', __topicRule: true});
+    const __siteGuideTurn = !__quietSocialTurn && !!text && OMRAN_SITE_GUIDE_RE.test(text) && !(__ownerProvTurn && (__ownerAppPlace || cur.code)); // v-site-guide3 · v-owner-solo-all: طلب المالك على تطبيقه ليس دليل موقع خارجيّ
+    if(__siteGuideTurn) apiMessages.push({role: 'system', content: OMRAN_SITE_GUIDE_NOTE});
+    // 🤝 v345: المستخدم وافق على عرض بناء قدّمه المزود في رده السابق — يبنيه الآن كاملًا.
+    if(window.__buildOfferApproved){
+      apiMessages.push({role: 'system', content: 'BUILD-OFFER APPROVAL (highest priority): In your PREVIOUS assistant message you offered to build a specific tool/app for the user and asked permission to start. The user has just approved. Build EXACTLY the tool/app you offered in that previous message NOW — completely, as ONE working single-file ```html app in this reply. Do NOT re-explain, do NOT repeat your earlier advice, do NOT ask again, and NEVER return to any earlier request that was rejected. Just build the offered tool fully.' + (omranEditBigOpen(cur) ? OMRAN_EDIT_APPROVE_NOTE : '')});
+      window.__buildOfferApproved = false;
+    }
+    // 🏗️ v260: الصور المعمارية انعرضت فوق — المزود يكتب المواصفات فقط.
+    if(__archImagesDone){
+      apiMessages.push({role: 'system', content: 'IMPORTANT CONTEXT FOR THIS TURN ONLY: a 2D architectural floor plan image AND a photorealistic exterior facade image were ALREADY generated and shown to the user above for their request. Do NOT say you cannot draw, do NOT tell the user to rephrase, do NOT promise images. Your job now: write ONLY the full written specifications in Arabic for this design — التوزيع الداخلي بالمساحات بالمتر المربع لكل غرفة، المواصفات الداخلية (أرضيات، أسقف، إضاءة، تكييف، نوافذ)، المواصفات الخارجية (واجهة، مواد، سور، مواقف)، وتوصية واحدة حاسمة في النهاية. Start directly with the specifications.'});
+    }
+    // 👁️ صورة مرفقة مع السؤال → أمر صريح بتحليلها بالتفصيل وعدم الرد الفارغ
+    if(imageAttachments.length){
+      apiMessages.push({role: 'system', content: 'The user has ATTACHED an image with this message. You MUST look at the attached image carefully and answer based on its actual visual content in detail (identify objects, brands, models, text, measurements — whatever is relevant to the question). Never say you cannot see images, never give a generic answer that ignores the image, and never reply with empty or evasive text.'});
+    }
+    /* 📰 v-news-intent (شكوى المالك: «اخبار العالمي» فُهمت نادي النصر واختُرعت
+       نتائج مباريات): طلب أخبار عام = أخبار دولية حقيقية من بحث حي — لا نادٍ
+       رياضي إلا إذا سمّاه المستخدم بنفسه، ولا اختراع خبر بلا مصدر أبدًا. */
+    if(text && /(اخبار|أخبار|الاخبار|الأخبار|\bnews\b)/i.test(text)
+      && !/(النصر|الهلال|الاتحاد|الأهلي|الاهلي|ريال|برشلونة|دوري|مباراة|مباريات|كورة|كرة|لاعب|فريق|نادي|رياضة|رياضية|football|soccer|match|league|team|club|sport)/i.test(text)){
+      apiMessages.push({role: 'system', content: 'طلب المستخدم أخبارًا عامة. «أخبار العالم/العالمية/العالمي/آخر الأخبار» تعني عناوين الأخبار الدولية العامة (سياسة، اقتصاد، أحداث كبرى) — وليست أخبار أي نادٍ رياضي: كلمة «العالمي» وحدها ليست نادي النصر. ابحث الآن بحثًا حيًّا عن أحدث العناوين وقدّم ٥-٧ عناوين موجزة بمصادرها. ممنوع منعًا باتًا اختراع أي خبر أو نتيجة مباراة أو تاريخ من ذاكرتك — إذا لم يتوفر لك بحث حي فقل ذلك بصراحة بجملة واحدة.'});
+    }
+    // v686: وضع الإعلان — فرض توليد HTML إعلان فوراً بدون نص
+    if(cur.adMode === 'inside' || cur.adMode === 'outside'){
+      const __r = await __sendRouteAdPoster({ apiMessages, cur });
+      if(__r !== __SEND_FALLTHRU) return __r;
+    }
+    // 🧠 الذاكرة طويلة المدى لا تدخل التحية أو سؤال الحال؛ كلاهما لا يحتاج
+    // مشاريع المستخدم واهتماماته، وكانت هي مصدر فتح المواضيع القديمة.
+    const __memMsg = __quietSocialTurn ? null : memorySystemMsg();
+    if(__memMsg) apiMessages.push(__memMsg);
+    if(cur.code){
+      apiMessages.push({role: 'assistant', content: '```' + (cur.codeType === 'python' ? 'python' : 'html') + '\n' + codeForApi(cur.code) + '\n```'});
+    }
+    // Only the last few turns are sent (plus the current full code above) so that
+    // long-running projects (many edit rounds) don't blow past provider token
+    // limits and silently fail with no result.
+    // If the CURRENT message is just a plain question (not itself a build
+    // request), strip out any earlier "build me an app/bot/site" user turns
+    // from the history sent to the provider. Otherwise a model can see that
+    // old, already-fulfilled build request sitting in the history and decide
+    // to "helpfully" resume building it alongside the answer to the new,
+    // unrelated question - producing a reply that mixes a real answer with
+    // leftover app-building text the user never asked for this turn.
+    const __historyBuildRe = /بوت|تطبيق|برنامج|موقع|صفحة|\bapp\b|\bwebsite\b|\bpage\b|\bbot\b/i;
+    // ⚠️ البناء لا يبدأ إلا بأمر صريح (ابنِ/اعمل/سوّي...) + كلمة تطبيق/موقع/بوت.
+    // مجرد ذكر "موقع" أو "تطبيق" في سؤال عادي (مثل "فكرة عن هذا الموقع") لا يشغّل البناء.
+    const __buildCmdRe = /(ابني|ابن\s|بناء|نبني|اعمل|أعمل|سوي|سوّي|صمم|صمّم|انشئ|أنشئ|انشاء|إنشاء|اصنع|اضف|أضف|عدل|عدّل|طور|طوّر|حدث|حدّث|كمل|أكمل|اكمل|build|create|make|design|develop|add|update|improve|fix)/i;
+    const __curIsBuildTask = __historyBuildRe.test(text) && __buildCmdRe.test(text);
+    // Keep merged-answer messages (isMergeHeader) in history: they ARE the
+    // assistant's reply in ask-all mode. Without them, old user questions
+    // look unanswered, so providers "helpfully" re-answer them and mix topics.
+    // ردود المزود المختار ✅ (فقاعة مزود واحد بدون رأس دمج في نفس الدفعة) يجب أن
+    // تبقى في الذاكرة، وإلا تبدو أسئلة المستخدم القديمة بلا جواب فيعيد المزود
+    // الرد عليها ويخلط المواضيع.
+    let __historyMsgs = cur.messages.filter(m =>
+      !m.providerLabel || m.isMergeHeader ||
+      // 🧠 إصلاح الذاكرة (٧ أغسطس ٢٠٢٦): كان الشرط يشترط askAllReply — وهي false
+      // لكل ردّ عاديّ منذ v463، فكانت كل ردود المساعد تسقط من السياق: المستخدم يسأل
+      // والتطبيق لا يتذكّر أنه أجاب. الآن يبقى كل ردّ حقيقيّ، ويسقط فقط الفاشل
+      // والجاري وردود دفعة «اسأل الكل» التي لها رأس دمج يمثّلها.
+      (!m._failed && !m._loading &&
+        !(m.batchId && cur.messages.some(x => x !== m && x.isMergeHeader && x.batchId === m.batchId)))
+    );
+    if(!__curIsBuildTask){
+      // ✅ v323: آخر 5 رسائل تبقى كاملة في الذاكرة حتى لو فيها كلمات بناء —
+      // حذفها كان يقطع سياق الموضوع الجاري (طلب تصميم ثم متابعة قصيرة).
+      const __keepFrom = __historyMsgs.length - 5;
+      // v654 — الحذف فقط لأوامر البناء الفعلية (كلمة بناء + أمر صريح): مجرد ذكر
+      //    «موقع/تطبيق» في رسالة قديمة كان يمسحها من الذاكرة فينسى النموذج المحادثة.
+      __historyMsgs = __historyMsgs.filter((m, __i) => { if(__i >= __keepFrom || m.role !== 'user') return true; const __t = (m.apiText !== undefined ? m.apiText : (m.content || '')); return !(__historyBuildRe.test(__t) && __buildCmdRe.test(__t)); });
+    }
+    /* v-topic-memory (شكوى المالك «أبدّل الموضوع وأرجع للي قبله فكأنّي ما سألته شي»): لا يُحذف
+       شيء من التاريخ؛ الكاشف يصنّف الرسالة الحاليّة ويضيف تعليمة الدور فقط: موضوع جديد → لا
+       تكمل السابق لكن احفظه؛ عودة لموضوع أقدم → استدعِ سؤاله وجوابه نصًّا ولا تقل إنّك لا تذكره.
+       لا يمسّ التعديل على كود المشروع ولا موافقة البناء ولا تعديل رسالة سابقة ولا الدور الاجتماعيّ. */
+    try{
+      if(typeof window.omranTopicSwitch === 'function' && !__quietSocialTurn && !__routeFix && !__editIntent && !__editVerbHit /* rel-4 */ && !window.__buildOfferApproved && !__editedOriginal && __historyMsgs.length > 1){
+        const __txt = (m) => String(__stripCodeForHistory(m.role === 'user' ? 'user' : 'assistant', (m.apiText !== undefined ? m.apiText : (m.content || ''))) || '');
+        const __prevs = __historyMsgs.slice(0, -1);
+        const __users = __prevs.map((m, i) => ({ m, i })).filter(x => x.m.role === 'user');
+        const __pu = __users[__users.length - 1];
+        const __pa = __pu ? __prevs.slice(__pu.i + 1).filter(m => m.role !== 'user').slice(-1)[0] : null;
+        const __olderUsers = __users.slice(0, -1).reverse().slice(0, 40);
+        const __d = window.omranTopicSwitch(text, __pu ? __txt(__pu.m) : '', __pa ? __txt(__pa) : '', __olderUsers.map(x => __txt(x.m)));
+        if(__d.kind === 'new'){
+          apiMessages.push({ role: 'system', content: 'ملاحظة هذا الدور: رسالة المستخدم الأخيرة موضوع جديد مختلف عمّا قبله. أجب عنه وحده كاملًا، ولا تكمل الموضوع السابق ولا تشير إليه من تلقاء نفسك. لكن تاريخ المحادثة كلّه يبقى في ذاكرتك: إن عاد المستخدم إلى أيّ موضوع سابق لاحقًا فأنت تذكره بتفاصيله.' });
+          try{ if(typeof chatStatus !== 'undefined' && chatStatus){ const __s = chatStatus.step('🧭', omranAttachT('axAttachNewTopic', 'موضوع جديد', 'New topic')); __s.done(); } }catch(e){ __swallow(e, 'topic:status'); }
+        } else if(__d.kind === 'back'){
+          let __recall = '';
+          const __hit = __d.backIndex >= 0 ? __olderUsers[__d.backIndex] : null;
+          if(__hit){
+            const __ans = __prevs.slice(__hit.i + 1).find(m => m.role !== 'user');
+            __recall = '\nسؤاله السابق كان: «' + __txt(__hit.m).slice(0, 400) + '»' + (__ans ? '\nوجوابك عليه (مختصرًا): «' + __txt(__ans).slice(0, 1500) + '»' : '');
+          }
+          apiMessages.push({ role: 'system', content: 'ملاحظة هذا الدور: المستخدم يعود إلى موضوع سابق في هذه المحادثة نفسها. أنت تذكر ذلك الموضوع كاملًا مع ما قيل فيه؛ ابنِ على ما سبق مباشرةً، ولا تقل إنّك لا تذكره ولا تطلب منه إعادته، ولا تخلطه بالموضوع الذي جاء بينهما.' + __recall });
+          try{ if(typeof chatStatus !== 'undefined' && chatStatus){ const __s = chatStatus.step('🔁', omranAttachT('axAttachBackTopic', 'عودة إلى موضوع سابق', 'Back to an earlier topic')); __s.done(); } }catch(e){ __swallow(e, 'topic:status'); }
+        }
+      }
+    }catch(e){ __swallow(e, 'topic:notes'); }
+    // 🔒 الصور تُرسل فقط مع الرسالة الحالية (الأخيرة) — صور الرسائل القديمة
+    // لا تُعاد إرسالها أبدًا حتى لا يظل المزود يحلل صورة قديمة بدل السؤال الجديد.
+    let __histOffset = 0; /* v-tokens-window: عدد رسائل المحادثة قبل أوّل دور يُرسل — الخادم يثبّت به بداية نافذة التاريخ فتُقرأ من الكاش */
+    {
+      /* v-owner-memory (المالك ٢٢ سبتمبر «المحادثة شبه ضعيفة»): للمالك المحادثة كاملة كالتطبيقات الأصليّة —
+         ٢٠٠ دور حتّى ٤٠٠ ألف حرف، والردّ السابق بكوده ونصّه كاملًا ما لم يكن للمحادثة مشروع (كوده يُرسل منفصلًا). */
+      const __ownerCtx = (typeof omranOwnerUi === 'function' && omranOwnerUi());
+      const MAX_TURNS = __ownerCtx ? 200 : 24;        // عدد أدوار المحادثة المرسلة كاملة
+      const MAX_CHARS = __ownerCtx ? 400000 : 90000;  // سقف حجم السياق الكلي
+      const MAX_PER_MSG = __ownerCtx ? 60000 : 7000;  // سقف الرسالة الواحدة (بلا قص من المنتصف)
+
+      // ① مرساة الموضوع: أوائل رسائل المحادثة تبقى كتعليمة نظام قصيرة
+      //    حتى لا يضيع موضوع المحادثة الأصلي بعد عشرات الرسائل.
+      if(__historyMsgs.length > MAX_TURNS){
+        const __openers = __historyMsgs.slice(0, __historyMsgs.length - MAX_TURNS).filter(m => m.role === 'user').slice(0, 3);
+        if(__openers.length){
+          const __anchorTxt = __openers.map(m => {
+            let s = String(__stripCodeForHistory('user', (m.apiText !== undefined ? m.apiText : m.content)) || '').replace(/\b\S{1,120}\.(jpg|jpeg|png|webp|gif)\b/gi, '(صورة)'); /* v-quad-fix: \S{1,120} بدل \S+ — كانت O(n²) على نصّ طويل بلا مسافات */
+            return '- ' + (s.length > 300 ? s.slice(0, 300) + '…' : s);
+          }).join('\n');
+          apiMessages.push({role: 'system', content: '📌 موضوع هذه المحادثة الأصلي (للرجوع إليه عند الأسئلة المتصلة فقط):\n' + __anchorTxt + '\n⛔ لا تفتح موضوعًا قديمًا من نفسك إذا كان سؤال المستخدم الجديد غير متعلق به.'});
+        }
+      }
+
+      // ② أدوار محادثة حقيقية بدل ضغط السجل في رسالة system واحدة.
+      //    هذا هو الإصلاح الأساسي: النموذج يرى محادثة، لا تعليمات.
+      let __turns = [];
+      /* v-history-files: الرسالة المحفوظة تحمل نصّ المستخدم وحده، فالملفّ المرفق كان يصل
+         في دوره فقط ثمّ يغيب — «وش في السطر كذا؟» بعده بلا ملفّ. الكامل من IndexedDB
+         (textFullId) أو المرفق الصغير نفسه، والأحدث أولًا ضمن ميزانيّة تحفظ سقف السياق. */
+      const __histFiles = new Map();
+      if(!__quietSocialTurn || __ownerCtx){
+        let __fileBudget = __ownerCtx ? 200000 : 40000;
+        const __withFiles = __historyMsgs.slice(-MAX_TURNS).filter(m => m && m.role === 'user' && m !== __nextUserMessage
+          && m.apiText === undefined && Array.isArray(m.attachments) && m.attachments.some(a => a && !a.isImage && !a.isVideo && typeof a.text === 'string'));
+        for(let __k = __withFiles.length - 1; __k >= 0 && __fileBudget > 0; __k--){
+          const m = __withFiles[__k];
+          let __out = '';
+          for(const a of m.attachments){
+            if(!a || a.isImage || a.isVideo || typeof a.text !== 'string' || __fileBudget <= 0) continue;
+            let __body = a.text;
+            if(a.textFullId && typeof idbGet === 'function'){
+              try{ const __full = await idbGet(a.textFullId); if(typeof __full === 'string' && __full.length > __body.length) __body = __full; }
+              catch(e){ __swallow(e, 'history:file-full'); }
+            }
+            if(__body.length > __fileBudget) __body = __body.slice(0, __fileBudget) + '\n… [بقيّة الملفّ لم تُرسل في هذا الدور لطول المحادثة — الملفّ عند المستخدم كامل غير مقطوع]';
+            __fileBudget -= __body.length;
+            __out += '\n\n📄 ' + (a.name || 'file') + ':\n```\n' + __body + '\n```';
+          }
+          if(__out) __histFiles.set(m, __out);
+        }
+      }
+      if(!__quietSocialTurn || __ownerCtx){ // v-owner-memory: للمالك «زين/ممتاز» وسط الشغل تحمل التاريخ
+        __historyMsgs.slice(-MAX_TURNS).forEach(m => {
+          if(!m || m._loading || m._failed) return;
+          const role = (m.role === 'user') ? 'user' : 'assistant';
+          const __src = (m.apiText !== undefined ? m.apiText : m.content);
+          let txt = String(__stripCodeForHistory(role, (role === 'assistant' && !m.code && cur.code) ? String(__src || '').replace(/```[\s\S]*?```/g, '[مقتطف كود في الردّ — لم يُطبَّق على المشروع]') : __src, __ownerCtx ? (cur.code ? 'text' : 'all') : '') || '').trim(); // v-chat-edit
+          if(!txt) return;
+          txt = txt.replace(/\b\S+\.(jpg|jpeg|png|webp|gif)\b/gi, '(صورة سابقة)');
+          if(txt.length > MAX_PER_MSG) txt = txt.slice(0, MAX_PER_MSG) + '…'; // قص من الآخر فقط
+          if(__histFiles.has(m)) txt += __histFiles.get(m);
+          const prev = __turns[__turns.length - 1];
+          if(prev && prev.role === role) prev.content += '\n\n' + txt; // دمج بدل الرفض
+          else __turns.push({role, content: txt});
+        });
+      }
+
+      // ③ الرسالة الحالية دائمًا آخر دور
+      const __lastM = __historyMsgs[__historyMsgs.length - 1];
+      /* v-img-wire: apiText (نصّ الملفّات المرفقة + بادئة الوضع + ملاحظات الدور + طلب
+         تحليل الصورة) كان يُحسب ولا يُرسل — كان يُرسل content الفقاعة («مرفقات») —
+         فلا يصل للنموذج لا الملفّ ولا التعليمة. الآن يُرسل مع الدور الحاليّ، وما
+         أُضيف إلى text بعد الدفع يُلحق به. */
+      const __curApiText = (function(){
+        try{
+          var base = String(apiText || ''), now = String(text || ''), delta = '';
+          if(now !== __textAtPush) delta = (now.indexOf(__textAtPush) === 0) ? now.slice(__textAtPush.length) : now;
+          delta = delta.trim();
+          var out = !delta ? base : (!base ? delta : (__textAtPush ? (base + '\n\n' + delta) : (delta + '\n\n' + base)));
+          if(out.length > 200000) out = out.slice(0, 200000) + '\n… (قُصّ النصّ لطوله)';
+          if(cur && cur.code && cur.codeType !== 'python' && cur.code.length > OMRAN_EDIT_BIG) out += omranEditAsk(cur.code.length); // v-chat-edit
+          return out;
+        }catch(e){ return String(apiText || ''); }
+      })();
+      if(__lastM){
+        const __curText = (__lastM === __nextUserMessage && __curApiText) ? __curApiText : String((__lastM.apiText !== undefined ? __lastM.apiText : __lastM.content) || '');
+        if(__turns.length && __turns[__turns.length - 1].role === __lastM.role) __turns.pop();
+        __turns.push({role: __lastM.role, content: __curText});
+      }
+
+      // ④ تنظيف: يبدأ بـ user، ويبقى ضمن سقف الحجم
+      const __turnsBefore = __turns.length;
+      while(__turns.length && __turns[0].role !== 'user') __turns.shift();
+      const __size = () => __turns.reduce((n, m) => n + m.content.length, 0);
+      while(__turns.length > 2 && __size() > MAX_CHARS) __turns.splice(0, 2); // زوجًا للحفاظ على التناوب
+      while(__turns.length && __turns[0].role !== 'user') __turns.shift();
+      __histOffset = Math.max(0, __historyMsgs.length - MAX_TURNS) + (__turnsBefore - __turns.length); // ما قبل الشريحة + ما قُصّ من أوّلها
+
+      // ⑤ الصور على الرسالة الأخيرة فقط (v687: في وضع الإعلان لا ترسل الصورة)
+      const __lastTurn = __turns[__turns.length - 1];
+      /* v-img-wire: apiImages لم يكن يُكتب في أيّ مكان، فكانت الصور المرفقة لا تصل
+         للنموذج إطلاقًا (المسار المباشر ومسار الاحتياط كلاهما يقرأ images من هنا)
+         وتعليمة «الصورة مرفقة» تُرسل بلا صورة فيؤلّف النموذج وصفًا. صور هذا الدور
+         (المرفقة أو المستدعاة من الذاكرة) تُلحق بالدور الأخير. */
+      const __turnImgs = (__lastM && __lastM.apiImages && __lastM.apiImages.length) ? __lastM.apiImages
+        : ((__lastM === __nextUserMessage) ? imageAttachments.filter(function(a){ return a && a.isImage && a.dataUrl; }).slice(0, 6).map(function(a){ return { dataUrl: a.dataUrl, mime: a.mime || 'image/png', name: a.name || '', fromMemory: !!a._fromMemory }; }) : []);
+      if(__lastTurn && __lastTurn.role === 'user' && !cur.adMode && __turnImgs.length) await omranApplyChatImgBudget(__lastTurn, __turnImgs, __turns); // v-chat-img-budget
+
+      __turns.forEach(m => apiMessages.push(m));
+    }
+
+    // 🔍 قراءة وتحليل قوي للصور المرفقة: تعليمة رؤية شاملة تُحقن فقط عند وجود صورة
+    if(imageAttachments.length && !cur.adMode && !__ownerUiShot && imageAttachments.some(a => a && a._screenshot)){
+      // v-visual-assist: دور المساعد البصري للقطات الواجهات (لا لقطة المالك التي يطلب تعديلها — تلك تعديل كود لا إرشاد)
+      apiMessages.push({role: 'system', content: lang === 'ar'
+        ? 'أنت المساعد البصري داخل تطبيق om ai. المرفق لقطة شاشة لواجهة. القواعد:\n• اعتمد على ما يظهر في اللقطة فقط، لا على ذاكرتك عن شكل البرنامج في أجهزة أخرى.\n• احفظ سياق المحادثة كاملًا: نوع الجهاز (جوال أو كمبيوتر)، لغة الواجهة، اسم البرنامج، هدف المستخدم، وكل خطوة سبق أن أعطيتها — حتى لو لم يذكرها في رسالته الأخيرة. الرسالة القصيرة مثل «ما فهمت» تعني إعادة الشرح لنفس الموقف لا بدء موضوع جديد.\n• إذا كان الجهاز جوالًا فممنوع ذكر اختصارات الكيبورد (Ctrl / Alt / Shift / Delete) — أعطِ البديل باللمس من القوائم.\n• إذا كانت الواجهة بالعربية فاذكر أسماء الأزرار بالعربية كما تظهر فيها.\n• اذكر اسم الزر بنصه الحرفي كما يظهر في اللقطة، ثم موضعه على الشاشة (أعلى اليمين، أسفل اليسار...).\n• إذا كانت الميزة التي يسأل عنها غير موجودة في هذا البرنامج فقل ذلك صراحةً في أول سطر، ثم اذكر البرنامج الذي فيه الميزة فعلًا. «غير موجودة» جواب صحيح ومقبول.\n• ممنوع اقتراح أداة وظيفتها مختلفة لمجرد تشابه الاسم أو الأيقونة أو قربها في القائمة.\n• ممنوع منعًا باتًا توجيه المستخدم إلى أداة تحذف أو تغيّر المحتوى نهائيًا (Redact / Flatten / Apply / Delete) كبديل عن ميزة سأل عنها — تُذكر فقط إذا طلبها بنفسه صراحةً.\n• خطوة واحدة في كل رد، ثم اطلب لقطة جديدة للتحقق. إذا بدت الشاشة الجديدة كالسابقة فالخطوة فشلت — أعطِ طريقة بديلة لا نفس الكلام.\n• إذا لم تجد العنصر في اللقطة فقل ذلك واطلب لقطة أوضح — ممنوع «دوّر على» أو «جرّب تضغط» أو «أحيانًا». الفشل الممنوع هنا هو إرسال المستخدم إلى زر خاطئ، لا الاعتراف بعدم وجود الميزة.'
+        : 'You are the visual assistant inside the om ai app. Rely ONLY on what is visible in the screenshot, never on your memory of how the program looks elsewhere. Keep the FULL conversation context: device type, UI language, app name, the user goal, and every step you already gave — a short message like "I do not understand" means re-explain the same situation, not start a new topic. On a phone, NEVER give keyboard shortcuts (Ctrl / Alt / Shift / Delete) — give the touch alternative from the menus. Quote button labels verbatim as they appear, in the UI language, then give their position on screen. If the feature the user asks about does not exist in this program, say so plainly in the first line and name the program that does have it — "it does not exist here" is a correct answer. Never suggest a different-purpose tool because its name, icon or menu position looks similar, and never point the user to a destructive tool (Redact / Flatten / Apply / Delete) as a substitute for a feature they asked about. One step per reply, then ask for a fresh screenshot; if the new screen looks unchanged the step failed — give a different route, not the same words. If you cannot find the element in the screenshot, say so and ask for a clearer one — never "look around" or "try tapping". The forbidden failure here is sending the user to the wrong button, not admitting a feature is missing.'});
+    }
+    if(imageAttachments.length && !cur.adMode){
+      apiMessages.push({role: 'system', content: 'صورة مرفقة — القاعدة الأولى والأهم:\n0) إذا كتب المستخدم مع الصورة سؤالًا أو طلبًا محددًا فأجب عن طلبه هو فقط، مباشرة وباختصار مفيد — ممنوع منعًا باتًا نسخ نصوص الصورة كاملة أو سرد تحليل شامل (عناصر/ألوان/تقييم/خطوات) لم يطلبه. التحليل الشامل أدناه يُطبَّق فقط إذا أرسل الصورة بلا طلب محدد أو طلب صراحةً «حلّل الصورة».\n1) عند التحليل الشامل فقط: اقرأ كل نص ظاهر في الصورة بدقّة (عربي أو إنجليزي أو أي لغة) واذكر منه المهمّ فقط — نسخ نصوص الصورة كاملةً حرفيًا فقط إن طلبه المستخدم صراحةً («وش مكتوب»، «انسخ النص»، «ترجم»).\n2) عند التحليل الشامل فقط: حلّل الصورة بعمق: العناصر، الأشخاص، الألوان، المكان، السياق، الأرقام، الجداول، أي أخطاء أو ملاحظات مهمة، واستنتاجاتك.\n3) في كل الحالات، الإجابة تكون مربوطة بالصورة نفسها: حدّد لنفسك أي شاشة/صفحة بالضبط تظهر في الصورة (اسم التطبيق والقسم) بلا وصفها في الردّ، ثم أعط الخطوة الدقيقة انطلاقًا من هذه الشاشة بالذات — سمِّ الزر أو الخيار الظاهر في الصورة حرفيًا الذي يضغطه المستخدم، وإذا كان المطلوب غير موجود في هذه الشاشة قل له بوضوح: «هذا غير موجود هنا، ارجع/ادخل على …» بخطوة واحدة محددة. ممنوع سرد كل الطرق والأماكن الممكنة — طريق واحد دقيق فقط.\n3ب) إذا أعاد المستخدم إرسال نفس الصورة بعد إجابة سابقة فمعناها أن إجابتك ما كانت دقيقة كفاية — ممنوع تكرار نفس الإجابة؛ دقّق في الصورة أكثر وأعطه خطوة أدق وأكثر تحديدًا، أو اسأله سؤالًا واحدًا قصيرًا يحدد وين توقف.\n4) لا تقل أبدًا "لا أستطيع رؤية الصورة" — الصورة أمامك، حلّلها مباشرة.' +
+        // v604 — المشاهد والأماكن والديكور: الأربع الأولى تعطي وصفًا محايدًا بلا
+        // تسمية نمط ولا تقييم ولا توصية عمليّة، وتجرّ حشوًا جنائيًّا (غياب أشخاص/علامات).
+        '\n5) عند التحليل الشامل فقط: إذا كانت الصورة مكانًا أو غرفة أو ديكورًا أو واجهة أو مبنى أو حديقة أو أثاثًا أو تصميمًا معماريًا فالتقرير إلزاميًا بهذا الترتيب: ① سمِّ النمط التصميميّ باسمه المعروف (Japandi أو Minimal أو Scandinavian أو Industrial أو Boho أو Classic أو Modern Luxury أو غيره) وسبب التصنيف. ② العناصر: الأرضيّة والجدران والإضاءة ودرجة حرارتها والأثاث والأقمشة والنباتات ولوحة الألوان. ③ نقاط القوّة ثمّ ملاحظات التحسين بصراحة بلا مجاملة. ④ تقييم من 10 لكلّ بند: الفكرة العامّة، تناسق الألوان، الإضاءة، الفخامة والذوق النهائيّ. ⑤ قائمة ترقية عمليّة: من 4 إلى 6 خطوات محدّدة قابلة للتنفيذ (قطعة أو لون أو إضاءة أو نسيج) مع أثر كلّ خطوة.' +
+        '\n6) ممنوع الحشو: لا تذكر غياب نصّ أو أشخاص أو علامات تجاريّة أو أطراف أجسام أو انعكاسات لا قيمة لها إلّا إذا سأل المستخدم عنها، ولا تنهِ ردّك بسؤال عن خدمة أخرى — أنهِ بالخلاصة أو التقييم.'});
+    }
+
+    // For plain questions (not app-building tasks), ground the answer in a
+    // real live web search when the question looks like it needs current/
+    // factual info, so providers don't guess or drift onto an unrelated
+    // topic. Reuses the same Tavily/Google-backed /api/search endpoint and
+    // keyword heuristic already used for مها's voice tab.
+    // 📚🖼️ Feature ②: kept in the outer scope (not just this `if` block) so
+    // the assistant message(s) pushed further below (single-provider reply
+    // and/or Ask-All merge reply) can attach __searchData.sources /
+    // __searchData.images for the ChatGPT-style image strip + source badges.
+    let __searchData = null;
+    // 👋 التحية اللفظية وحدها: رد قصير طبيعي بلا صيغة محفوظة.
+    // سؤال المجاملة («كيف الحال؟») يبقى محادثة متصلة ولا يدخل هذا المسار.
+    if(isPureGreeting(text)){
+      apiMessages.push({role: 'system', content: 'رسالة المستخدم الأخيرة تحية لفظية فقط وليست سؤالًا. رحّب به ترحيبًا حارًّا راقيًا بروح المجلس فيه حضور وشخصية بلغة المستخدم — جملة أو جملتان بلا صيغة ثابتة — واسأله سؤالًا واحدًا طبيعيًّا عن حاله أو يومه. ممنوع عرض الخدمات أو الأمثلة، وممنوع فتح موضوع سابق أو استخدام الذاكرة.'});
+    }
+    /* v-one-brain: طبقة البحث الاستباقي في العميل حُذفت كليًا بقرار المالك.
+       كانت تخمّن «هل هذا بحث؟» بمئات الأنماط وتحجز النموذج وتبحث مرتين —
+       الآن عقل واحد: النموذج يقرر بنفسه ويبحث بأداته، وبطاقات «المصادر»
+       تأتي من نتائج بحثه عبر حدث sources في البث. */
+
+    // 📋 تقسيم المهام: للطلبات الكبيرة، نضع خطة خطوات ونتابعها حتى النهاية
+    let __taskPlan = null, __planMsg = null;
+    // 📋 v345: خطة العمل تظهر فقط في وضع «اسأل الكل» الصريح (متعدد المزودين) —
+    // في وضع الكينج يبني Claude وحده، فتظل الخطة يتيمة فارغة (⬜⬜) بلا تحقّق.
+    // لذلك نمنعها نهائيًا للمزود الواحد حتى لا تطلع خطة فارغة للمزودين غير Claude.
+    if(__askAllExplicit && askAll && __curIsBuildTask && text.length >= 12){
+      try{
+        __planMsg = { role: 'assistant', content: taskTxt('planning'), providerLabel: '📋' };
+        cur.messages.push(__planMsg);
+        renderMessages(true);
+        __taskPlan = await planBuildSteps(text);
+        if(__taskPlan && __taskPlan.length >= 2){
+          __planMsg.content = formatTaskPlan(__taskPlan, null);
+          apiMessages.push({ role: 'system', content: 'UNIFIED BUILD BLUEPRINT - this is the single agreed spec. Every builder MUST follow it exactly (same app, same screens, same style) - do not invent a different concept:\n' + (__taskPlan.__spec || '') + 'Steps - the final single HTML file MUST implement ALL of them:\n' + __taskPlan.map((s, i) => (i + 1) + '. ' + s).join('\n') });
+        } else {
+          cur.messages = cur.messages.filter(m => m !== __planMsg);
+          __taskPlan = null; __planMsg = null;
+        }
+        renderMessages(true);
+      }catch(planErr){
+        console.warn('[taskPlan] skipped:', planErr);
+        if(__planMsg){ cur.messages = cur.messages.filter(m => m !== __planMsg); __planMsg = null; }
+        __taskPlan = null;
+      }
+    }
+
+    if(askAll){
+      const __r = await __sendRouteAskAll({ __askAllExplicit, __fileAnalyze, __friendlyErr, __gateNoBuild, __histOffset, __planMsg, __runCtl, __searchData, __sigFn, __siteGuideTurn, __staticSys, __strongBuildRe, __taskPlan, apiMessages, cur, customProviders, renderAll, renderMessages, text });
+      if(__r !== __SEND_FALLTHRU) return __r;
     } else {
       // فقاعة واحدة من الانتظار حتى آخر كلمة: ننسّق Markdown المكتمل داخل
       // البث نفسه، ونأخذ قرار متابعة التمرير قبل أن يكبر الرد.

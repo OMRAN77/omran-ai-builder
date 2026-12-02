@@ -53,13 +53,29 @@ function chromiumPath() {
 }
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+/* v-sandbox-origin: سياسة CSP من vercel.json كما في الإنتاج — سكربت من مصدر خارج القائمة أو معاينة ترث سياسة التطبيق تظهر هنا
+   خطأً في consoleErrors لا بعد النشر. upgrade-insecure-requests يُحذف محلّيًّا (الخادم http). --no-csp يعطّلها. */
+const CSP_RULES = opt('no-csp', false) ? [] : (() => {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8')).headers
+      .map((r) => ({ re: new RegExp('^' + r.source + '$'), v: (r.headers.find((h) => h.key === 'Content-Security-Policy') || {}).value,
+        ro: (r.headers.find((h) => h.key === 'Content-Security-Policy-Report-Only') || {}).value }))
+      .filter((r) => r.v || r.ro);
+  } catch (e) { return []; }
+})();
+const cspFor = (p, k = 'v') => CSP_RULES.filter((r) => r.re.test(p) && r[k]).map((r) => r[k].replace(/;?\s*upgrade-insecure-requests/, ''));
 const srv = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p === '/') p = '/index.html';
   if (p.startsWith('/api/')) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{}'); return; }
   const f = path.join(ROOT, p);
   if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' });
+  const hd = { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' };
+  const csp = path.extname(f) === '.html' ? cspFor(p) : [];
+  if (csp.length) hd['Content-Security-Policy'] = csp; // مصفوفة = ترويستان كما يجمعهما Vercel
+  const ro = path.extname(f) === '.html' ? cspFor(p, 'ro') : [];
+  if (ro.length) hd['Content-Security-Policy-Report-Only'] = ro; // v-csp-watch: المراقَبة (بلا eval) تظهر في consoleErrors
+  res.writeHead(200, hd);
   fs.createReadStream(f).pipe(res);
 });
 await new Promise((r) => srv.listen(0, '127.0.0.1', r));

@@ -105,7 +105,7 @@ function claudeEffortFields(model, effort, noCap) {
    موديل GPT في منتقي المالك، من صفحات موديلات OpenAI الرسميّة (developers.openai.com/api/docs/models/<id>، فُحصت ١١ أكتوبر):
    Astra و6.1 Sol بلا none (none = 400)، وGPT-5.5/5.4/5.2 بلا max. المفتاح المعرّف المباشر (بلا openai/). */
 const GPT_EFFORTS = {
-  'gpt-6-astra': ['low', 'medium', 'high', 'xhigh', 'max'], 'gpt-6.1-sol': ['low', 'medium', 'high', 'xhigh', 'max'],
+  'gpt-6-astra': ['low', 'medium', 'high', 'xhigh', 'max'], 'gpt-6.1-sol': ['low', 'medium', 'high', 'xhigh', 'max'], 'gpt-6.2-sol': ['none', 'low', 'medium', 'high', 'xhigh', 'max'] /* v-sol-62: كـ6 Sol؛ رفض none = سلّم quickEffort يصعد مرّة */,
   'gpt-6-luna': ['none', 'low', 'medium', 'high', 'xhigh', 'max'], 'gpt-6-sol': ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
   'gpt-5.6-sol': ['none', 'low', 'medium', 'high', 'xhigh', 'max'], 'gpt-5.6-terra': ['none', 'low', 'medium', 'high', 'xhigh', 'max'], 'gpt-5.6-luna': ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
   'gpt-5.5': ['none', 'low', 'medium', 'high', 'xhigh'], 'gpt-5.4': ['none', 'low', 'medium', 'high', 'xhigh'], 'gpt-5.4-mini': ['none', 'low', 'medium', 'high', 'xhigh'], 'gpt-5.2': ['none', 'low', 'medium', 'high', 'xhigh'],

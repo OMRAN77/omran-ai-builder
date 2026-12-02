@@ -61,7 +61,7 @@ test('٤. «مقدّمة وخاتمة»: المقطع بنسبته داخل ال
   assert.ok(js.includes(":force_original_aspect_ratio=decrease:force_divisible_by=2,pad=' + w + ':' + h + ':(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p["));
   assert.ok(js.includes("fit(1, 'v1')"), 'مقطع الذكاء نفسه');
   assert.doesNotMatch(js, /'\[1:v\]scale=' \+ w \+ ':' \+ h \+ ',fps=30/, 'لا مطّ');
-  const bundle = fs.readFileSync(path.join(root, 'js/app.bundle.js'), 'utf8');
+  const bundle = (fs.readFileSync(path.join(root, 'js/app.bundle.js'), 'utf8') + fs.readFileSync(path.join(root, 'js/app.late.js'), 'utf8'));
   assert.ok(bundle.includes('force_original_aspect_ratio=decrease:force_divisible_by=2'), 'الحزمة مبنيّة');
 });
 

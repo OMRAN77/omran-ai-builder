@@ -108,13 +108,16 @@ test('٢. الالتفاف: POST maha-image بنجاح = إشعار صورة؛ S
       '/api/chat': { ok: true, json: async () => ({ reply: 'هلا' }) },
     },
   });
-  // بداية التوليد = شريط السؤال (الإذن غير محسوم)، ولا إشعار قبل منح الإذن
+  // v-notif-no-bar: بداية التوليد والإذن غير محسوم = سؤال المتصفّح نفسه مرّة، بلا شريط داخل التطبيق؛ ولا إشعار قبل المنح
   await b.win.fetch('/api/media?action=maha-image', { method: 'POST', body: '{}' });
   await tick(); await tick();
-  assert.ok(b.body.children.some((c) => c.id === 'mediaNotifAskBar'), 'شريط السؤال ظهر عند أوّل توليد');
-  assert.equal(b.perms.length, 0, 'لا طلب إذن قبل ضغط «فعّل»');
+  assert.ok(!b.body.children.some((c) => c.id === 'mediaNotifAskBar'), 'لا شريط سؤال');
+  assert.equal(b.perms.length, 1, 'المتصفّح يُسأل مباشرة عند أوّل توليد');
   assert.equal(b.made.length, 0, 'بلا إذن ← لا إشعار ولو نجح التوليد');
-  b.setPerm('granted'); // منح الإذن من الشريط — التوليدات التالية تُشعِر
+  await b.win.fetch('/api/media?action=maha-image', { method: 'POST', body: '{}' });
+  await tick(); await tick();
+  assert.equal(b.perms.length, 1, 'مرّة واحدة في الصفحة');
+  b.setPerm('granted'); // منح الإذن من نافذة المتصفّح — التوليدات التالية تُشعِر
   await b.win.fetch('/api/media?action=maha-image', { method: 'POST', body: '{}' });
   await tick(); await tick();
 
@@ -137,31 +140,25 @@ test('٢ب. الالتفاف شفّاف: الاستجابة الأصليّة ت�
   assert.equal(res.ok, true, 'الاستجابة الأصليّة نفسها');
 });
 
-// ── ٣. شريط السؤال: «لا شكرًا» نهائيّة، و«فعّل» تطلب الإذن ───────────────────────────────────
-test('٣. الشريط: لا تكرار وهو ظاهر، ومن رفض لا يُسأل ثانية', () => {
+// ── ٣. v-notif-no-bar (المالك ٢٨ نوفمبر: «يوصل التنبيه بدون هذا الكلام»): لا شريط — سؤال المتصفّح مرّة، و«لا شكرًا» القديمة والإطفاء يُحترمان ──
+test('٣. بلا شريط: الإذن غير المحسوم يُطلب من المتصفّح مرّة، ولا سؤال لمن رفض قبل أو أطفأ أو حسم', () => {
   const b = boot({ perm: 'default' });
   b.win.mediaNotifyMaybeAsk();
-  const bar = b.body.children.find((c) => c.id === 'mediaNotifAskBar');
-  assert.ok(bar, 'الشريط ظهر');
-  assert.equal(bar.children.length, 3, 'نصّ + زرّان');
   b.win.mediaNotifyMaybeAsk();
-  assert.equal(b.body.children.filter((c) => c.id === 'mediaNotifAskBar' && !c.removed).length, 1, 'لا شريط ثانٍ وهو ظاهر');
+  assert.equal(b.perms.length, 1, 'سؤال واحد للمتصفّح');
+  assert.equal(b.body.children.length, 0, 'لا شيء يُرسم في التطبيق');
+  assert.ok(!/mediaNotifAskBar|createElement\('div'\)[\s\S]{0,80}mediaNotifAsk/.test(read('js/media-notify.js').slice(read('js/media-notify.js').indexOf('window.mediaNotifyMaybeAsk'), read('js/media-notify.js').indexOf('التفاف fetch'))), 'لا شريط في الكود');
 
-  bar.children[2].onclick();
-  assert.ok(bar.removed, 'الشريط أُغلق');
-  assert.equal(b.ls.get('aiapp_media_notify_never'), '1');
-  b.win.mediaNotifyMaybeAsk();
-  assert.ok(!b.body.children.some((c) => c.id === 'mediaNotifAskBar' && !c.removed), 'من قال لا شكرًا لا يُسأل ثانية');
-
-  const yes = boot({ perm: 'default' });
-  yes.win.mediaNotifyMaybeAsk();
-  yes.body.children.find((c) => c.id === 'mediaNotifAskBar').children[1].onclick();
-  assert.equal(yes.perms.length, 1, 'requestPermission من الشريط فقط');
-
+  const never = boot({ perm: 'default', never: '1' });
+  never.win.mediaNotifyMaybeAsk();
+  assert.equal(never.perms.length, 0, '«لا شكرًا» القديمة تُحترم');
+  const off = boot({ perm: 'default', pref: '0' });
+  off.win.mediaNotifyMaybeAsk();
+  assert.equal(off.perms.length, 0, 'المطفأ من الإعدادات لا يُسأل');
   for (const p of ['granted', 'denied']) {
     const settled = boot({ perm: p });
     settled.win.mediaNotifyMaybeAsk();
-    assert.ok(!settled.body.children.length, p + ': لا شريط');
+    assert.deepEqual([settled.perms.length, settled.body.children.length], [0, 0], p + ': لا سؤال');
   }
 });
 
@@ -191,7 +188,7 @@ test('٤. المفتاح: تفعيله يطلب الإذن، وإطفاؤه يح
 // ── ٥. الربط والبنية: محمّل في design-gen (يُحمَّل قبل الحزمة)، وindex.html والحزمة لم تُمسّ ──
 test('٥. الربط: محمّل في js/design-gen.js قبل الحزمة، ولا تعديل على index.html ولا أجزائها', () => {
   const host = read('js/design-gen.js');
-  assert.ok(host.includes("/js/media-notify.js?v=5"), 'المحمّل يجلب الوحدة المستقلّة');
+  assert.match(host, /\/js\/media-notify\.js\?v=\d+/, 'المحمّل يجلب الوحدة المستقلّة');
   assert.ok(host.includes('data-media-notify'), 'حراسة من التحميل المكرّر');
   const html = read('index.html');
   assert.ok(!html.includes('media-notify'), 'index.html لم يُمسّ — التحقّق من الحزمة يمنع تعديله عن بُعد');
@@ -215,43 +212,6 @@ test('٦. متصفّح بلا Notification: لا إشعار ولا شريط ول
   await b.win.fetch('/api/maha-image', { method: 'POST' }); // الالتفاف لا يرمي بلا Notification
   await tick();
 });
-
-// ── ٧. موضع شريط السؤال (تدقيق ١٨–١٩ أكتوبر، g05 media-notify-ask): فوق الصندوق المقيس، بعرض محدود ومتوسّط ──────────
-function barCss(b) {
-  const bar = b.body.children.find((c) => c.id === 'mediaNotifAskBar');
-  const o = {};
-  String(bar.style.cssText).split(';').forEach((d) => { const i = d.indexOf(':'); if (i > 0) o[d.slice(0, i).trim()] = d.slice(i + 1).trim(); });
-  return o;
-}
-test('٧. الجوّال: الشريط فوق صندوق الكتابة (أعلاه 719 من 844) لا فوقه، وبعرض الصندوق', () => {
-  const b = boot({ perm: 'default', win: { innerWidth: 390, innerHeight: 844, __omranAboveComposer: (gap) => ({ bottom: 844 - 719 + gap, left: 16, width: 358, cx: 195 }) } });
-  b.win.mediaNotifyMaybeAsk();
-  const c = barCss(b);
-  const bottom = parseFloat(c.bottom);
-  assert.ok(bottom >= 844 - 719 + 1, 'أسفل الشريط فوق أعلى الصندوق: bottom=' + c.bottom);
-  assert.ok(!('inset-inline' in c), 'لا امتداد من طرف لطرف');
-  assert.equal(c.left, '195px', 'متوسّط على الصندوق');
-  assert.equal(c.transform, 'translateX(-50%)');
-  assert.equal(c.width, '358px', 'بعرض الصندوق');
-});
-test('٧ب. الحاسوب: عرض الشريط ≤ 640px ومتوسّط على الصندوق، وبلا صندوق مقيس احتياط متوسّط', () => {
-  const d = boot({ perm: 'default', win: { innerWidth: 1440, innerHeight: 900, __omranAboveComposer: (gap) => ({ bottom: 900 - 799 + gap, left: 448, width: 674, cx: 785 }) } });
-  d.win.mediaNotifyMaybeAsk();
-  const c = barCss(d);
-  assert.equal(c.width, '640px');
-  assert.equal(c.left, '785px');
-  assert.ok(parseFloat(c.bottom) > 900 - 799, 'فوق أعلى الصندوق');
-  const f = boot({ perm: 'default', win: { innerWidth: 1440, innerHeight: 900 } });
-  f.win.mediaNotifyMaybeAsk();
-  const g = barCss(f);
-  assert.equal(g.bottom, '76px', 'الاحتياط القديم');
-  assert.equal(g.left, '50%');
-  assert.equal(g.width, '640px');
-  const p = boot({ perm: 'default', win: { innerWidth: 360, innerHeight: 800 } });
-  p.win.mediaNotifyMaybeAsk();
-  assert.equal(barCss(p).width, '336px', 'شاشة ضيّقة بلا صندوق: العرض − 24');
-});
-
 
 // ── ٨. تبديل اللغة يعيد كتابة قسم «التنبيهات» وسطر الحالة (g13 settings-notifications) ─────────────────────────────
 function sectionWithNodes() {

@@ -6,7 +6,9 @@
 // من ضغطة الإرسال إلى اكتمال الموقع — لا رقم مُختلَق. رقم الحلقة من سجلّ النشر نفسه (external_id).
 //
 // البيئة:
-//   UPLOAD_POST_API_KEY  مفتاح Upload-Post (بدونه: يُصنع الفيديو ولا يُنشر)
+//   PUBLISH_VIA          direct (الافتراضيّ — v-bot-direct): النشر من ربط المالك المباشر في التطبيق (لوحة «انشر في حساباتي») بحساب البوت؛
+//                        upload-post: الطريق القديم عبر خدمة النشر. X ليس في التلقائيّ المباشر (كلّ منشور بفلوس) — يُطلب في PLATFORMS
+//   UPLOAD_POST_API_KEY  مفتاح Upload-Post (للطريق القديم، ولسجلّ الحلقات القديم، وبذرة كلمة سرّ حساب البوت)
 //   UPLOAD_POST_USER     ملفّ Upload-Post (الافتراضيّ omranaibuilder)
 //   PLATFORMS            auto (الافتراضيّ: كلّ الموصول من instagram,facebook,tiktok,youtube,x,threads) أو قائمة بفواصل
 //   MONITOR_KEY          اختياريّ: يضيف حساب البوت لقائمة VIP تلقائيًّا (وإلّا يضيفه المالك من لوحة التحكّم)
@@ -34,6 +36,7 @@ const DRY = /^(1|true|yes)$/i.test(process.env.DRY_RUN || '');
 const UP_KEY = process.env.UPLOAD_POST_API_KEY || '';
 const UP_USER = process.env.UPLOAD_POST_USER || 'omranaibuilder';
 const UP_API = 'https://api.upload-post.com/api';
+export const VIA = /^upload-?post$/i.test(String(process.env.PUBLISH_VIA || '').trim()) ? 'upload-post' : 'direct';
 const PLATFORMS_RAW = (process.env.PLATFORMS || 'auto').trim().toLowerCase();
 const AUTO_PLATFORMS = ['instagram', 'facebook', 'tiktok', 'youtube', 'x', 'threads'];
 const MONITOR_KEY = process.env.MONITOR_KEY || '';
@@ -196,16 +199,31 @@ export function seriesFromHistory(items) {
 
 export const dueNow = (lastAt, nowMs, everyH = EVERY_H) => !lastAt || nowMs - lastAt >= everyH * 36e5;
 
-async function seriesState() {
+/* v-bot-direct: الحلقات تُقرأ من سجلّ التطبيق (socbot:history) ومعها سجلّ خدمة النشر القديم إن وُجد مفتاحه — فالترقيم يكمل من آخر حلقة قديمة.
+   في الطريق المباشر سجلّ التطبيق شرط (لا تخمين لرقم الحلقة)، والقديم إضافة: عطله سطر في السجلّ لا يوقف الحلقة. */
+export async function historyItems(pages = 10) { // ميرا تقرأ ٣٠ صفحة: صفّ لكلّ منصّة يوميًّا
   const items = [];
-  for (let page = 1; page <= 10; page++) { // ١٠٠٠ صفّ: صفوف «مسلسل ميرا» اليوميّة (٦ منصّات) كانت ستقصّر نافذة الـ٣٠٠ إلى شهر
+  if (VIA === 'direct') {
+    const r = await appPub('bot-log', {});
+    if (!r.ok) throw new Error('app history ' + r.status + ' ' + (r.j.error || ''));
+    items.push(...(Array.isArray(r.j.items) ? r.j.items : []));
+  }
+  if (UP_KEY) {
+    try { items.push(...await upHistory(pages)); } catch (e) { if (VIA !== 'direct') throw e; log('old history (ignored): ' + e.message); }
+  }
+  return items;
+}
+async function seriesState() { return seriesFromHistory(await historyItems()); }
+async function upHistory(pages) {
+  const items = [];
+  for (let page = 1; page <= (pages || 10); page++) { // ١٠٠٠ صفّ: صفوف «مسلسل ميرا» اليوميّة (٦ منصّات) كانت ستقصّر نافذة الـ٣٠٠ إلى شهر
     const r = await upFetch('/uploadposts/history?limit=100&status=success&page=' + page + '&profile_username=' + encodeURIComponent(UP_USER));
     if (!r.ok) throw new Error('upload history ' + r.status + ' ' + JSON.stringify(r.j).slice(0, 160));
     const h = (r.j && r.j.history) || [];
     items.push(...h);
     if (h.length < 100) break;
   }
-  return seriesFromHistory(items);
+  return items;
 }
 
 // ───────── فكرة من الترند ─────────
@@ -471,8 +489,25 @@ export function reconnectNeeded(sa, list = AUTO_PLATFORMS) {
   const acc = (p) => (sa && (sa[p] || (p === 'x' ? sa.twitter : null))) || null;
   return list.filter((p) => { const a = acc(p); return !!a && typeof a === 'object' && !!a.reauth_required; });
 }
+/* v-bot-direct: من الموصول مباشرة في التطبيق، X خارج التلقائيّ (كلّ منشور فيه بفلوس — باب مقفل) فيُطلب باسمه في PLATFORMS،
+   وما يحتاج ربطًا يُسمّى تحذيرًا. لا شيء موصول = لا نشر (لا قائمة احتياطيّة تنشر في المجهول). */
+export const DIRECT_AUTO = ['instagram', 'facebook', 'tiktok', 'youtube', 'linkedin'];
+export function directPick(acc) {
+  const on = (acc && Array.isArray(acc.on) ? acc.on : []).map(String);
+  const need = (acc && Array.isArray(acc.reauth) ? acc.reauth : []).map(String);
+  return { pick: DIRECT_AUTO.filter((p) => on.includes(p)), need: DIRECT_AUTO.filter((p) => need.includes(p)), xOn: on.includes('x') };
+}
 export async function resolvePlatforms() {
   if (PLATFORMS_RAW !== 'auto') return PLATFORMS_RAW.split(',').map((s) => s.trim()).filter(Boolean);
+  if (VIA === 'direct') {
+    const r = await appPub('accounts', {});
+    if (!r.ok) throw new Error('accounts ' + r.status + ' ' + (r.j.error || ''));
+    const d = directPick(r.j);
+    log('connected (direct): ' + (d.pick.join(',') || 'none') + (d.xOn ? ' · x connected (not automatic — paid per post; add it in platforms)' : ''));
+    if (d.need.length) { log('needs connecting (skipped): ' + d.need.join(',')); gh('warning', 'حسابات تحتاج ربطًا من «انشر في حساباتي» ولن يُنشر عليها: ' + d.need.join(', ')); }
+    if (!d.pick.length) throw new Error('no platform connected directly — connect one from «انشر في حساباتي»');
+    return d.pick;
+  }
   const fallback = ['instagram', 'facebook'];
   if (!UP_KEY) return fallback;
   const r = await upFetch('/uploadposts/users').catch(() => ({ ok: false, j: {} }));
@@ -527,6 +562,7 @@ export async function botAccount() {
     }
     const tier = await tierOf(token);
     diag.push('tier=' + tier);
+    _seam.token = token; // v-bot-direct: رمز حساب البوت للطريق المباشر
     log('bot account ' + BOT_USER + ' · ' + diag.join(' '));
     gh('notice', 'account ' + BOT_USER + ' · ' + diag.join(' '));
     return { user: BOT_USER, token, vip: tier === 'vip' || tier === 'owner', tier };
@@ -1170,6 +1206,7 @@ export async function upFetch(p, opts = {}) {
 }
 
 export async function publish(mp4, cover, cap, PLATFORMS, epN, kind, extId) {
+  if (VIA === 'direct') return publishDirect(mp4, cap, PLATFORMS, extId || EP_ID(epN, kind));
   const fd = new FormData();
   fd.append('user', UP_USER);
   for (const p of PLATFORMS) fd.append('platform[]', p);
@@ -1214,6 +1251,52 @@ export async function publish(mp4, cover, cap, PLATFORMS, epN, kind, extId) {
   return null;
 }
 
+// ───────── النشر المباشر (v-bot-direct) ─────────
+// طريق «انشر في حساباتي» نفسه بحساب البوت: هدف رفع ← رفع الملفّ ← نشر بنصّ لكلّ منصّة ← متابعة الحالة ← سطر في سجلّ الحلقات.
+export const _seam = { fetch: (...a) => fetch(...a), sleep: (ms) => sleep(ms), token: '' }; // الشبكة والانتظار والرمز — للاختبارات
+async function appToken() { if (!_seam.token) await botAccount(); return _seam.token; }
+export async function appPub(op, body) {
+  const r = await _seam.fetch(BASE + '/api/media?action=social-publish&op=' + op, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await appToken() }, body: JSON.stringify(Object.assign({ op }, body || {})),
+  });
+  const j = await r.json().catch(() => ({}));
+  return { status: r.status, ok: r.ok && j && j.ok !== false, j: j || {} };
+}
+// نصّ لكلّ منصّة: إنستغرام وتيك توك بلا رابط (لا يُضغط)، فيسبوك وLinkedIn بالرابط، يوتيوب بعنوان الحلقة #shorts، وX بنصّه بلا رابط (المنشور بالرابط أغلى).
+export function capsFor(cap) {
+  const c = cap || {};
+  const yt = (c.head ? (c.head + ' #shorts').slice(0, 100) + '\n\n' : '') + (c.fb || c.ig || '');
+  return { instagram: c.ig || '', tiktok: c.ig || '', facebook: c.fb || c.ig || '', linkedin: c.fb || c.ig || '', youtube: yt, x: c.x || '', threads: c.threads || '' };
+}
+export async function publishDirect(mp4, cap, platforms, extId) {
+  const buf = fs.readFileSync(mp4);
+  const t = await appPub('target', { size: buf.length, type: 'video/mp4' });
+  if (!t.ok || !t.j.up || !t.j.id) throw new Error('upload target ' + t.status + ' ' + (t.j.error || ''));
+  const put = await _seam.fetch(t.j.up, { method: 'PUT', headers: { 'Content-Type': t.j.ctype || 'video/mp4' }, body: buf });
+  if (!put.ok) throw new Error('upload ' + put.status);
+  const capBy = capsFor(cap);
+  const p = await appPub('publish', { id: t.j.id, vid: t.j.id, caption: capBy.facebook, capBy, platforms });
+  log('publish (direct) → ' + p.status + ' ' + JSON.stringify(p.j).slice(0, 300));
+  if (!p.ok || !p.j.request) throw new Error('publish failed ' + p.status + ' ' + (p.j.error || ''));
+  let st = null;
+  for (let i = 0; i < 90; i++) { // ١٥ دقيقة: يوتيوب وتيك توك يعالجان الفيديو قبل أن يظهر
+    await _seam.sleep(10000);
+    const s = await appPub('status', { request: p.j.request });
+    if (s.ok && s.j.state && s.j.state !== 'wait') { st = s.j; break; }
+  }
+  if (!st) log('status still pending after 15 min — check «انشر في حساباتي»');
+  const rows = (st && Array.isArray(st.results)) ? st.results : platforms.map((pl) => ({ platform: pl, state: 'wait' }));
+  const results = rows.map((x) => ({ platform: String(x.platform), success: x.state === 'ok', post_url: x.url || '', error: x.state === 'ok' ? '' : String(x.error || (x.state === 'wait' ? 'pending' : 'failed')), fallback_to_inbox: x.error === 'inbox' }));
+  const urls = Object.fromEntries(results.filter((x) => x.success && x.post_url).map((x) => [x.platform, x.post_url]));
+  if (results.some((x) => x.success)) {
+    const w = await appPub('bot-log', { add: { external_id: extId, post_title: cap.ig || cap.fb || '', urls } });
+    if (!w.ok) gh('warning', 'episode published but not logged (' + w.status + ') — the next episode number may repeat');
+  }
+  log('status: ' + (st ? st.state : 'pending') + ' ' + JSON.stringify(results).slice(0, 600));
+  if (!results.some((x) => x.success)) throw new Error('publish failed on every platform: ' + results.map((x) => x.platform + ' ' + x.error).join(', '));
+  return { status: 'completed', results };
+}
+
 // ───────── التشغيل ─────────
 // فحص خفيف قبل تثبيت المتصفّح: الجدول يوميّ، والحلقة تنزل إذا مرّ 36 ساعة على السابقة.
 export function platformResults(st) {
@@ -1235,7 +1318,7 @@ async function gate() {
     return;
   }
   let go = true, why = 'manual run';
-  if (process.env.GITHUB_EVENT_NAME === 'schedule' && UP_KEY) {
+  if (process.env.GITHUB_EVENT_NAME === 'schedule' && (UP_KEY || VIA === 'direct')) {
     try {
       const st = await seriesState();
       go = dueNow(st.lastAt, Date.now());
@@ -1260,10 +1343,10 @@ async function accountsCheck() {
 async function main() {
   if (String(process.env.IDEA_INDEX || '').trim().toLowerCase() === 'accounts') return accountsCheck();
   const ideas = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/social-bot-ideas.json'), 'utf8'));
-  const live = !DRY && !!UP_KEY;
-  // رقم الحلقة: آخر حلقة منشورة + 1 (سجلّ Upload-Post). في النشر الفعليّ لا نخمّن رقمًا.
+  const live = !DRY && (VIA === 'direct' || !!UP_KEY);
+  // رقم الحلقة: آخر حلقة منشورة + 1 (سجلّ التطبيق + سجلّ Upload-Post القديم). في النشر الفعليّ لا نخمّن رقمًا.
   let st = { last: 0, lastAt: 0, names: [] };
-  if (UP_KEY) {
+  if (UP_KEY || VIA === 'direct') {
     try { st = await seriesState(); } catch (e) { if (live) throw new Error('cannot read episode number: ' + e.message); log('history: ' + e.message); }
   }
   // حماية ثانية للجدول (لو شغّله ملفّ تشغيل بلا خطوة الفحص): لا حلقتين خلال 36 ساعة.
@@ -1308,7 +1391,7 @@ async function main() {
   if (out.caption.threads) fs.writeFileSync(path.join(OUT, 'caption-threads.txt'), out.caption.threads + '\n');
   fs.writeFileSync(path.join(OUT, 'meta.json'), JSON.stringify({ ...out.meta, vip: acct.vip, seconds: +out.res.tl.total.toFixed(1) }, null, 2));
   if (!live) {
-    if (DRY && UP_KEY) await resolvePlatforms().catch((e) => log('platforms: ' + e.message)); // قراءة فقط: يظهر في السجلّ أين كانت ستنزل
+    if (DRY && (UP_KEY || VIA === 'direct')) await resolvePlatforms().catch((e) => log('platforms: ' + e.message)); // قراءة فقط: يظهر في السجلّ أين كانت ستنزل
     log(DRY ? 'DRY_RUN — not publishing' : 'UPLOAD_POST_API_KEY missing — not publishing'); gh('notice', 'video ready (not published) · ' + ep.short + ' · ' + out.note); return;
   }
   const platforms = await resolvePlatforms();

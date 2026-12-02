@@ -131,6 +131,7 @@ async function autoBundle(R, rootTreeSha, v, o) {
   const b = bundleCore.buildBundle(parts);
   const put = (path, content) => { const f = v.files.find((x) => x.path === path); if (f) f.content = content; else v.files.push({ path, content }); };
   put(bundleCore.BUNDLE_PATH, b.bundle);
+  put(bundleCore.LATE_PATH, b.late); // v-fast-boot: الأجزاء المؤجّلة بالبصمة نفسها
   put('index.html', bundleCore.stampHtml(html, b.hash));
   put('sw.js', bundleCore.stampSw(sw, b.hash));
   return { hash: b.hash, parts: b.count };

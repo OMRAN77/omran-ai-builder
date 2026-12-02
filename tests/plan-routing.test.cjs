@@ -82,7 +82,7 @@ test('١. الأسقف الافتراضيّة والسلسلة المجّاني�
   assert.deepEqual(tierLib.LANES.flash40, { prov: 'gemini', model: 'gemini-3.8-flash', direct: true, meter: 'gemini' });
   assert.deepEqual(tierLib.LANES.flash, { prov: 'gemini', model: 'gemini-3.8-flash', direct: true });
   assert.deepEqual(tierLib.LANES.large3, { prov: 'mistral', model: 'mistralai/mistral-large-2512' });
-  assert.deepEqual(tierLib.LANES.sol, { prov: 'openai', model: 'gpt-6-sol', direct: true, meter: 'premium' });
+  assert.deepEqual(tierLib.LANES.sol, { prov: 'openai', model: 'gpt-6.2-sol', direct: true, meter: 'premium' });
   assert.deepEqual(tierLib.LANES.sonnet55, { prov: 'claude', model: 'claude-sonnet-5-5', meter: 'premium' });
 });
 
@@ -118,16 +118,16 @@ test('٣. planRoute: كلّ وظيفة لموديلها، حدود المقاي�
   assert.equal(tierLib.planRoute(sub('pro'), 'deepseek', 'هلا', {}, {}).model, 'gemini-3.8-flash', 'المنتقي لا يغيّر Pro');
   assert.equal(tierLib.planRoute(sub('pro'), 'gemini', 'هلا', { gemini: 40 }, {}).model, 'gpt-6-luna', 'اختيار Gemini لا يعبر حدّه');
   // Max: ‏Sol للدردشة والحساب وSonnet 5.5 للكود بحدّ مشترك ١٠٠، ثمّ Gemini Flash
-  assert.deepEqual(pick(tierLib.planRoute(sub('max'), '', 'هلا', { premium: 99 }, {})), ['chat', 'openai', 'gpt-6-sol', true, 'premium', FLASH + '>' + LUNA + '>groq>gemini']);
+  assert.deepEqual(pick(tierLib.planRoute(sub('max'), '', 'هلا', { premium: 99 }, {})), ['chat', 'openai', 'gpt-6.2-sol', true, 'premium', FLASH + '>' + LUNA + '>groq>gemini']);
   assert.equal(tierLib.planRoute(sub('max'), '', 'هلا', {}, {}).meterCap, 100);
   assert.deepEqual(pick(tierLib.planRoute(sub('max'), '', 'هلا', { premium: 100 }, {})), ['chat', 'gemini', 'gemini-3.8-flash', true, '', LUNA + '>groq>gemini'], 'بعد ١٠٠ → Gemini Flash');
   assert.deepEqual(pick(tierLib.planRoute(sub('max'), '', 'ابني لي صفحة', {}, {})), ['code', 'claude', 'claude-sonnet-5-5', false, 'premium', FLASH + '>' + H55 + '>groq>gemini']);
   assert.deepEqual(pick(tierLib.planRoute(sub('max'), '', 'ابني لي صفحة', { premium: 100 }, {})), ['code', 'gemini', 'gemini-3.8-flash', true, '', H55 + '>groq>gemini'], 'الحدّ مشترك: بعد ١٠٠ Sol/Sonnet → Gemini Flash');
-  assert.deepEqual(pick(tierLib.planRoute(sub('max'), '', 'احسب لي الفائدة المركبة', {}, {})), ['math', 'openai', 'gpt-6-sol', true, 'premium', FLASH + '>groq>gemini']);
+  assert.deepEqual(pick(tierLib.planRoute(sub('max'), '', 'احسب لي الفائدة المركبة', {}, {})), ['math', 'openai', 'gpt-6.2-sol', true, 'premium', FLASH + '>groq>gemini']);
   assert.deepEqual(pick(tierLib.planRoute(sub('max'), '', 'احسب لي الفائدة المركبة', { premium: 100 }, {})), ['math', 'gemini', 'gemini-3.8-flash', true, '', 'groq>gemini']);
   assert.equal(tierLib.planRoute(sub('max'), '', 'ابني لي صفحة', { premium: 100 }, { SUB_PREMIUM_MAX: '150' }).model, 'claude-sonnet-5-5', 'الحدّ من البيئة');
-  assert.equal(tierLib.planRoute(sub('max'), 'deepseek', 'هلا', {}, {}).model, 'gpt-6-sol', 'v-providers-owner: اختيار Max القديم المحفوظ لا يغيّر جدوله');
-  assert.equal(tierLib.planRoute(sub('max'), 'claude', 'هلا', {}, {}).model, 'gpt-6-sol', 'كلود من المنتقي لا يقلب دردشة Max');
+  assert.equal(tierLib.planRoute(sub('max'), 'deepseek', 'هلا', {}, {}).model, 'gpt-6.2-sol', 'v-providers-owner: اختيار Max القديم المحفوظ لا يغيّر جدوله');
+  assert.equal(tierLib.planRoute(sub('max'), 'claude', 'هلا', {}, {}).model, 'gpt-6.2-sol', 'كلود من المنتقي لا يقلب دردشة Max');
   assert.equal(tierLib.planRoute(sub('max'), 'openai', 'هلا', { premium: 100 }, {}).model, 'gemini-3.8-flash', 'اختيار GPT لا يعبر الحدّ المشترك');
   assert.equal(tierLib.planRoute(sub('max'), 'claude', 'هلا', { premium: 100 }, {}).prov, 'gemini', 'اختيار كلود يخضع للحدّ المشترك');
   assert.equal(tierLib.planRoute(sub('max'), 'deepseek', 'اكتب كود', {}, {}).model, 'claude-sonnet-5-5', 'الكود يغلب المنتقي');
@@ -245,13 +245,13 @@ test('٤. الخادم: كلّ وظيفة لموديلها بمفاتيحه، و
   assert.match(r.bodies[0].url, /generativelanguage\.googleapis\.com/, 'الصورة = Gemini المباشر');
   assert.ok(JSON.stringify(r.bodies[0].body.messages).includes('image_url'), 'الصورة تصل');
   r = await ask(SUB('max'), 'claude', 'اشرح لي الذكاء الاصطناعي باختصار');
-  assert.deepEqual(models(r), ['openai/gpt-6-sol'], 'دردشة Max = Sol');
+  assert.deepEqual(models(r), ['openai/gpt-6.2-sol'], 'دردشة Max = Sol');
   assert.deepEqual(bumped, ['plan-premium'], 'الحدّ المشترك يُحجز');
   r = await ask(SUB('max'), 'gemini', 'ابني لي صفحة هبوط لمطعم');
   assert.deepEqual(models(r), ['anthropic/claude-sonnet-5.5'], 'الكود في Max = Sonnet 5.5 ولو اختار مزوّدًا آخر');
   assert.deepEqual(bumped, ['plan-premium', 'plan-premium'], 'Sol وSonnet من الحدّ نفسه');
   r = await ask(SUB('max'), 'deepseek', 'اشرح لي الذكاء الاصطناعي باختصار');
-  assert.deepEqual(models(r), ['openai/gpt-6-sol'], 'منتقي Max لا يغيّر جدوله');
+  assert.deepEqual(models(r), ['openai/gpt-6.2-sol'], 'منتقي Max لا يغيّر جدوله');
   counts = { 'plan-premium': 100 }; bumped.length = 0;
   r = await ask(SUB('max'), 'claude', 'ابني لي صفحة هبوط لمطعم');
   assert.match(r.bodies[0].url, /generativelanguage\.googleapis\.com/);
@@ -272,7 +272,7 @@ test('٤. الخادم: كلّ وظيفة لموديلها بمفاتيحه، و
   process.env.OPENAI_API_KEY = 'oa-test'; bumped.length = 0;
   try {
     r = await ask(SUB('max'), 'claude', 'اشرح لي الذكاء الاصطناعي باختصار');
-    assert.deepEqual([r.bodies.length, r.bodies[0].url, r.bodies[0].body.model], [1, 'https://api.openai.com/v1/responses', 'gpt-6-sol'], 'Sol على مفتاح OpenAI المباشر');
+    assert.deepEqual([r.bodies.length, r.bodies[0].url, r.bodies[0].body.model], [1, 'https://api.openai.com/v1/responses', 'gpt-6.2-sol'], 'Sol على مفتاح OpenAI المباشر');
     assert.match(r.written, /"delta":"تم"/);
     assert.deepEqual(bumped, ['plan-premium']);
     r = await ask(SUB('basic'), '', 'هلا');
@@ -354,7 +354,7 @@ test('٥-ب. بلا مفاتيح مباشرة: Groq وGemini العامّان ي
     assert.match(r.bodies[0].url, /openrouter\.ai/);
     assert.deepEqual([models(r), bumped], [['google/gemini-3.8-flash'], ['plan-gemini']]);
     r = await ask(SUB('max'), '', 'هلا');
-    assert.deepEqual([models(r), bumped], [['openai/gpt-6-sol'], ['plan-gemini', 'plan-premium']]);
+    assert.deepEqual([models(r), bumped], [['openai/gpt-6.2-sol'], ['plan-gemini', 'plan-premium']]);
   } finally { counts = {}; fillOnTake = []; }
 });
 

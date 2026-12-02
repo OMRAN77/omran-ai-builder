@@ -238,7 +238,7 @@ test('٨. الأسلاك: الموجّه، والإدخال قبل حدّ ٢٥MB
   assert.ok(core.indexOf('window.omranVideoWatchSend(text, __vwAtt)') > 0 && core.indexOf('window.omranVideoWatchSend(text, __vwAtt)') < core.indexOf('let __mediaLane = null;'), 'قبل بوّابة الوسائط');
   assert.match(a9, /a\.isVideoWatch \? '🎬 ' \+ \(a\.label \|\| a\.name\) : a\.name/);
   assert.match(read('js/app-04-i18n-state.js'), /chip\.textContent = a\.isVideoWatch \? '🎬 ' \+ \(a\.label \|\| a\.name\) : '📄 ' \+ a\.name;/);
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(bundle.includes('window.omranVideoWatchSend = send;') && bundle.includes('window.omranIsVideoFile(file)'), 'الحزمة مبنيّة');
 });
 
@@ -328,7 +328,7 @@ test('١١. النصوص العشرة بالـ١٤ لغة، بمواضعها {n}
     assert.ok(d.vwCharged.includes('{n}') && d.vwCharged.includes('{d}'), l);
     assert.ok(d.vwNoPoints.includes('{n}') && d.vwNoPoints.includes('{p}'), l);
   }
-  assert.ok(read('js/app-04-i18n-state.js').includes(".js?v=811'"));
+  assert.ok(read('js/app-04-i18n-state.js').includes(".js?v=813'"));
 });
 
 test('١٢. أوّل رسالة فيديو في تطبيق بلا محادثة تُنشئ المحادثة (كانت تعود بلا شيء — كشفتها اللقطة)', async () => {

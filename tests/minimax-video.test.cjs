@@ -169,7 +169,7 @@ test('٧. حلقات الاستطلاع (سبع منذ دمج v-lock-vid: omni-c
   assert.doesNotMatch(src, /catch\(e\)\{ \/\* keep polling \*\/ \}/, 'بقي ابتلاع صامت');
   assert.equal((src.match(/setInterval\(async \(\) => \{/g) || []).length, 7, /* v-actor-lipsync: حلقة الممثّل · v-lock-vid: omni-create · v-video-dialogue-clips: مقطع الحوار (engineClip) */ 'عدد الحلقات تغيّر — راجع الحراسة');
   assert.match(src, /function makePollGuard\(reject, everyMs, maxMs\)/);
-  assert.ok(read('js/app.bundle.js').includes('function makePollGuard('), 'الحارس ليس في الحزمة — شغّل npm run bundle');
+  assert.ok((read('js/app.bundle.js') + read('js/app.late.js')).includes('function makePollGuard('), 'الحارس ليس في الحزمة — شغّل npm run bundle');
   // سلوك الحارس نفسه: العمر ينتهي، والأخطاء المتتالية تُنهي، والنجاح يصفّرها
   const vm = require('node:vm');
   const body = src.slice(src.indexOf('function makePollGuard('), src.indexOf('\n  }', src.indexOf('fail(iv, msg){')) + 4);

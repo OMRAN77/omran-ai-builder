@@ -128,7 +128,7 @@
         else if (d.t === 'end') finish();
       }
       window.addEventListener('message', onMsg);
-      frame.srcdoc = full;
+      omranSandboxWrite(frame, full); // v-sandbox-origin
       document.body.appendChild(frame);
       setTimeout(finish, timeoutMs);
     });

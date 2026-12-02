@@ -141,7 +141,7 @@ test('٦. الكلّ يسقط ⇒ ٥٠٢ بالرسالة نفسها، والس�
 
 test('٧. العميل والحزمة: detail يظهر للمالك وحده بجانب الخطأ', () => {
   const src = fs.readFileSync(path.join(root, 'js/app-12-studios.js'), 'utf8');
-  const bundle = fs.readFileSync(path.join(root, 'js/app.bundle.js'), 'utf8');
+  const bundle = (fs.readFileSync(path.join(root, 'js/app.bundle.js'), 'utf8') + fs.readFileSync(path.join(root, 'js/app.late.js'), 'utf8'));
   const line = "const __why = (data.detail && typeof omranOwnerUi === 'function' && omranOwnerUi()) ? ' (' + String(data.detail).slice(0, 300) + ')' : '';";
   assert.ok(src.includes(line) && bundle.includes(line));
   assert.ok(src.includes("throw new Error((data.error || 'unknown') + __why);"));

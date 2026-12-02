@@ -288,6 +288,7 @@ async function runClient(q, lsInit, ssInit) {
     noteSession() {}, alert: (m) => seen.errors.push('alert'), __swallow() {},
     authMsg: (k, en) => en, // v-audit-boot (cli-boot-6): رسائل الدخول من قاموس الواجهة — هنا الاحتياط الإنجليزيّ
     authSet: (k, v) => { seen.set[k] = v; }, authGet: (k) => seen.set[k] || null,
+    authCs: () => ({}), authRemembered: () => true, // v-cookie-session: بلا cs يعود الرمز في الجسم فيُفحص هنا؛ مسار الكوكي في cookie-session.test.cjs ٧
     onAuthed: (u) => { seen.authed = u; }, showGoogleAuthError: (e) => seen.errors.push(e),
     fetch: async (url, opts) => {
       assert.match(String(url), /action=oauth-claim/);
@@ -402,7 +403,7 @@ test('srv-auth-13: الواجهة تترجم رمز الخطأ بلغتها قب
     "body: JSON.stringify({ action: 'setAvatar'", "body: JSON.stringify({ action: 'changeUsername'", "body: JSON.stringify({ action: 'changePassword'"]) {
     const j = src.indexOf(head);
     assert.ok(j > 0, head);
-    assert.ok(/axAuthL10n(\(| : \(x\) => x\)\()await res\.json\(\)\)/.test(src.slice(j, j + 400)), head);
+    assert.ok(/axAuthL10n(\(| : \(x\) => x\)\()await res\.json\(\)\)/.test(src.slice(j, j + 480)), head); // v-cookie-session: الجسم أطول بـcs
   }
   assert.ok(/action: 'resetWithToken', username, resetToken: window\.__pendingResetToken, newPassword: password, lang:/.test(src), 'طلب الاسترجاع يرسل لغته');
   assert.ok(/action: 'changePassword', token, currentPassword: curPass, newPassword: newPass, lang:/.test(src), 'تغيير كلمة المرور يرسل لغته');

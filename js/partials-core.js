@@ -1230,18 +1230,22 @@
       <button type="button" class="btn primary religionTabBtn" data-tool="dream" style="white-space:nowrap;flex:1;" data-i18n="religionTabDream">🌙 تفسير الأحلام</button>
     </div>
 
+    <!-- v-religion-dialog-below (المالك ٢ ديسمبر: «اريده تكون تحت مش فوق»): الحوار فوق والحقل وسهم الإرسال تحته كالدردشة من البداية -->
+    <div id="religionStatus" style="display:none; margin-top:14px; text-align:center; font-size: var(--fs-3); color:var(--muted);"></div>
+    <div id="religionResult" class="msg-text" style="display:none; margin-top:14px; white-space:pre-wrap; line-height:1.9; font-size: var(--fs-3); background:var(--panel2,#111); border:1px solid var(--border,#333); border-radius:var(--r-2); padding:14px;"></div>
+
     <div style="margin-top:14px;">
       <label style="font-size:12px; color:var(--muted); display:block; margin-bottom:4px;" id="religionInputLabel" data-i18n="religionInputLabelVerse">اكتب الآية أو رقمها (مثال: البقرة 255)</label>
       <div class="mini-mic-field-row">
       <textarea id="religionInput" rows="1" style="width:100%;"data-i18n-placeholder="religionInputPlaceholderVerse" placeholder="مثال: سورة البقرة آية 255 (آية الكرسي)"></textarea>
       <button type="button" class="mini-mic-btn" data-target="religionInput" title="🎤" data-i18n-title="micTitle">🎤</button>
+      <!-- v-religion-send (المالك ٢ ديسمبر: «تشيل فسّر وتخلي سهم ارسال»): زرّ «فسّر» حُذف، والإرسال سهم بجانب الميكروفون كصندوق الدردشة (المعرّف نفسه) -->
+      <button type="button" class="relSendBtn" id="religionGenerateBtn" title="إرسال" aria-label="إرسال" data-i18n-title="sendTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg></button>
       </div>
     </div>
 
-    <button type="button" class="btn primary" id="religionGenerateBtn" style="width:100%; margin-top:14px;" data-i18n="religionGenerateBtn">✨ فسّر</button>
 
-    <div id="religionStatus" style="display:none; margin-top:14px; text-align:center; font-size: var(--fs-3); color:var(--muted);"></div>
-    <div id="religionResult" class="msg-text" style="display:none; margin-top:14px; white-space:pre-wrap; line-height:1.9; font-size: var(--fs-3); background:var(--panel2,#111); border:1px solid var(--border,#333); border-radius:var(--r-2); padding:14px;"></div>
+
   </div>
 </div>
 

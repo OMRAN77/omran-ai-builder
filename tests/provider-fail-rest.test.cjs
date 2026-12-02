@@ -191,7 +191,7 @@ test('٦. زوايا المبنى وغرفه: unavailable ← «الخدمة م�
 });
 
 test('٧. الحزمة مبنيّة من الأجزاء', () => {
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(bundle.includes("if(data.error === 'unavailable'){ setStatus(t('svcPaused')); return; } /* v-provider-fail-rest */"), 'app-12 داخل الحزمة');
   assert.ok(bundle.includes("else if(data.error === 'unavailable') angleStatusEl.textContent = t('svcPaused');"), 'app-13 زوايا داخل الحزمة');
   assert.ok(bundle.includes("else if(data.error === 'unavailable') roomStatusEl.textContent = t('svcPaused');"), 'app-13 غرف داخل الحزمة');

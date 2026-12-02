@@ -107,7 +107,7 @@ test('٤. الدور ممزوج: لا لون ولا شكل يتكرّر في م�
   for (const sc of [].concat(W._styleScenes, W.KINDS.fashion.scenes)) {
     const h = W._sceneHtml(sc); assert.ok(!/genw-disc|genw-track|genw-trough/.test(h), sc.id + ': بلا إضافة');
   }
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'))  /* v-late-2: الجزء في app.late.js */;
   for (const id of ['psNeonSpiral', 'psIceArch']) assert.ok(bundle.includes("'" + id + "'"), 'الحزمة مبنيّة: ' + id);
   assert.ok(bundle.includes('.genw-live circle.genw-disc{fill:'), 'قرص العدّاد مملوء رغم قاعدة الدوائر بلا ملء');
 });
@@ -162,5 +162,5 @@ test('٣. المكان: المشهد مكان صورة النتيجة (قبل ش
   W._applyHide(p, scope); assert.ok(els.every((e) => e.at['data-genw-hide'] === '1'), 'مخفيّة ما دام المشهد');
   scope.querySelector = () => null; W._applyHide(p, scope); assert.ok(els.every((e) => !('data-genw-hide' in e.at)), 'تعود فور رفعه — النتيجة في مكانها');
   assert.ok(SRC.includes("tg.closest('#btnPortraitStyle, #portraitStyleGenerateBtn')"), 'تحميل المشهد مسبقًا عند فتح الأداة وعند «حوّل»');
-  assert.ok(read('js/app.bundle.js').includes("id: 'psGallery'"), 'الحزمة مبنيّة');
+  assert.ok((read('js/app.bundle.js') + read('js/app.late.js'))  /* v-late-2: الجزء في app.late.js */.includes("id: 'psGallery'"), 'الحزمة مبنيّة');
 });
