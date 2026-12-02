@@ -200,6 +200,9 @@ async function publish(res, body, d) {
   if (!mine0.length) return d.upPublish ? d.upPublish(body) : fail(res, 503, 'no_key'); // لا شيء مباشر: الطريق القديم كما هو
   const cap = d.captions(body.caption);
   if (!cap.cap) return fail(res, 400, 'no_caption');
+  /* v-bot-direct: نصّ لكلّ منصّة اختياريّ (بوت التسويق: إنستغرام بلا رابط، وX بلا رابط لأنّ المنشور بالرابط أغلى) — وإلّا النصّ الواحد كما كان */
+  const by = body.capBy && typeof body.capBy === 'object' ? body.capBy : {};
+  const capFor = (pl) => { const c = typeof by[pl] === 'string' && by[pl].trim() ? d.captions(by[pl]) : null; return c && c.cap ? c : cap; };
   const file = await d.fileOf(id);
   if (!(typeof file === 'string' && file.startsWith('https://'))) return fail(res, 404, 'no_file');
   const reqId = 'sd-' + id + '-' + crypto.randomBytes(4).toString('hex');
@@ -224,8 +227,8 @@ async function publish(res, body, d) {
     if (upErr && !upPlats.length) upPlats = rest;
   }
   for (const p of Object.keys(jobs)) {
-    if (net.PLATS.includes(p)) { jobs[p] = { state: 'wait', stage: 'queued', id, cap: { cap: cap.cap, yt: cap.yt, x: cap.x } }; continue; } // الرفع في خلفيّة هذا النداء وفي status (v-socnet-fast)
-    const j = await start(p, m.c, cap, file).catch((e) => { logErr('start ' + p, e); return { state: 'fail', error: 'retry' }; });
+    if (net.PLATS.includes(p)) { const cp = capFor(p); jobs[p] = { state: 'wait', stage: 'queued', id, cap: { cap: cp.cap, yt: cp.yt, x: cp.x } }; continue; } // الرفع في خلفيّة هذا النداء وفي status (v-socnet-fast)
+    const j = await start(p, m.c, capFor(p), file).catch((e) => { logErr('start ' + p, e); return { state: 'fail', error: 'retry' }; });
     if (j.code === 190) await kvSetRaw(BAD, '1');
     if (j.state === 'fail') await kvDel(sentKey(vid, p)); // ما نُشر يتحرّر فتصحّ محاولة ثانية
     jobs[p] = j;
