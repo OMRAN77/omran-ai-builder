@@ -76,7 +76,11 @@ test('المخرج والرسّام: الأسماء والإعدادات الر�
   assert.match(fn('assemble'), /for part in \(transformer, vae\):[\s\S]*cpu_offload_with_hook/, 'شبكة الصورة والمفكّك يتناوبان على كرت ١٦ جيجا');
   // Kaggle ٢ ديسمبر: الجهاز (٣١ جيجا) قُتل لحظة بدأ تحميل الرسّام في ذاكرته (قارئ ٩ جيجا + شبكة ١١ جيجا ومحمّلات المكتبات)
   assert.match(fn('load_reader'), /load_in_4bit=True[\s\S]*device_map=\{'': f'cuda:\{device\}'\}/, 'قارئ النصّ بأربع بتات على كرت المخرج، لا في ذاكرة الجهاز');
-  assert.match(fn('load_painter'), /load_reader\(reader_device, mode\)[\s\S]*lean_load\(Flux3Transformer2DModel/, 'القارئ إلى الكرت أوّلًا، ثمّ الشبكة قطعة قطعة');
+  assert.match(fn('load_painter'), /load_reader\(reader_device\)[\s\S]*lean_load\(Flux3Transformer2DModel/, 'القارئ إلى الكرت أوّلًا، ثمّ الشبكة قطعة قطعة');
+  // Kaggle ٢ ديسمبر: «empty frame from text» بنصف الدقّة — أرقام القارئ تجاوزت حدّها فصار الإطار أسود
+  assert.match(fn('load_reader'), /bnb_4bit_compute_dtype=torch\.float32[\s\S]*dtype=torch\.float32/, 'القارئ يحسب بدقّة كاملة أيًّا كانت دقّة الرسّام');
+  assert.match(fn('read_scene'), /isfinite[\s\S]*clamp\(-65504, 65504\)/, 'القراءة تُفحص، وتُقصّ عند حدّ نصف الدقّة بدل أن تصير لا نهاية');
+  assert.match(fn('self_test'), /empty frame from text \(the reader: \{read_note\(\)\}\)/, 'الإطار الفارغ يقول ما قرأه القارئ: يُعرف الجزء المذنب');
   assert.doesNotMatch(fn('load_painter'), /Flux3Transformer2DModel\.from_pretrained|Qwen3VLForConditionalGeneration\.from_pretrained\(PAINTER, subfolder='text_encoder', dtype=dtype\)/,
     'لا محمّل المكتبة للشبكة، ولا القارئ كاملًا في الذاكرة');
   assert.doesNotMatch(fn('read_tensors'), /safe_open|mmap|load_file/, 'قراءة عاديّة: لا ربط للملفّ كلّه');

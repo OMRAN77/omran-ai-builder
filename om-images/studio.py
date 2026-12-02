@@ -64,6 +64,7 @@ _pipe = None        # the painter
 _mode = ''
 _writer = None      # (model, processor)
 _reader = None      # the painter's text reader (model, processor), on the writer's card
+_last_read = None   # (all numbers finite, the largest) of the reader's last reading, for the self-test's report
 _hooks = []         # the image network and the decoder take turns on one card; these put a part back in main memory
 READER_LAYERS = (4, 8, 12, 16, 20, 24, 28, 32)   # the makers' defaults for the distilled painter
 READER_PAD = 80
@@ -265,13 +266,31 @@ def assemble(text_encoder, processor, vae, transformer, device=None):
 
 
 def read_scene(scene, device, dtype):
-    """The written scene as the painter's text reader reads it, moved to the card that draws."""
+    """The written scene as the painter's text reader reads it (in full precision, on its own card), moved to the
+    card that draws. Half precision ends at 65504: numbers past it are clipped there instead of becoming infinite,
+    which the image network turns into a black frame (Kaggle, 2 Dec: "empty frame from text" in float16)."""
+    global _last_read
+    import torch
     from diffusers.modular_pipelines.flux3.encoders import Flux3DistilledTextEncoderStep
     model, processor = _reader
     embeds = Flux3DistilledTextEncoderStep._get_qwen3_vl_prompt_embeds(
         text_encoder=model, tokenizer=processor, prompt=scene, device=model.device,
         pad_multiple=READER_PAD, hidden_states_layers=READER_LAYERS)
+    finite = torch.isfinite(embeds)
+    _last_read = (bool(finite.all()), float(embeds[finite].abs().max()) if finite.any() else 0.0)
+    if not _last_read[0]:
+        raise RuntimeError(f'the text reader gave infinite or undefined numbers ({read_note()})')
+    if dtype == torch.float16:
+        embeds = embeds.clamp(-65504, 65504)
     return embeds.to(device=device, dtype=dtype)
+
+
+def read_note():
+    """The reader's last reading in a few words, for a failed test."""
+    if _last_read is None:
+        return 'nothing read yet'
+    ok, largest = _last_read
+    return f"{'all finite' if ok else 'NOT all finite'}, largest {largest:.0f}"
 
 
 def trim():
@@ -344,16 +363,18 @@ def lean_load(cls, folder, dtype):
     return model.eval()
 
 
-def load_reader(device, compute):
-    """The painter's text reader in 4-bit on the writer's card (about 3 GB there): in main memory it was 9 GB more
-    beside the 11 GB image network, on a machine that died loading them. 4-bit is how the makers' own guide fits
-    this family's text reader on home cards; its weights load straight onto the card, as the writer's did."""
+def load_reader(device):
+    """The painter's text reader in 4-bit on the writer's card: in main memory it was 9 GB more beside the 11 GB
+    image network, on a machine that died loading them. 4-bit is how the makers' own guide fits this family's text
+    reader on home cards; its weights load straight onto the card, as the writer's did. It computes in full
+    precision whatever the painter uses: in half precision its numbers overflowed into a black frame, and the
+    T4 only imitates bfloat16, slowly. About 4 GB on that card this way (2.3 in half precision)."""
     import torch
     from transformers import AutoProcessor, BitsAndBytesConfig, Qwen3VLForConditionalGeneration
     quant = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type='nf4', bnb_4bit_use_double_quant=True,
-                               bnb_4bit_compute_dtype=getattr(torch, compute))
+                               bnb_4bit_compute_dtype=torch.float32)
     model = Qwen3VLForConditionalGeneration.from_pretrained(PAINTER, subfolder='text_encoder', quantization_config=quant,
-                                                            dtype=getattr(torch, compute), device_map={'': f'cuda:{device}'})
+                                                            dtype=torch.float32, device_map={'': f'cuda:{device}'})
     return model.eval(), AutoProcessor.from_pretrained(PAINTER, subfolder='text_encoder')
 
 
@@ -362,7 +383,7 @@ def load_painter(mode, device=0, reader_device=1):
     from diffusers import AutoencoderKLFlux2, Flux3Transformer2DModel
     from huggingface_hub import snapshot_download
     dtype = getattr(torch, mode)
-    text_encoder, processor = load_reader(reader_device, mode)
+    text_encoder, processor = load_reader(reader_device)
     say(f'  text reader on card {reader_device} | {usage()}')
     root = Path(snapshot_download(PAINTER, allow_patterns=['transformer/*']))
     transformer = lean_load(Flux3Transformer2DModel, root / 'transformer', dtype)
@@ -415,13 +436,13 @@ def self_test(pipe, scene):
     t = time.time()
     first = draw(pipe, scene, 512, 512, 1)
     if looks_empty(first):
-        raise RuntimeError('empty frame from text')
+        raise RuntimeError(f'empty frame from text (the reader: {read_note()})')
     a = time.time() - t
     t = time.time()
     edit = write_scene(TEST_EDIT, [first])
     second = draw(pipe, edit, 512, 512, 2, [first])
     if looks_empty(second):
-        raise RuntimeError('empty frame from a reference image')
+        raise RuntimeError(f'empty frame from a reference image (the reader: {read_note()})')
     return round(a), round(time.time() - t)
 
 
