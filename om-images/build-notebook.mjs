@@ -1,5 +1,5 @@
-// Builds om-images/om-images.ipynb: the Kaggle/Colab notebook that runs the owner's private image
-// studio (studio.py) on a free GPU.   node om-images/build-notebook.mjs   (--check: is it up to date?)
+// Builds om-images/om-images.ipynb: the Kaggle notebook that runs the owner's private image studio
+// (studio.py: a scene writer and a painter) on the free pair of GPUs.   node om-images/build-notebook.mjs   (--check: is it up to date?)
 // The notebook must stand alone, so studio.py is written into it; tests/om-images-studio.test.cjs
 // fails when the committed notebook is not a fresh build.
 import fs from 'node:fs';
@@ -15,34 +15,38 @@ const code = (text) => ({ cell_type: 'code', execution_count: null, metadata: {}
 const INTRO = `
 # استوديو الصور الخاص
 
-محرّك صور ملكك: نموذج مفتوح المصدر يشتغل على كرت Kaggle المجاني باسمك. ما في شركة تحاسبك بالصورة.
+اكتب فكرتك بالعربي: **المخرج** يكتب المشهد كامل، و**الرسام** يرسمه. الاثنين يشتغلون على كرتين Kaggle المجانية باسمك، بدون ما تدفع بالصورة.
 
-**الخطوات (مرة وحدة كل جلسة):**
-1. يمين الصفحة ← **Settings** ← Accelerator: **GPU T4 x2**، و Internet: **On**.
+**مرة وحدة بس:**
+1. افتح https://huggingface.co/black-forest-labs/flux-3-image-klein بحسابك واضغط **Agree** (رخصة الرسام).
+2. هني في Kaggle: **Add-ons ← Secrets** وفعّل **HF_TOKEN** لهالنوتبوك.
+
+**كل جلسة:**
+1. يمين الصفحة ← **Session options** ← Accelerator: **GPU T4 x2**، و Internet: **On**.
 2. فوق: **Run All**. خلّ الصفحة مفتوحة.
-3. أول مرة ياخذ تقريبًا ١٠ دقايق (ينزّل النموذج ويجرّب صورة). لما يخلص يطلع تحت سطر فيه رابط ينتهي بـ **gradio.live**.
-4. افتح الرابط (من الجوال أو الكمبيوتر) واكتب وصف الصورة واضغط «ولّد».
+3. أول مرة تقريبًا ١٥ دقيقة (ينزّل ٤٠ جيجا ويجرّب صورتين). لما يخلص يطلع سطر **MODEL READY** ورابط ينتهي بـ **gradio.live**.
+4. افتح الرابط (من الجوال أو الكمبيوتر)، اكتب فكرتك واضغط «ولّد». الصورة تاخذ كم دقيقة.
 
 الصور تنحفظ عندك، وفي الصفحة زر ينزّلها كلها في ملف واحد. لما تسكّر صفحة Kaggle يوقف المحرّك؛ شغّله مرة ثانية متى ما تبي.
 `;
 
 const SETUP = `
-# المكتبات اللي يحتاجها النموذج (نفس نسخة معاينته الرسمية).
+# المكتبات اللي يحتاجها المخرج والرسام (أول نسخة رسمية فيها الاثنين).
 import subprocess, sys
-subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '-U', 'diffusers==0.41.0', 'transformers', 'accelerate', 'safetensors', 'gradio'], check=True)  # -U: the machine's own older copies cannot load this model
+subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '-U', 'diffusers==0.43.0', 'transformers', 'accelerate', 'safetensors', 'gradio', 'bitsandbytes'], check=True)  # -U: the machine's own older copies cannot load these models
 # الجهاز المجّاني عليه نسخة قديمة من مكتبة اختيارية (torchao) تكسر تحميل النموذج، وما نستعملها: نشيلها قبل أي استيراد.
 subprocess.run([sys.executable, '-m', 'pip', 'uninstall', '-y', '-q', 'torchao'], check=False)
 gpus = subprocess.run(['nvidia-smi', '--query-gpu=name,memory.total', '--format=csv,noheader'], capture_output=True, text=True).stdout.strip()
 print('GPU:', gpus or 'NONE')
-# اختياري: لو علّمت على السر HF_TOKEN من Add-ons ← Secrets يصير تنزيل النموذج أثبت. بدونه يشتغل عادي.
+# ملفات الرسام مقفلة لين تضغط Agree في صفحته، والسر HF_TOKEN هو اللي يفتحها.
 try:
     import os
     from kaggle_secrets import UserSecretsClient
     os.environ['HF_TOKEN'] = UserSecretsClient().get_secret('HF_TOKEN')
     print('HF_TOKEN: attached')
 except Exception:
-    print('HF_TOKEN: not attached (fine)')
-assert gpus, 'ما في كرت: يمين الصفحة ← Settings ← Accelerator ← GPU T4 x2'
+    print('HF_TOKEN: NOT attached -- Add-ons > Secrets > HF_TOKEN on')
+assert len(gpus.splitlines()) >= 2, 'يبي كرتين: يمين الصفحة ← Session options ← Accelerator ← GPU T4 x2'
 `;
 
 const RUN = `

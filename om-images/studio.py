@@ -1,24 +1,34 @@
-"""The owner's private image studio: an open-weights image model on a GPU he controls, behind one page.
+"""The owner's private image studio: a scene writer and a painter, both open weights, on GPUs he controls.
 
-The owner (2 Dec 2026): «تبنيلي موضوع الصور خاصه لي انا مش من نانو وgpt … فقط الصور مش الفيديوهات لاتدمج لين
-ماسوي 30 صوره». No provider is called: the model (FLUX.2 klein 4B, Apache-2.0, text-to-image and
-reference-image editing in one network) is downloaded once and runs on the machine this file runs on.
-Today that machine is the free Kaggle GPU (his own PC has a 2 GB card); the same file runs unchanged
-on a 16 GB+ card at home.
+The owner (2 Dec 2026): «تبنيلي موضوع الصور خاصه لي انا مش من نانو وgpt … لاتدمج لين ماسوي 30 صوره», and after
+the first version (a 4B painter fed his words as typed): «لا تستوي ضعيف الي اريده شي قوي هذا شغل عشؤائي». His
+short Arabic idea had come out as a random picture, and he does not want to write long English descriptions.
+
+So two models, as their makers run them together:
+  the writer   FLUX 3 Image Klein prompt upsampler (a 9B fine-tune, Apache-2.0): reads the short idea in any
+               language, and the reference images if there are any, and writes the full scene in English;
+  the painter  FLUX 3 Image Klein (5.6B, 16 steps): draws that scene, with up to four reference images.
+No provider is called: the weights are downloaded once and run on the machine this file runs on. Today that is
+the free Kaggle pair of T4 cards: the writer in 4-bit on the second card, the painter's parts taking turns on
+the first. The same file runs on one bigger card at home.
 
   python studio.py            the page, with a private link
-  OM_IMAGES_FAKE=1 ...        the page with a drawn stand-in instead of the model (tests, no GPU)
+  OM_IMAGES_FAKE=1 ...        the page with drawn stand-ins instead of the models (tests, no GPU)
 
-Nothing here names the model on the page: the page is his, the names are for whoever reads the code.
+Nothing here names a model on the page: the page is his, the names are for whoever reads the code.
 """
+import math
 import os
 import random
+import shutil
 import time
 import zipfile
 from pathlib import Path
 
-MODEL = 'black-forest-labs/FLUX.2-klein-4B'
-STEPS, GUIDANCE = 4, 1.0            # the distilled model's own settings
+PAINTER = 'black-forest-labs/flux-3-image-klein'      # gated: one "Agree" click on its page, then HF_TOKEN
+WRITER = 'black-forest-labs/flux-3-image-klein-pup'
+STEPS = 16                          # the distilled painter's own setting
+WRITER_TOKENS = 1024                # as the makers' demo: a scene is 100 to 350 words
 GOAL = 30                           # the owner's trial: 30 images before anything is merged into the app
 OUT = Path(os.environ.get('OM_IMAGES_OUT', '/kaggle/working/om-images' if Path('/kaggle/working').exists() else 'om-images-out'))
 FAKE = os.environ.get('OM_IMAGES_FAKE') == '1'
@@ -28,9 +38,24 @@ SIZES = {                           # label -> (width, height); multiples of 16,
     'عرضي': (1344, 768),
 }
 MAX_REFS = 4
+# What the painter sees of each reference: every reference adds its own tokens to every step, and a 16 GB card
+# pays for them in minutes. The writer gets the originals and sizes them itself.
+REF_PIXELS = {1: 768 * 768, 2: 640 * 640, 3: 512 * 512, 4: 512 * 512}
+TEST_IDEA = 'صقر على يد رجل في الصحراء وقت الغروب'    # the self-test asks in Arabic, as the owner does
+TEST_EDIT = 'نفس الصقر واقف على سور قديم'
+ACCESS_HELP = (
+    'NO ACCESS to the model files yet. Two steps, once:\n'
+    f'  1) open https://huggingface.co/{PAINTER} signed in, and press "Agree".\n'
+    '  2) here in Kaggle: Add-ons > Secrets > switch HF_TOKEN on for this notebook.\n'
+    'Then Run All again.\n'
+    'ما في صلاحية على ملفات النموذج: اضغط Agree في صفحته بحسابك، وفعّل السر HF_TOKEN من Add-ons ← Secrets، ثم Run All.'
+)
 
-_pipe = None
+_pipe = None        # the painter
 _mode = ''
+_writer = None      # (model, processor)
+_hooks = []         # the painter's parts take turns on one card; these put a part back in main memory
+_scene = ''         # the last scene the writer wrote, for the page
 
 
 def looks_empty(image):
@@ -42,10 +67,18 @@ def looks_empty(image):
     return mean < 6 or spread < 3
 
 
+def looks_like_scene(text):
+    """What the writer must give back: English prose of some length, not an echo, an apology or noise."""
+    text = (text or '').strip()
+    if len(text.split()) < 30:
+        return False
+    return sum(c.isascii() for c in text) / len(text) > 0.9
+
+
 def precisions():
-    """The order to try. bfloat16 is the model's own precision, but only newer cards compute it
-    natively; the free Kaggle card (T4) emulates it, slowly. There half precision goes first, with the
-    decoder kept in full precision (a half-precision decoder is what overflows into black frames)."""
+    """The order to try. bfloat16 is the painter's own precision, but only newer cards compute it natively; the
+    free Kaggle card (T4) emulates it, slowly. There half precision goes first; the painter keeps its
+    overflow-prone parts (the attention norms, the decoder) in full precision by itself."""
     import torch
     try:
         native = torch.cuda.is_bf16_supported(including_emulation=False)
@@ -54,73 +87,228 @@ def precisions():
     return ('bfloat16', 'float16') if native else ('float16', 'bfloat16')
 
 
-def _load(mode):
+OLD_MODEL_CACHE = 'models--black-forest-labs--FLUX.2-klein-4B'   # the first version's 16 GB, unused now
+
+
+def pick_cache(need_gb=45):
+    """About 40 GB of weights: send them to the roomiest disk of the machine. Must run before the hub library
+    is imported, which is when it reads HF_HOME."""
+    if not Path('/kaggle').exists():
+        return
+    for old in Path.home().glob(f'.cache/huggingface/hub/{OLD_MODEL_CACHE}'):  # a session that ran the first version
+        shutil.rmtree(old, ignore_errors=True)
+        print('removed the first version\'s model files (16 GB) to make room', flush=True)
+    if os.environ.get('HF_HOME'):
+        return
+    places = [p for p in ('/kaggle/temp', '/tmp', str(Path.home() / '.cache')) if Path(p).exists()]
+    if not places:
+        return
+    best = max(places, key=lambda p: shutil.disk_usage(p).free)
+    free = shutil.disk_usage(best).free / 1e9
+    os.environ['HF_HOME'] = str(Path(best) / 'hf')
+    print(f'model files go to {best} ({round(free)} GB free' + ('' if free >= need_gb else f', about {need_gb} needed: may run short') + ')', flush=True)
+
+
+def check_access():
+    """The painter's files sit behind a licence click: fail in seconds with the two steps, not after 20 GB."""
+    from huggingface_hub import hf_hub_download
+    try:
+        hf_hub_download(PAINTER, 'vae/config.json')
+    except Exception as e:
+        raise RuntimeError(f'{ACCESS_HELP}\n({type(e).__name__}: {str(e)[:200]})') from None
+
+
+def _free_gpu():
+    import gc
     import torch
-    from diffusers import Flux2KleinPipeline
-    pipe = Flux2KleinPipeline.from_pretrained(MODEL, torch_dtype=getattr(torch, mode))
-    if mode == 'float16':
-        pipe.vae.to(torch.float32)
-    pipe.enable_model_cpu_offload()  # one part on the card at a time: fits a 16 GB card with room to spare
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
+def load_writer(device, compute):
+    """The scene writer on its own card, in 4-bit: 19 GB as published, about 8 this way, which leaves a 16 GB
+    card room to read reference images. No fallback that spills into main memory: the painter needs that
+    memory, and a machine that runs out of it dies without a word."""
+    import torch
+    from transformers import AutoProcessor, BitsAndBytesConfig, Qwen3_5ForConditionalGeneration
+    processor = AutoProcessor.from_pretrained(WRITER)
+    quant = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type='nf4', bnb_4bit_use_double_quant=True,
+                               bnb_4bit_compute_dtype=getattr(torch, compute))
+    # dtype too: the parts 4-bit leaves alone (embeddings, norms, output layer) must compute in the same precision
+    model = Qwen3_5ForConditionalGeneration.from_pretrained(WRITER, quantization_config=quant, dtype=getattr(torch, compute),
+                                                            device_map={'': device})
+    return model.eval(), processor
+
+
+def canvas_line(width, height):
+    """The writer composes for the canvas when told its shape; a square needs no line."""
+    if width == height:
+        return ''
+    g = math.gcd(width, height)
+    return f'TARGET CANVAS: {width // g}:{height // g}\n'
+
+
+def write_scene(idea, images=(), size=None):
+    """The short idea (any language) and the reference images -> the full scene, in English, that the painter
+    is trained on. The makers' own function, system prompts and decoding; only the card it runs on is ours."""
+    if FAKE:
+        return f'SCENE ({len(images)} refs): ' + canvas_line(*(size or (1, 1))).strip() + ' ' + idea
+    from diffusers.modular_pipelines.flux3.prompt_upsampler import prepare_references, upsample_prompt
+    model, processor = _writer
+    if images:
+        return upsample_prompt(model, processor, request=idea, images=prepare_references(list(images)), max_new_tokens=WRITER_TOKENS)
+    return upsample_prompt(model, processor, request=canvas_line(*(size or (1, 1))) + idea, max_new_tokens=WRITER_TOKENS)
+
+
+def assemble(text_encoder, processor, vae, transformer, device=None):
+    """The painter from its four parts, as the makers' demo builds it. On a card (`device`) the parts take turns:
+    the text reader, then the image network, then the decoder, each put back in main memory by the next."""
+    import torch
+    from diffusers.modular_pipelines import Flux3DistilledAutoBlocks
+    keep = tuple(getattr(transformer, '_keep_in_fp32_modules', None) or ())
+    for name, module in transformer.named_modules():
+        if name.split('.')[-1] in keep:
+            module.to(torch.float32)
+    blocks = Flux3DistilledAutoBlocks()
+    blocks.sub_blocks.pop('prompt_upsampler')  # the scene is written once per request by write_scene(), on the other card
+    pipe = blocks.init_pipeline()
+    pipe.update_components(text_encoder=text_encoder, tokenizer=processor, vae=vae, transformer=transformer)
+    del _hooks[:]
+    if device is not None:
+        from accelerate import cpu_offload_with_hook
+        hook = None
+        for part in (text_encoder, transformer, vae):
+            _, hook = cpu_offload_with_hook(part, f'cuda:{device}', prev_module_hook=hook)
+            _hooks.append(hook)
     return pipe
 
 
-def draw(pipe, mode, **kwargs):
-    """One image. In float16 the pipeline stops at the latents and the full-precision decoder finishes."""
-    if mode != 'float16':
-        return pipe(**kwargs).images[0]
+def load_painter(mode, device=0):
     import torch
-    with torch.no_grad():
-        latents = pipe(output_type='latent', **kwargs).images
-        image = pipe.vae.decode(latents.to(pipe.vae.dtype), return_dict=False)[0]
-    out = pipe.image_processor.postprocess(image.detach(), output_type='pil')[0]
-    pipe.maybe_free_model_hooks()
-    return out
+    from diffusers import AutoencoderKLFlux2, Flux3Transformer2DModel
+    from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
+    dtype = getattr(torch, mode)
+    text_encoder = Qwen3VLForConditionalGeneration.from_pretrained(PAINTER, subfolder='text_encoder', dtype=dtype)
+    processor = AutoProcessor.from_pretrained(PAINTER, subfolder='text_encoder')
+    vae = AutoencoderKLFlux2.from_pretrained(PAINTER, subfolder='vae', torch_dtype=torch.float32)
+    transformer = Flux3Transformer2DModel.from_pretrained(PAINTER, subfolder='transformer', torch_dtype=dtype)
+    return assemble(text_encoder.eval(), processor, vae.eval(), transformer.eval(), device)
 
 
-def self_test(pipe, mode):
-    """Both things the page does, small: a picture from words, and that picture as a reference. Raises
-    when either fails or comes out empty, so the link is never shown over a model that cannot draw."""
-    base = dict(height=512, width=512, guidance_scale=GUIDANCE, num_inference_steps=STEPS)
-    first = draw(pipe, mode, prompt='a red apple on a white table', **base)
+def rest():
+    """Every part of the painter back in main memory: after a failed drawing the card must be empty again,
+    or the next request finds no room."""
+    for hook in _hooks:
+        try:
+            hook.offload()
+        except Exception as e:  # nothing to put back
+            print(f'could not move a part off the card: {type(e).__name__} {str(e)[:120]}', flush=True)
+    _free_gpu()
+
+
+def shrink(image, budget):
+    """A reference image no bigger than `budget` pixels, sides in multiples of 16."""
+    image = image.convert('RGB')
+    scale = min(1.0, (budget / (image.width * image.height)) ** 0.5)
+    w, h = max(16, int(image.width * scale) // 16 * 16), max(16, int(image.height * scale) // 16 * 16)
+    return image if (w, h) == image.size else image.resize((w, h))
+
+
+def draw(pipe, scene, width, height, seed, refs=None, steps=None):
+    """One image from a written scene."""
+    import torch
+    kwargs = dict(prompt=scene, height=height, width=width, num_inference_steps=steps or STEPS,
+                  generator=torch.Generator().manual_seed(seed), output='images')
+    if refs:
+        kwargs['image'] = [shrink(r, REF_PIXELS[min(len(refs), MAX_REFS)]) for r in refs]
+    try:
+        with torch.no_grad():
+            return pipe(**kwargs)[0]
+    except Exception:
+        rest()
+        raise
+
+
+def self_test(pipe, scene):
+    """Both things the page does, small: a picture from a written scene, and that picture as a reference with
+    the writer reading it. Raises when either fails or comes out empty, so the link is never shown over
+    models that cannot draw. Returns the seconds each took."""
+    t = time.time()
+    first = draw(pipe, scene, 512, 512, 1)
     if looks_empty(first):
         raise RuntimeError('empty frame from text')
-    second = draw(pipe, mode, prompt='the same apple on a wooden table', image=[first], **base)
+    a = time.time() - t
+    t = time.time()
+    edit = write_scene(TEST_EDIT, [first])
+    second = draw(pipe, edit, 512, 512, 2, [first])
     if looks_empty(second):
         raise RuntimeError('empty frame from a reference image')
+    return round(a), round(time.time() - t)
+
+
+def memory_line():
+    import torch
+    parts = []
+    for i in range(torch.cuda.device_count()):
+        free, total = torch.cuda.mem_get_info(i)
+        parts.append(f'card {i}: {round((total - free) / 2 ** 30, 1)} of {round(total / 2 ** 30, 1)} GB used')
+    return ', '.join(parts)
 
 
 def load():
-    """The model, in the first precision that passes the self-test on this card."""
-    global _pipe, _mode
+    """The writer, then the painter in the first precision that passes the self-test on this card."""
+    global _pipe, _mode, _writer
     if _pipe is not None:
         return _pipe
     if FAKE:
-        _pipe, _mode = 'fake', 'fake'
+        _pipe, _mode, _writer = 'fake', 'fake', 'fake'
         return _pipe
+    pick_cache()
+    import torch
+    cards = torch.cuda.device_count()
+    if cards < 2:
+        raise RuntimeError(f'this needs two cards and found {cards}: Settings > Accelerator > GPU T4 x2. (كرتين: اختر GPU T4 x2)')
+    check_access()
+
+    scene = ''
+    for compute in precisions():   # the same card question for the writer: its first precision that writes a scene
+        t = time.time()
+        _writer = load_writer(cards - 1, compute)
+        print(f'scene writer loaded (4-bit, {compute}) in {round(time.time() - t)} s | {memory_line()}', flush=True)
+        t = time.time()
+        scene = write_scene(TEST_IDEA)
+        if looks_like_scene(scene):
+            break
+        print(f'{compute} writer did not write a scene here. It answered: {scene[:200]!r}', flush=True)
+        _writer = None
+        _free_gpu()
+    if _writer is None:
+        raise RuntimeError('the scene writer could not write a scene on this card')
+    print(f'SCENE WRITER READY: {len(scene.split())} words in {round(time.time() - t)} s from an Arabic idea:\n  {scene[:260]}...', flush=True)
+
     last = None
     for mode in precisions():
         pipe = None
         try:
             t = time.time()
-            pipe = _load(mode)
-            print(f'model loaded ({mode}) in {round(time.time() - t)} s, drawing two test images...', flush=True)
-            t = time.time()
-            self_test(pipe, mode)
+            pipe = load_painter(mode)
+            print(f'painter loaded ({mode}) in {round(time.time() - t)} s, drawing two test images...', flush=True)
+            a, b = self_test(pipe, scene)
             _pipe, _mode = pipe, mode
-            print(f'MODEL READY ({mode}): two test images in {round(time.time() - t)} s', flush=True)
+            print(f'MODEL READY ({mode}): test image from text {a} s, with a reference {b} s (512 px, {STEPS} steps; a full-size image takes several times longer) | {memory_line()}', flush=True)
             return _pipe
         except Exception as e:  # the next precision
             last = e
             print(f'{mode} did not work here: {type(e).__name__} {str(e)[:300]}', flush=True)
+            rest()
+            del _hooks[:]
             del pipe
-            import gc
-            import torch
-            gc.collect()
-            torch.cuda.empty_cache()
-    raise RuntimeError(f'the model could not draw on this card: {last}')
+            _free_gpu()
+    raise RuntimeError(f'the painter could not draw on this card: {last}')
 
 
-def _fake(prompt, width, height, seed, refs):
+def _fake(scene, width, height, seed, refs):
     """A drawn card with the request on it, so the page can be tested with no GPU."""
     from PIL import Image, ImageDraw
     rnd = random.Random(seed)
@@ -128,7 +316,7 @@ def _fake(prompt, width, height, seed, refs):
     d = ImageDraw.Draw(img)
     d.rectangle([40, 40, width - 40, height - 40], outline=(255, 255, 255), width=6)
     d.text((70, 70), f'{width}x{height} seed {seed} refs {len(refs)}', fill=(255, 255, 255))
-    d.text((70, 110), prompt[:60].encode('ascii', 'replace').decode(), fill=(255, 255, 255))
+    d.text((70, 110), scene[:60].encode('ascii', 'replace').decode(), fill=(255, 255, 255))
     return img
 
 
@@ -136,11 +324,16 @@ def made():
     return sorted(OUT.glob('*.png'))
 
 
-def generate(prompt, refs, size, count):
-    """One request from the page -> the new images' paths."""
+def last_scene():
+    return _scene
+
+
+def plan(prompt, refs, size, count):
+    """One request from the page, checked, with its scene written: everything paint() needs."""
+    global _scene
     prompt = (prompt or '').strip()
     if not prompt:
-        raise ValueError('اكتب وصف الصورة أول.')
+        raise ValueError('اكتب فكرة الصورة أول.')
     width, height = SIZES.get(size, SIZES['مربّع'])
     count = max(1, min(4, int(count or 1)))
     images = []
@@ -148,24 +341,28 @@ def generate(prompt, refs, size, count):
         from PIL import Image
         path = item[0] if isinstance(item, (list, tuple)) else item
         images.append(path if hasattr(path, 'size') else Image.open(path).convert('RGB'))
-    pipe = load()
+    load()
+    _scene = write_scene(prompt, images, (width, height))
+    return dict(scene=_scene, images=images, width=width, height=height, count=count)
+
+
+def paint(job):
+    """One image of a planned request -> its path."""
+    seed = random.randrange(2 ** 31)
+    if FAKE:
+        image = _fake(job['scene'], job['width'], job['height'], seed, job['images'])
+    else:
+        image = draw(_pipe, job['scene'], job['width'], job['height'], seed, job['images'])
     OUT.mkdir(parents=True, exist_ok=True)
-    paths = []
-    for _ in range(count):
-        seed = random.randrange(2 ** 31)
-        if FAKE:
-            image = _fake(prompt, width, height, seed, images)
-        else:
-            import torch
-            kwargs = dict(prompt=prompt, height=height, width=width, guidance_scale=GUIDANCE, num_inference_steps=STEPS,
-                          generator=torch.Generator(device='cpu').manual_seed(seed))
-            if images:
-                kwargs['image'] = images
-            image = draw(pipe, _mode, **kwargs)
-        path = OUT / f'om-{len(made()) + 1:03d}-{seed}.png'
-        image.save(path)
-        paths.append(str(path))
-    return paths
+    path = OUT / f'om-{len(made()) + 1:03d}-{seed}.png'
+    image.save(path)
+    return str(path)
+
+
+def generate(prompt, refs, size, count):
+    """One request from the page -> the new images' paths."""
+    job = plan(prompt, refs, size, count)
+    return [paint(job) for _ in range(job['count'])]
 
 
 def bundle():
@@ -188,6 +385,7 @@ CSS = '''
 .gradio-container p, .gradio-container h1, .gradio-container label span { direction: rtl; unicode-bidi: plaintext; text-align: right; }
 #om-title h1 { color: #d4af37; text-align: center; margin-bottom: 0; }
 #om-go { background: linear-gradient(180deg, #f0d27a, #d4af37); color: #1a1408; font-weight: 700; border: none; }
+#om-scene textarea { direction: ltr; text-align: left; }
 footer { display: none !important; }
 '''
 
@@ -195,22 +393,34 @@ footer { display: none !important; }
 def build():
     import gradio as gr
 
+    def gallery_now():
+        return [str(p) for p in reversed(made())]
+
     def on_go(prompt, refs, size, count):
+        """Said step by step: an image takes minutes, and a silent page looks broken."""
+        t = time.time()
         try:
-            t = time.time()
-            new = generate(prompt, refs, size, count)
-            note = f'طلعت {len(new)} في {round(time.time() - t)} ثانية.'
+            yield gr.update(), counter(), 'المخرج يكتب المشهد...', gr.update()
+            job = plan(prompt, refs, size, count)
+            n = job['count']
+            for i in range(n):
+                yield gr.update(), counter(), f'الرسام يرسم {i + 1} من {n}... (كم دقيقة للصورة)', job['scene']
+                paint(job)
+                yield gallery_now(), counter(), f'طلعت {i + 1} من {n}.', job['scene']
+            yield gallery_now(), counter(), f'طلعت {n} في {round(time.time() - t)} ثانية.', job['scene']
         except ValueError as e:
-            return gr.update(), counter(), str(e)
+            yield gr.update(), counter(), str(e), gr.update()
         except Exception as e:  # shown on the page: the person at the page has no log to read
-            return gr.update(), counter(), f'ما طلعت الصورة: {type(e).__name__}: {str(e)[:200]}'
-        return [str(p) for p in reversed(made())], counter(), note
+            yield gallery_now(), counter(), f'ما طلعت الصورة: {type(e).__name__}: {str(e)[:200]}', gr.update()
+
+    def on_zip():
+        return bundle() if made() else None  # an empty file to download helps nobody
 
     with gr.Blocks(title='استوديو الصور الخاص') as demo:
         gr.Markdown('# استوديو الصور الخاص', elem_id='om-title')
-        gr.Markdown('محرّكك أنت: ما في شركة تحاسبك بالصورة ولا تشوف صورك. اكتب الوصف واضغط «ولّد».')
-        prompt = gr.Textbox(label='وصف الصورة', lines=3, rtl=True, elem_id='om-prompt',
-                            placeholder='مثال: سيف وميرا في مجلس إماراتي يشربون قهوة، إضاءة دافية (ولو ما ضبط بالعربي اكتبه بالإنجليزي)')
+        gr.Markdown('اكتب فكرتك بالعربي: المخرج يكتب المشهد كامل والرسام يرسمه، على كرتك بدون ما تدفع بالصورة. الصورة تاخذ كم دقيقة.')
+        prompt = gr.Textbox(label='فكرة الصورة', lines=3, rtl=True, elem_id='om-prompt',
+                            placeholder='مثال: صورة بين الماضي والحاضر لاتحاد الإمارات')
         refs = gr.Gallery(label='صور شخصياتك (اختياري، لين ٤): عشان تبقى الشخصية نفسها في المشهد الجديد', type='filepath',
                           interactive=True, columns=4, height=180, elem_id='om-refs')
         with gr.Row():
@@ -219,20 +429,21 @@ def build():
         go = gr.Button('ولّد', elem_id='om-go')
         note = gr.Markdown('', elem_id='om-note')
         count_md = gr.Markdown(counter(), elem_id='om-counter')
-        gallery = gr.Gallery(label='صورك (الأحدث أول)', value=[str(p) for p in reversed(made())], columns=3, height=520,
-                             elem_id='om-gallery')
+        gallery = gr.Gallery(label='صورك (الأحدث أول)', value=gallery_now(), columns=3, height=520, elem_id='om-gallery')
+        with gr.Accordion('المشهد اللي كتبه المخرج (بالإنجليزي)', open=False, elem_id='om-scene-box'):
+            scene = gr.Textbox(value=last_scene(), show_label=False, lines=8, interactive=False, elem_id='om-scene')
         with gr.Row():
             zip_btn = gr.Button('جهّز ملف فيه كل الصور', elem_id='om-zip')
             zip_file = gr.File(label='نزّل كل الصور', elem_id='om-zipfile')
-        go.click(on_go, [prompt, refs, size, count], [gallery, count_md, note])
-        zip_btn.click(bundle, None, zip_file)
+        go.click(on_go, [prompt, refs, size, count], [gallery, count_md, note, scene])
+        zip_btn.click(on_zip, None, zip_file)
         # the page opened again (the phone after the computer): show what was made so far, not what was there at start
-        demo.load(lambda: ([str(p) for p in reversed(made())], counter()), None, [gallery, count_md])
+        demo.load(lambda: (gallery_now(), counter(), last_scene()), None, [gallery, count_md, scene])
     return demo
 
 
 def launch(share=True, block=True):
-    load()  # the download and the self-test happen before the link is shown: a link that cannot draw is worse than no link
+    load()  # the downloads and the self-test happen before the link is shown: a link that cannot draw is worse than no link
     demo = build()
     demo.queue(max_size=8)
     # allowed_paths: the page shows files from OUT, which is outside the folder the page was started in
