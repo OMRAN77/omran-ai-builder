@@ -24,7 +24,7 @@ function el(id, extra) {
     fire: (ty, ev) => Promise.all((ls[ty] || []).map((f) => f(ev || { target: e }))),
     setAttribute: (k, v) => { e['attr:' + k] = v; },
     closest: () => null, querySelector: () => null, querySelectorAll: () => [],
-    appendChild: (c) => { c.parentNode = e; e.children.push(c); return c; },
+    appendChild: (c) => { if (c.parentNode) c.parentNode.children.splice(c.parentNode.children.indexOf(c), 1); c.parentNode = e; e.children.push(c); return c; },
     removeChild: (c) => { e.children.splice(e.children.indexOf(c), 1); return c; },
   }, extra || {});
   Object.defineProperty(e, 'previousSibling', { get: () => { const p = e.parentNode; return p ? p.children[p.children.indexOf(e) - 1] || null : null; } });
@@ -40,6 +40,11 @@ function ctx() {
     religionInput: el('religionInput'), religionStatus: el('religionStatus'), religionResult: el('religionResult'),
     religionTabs: el('religionTabs', { querySelectorAll: () => tabs }),
   };
+  /* اللوحة بترتيب القالب: الحقل (عنوانه داخله) ← «فسّر» ← الحالة ← النتيجة */
+  const panel = el('panel'); const inputBox = el('inputBox');
+  inputBox.appendChild(els.religionInputLabel);
+  [inputBox, els.religionGenerateBtn, els.religionStatus, els.religionResult].forEach((n) => panel.appendChild(n));
+  els.panel = panel; els.inputBox = inputBox;
   const calls = [];
   const c = {
     console, Promise, Error, String, Math, AbortController,
@@ -127,4 +132,19 @@ test('٤. الحوار يتّسع لكلّ ما يتّصل بالدين، بلا
     assert.match(f, /"?religionFollowLabel"?\s*:/, L);
     assert.match(f, /"?religionFollowPlaceholder"?\s*:/, L);
   }
+});
+
+/* المالك: «الحوار يكمل تحت مش فوق نفس الدردشة» */
+test('٥. بعد أوّل جواب ينزل الحقل و«فسّر» تحت الحوار كالدردشة، والتبويب الجديد يرجع الترتيب الأصليّ', async () => {
+  const s = ctx();
+  const order = () => s.els.panel.children.map((n) => n.id).join(' ');
+  await s.els.btnReligion.fire('click');
+  assert.equal(order(), 'inputBox religionGenerateBtn religionStatus religionResult', 'قبل الحوار كما كان');
+  await ask(s, 'حلمت أني أحدد لحيتي', 'جواب');
+  assert.equal(order(), 'religionResult religionStatus inputBox religionGenerateBtn', 'الحقل و«فسّر» تحت الحوار');
+  await ask(s, 'وإذا كانت بيضاء؟', 'جواب ٢');
+  assert.equal(order(), 'religionResult religionStatus inputBox religionGenerateBtn', 'ويبقيان تحت مع كلّ متابعة');
+  assert.equal(s.els.religionResult.children.length, 4);
+  await s.els.religionTabs.fire('click', { target: s.tabs[0] });
+  assert.equal(order(), 'inputBox religionGenerateBtn religionStatus religionResult', 'تبويب جديد = الترتيب الأصليّ');
 });
