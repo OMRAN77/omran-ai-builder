@@ -36,6 +36,10 @@ test('النوتبوك: كرت مجّانيّ وإنترنت، يثبّت الم
   assert.strictEqual(code.length, 3);
   assert.match(code[0], /pip.*diffusers==0\.41\.0/s, 'نسخة المكتبة مثبّتة (نسخة المعاينة الرسميّة للنموذج)');
   assert.match(code[0], /nvidia-smi/);
+  // تشغيل المالك (٢ ديسمبر): «cannot import name 'FqnToConfig' from 'torchao.quantization'» — نسخة قديمة على الجهاز المجّانيّ
+  // من مكتبة اختياريّة تستوردها مكتبة الرسم متى وجدتها. تُزال في خليّة التثبيت، قبل أيّ استيراد للاستوديو.
+  assert.match(code[0], /'pip', 'uninstall', '-y', '-q', 'torchao'\]/, 'المكتبة الاختياريّة القديمة تُزال');
+  assert.doesNotMatch(code[0], /import (diffusers|studio)/, 'لا استيراد لمكتبة الرسم قبل الإزالة: حكمها على وجود المكتبة يُحسب مرّة عند أوّل استيراد');
   assert.match(code[2], /import studio\s+studio\.launch\(\)/);
   const all = JSON.stringify(nb) + studio;
   assert.doesNotMatch(all, /hf_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{20,}/, 'لا مفتاح');

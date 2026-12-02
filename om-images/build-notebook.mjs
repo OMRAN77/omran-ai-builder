@@ -30,6 +30,8 @@ const SETUP = `
 # المكتبات اللي يحتاجها النموذج (نفس نسخة معاينته الرسمية).
 import subprocess, sys
 subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '-U', 'diffusers==0.41.0', 'transformers', 'accelerate', 'safetensors', 'gradio'], check=True)  # -U: the machine's own older copies cannot load this model
+# الجهاز المجّاني عليه نسخة قديمة من مكتبة اختيارية (torchao) تكسر تحميل النموذج، وما نستعملها: نشيلها قبل أي استيراد.
+subprocess.run([sys.executable, '-m', 'pip', 'uninstall', '-y', '-q', 'torchao'], check=False)
 gpus = subprocess.run(['nvidia-smi', '--query-gpu=name,memory.total', '--format=csv,noheader'], capture_output=True, text=True).stdout.strip()
 print('GPU:', gpus or 'NONE')
 # اختياري: لو علّمت على السر HF_TOKEN من Add-ons ← Secrets يصير تنزيل النموذج أثبت. بدونه يشتغل عادي.
