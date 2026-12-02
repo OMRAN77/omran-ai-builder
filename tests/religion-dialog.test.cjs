@@ -123,7 +123,7 @@ test('٤. الحوار يتّسع لكلّ ما يتّصل بالدين، بلا
   for (const w of ['العقيدة', 'العبادات', 'الأحكام', 'السيرة', 'الأنبياء', 'الأدعية', 'مقارنة الأديان', 'أهل العلم']) assert.ok(note.includes(w), 'ملاحظة الحوار: ' + w);
   const core = read('js/partials-core.js');
   const modal = core.slice(core.indexOf('id="religionModal"'), core.indexOf('<div id="emailAssistModal"'));
-  assert.equal((modal.match(/<button/g) || []).length, 6, 'إغلاق + ٣ تبويبات + ميكروفون + «فسّر» — لا زرّ جديد');
+  assert.equal((modal.match(/<button/g) || []).length, 6, 'إغلاق + ٣ تبويبات + ميكروفون + سهم الإرسال — لا زرّ جديد');
   const ar = read('js/app-03-i18n-data.js');
   assert.equal((ar.match(/religionFollowLabel:/g) || []).length, 2, 'العربيّة والإنجليزيّة');
   assert.equal((ar.match(/religionFollowPlaceholder:/g) || []).length, 2);
@@ -142,6 +142,26 @@ test('٥. القالب: الحوار (الحالة والنتيجة) فوق، و
   assert.ok(at('religionTabs') < at('religionStatus'), 'التبويبات أوّلًا');
   assert.ok(at('religionStatus') < at('religionResult'), 'الحالة ثمّ الحوار');
   assert.ok(at('religionResult') < at('religionInputLabel'), 'الحقل تحت الحوار');
-  assert.ok(at('religionInputLabel') < at('religionGenerateBtn'), '«فسّر» آخرًا تحت الحقل');
+  assert.ok(at('religionInputLabel') < at('religionGenerateBtn'), 'سهم الإرسال مع الحقل تحت الحوار');
   assert.ok(!RELIGION.includes('function layout('), 'لا نقل عناصر بالكود — الترتيب في القالب');
+});
+
+/* المالك: «لو تشيل احذفه فسر وتخلي سهم ارسال افضل» */
+test('٦. «فسّر» محذوف: الإرسال سهم داخل صفّ الحقل بجانب الميكروفون، وEnter يرسل وShift+Enter سطر جديد', async () => {
+  const core = read('js/partials-core.js');
+  const modal = core.slice(core.indexOf('id="religionModal"'), core.indexOf('<div id="emailAssistModal"'));
+  const row = modal.slice(modal.indexOf('<div class="mini-mic-field-row">'), modal.indexOf('</div>', modal.indexOf('<div class="mini-mic-field-row">')));
+  assert.match(row, /class="mini-mic-btn"[\s\S]*class="relSendBtn" id="religionGenerateBtn"[^>]*><svg/, 'السهم بعد الميكروفون في الصفّ نفسه');
+  assert.doesNotMatch(modal.replace(/<!--[\s\S]*?-->/g, ''), /فسّر/, 'لا «فسّر» في النافذة');
+  const css = read('css/tokens.css');
+  assert.match(css, /#religionModal \.relSendBtn\{[^}]*border-radius:50%;/, 'السهم دائرة كالميكروفون');
+  const s = ctx();
+  await s.els.btnReligion.fire('click');
+  let clicks = 0; s.els.religionGenerateBtn.click = () => { clicks++; };
+  const key = (o) => { let prevented = false; const ev = Object.assign({ key: 'Enter', shiftKey: false, isComposing: false, preventDefault: () => { prevented = true; } }, o); return s.els.religionInput.fire('keydown', ev).then(() => prevented); };
+  assert.equal(await key({}), true); assert.equal(clicks, 1, 'Enter يرسل');
+  assert.equal(await key({ shiftKey: true }), false); assert.equal(clicks, 1, 'Shift+Enter سطر جديد');
+  assert.equal(await key({ isComposing: true }), false); assert.equal(clicks, 1, 'لا إرسال أثناء التركيب');
+  s.els.religionGenerateBtn.disabled = true;
+  await key({}); assert.equal(clicks, 1, 'لا إرسال أثناء الكتابة');
 });

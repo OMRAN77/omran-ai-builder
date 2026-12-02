@@ -2605,18 +2605,27 @@ function stud2ErrText(e, prefix, fbKey){
   /* v-religion-field (المالك ١٧ أكتوبر: مكان الكتابة «مايكون مربع… ويكون علو نفس المستوى»): الحقل سطر واحد بارتفاع «فسّر» والتبويبات،
      ويطول مع النصّ الطويل حتّى ١٥٠px (كصندوق المحادثة)؛ والميكروفون دائرة بالارتفاع نفسه. */
   const micBtn = modal.querySelector('.mini-mic-btn');
+  /* v-religion-send («تشيل فسّر وتخلي سهم ارسال»): «فسّر» حُذف — المقياس ارتفاع التبويب (الصنف نفسه الذي كان لـ«فسّر»)، والسهم دائرة كالميكروفون */
+  const tabRef = tabsWrap.querySelector('.religionTabBtn');
   function fitInput(){
     try{
-      const min = btnGenerate.offsetHeight || 33;
+      const min = (tabRef && tabRef.offsetHeight) || 33;
       inputEl.style.height = min + 'px';
       if(inputEl.scrollHeight > inputEl.clientHeight + 1){
         const frame = inputEl.offsetHeight - inputEl.clientHeight; // الحدّ — الارتفاع border-box
         inputEl.style.height = Math.min(inputEl.scrollHeight + frame, 150) + 'px';
       }
       if(micBtn){ micBtn.style.width = min + 'px'; micBtn.style.height = min + 'px'; }
+      btnGenerate.style.width = min + 'px'; btnGenerate.style.height = min + 'px';
     }catch(e){ __swallow(e, 'religion:fit'); }
   }
   inputEl.addEventListener('input', fitInput);
+  /* Enter يرسل كالدردشة، وShift+Enter سطر جديد (ولا إرسال أثناء تركيب الحروف بلوحة IME) */
+  inputEl.addEventListener('keydown', (e) => {
+    if(e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    if(!btnGenerate.disabled) btnGenerate.click();
+  });
 
   btnOpen.addEventListener('click', () => {
     modal.style.display = 'flex';
