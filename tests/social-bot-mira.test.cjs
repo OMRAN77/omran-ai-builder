@@ -148,7 +148,7 @@ test('١١) التدفّق كاملًا بمحرّكات مزيّفة: قفل ا
     let code = 0, err = '';
     try {
       execFileSync(process.execPath, ['--import', require('url').pathToFileURL(path.join(FX, 'stub.mjs')).href, path.join(ROOT, 'scripts', 'social-bot.mjs'), o.gate ? '--gate-mira' : '--mira'], {
-        env: { ...process.env, PATH: path.join(FX, 'bin') + path.delimiter + process.env.PATH, BASE: 'http://stub.base', OUT_DIR: out, MIRA_EPISODES_FILE: epsFile(o.live), GEMINI_API_KEY: 'g', UPLOAD_POST_API_KEY: 'u', GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r', GITHUB_ACTIONS: '', GITHUB_EVENT_NAME: o.event || 'workflow_dispatch', GITHUB_OUTPUT: path.join(out, 'gh-out'), DRY_RUN: o.dry ? '1' : '', MIRA_EP: '', STUB_MODE: o.mode || 'ok', STUB_COUNTS: counts, STUB_HISTORY: JSON.stringify(o.history || []), STUB_ISSUES: JSON.stringify(o.issues || []) },
+        env: { ...process.env, PATH: path.join(FX, 'bin') + path.delimiter + process.env.PATH, BASE: 'http://stub.base', PUBLISH_VIA: 'upload-post' /* الطريق القديم — المباشر في social-bot-direct */, OUT_DIR: out, MIRA_EPISODES_FILE: epsFile(o.live), GEMINI_API_KEY: 'g', UPLOAD_POST_API_KEY: 'u', GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r', GITHUB_ACTIONS: '', GITHUB_EVENT_NAME: o.event || 'workflow_dispatch', GITHUB_OUTPUT: path.join(out, 'gh-out'), DRY_RUN: o.dry ? '1' : '', MIRA_EP: '', STUB_MODE: o.mode || 'ok', STUB_COUNTS: counts, STUB_HISTORY: JSON.stringify(o.history || []), STUB_ISSUES: JSON.stringify(o.issues || []) },
         stdio: 'pipe',
       });
     } catch (e) { code = e.status; err = String(e.stderr || ''); }
@@ -208,7 +208,7 @@ test('١٣) أعطال الخدمة والنقل والسرد والمسائل �
     let code = 0, err = '';
     try {
       execFileSync(process.execPath, ['--import', require('url').pathToFileURL(path.join(FX, 'stub.mjs')).href, path.join(ROOT, 'scripts', 'social-bot.mjs'), o.bot ? '--gate' : o.gate ? '--gate-mira' : '--mira'], {
-        env: { ...process.env, PATH: path.join(FX, 'bin') + path.delimiter + process.env.PATH, BASE: 'http://stub.base', OUT_DIR: out, MIRA_EPISODES_FILE: epsFile(o.live), GEMINI_API_KEY: 'g', UPLOAD_POST_API_KEY: 'u', GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r', GITHUB_ACTIONS: '', GITHUB_EVENT_NAME: o.event || 'workflow_dispatch', GITHUB_OUTPUT: path.join(out, 'gh-out'), DRY_RUN: o.dry ? '1' : '', MIRA_EP: '', STUB_MODE: o.mode || 'ok', STUB_COUNTS: counts, STUB_HISTORY: JSON.stringify(o.history || []), STUB_FILL: String(o.fill || 0), STUB_FILL_ID: o.fillId || '', STUB_ISSUES: JSON.stringify(o.issues || []), STUB_ISSUE_FILL: String(o.issueFill || 0) },
+        env: { ...process.env, PATH: path.join(FX, 'bin') + path.delimiter + process.env.PATH, BASE: 'http://stub.base', PUBLISH_VIA: 'upload-post', OUT_DIR: out, MIRA_EPISODES_FILE: epsFile(o.live), GEMINI_API_KEY: 'g', UPLOAD_POST_API_KEY: 'u', GITHUB_TOKEN: 't', GITHUB_REPOSITORY: 'o/r', GITHUB_ACTIONS: '', GITHUB_EVENT_NAME: o.event || 'workflow_dispatch', GITHUB_OUTPUT: path.join(out, 'gh-out'), DRY_RUN: o.dry ? '1' : '', MIRA_EP: '', STUB_MODE: o.mode || 'ok', STUB_COUNTS: counts, STUB_HISTORY: JSON.stringify(o.history || []), STUB_FILL: String(o.fill || 0), STUB_FILL_ID: o.fillId || '', STUB_ISSUES: JSON.stringify(o.issues || []), STUB_ISSUE_FILL: String(o.issueFill || 0) },
         stdio: 'pipe',
       });
     } catch (e) { code = e.status; err = String(e.stderr || ''); }

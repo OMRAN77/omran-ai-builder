@@ -48,6 +48,27 @@ const lc = (v) => String(v == null ? '' : v).trim().toLowerCase();
 const norm = (p) => { const q = lc(p); return q === 'twitter' ? 'x' : q; };
 const fail = (res, status, error, extra) => res.status(status).json(Object.assign({ ok: false, error }, extra || {}));
 const upKey = () => String(process.env.UPLOAD_POST_API_KEY || '').trim();
+const BOT_USER = 'omaisocial'; // اسم حساب البوت كما في scripts/social-bot.mjs (BOT_USER)
+const BOT_OPS = ['target', 'publish', 'status', 'accounts', 'bot-log'];
+/* v-bot-direct: سجلّ حلقات البوت في KV بدل سجلّ خدمة النشر — بالشكل الذي يقرؤه البوت (external_id, upload_timestamp, post_title)، ٥٠٠ صفّ */
+const BOT_LOG = 'socbot:history';
+const EXT_RE = /^(omai-ep-\d{1,4}(-(site|video|styles))?|mira-[a-z0-9:-]{1,40})$/;
+async function botLog(res, body) {
+  const { kvPipeline } = require('./kv.js');
+  const a = body.add;
+  if (a && typeof a === 'object') {
+    const ext = String(a.external_id || '');
+    if (!EXT_RE.test(ext)) return fail(res, 400, 'bad_id');
+    const urls = {};
+    for (const [k, v] of Object.entries(a.urls && typeof a.urls === 'object' ? a.urls : {})) if (PLATFORMS.concat('linkedin').includes(k) && isHttps(v)) urls[k] = String(v).slice(0, 300);
+    const row = { external_id: ext, upload_timestamp: new Date().toISOString(), post_title: cut(String(a.post_title || ''), 600), success: true, urls };
+    await kvPipeline([['RPUSH', BOT_LOG, JSON.stringify(row)], ['LTRIM', BOT_LOG, '-500', '-1']]);
+    return res.status(200).json({ ok: true });
+  }
+  const r = await kvPipeline([['LRANGE', BOT_LOG, '0', '-1']]);
+  const items = (Array.isArray(r[0]) ? r[0] : []).map((x) => { try { return JSON.parse(x); } catch (e) { return null; } }).filter(Boolean); // صفّ تالف يُترك
+  return res.status(200).json({ ok: true, items });
+}
 const upUser = () => String(process.env.UPLOAD_POST_USER || 'omranaibuilder').trim();
 const falKey = () => String(process.env.FAL_KEY || '').trim();
 
@@ -366,14 +387,19 @@ module.exports = async (req, res) => {
   req.body = body;
   const user = sessionUser(tokenOf(req));
   if (!user) return fail(res, 401, 'auth');
-  if (!isOwnerName(user)) return fail(res, 403, 'owner_only');
   const op = String((req.query && req.query.op) || body.op || '');
+  /* v-bot-direct (المالك ٢ ديسمبر: «نعم» — البوت ينشر من ربط المالك المباشر بدل خدمة النشر): حساب البوت ينشر في حسابات المالك الموصولة مباشرة،
+     بشرطين: اسمه اسم البوت، وهو في قائمة VIP (لا يدخلها إلّا المالك أو مفتاح المراقب) — فاسم البوت وحده لا يكفي لو حُذف حسابه وسجّله غيره.
+     عمليّاته محصورة: رفع، نشر، حالة، الموصول، وسجلّ الحلقات. الربط وفكّه للمالك وحده، ولا طريق قديم (خدمة النشر) للبوت. */
+  const bot = !isOwnerName(user) && lc(user) === BOT_USER && BOT_OPS.includes(op) && await require('./_vip.js').isVip(user).catch(() => false);
+  if (!isOwnerName(user) && !bot) return fail(res, 403, 'owner_only');
   traceRes(res, op); // v-socpub-trace: كلّ ردّ للوحة يُسجَّل ملخّصًا — بلا رابط ولا مفتاح
   try {
     // v-socpub-note: اللوحة تبلّغ أين وقفت قبل الخادم (بلا نصّ، رفع ما اكتمل، إلغاء) — مرحلة ورمز، لا رابط ولا نصّ المنشور
     if (op === 'note') return res.status(200).json({ ok: true, note: String(body.stage || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 24) + ':' + clip(body.why) });
     if (op === 'target') return await target(res, body);
-    const key = upKey();
+    if (op === 'bot-log') return await botLog(res, body);
+    const key = bot ? '' : upKey();
     if (direct.active()) {
       // ردّ الطريق القديم يُلتقط بدل أن يُرسل، فيُضمّ إلى المباشر في ردّ واحد
       const cap = () => ({ code: 200, body: null, status(c) { this.code = c; return this; }, json(o) { this.body = o; return this; }, setHeader() {} });

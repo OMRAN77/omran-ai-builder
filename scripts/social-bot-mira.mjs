@@ -13,13 +13,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { log, gh, sleep, publish, resolvePlatforms, botAccount, upFetch, shortCaptions, qrSVG, SITE, QR_URL, W, H, FPS } from './social-bot.mjs';
+import { log, gh, sleep, publish, resolvePlatforms, botAccount, upFetch, historyItems, VIA, shortCaptions, qrSVG, SITE, QR_URL, W, H, FPS } from './social-bot.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.resolve(process.env.OUT_DIR || path.join(ROOT, 'social-out'));
 const BASE = (process.env.BASE || 'https://omran-ai-builder.vercel.app').replace(/\/$/, '');
 const DRY = /^(1|true|yes)$/i.test(process.env.DRY_RUN || '');
 const UP_KEY = process.env.UPLOAD_POST_API_KEY || '';
+const CAN = () => !!UP_KEY || VIA === 'direct'; // v-bot-direct: الطريق المباشر لا يحتاج مفتاح الخدمة
 const UP_USER = process.env.UPLOAD_POST_USER || 'omranaibuilder';
 const GKEY = () => String(process.env.GEMINI_API_KEY || '').trim();
 const GL = 'https://generativelanguage.googleapis.com/v1beta';
@@ -88,17 +89,7 @@ export function nextEpisode(st, episodes, forced, blocked) {
 export const miraDue = (lastAt, nowMs, everyH = EVERY_H) => !lastAt || nowMs - lastAt >= everyH * 36e5;
 
 // السجلّ كلّه (حتّى ٣٠٠٠ صفّ، قراءة مجّانيّة) لا آخر ٣٠٠ — صفّ لكلّ منصّة، فنافذة ثابتة صغيرة تُسقط الحلقات القديمة فيعود المسلسل من أوّله.
-async function miraState() {
-  const items = [];
-  for (let page = 1; page <= 30; page++) {
-    const r = await upFetch('/uploadposts/history?limit=100&status=success&page=' + page + '&profile_username=' + encodeURIComponent(UP_USER));
-    if (!r.ok) throw new Error('upload history ' + r.status + ' ' + JSON.stringify(r.j).slice(0, 160));
-    const h = (r.j && r.j.history) || [];
-    items.push(...h);
-    if (h.length < 100) break;
-  }
-  return miraFromHistory(items);
-}
+async function miraState() { return miraFromHistory(await historyItems(30)); } // v-bot-direct: سجلّ التطبيق + القديم (social-bot.mjs)
 
 // عناوين مسائل التنبيه المفتوحة (للحلقات الموقوفة). بلا رمز GitHub (تشغيل محلّيّ) = لا شيء موقوف.
 async function openAlertTitles() {
@@ -450,14 +441,14 @@ export async function gateMira() {
   if (process.env.GITHUB_EVENT_NAME === 'schedule') {
     const eps = loadEpisodes();
     if (!eps.live) { go = false; why = 'series not live yet (mira-episodes.json live=false — waiting for the owner to approve the DRY_RUN episode)'; }
-    else if (UP_KEY) {
+    else if (CAN()) {
       try {
         const st = await miraState(), titles = await openAlertTitles(), blocked = blockedFrom(titles);
         const nx = nextEpisode(st, eps.episodes, '', blocked);
         go = !!nx && miraDue(st.lastAt, Date.now()) && !accountHeld(titles);
         why = accountHeld(titles) ? 'held by an open ' + ACCOUNT_TAG + ' alert (key or credit) — close it after fixing the account' : !nx ? 'nothing due (both stories finished, or paused by an open [mira-failed] alert)' : 'next ' + nx.story + ':' + nx.k + ' · last mira ' + (st.lastStory || 'none') + ' ' + (st.lastAt ? ((Date.now() - st.lastAt) / 36e5).toFixed(1) + 'h ago' : '');
       } catch (e) { go = false; why = 'history unavailable (' + (e && e.message) + ') — skipping to avoid a double post'; }
-    } else { go = false; why = 'UPLOAD_POST_API_KEY missing'; }
+    } else { go = false; why = 'UPLOAD_POST_API_KEY missing (PUBLISH_VIA=upload-post)'; }
   }
   log('mira gate: go=' + (go ? 1 : 0) + ' · ' + why);
   if (!go) gh('notice', 'no Mira episode now · ' + why);
@@ -466,11 +457,11 @@ export async function gateMira() {
 
 export async function mainMira() {
   const eps = loadEpisodes();
-  const live = !DRY && !!UP_KEY;
+  const live = !DRY && CAN();
   if (live && !eps.live) throw new Error('mira-episodes.json live=false — run with DRY_RUN until the owner approves');
   if (!GKEY()) throw new Error('GEMINI_API_KEY missing in the workflow env');
   let st = { app: 0, uae: 0, lastStory: '', lastAt: 0 };
-  if (UP_KEY) { try { st = await miraState(); } catch (e) { if (live) throw e; log('history: ' + e.message); } }
+  if (CAN()) { try { st = await miraState(); } catch (e) { if (live) throw e; log('history: ' + e.message); } }
   if (live && process.env.GITHUB_EVENT_NAME === 'schedule' && !miraDue(st.lastAt, Date.now())) { log('a Mira episode went out less than ' + EVERY_H + 'h ago'); return; }
   let titles = [];
   try { titles = await openAlertTitles(); } catch (e) { if (live) throw new Error('cannot read alert issues: ' + e.message); log('alerts: ' + e.message); }
@@ -523,7 +514,7 @@ export async function mainMira() {
   fs.writeFileSync(path.join(OUT, 'meta.json'), JSON.stringify({ series: 'mira', story: ep.story, k: ep.k, title: ep.title, seconds: +probeDur(mp4).toFixed(1), planned: total, narration: narr.map(Boolean) }, null, 2));
   log('mira video ' + probeDur(mp4).toFixed(1) + 's → ' + mp4 + ' (' + (fs.statSync(mp4).size / 1e6).toFixed(1) + 'MB)');
   if (!live) {
-    if (UP_KEY) await resolvePlatforms().catch((e) => log('platforms: ' + e.message));
+    if (CAN()) await resolvePlatforms().catch((e) => log('platforms: ' + e.message));
     gh('notice', 'Mira video ready (not published) · ' + ep.story + ':' + ep.k + ' · ' + ep.title);
     return;
   }
