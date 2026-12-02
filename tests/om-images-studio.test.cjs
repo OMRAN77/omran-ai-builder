@@ -228,3 +228,31 @@ test('قارئ الأوزان بلا ربط الملفّ: كلّ نوع وشكل
   assert.strictEqual(r.status, 0, r.stderr);
   assert.deepStrictEqual(JSON.parse(r.stdout.trim().split('\n').pop()), [true, true, true, true, true, true, true], 'الأسماء والأنواع والأشكال والقيم كما حُفظت');
 });
+
+test('الانتباه الخفيف على كروت ما قبل A100: bfloat16 يمرّ بنصف الدقّة ويرجع، والباقي كما هو (إن وُجد Python مع torch)', (t) => {
+  // Kaggle ٢ ديسمبر: «Tried to allocate 1.74 GiB» داخل scaled_dot_product_attention بـ bfloat16 على T4، بالمقاس الكامل
+  assert.match(fn('load'), /get_device_capability\(i\)\[0\] < 8[\s\S]*light_attention\(\)/, 'يُركَّب على الكروت الأقدم فقط');
+  assert.match(studio, /os\.environ\.setdefault\('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True'\)/);
+  const py = python(['torch']);
+  if (!py) { t.skip('يحتاج Python مع torch'); return; }
+  const script = [
+    'import sys, json, torch',
+    'sys.path.insert(0, sys.argv[1])',
+    'import studio',
+    'F = torch.nn.functional',
+    'orig = F.scaled_dot_product_attention',
+    'torch.manual_seed(0)',
+    'q, k, v = (torch.randn(1, 4, 64, 32) for _ in range(3))',
+    'ref = orig(q, k, v)',
+    "studio.LIGHT_ON = {'cpu'}",
+    'studio.light_attention(); once = F.scaled_dot_product_attention',
+    'studio.light_attention()',
+    'out = F.scaled_dot_product_attention(query=q.bfloat16(), key=k.bfloat16(), value=v.bfloat16())',
+    'print(json.dumps([once is F.scaled_dot_product_attention and once is not orig, out.dtype == torch.bfloat16,',
+    '  float((out.float() - ref).abs().max()) < 0.02, torch.equal(F.scaled_dot_product_attention(q, k, v), ref)]))',
+  ].join('\n');
+  const r = spawnSync(py, ['-X', 'utf8', '-c', script, DIR], { encoding: 'utf8', env: { ...process.env, OM_IMAGES_FAKE: '1', PYTHONIOENCODING: 'utf-8' } });
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.deepStrictEqual(JSON.parse(r.stdout.trim().split('\n').pop()), [true, true, true, true],
+    'يُركَّب مرّة، ويرجّع bfloat16 قريبًا من الدقّة الكاملة، ولا يلمس الدقّة الكاملة');
+});

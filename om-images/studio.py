@@ -27,6 +27,10 @@ import time
 import zipfile
 from pathlib import Path
 
+# Card memory in pieces that can grow, so a freed block can be reused for a bigger one (set before the first use of
+# the card, which comes later, inside load()).
+os.environ.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True')
+
 PAINTER = 'black-forest-labs/flux-3-image-klein'      # gated: one "Agree" click on its page, then HF_TOKEN
 WRITER = 'black-forest-labs/flux-3-image-klein-pup'
 STEPS = 16                          # the distilled painter's own setting
@@ -283,6 +287,37 @@ def read_scene(scene, device, dtype):
     if dtype == torch.float16:
         embeds = embeds.clamp(-65504, 65504)
     return embeds.to(device=device, dtype=dtype)
+
+
+LIGHT_ON = {'cuda'}   # where bfloat16 attention goes through half precision (the test adds 'cpu')
+
+
+def light_attention():
+    """On cards before the A100 generation (the T4 among them) the light attention kernels exist for half and full
+    precision only, so bfloat16 attention builds the whole table instead: 1.5 to 1.7 GB more at 1024 px, past what
+    the card had left (Kaggle, 2 Dec: "Tried to allocate 1.74 GiB" inside scaled_dot_product_attention). There,
+    bfloat16 attention runs in half precision and comes back. The queries and keys reach it normalized (small),
+    and the values are clipped to half precision's range."""
+    import torch
+    import torch.nn.functional as F
+    if getattr(F.scaled_dot_product_attention, 'om_light', False):
+        return
+    original = F.scaled_dot_product_attention
+
+    def attention(query, key, value, attn_mask=None, dropout_p=0.0, is_causal=False, scale=None, enable_gqa=False):
+        if query.dtype == torch.bfloat16 and query.device.type in LIGHT_ON:
+            def half(x):
+                return x.clamp(-65504, 65504).half()
+            if attn_mask is not None and attn_mask.is_floating_point():
+                attn_mask = half(attn_mask)
+            out = original(half(query), half(key), half(value), attn_mask=attn_mask, dropout_p=dropout_p,
+                           is_causal=is_causal, scale=scale, enable_gqa=enable_gqa)
+            return out.to(torch.bfloat16)
+        return original(query, key, value, attn_mask=attn_mask, dropout_p=dropout_p, is_causal=is_causal,
+                        scale=scale, enable_gqa=enable_gqa)
+
+    attention.om_light = True
+    F.scaled_dot_product_attention = attention
 
 
 def read_note():
@@ -544,6 +579,8 @@ def load():
     previous_run()
     import torch
     cards = torch.cuda.device_count()
+    if any(torch.cuda.get_device_capability(i)[0] < 8 for i in range(cards)):
+        light_attention()
     say(f'start | {usage()}')
     if cards < 2:
         raise RuntimeError(f'this needs two cards and found {cards}: Settings > Accelerator > GPU T4 x2. (كرتين: اختر GPU T4 x2)')
