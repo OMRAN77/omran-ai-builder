@@ -805,6 +805,8 @@ I18N['fr'] = {
     religionNeedInput: "⚠️ Veuillez d'abord écrire un texte.",
     religionGenerating: "🕊️ Interprétation en cours...",
     religionDone: "✅ Interprétation prête",
+    religionFollowLabel: "Poursuivez la conversation : posez une question sur la réponse ou tout sujet religieux",
+    religionFollowPlaceholder: "Exemple : Quelle en est la preuve ?",
     religionError: "❌ Une erreur est survenue, réessayez",
     studioAiTitle: 'Style IA',
     studioAiModalTitle: '💄 Style IA',

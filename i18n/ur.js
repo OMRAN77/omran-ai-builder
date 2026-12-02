@@ -787,6 +787,8 @@ I18N['ur'] = {
     religionNeedInput: "⚠️ پہلے کچھ متن لکھیں۔",
     religionGenerating: "🕊️ تعبیر ہو رہی ہے...",
     religionDone: "✅ تعبیر تیار",
+    religionFollowLabel: "گفتگو جاری رکھیں: جواب یا کسی بھی دینی معاملے کے بارے میں پوچھیں",
+    religionFollowPlaceholder: "مثال: اس کی دلیل کیا ہے؟",
     religionError: "❌ کچھ غلط ہوا، دوبارہ کوشش کریں",
     studioAiTitle: 'اسٹائل AI',
     studioAiModalTitle: '💄 AI اسٹائل',

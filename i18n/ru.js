@@ -905,6 +905,8 @@ I18N['ru'] = {
     "religionNeedInput": "⚠️ Пожалуйста, сначала введите текст.",
     "religionGenerating": "🕊️ Толкование...",
     "religionDone": "✅ Толкование готово",
+    "religionFollowLabel": "Продолжите беседу: спросите об ответе или о любом религиозном вопросе",
+    "religionFollowPlaceholder": "Пример: Каково доказательство этого?",
     "religionError": "❌ Что-то пошло не так, попробуйте ещё раз",
     "studioAiTitle": "Style AI",
     "studioAiModalTitle": "💄 AI-студия стиля",

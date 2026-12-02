@@ -120,7 +120,7 @@ test('٣. الرسم بعارض المحادثة: حيّ أثناء البثّ �
   const done = els.religionGenerateBtn.fire('click');
   await tick();
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].messages[0].content, DREAM, 'موجّه الأحلام هو رسالة النظام');
+  assert.ok(calls[0].messages[0].content.startsWith(DREAM), 'موجّه الأحلام هو رسالة النظام (وبعده ملاحظة الحوار — v-religion-dialog)');
   assert.equal(calls[0].opts.taskPrompt, true);
   calls[0].onDelta('## ☪️ التفسير الإسلامي\n**الطيران**');
   assert.deepEqual(painted.pop(), ['stream', '## ☪️ التفسير الإسلامي\n**الطيران**'], 'البثّ بعارض المحادثة');
@@ -172,7 +172,9 @@ test('٥. الشكل: التبويبات الثلاثة نسخة «فسّر» ب
   const at = core.indexOf('id="religionModal"');
   const modal = core.slice(at, core.indexOf('<div id="emailAssistModal"', at));
   const gen = (modal.match(/<button[^>]*id="religionGenerateBtn"[^>]*>/) || [''])[0];
-  assert.match(gen, /class="btn primary" id="religionGenerateBtn" style="width:100%; margin-top:14px;"/, '«فسّر» لم يُلمس');
+  /* v-religion-send (المالك ٢ ديسمبر: «تشيل فسّر وتخلي سهم ارسال»): «فسّر» حُذف والإرسال سهم بجانب الميكروفون */
+  assert.match(gen, /class="relSendBtn" id="religionGenerateBtn"/, 'الإرسال سهم لا زرّ «فسّر»');
+  assert.doesNotMatch(modal, /data-i18n="religionGenerateBtn"/, 'لا زرّ «فسّر»');
   const tabs = modal.match(/<button[^>]*class="[^"]*religionTabBtn[^"]*"[^>]*>/g) || [];
   assert.equal(tabs.length, 3, 'ثلاثة تبويبات فقط');
   for (const b of tabs) {
@@ -194,14 +196,16 @@ test('٥. الشكل: التبويبات الثلاثة نسخة «فسّر» ب
 });
 
 test('٦. الحقل والميكروفون بارتفاع «فسّر» عند الفتح، والحقل يطول مع النصّ الطويل حتّى ١٥٠px', async () => {
-  const { els } = religionCtx();
-  els.religionGenerateBtn.offsetHeight = 33;
+  const { els, tabs } = religionCtx();
+  tabs[0].offsetHeight = 33;
   els.religionInput.scrollHeight = 20; /* سطر واحد قصير */
   els.religionInput.clientHeight = 31; els.religionInput.offsetHeight = 33; /* حدّ ١px من كلّ جهة */
   await els.btnReligion.fire('click');
   assert.equal(els.religionInput.style.height, '33px', 'سطر واحد = ارتفاع «فسّر»');
   assert.equal(els.mic.style.width, '33px');
   assert.equal(els.mic.style.height, '33px', 'الميكروفون بالارتفاع نفسه');
+  assert.equal(els.religionGenerateBtn.style.width, '33px', 'سهم الإرسال دائرة بالمقاس نفسه (v-religion-send)');
+  assert.equal(els.religionGenerateBtn.style.height, '33px');
   els.religionInput.scrollHeight = 90;
   await els.religionInput.fire('input');
   assert.equal(els.religionInput.style.height, '92px', 'يطول مع النصّ');
@@ -255,7 +259,7 @@ test('٨. خطأ عاديّ: «حدث خطأ» وحده والتفاصيل لل�
 
 test('٩. تبديل التبويب يعيد مقاس الحقل لمثاله (الأحلام سطران على الجوّال)', async () => {
   const { els, tabs } = religionCtx();
-  els.religionGenerateBtn.offsetHeight = 33;
+  tabs[0].offsetHeight = 33;
   els.religionInput.scrollHeight = 20; els.religionInput.clientHeight = 31; els.religionInput.offsetHeight = 33;
   await els.btnReligion.fire('click');
   assert.equal(els.religionInput.style.height, '33px');

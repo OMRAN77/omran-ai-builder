@@ -794,6 +794,8 @@ I18N['ne'] = {
     religionNeedInput: "⚠️ कृपया पहिले केही लेख्नुहोस्।",
     religionGenerating: "🕊️ व्याख्या हुँदैछ...",
     religionDone: "✅ व्याख्या तयार",
+    religionFollowLabel: "कुराकानी जारी राख्नुहोस्: उत्तर वा कुनै पनि धार्मिक विषयबारे सोध्नुहोस्",
+    religionFollowPlaceholder: "उदाहरण: यसको प्रमाण के हो?",
     religionError: "❌ केही गडबड भयो, फेरि प्रयास गर्नुहोस्",
     studioAiTitle: 'स्टाइल AI',
     studioAiModalTitle: '💄 AI स्टाइल',

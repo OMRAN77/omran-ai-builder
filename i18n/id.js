@@ -904,6 +904,8 @@ I18N['id'] = {
     "religionNeedInput": "⚠️ Silakan tulis teks terlebih dahulu.",
     "religionGenerating": "🕊️ Menafsirkan...",
     "religionDone": "✅ Tafsir siap",
+    "religionFollowLabel": "Lanjutkan percakapan: tanyakan tentang jawaban atau perkara agama apa pun",
+    "religionFollowPlaceholder": "Contoh: Apa dalilnya?",
     "religionError": "❌ Terjadi kesalahan, coba lagi",
     "studioAiTitle": "Style AI",
     "studioAiModalTitle": "💄 Studio Gaya AI",

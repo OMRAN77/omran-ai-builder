@@ -904,6 +904,8 @@ I18N['tr'] = {
     "religionNeedInput": "⚠️ Lütfen önce bir metin yazın.",
     "religionGenerating": "🕊️ Yorumlanıyor...",
     "religionDone": "✅ Yorum hazır",
+    "religionFollowLabel": "Sohbete devam edin: cevap veya herhangi bir dini konu hakkında sorun",
+    "religionFollowPlaceholder": "Örnek: Bunun delili nedir?",
     "religionError": "❌ Bir şeyler ters gitti, tekrar deneyin",
     "studioAiTitle": "Stil AI",
     "studioAiModalTitle": "💄 AI Stil Stüdyosu",

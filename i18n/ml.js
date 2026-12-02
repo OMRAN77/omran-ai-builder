@@ -906,6 +906,8 @@ I18N['ml'] = {
     "religionNeedInput": "⚠️ ദയവായി ആദ്യം കുറച്ച് ടെക്സ്റ്റ് എഴുതുക.",
     "religionGenerating": "🕊️ വ്യാഖ്യാനിക്കുന്നു...",
     "religionDone": "✅ വ്യാഖ്യാനം തയ്യാർ",
+    "religionFollowLabel": "സംഭാഷണം തുടരുക: ഉത്തരത്തെക്കുറിച്ചോ ഏതെങ്കിലും മതവിഷയത്തെക്കുറിച്ചോ ചോദിക്കുക",
+    "religionFollowPlaceholder": "ഉദാഹരണം: അതിന്റെ തെളിവ് എന്താണ്?",
     "religionError": "❌ എന്തോ പിഴവ് സംഭവിച്ചു, വീണ്ടും ശ്രമിക്കുക",
     "studioAiTitle": "സ്റ്റൈൽ AI",
     "studioAiModalTitle": "💄 AI സ്റ്റൈൽ സ്റ്റുഡിയോ",
