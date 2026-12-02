@@ -409,10 +409,16 @@ test('العودة من التطبيق (#cs=): sync-get بالتذكرة وحد�
     ctx.syncFromTicket(t, k);
     return { sent, done, got };
   }
-  const settle = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r)); };
+  /* v-room-sync-settle: فكّ الضغط (DecompressionStream) وAES-GCM يجريان خارج حلقة الأحداث — تحت حمل npm run ci كانت ٤٠ دورة
+     setImmediate لا تكفي ففشل الاختبار ١٧ مرّة من ٣٦ (١٢ نسخة متوازية). ننتظر النتيجة نفسها (حتّى ١٠ ث) ثمّ ٤٠ دورة تكشف أيّ إرسال زائد. */
+  const settle = async (until) => {
+    const end = Date.now() + 10000;
+    while (!until() && Date.now() < end) await new Promise((res) => setTimeout(res, 5));
+    for (let i = 0; i < 40; i++) await new Promise((res) => setImmediate(res));
+  };
 
   let r = run([{ wait: true }, { wait: true }, { blob }]);
-  await settle();
+  await settle(() => r.got.length || r.done.length);
   assert.equal(r.sent.length, 3);
   for (const b of r.sent) {
     assert.deepEqual(b, { op: 'sync-get', token: 'tok', id: t });
@@ -422,15 +428,15 @@ test('العودة من التطبيق (#cs=): sync-get بالتذكرة وحد�
   assert.deepEqual(r.done, []);
 
   r = run([{ wait: true }]);
-  await settle();
+  await settle(() => r.got.length || r.done.length);
   assert.equal(r.sent.length, 5, 'خمس محاولات فقط'); assert.deepEqual(r.done, ['failed']); assert.equal(r.got.length, 0);
 
   r = run([{ error: 'no-ticket' }]);
-  await settle();
+  await settle(() => r.got.length || r.done.length);
   assert.deepEqual(r.done, ['no-ticket!']);
 
   r = run([{ blob: blob.slice(0, -4) + 'AAAA' }]);      // نصّ عُبث به: GCM يرفضه
-  await settle();
+  await settle(() => r.got.length || r.done.length);
   assert.equal(r.got.length, 0); assert.deepEqual(r.done, ['failed']);
 });
 
