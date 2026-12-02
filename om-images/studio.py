@@ -788,20 +788,26 @@ def backup_link(port, command=None, wait=90):
             command = [str(program)]
         _tunnel = subprocess.Popen([*command, 'tunnel', '--no-autoupdate', '--url', f'http://127.0.0.1:{port}'],
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        found = []
+        found, said = [], []
 
         def read():  # keeps reading for the tunnel's whole life: a full pipe would stall it
             for line in _tunnel.stdout:
+                said.append(line.rstrip())
+                del said[:-12]
                 hit = re.search(r'https://[a-z0-9-]+\.trycloudflare\.com', line)
                 if hit and not found:
                     found.append(hit.group(0))
-        threading.Thread(target=read, daemon=True).start()
+        reader = threading.Thread(target=read, daemon=True)
+        reader.start()
         end = time.time() + wait
         while not found and time.time() < end and _tunnel.poll() is None:
             time.sleep(0.5)
         if found:
             return found[0]
-        print(f'backup link: none (the tunnel gave no address, exit code {_tunnel.poll()})', flush=True)
+        reader.join(2)
+        # its own last words say why (2 Dec on Kaggle it only gave "exit code 1")
+        print(f'backup link: none (the tunnel gave no address, exit code {_tunnel.poll()}). It said:\n  '
+              + '\n  '.join(said[-12:]), flush=True)
     except Exception as e:  # the first link stands on its own
         print(f'backup link: none ({type(e).__name__}: {str(e)[:160]})', flush=True)
     return None
