@@ -905,6 +905,8 @@ I18N['es'] = {
     "religionNeedInput": "⚠️ Escribe primero algún texto.",
     "religionGenerating": "🕊️ Interpretando...",
     "religionDone": "✅ Interpretación lista",
+    "religionFollowLabel": "Continúa la conversación: pregunta sobre la respuesta o cualquier tema religioso",
+    "religionFollowPlaceholder": "Ejemplo: ¿Cuál es la evidencia de eso?",
     "religionError": "❌ Algo salió mal, inténtalo de nuevo",
     "studioAiTitle": "Style AI",
     "studioAiModalTitle": "💄 Estudio de estilo con IA",

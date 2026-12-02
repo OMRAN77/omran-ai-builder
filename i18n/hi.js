@@ -1024,6 +1024,8 @@ I18N['hi'] = {
     religionNeedInput: "⚠️ कृपया पहले कुछ लिखें।",
     religionGenerating: "🕊️ व्याख्या की जा रही है...",
     religionDone: "✅ व्याख्या पूरी हुई",
+    religionFollowLabel: "बातचीत जारी रखें: उत्तर या किसी भी धार्मिक विषय के बारे में पूछें",
+    religionFollowPlaceholder: "उदाहरण: इसका प्रमाण क्या है?",
     religionError: "❌ एक त्रुटि हुई, कृपया पुनः प्रयास करें",
     acctPasswordRow: 'पासवर्ड',
     constructionEditorBtn: '📐 इंटरैक्टिव फ्लोर-प्लान एडिटर — खींचें और खुद संपादित करें',

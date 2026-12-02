@@ -906,6 +906,8 @@ I18N['fil'] = {
     "religionNeedInput": "⚠️ Mangyaring sumulat muna ng teksto.",
     "religionGenerating": "🕊️ Binibigyang-kahulugan...",
     "religionDone": "✅ Handa na ang interpretasyon",
+    "religionFollowLabel": "Ituloy ang usapan: magtanong tungkol sa sagot o anumang usaping panrelihiyon",
+    "religionFollowPlaceholder": "Halimbawa: Ano ang patunay niyan?",
     "religionError": "❌ May nangyaring mali, subukan ulit",
     "studioAiTitle": "Style AI",
     "studioAiModalTitle": "💄 AI Style Studio",

@@ -1025,6 +1025,8 @@ I18N['bn'] = {
     religionNeedInput: "⚠️ অনুগ্রহ করে প্রথমে কিছু লিখুন।",
     religionGenerating: "🕊️ ব্যাখ্যা করা হচ্ছে...",
     religionDone: "✅ ব্যাখ্যা সম্পন্ন হয়েছে",
+    religionFollowLabel: "কথোপকথন চালিয়ে যান: উত্তর বা যেকোনো ধর্মীয় বিষয়ে প্রশ্ন করুন",
+    religionFollowPlaceholder: "উদাহরণ: এর প্রমাণ কী?",
     religionError: "❌ একটি ত্রুটি ঘটেছে, আবার চেষ্টা করুন",
     acctPasswordRow: 'পাসওয়ার্ড',
     constructionEditorBtn: '📐 ইন্টারেক্টিভ ফ্লোর-প্ল্যান এডিটর — টেনে নিজেই সম্পাদনা করুন',

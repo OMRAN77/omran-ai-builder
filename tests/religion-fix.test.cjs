@@ -120,7 +120,7 @@ test('٣. الرسم بعارض المحادثة: حيّ أثناء البثّ �
   const done = els.religionGenerateBtn.fire('click');
   await tick();
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].messages[0].content, DREAM, 'موجّه الأحلام هو رسالة النظام');
+  assert.ok(calls[0].messages[0].content.startsWith(DREAM), 'موجّه الأحلام هو رسالة النظام (وبعده ملاحظة الحوار — v-religion-dialog)');
   assert.equal(calls[0].opts.taskPrompt, true);
   calls[0].onDelta('## ☪️ التفسير الإسلامي\n**الطيران**');
   assert.deepEqual(painted.pop(), ['stream', '## ☪️ التفسير الإسلامي\n**الطيران**'], 'البثّ بعارض المحادثة');

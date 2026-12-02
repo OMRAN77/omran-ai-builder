@@ -2523,6 +2523,36 @@ function stud2ErrText(e, prefix, fbKey){
     dream: 'أنت مفسر أحلام موسوعي متخصص في تحليل الأحلام من ستة منظورات دينية وثقافية مختلفة. عند إعطائك وصف حلم، يجب عليك دائماً تقديم جميع التفسيرات الستة التالية بالكامل — لا تحذف أي منها مهما كان الحلم. كل تفسير بعنوان واضح ومفصل: 1) ☪️ التفسير الإسلامي الكامل (استنادًا لمنهج ابن سيرين والنابلسي، كتاب تعطير الأنام، مع شرح معاني الرموز بعمق)، 2) ✝️ التفسير المسيحي الكامل (استنادًا لتفسيرات الكتاب المقدس والتقليد الكنسي، قصص يوسف الصديق ودانيال، مع المعاني الروحية)، 3) ✡️ التفسير اليهودي الكامل (التلمود والقبالاه، تفسيرات الحاخامات، الرموز والمعاني العميقة)، 4) 🕉️ التفسير الهندوسي والبوذي الكامل (نظرية الكارما، الرموز الروحية، تفسير الأوبنشاد والسوترا)، 5) 🧠 التفسير النفسي الكامل (تحليل فرويد ويونغ والأرشيتايبس، اللاوعي والرموز النفسية)، 6) 🌍 الرمزية الثقافية العامة (المعاني المشتركة عالميًا للرموز والألوان والحيوانات). أجب بنفس لغة سؤال المستخدم وكن مفصلاً جداً.',
   };
 
+  /* v-religion-dialog (المالك ٢ ديسمبر، لقطة «تفسير الأحلام»: «كل مايخص هذي الاشياء الدينيه ويكون فيها حوار بين الاثنين»): الأداة صارت
+     حوارًا — بعد الجواب يكتب المستخدم في الحقل نفسه سؤال متابعة أو تعليقًا، والنموذج يرى ما سبق فيجيبه كعالم يحاور سائله، والحوار يتّسع
+     لكلّ ما يتّصل بالدين. بلا أزرار ولا تبويبات جديدة («مااريد ازرار زياده»، v-religion-owner)؛ تبديل التبويب أو إعادة الفتح = حوار جديد. */
+  const DIALOG_NOTE = '\n\n[حوار متواصل]: هذه محادثة بينك وبين المستخدم لا سؤال واحد. الردّ الأوّل بالهيكل أعلاه. وإن تابع المستخدم بسؤال أو تعليق أو استفسار عن جوابك فحاوره كعالم يجيب سائله: أجب ما سأل عنه نفسه مباشرة، واربطه بما سبق في الحوار، ولا تُعِد الهيكل كاملًا إلّا إن جاء بآية أو حديث أو حلم جديد. يتّسع الحوار لكلّ ما يتّصل بالدين: العقيدة والعبادات والأحكام والسيرة وقصص الأنبياء والأدعية والأذكار ومقارنة الأديان. وإن سأل عن حكم مسألة تخصّه فاذكر الأقوال المعتبرة وأحِله إلى أهل العلم. اختم كلّ ردّ (بعد الخاتمة المطلوبة إن وُجدت) بسطر واحد فيه سؤال قصير يدعوه لمواصلة الحوار.';
+  const DIALOG_MAX = 12; // آخر ستّة أدوار تُرسل مع السؤال — يكفي الحوار ولا يثقل الطلب
+  let history = [];      // [{role:'user'|'assistant', content}] الأدوار المكتملة في التبويب الحاليّ
+  let answerEl = resultEl; // صندوق جواب الدور الجاري داخل الحوار
+
+  /* دور جديد في الحوار: سطر سؤال المستخدم ثمّ صندوق جوابه، بلا خلفيّة ولا حدّ جديد (لون «muted» للسؤال فقط) */
+  function addTurn(query){
+    if(typeof document === 'undefined' || !document.createElement){ answerEl = resultEl; return; }
+    const q = document.createElement('div');
+    q.className = 'relQ';
+    q.style.cssText = 'font-weight:700; color:var(--muted); margin:' + (history.length ? '18px' : '0') + ' 0 6px;';
+    q.textContent = query;
+    const a = document.createElement('div');
+    a.className = 'msg-text relA';
+    resultEl.appendChild(q);
+    resultEl.appendChild(a);
+    answerEl = a;
+    try{ if(history.length && q.scrollIntoView) q.scrollIntoView({ block: 'start', behavior: 'smooth' }); }catch(e){ __swallow(e, 'religion:scroll'); }
+  }
+
+  /* بعد أوّل جواب يصير الحقل حقل متابعة؛ وبلا حوار يرجع لعنوان التبويب ومثاله */
+  function syncLabel(){
+    const cap = tool.charAt(0).toUpperCase() + tool.slice(1);
+    if(inputLabelEl) inputLabelEl.textContent = t(history.length ? 'religionFollowLabel' : 'religionInputLabel' + cap);
+    if(inputEl) inputEl.setAttribute('placeholder', t(history.length ? 'religionFollowPlaceholder' : 'religionInputPlaceholder' + cap));
+  }
+
   function setStatus(text){
     statusEl.style.display = text ? 'block' : 'none';
     statusEl.textContent = text || '';
@@ -2531,13 +2561,14 @@ function stud2ErrText(e, prefix, fbKey){
   /* v-religion-paint (لقطة المالك ١٧ أكتوبر: «##» و«**» ظاهرة في النتيجة): الردّ كان textContent خامًا — يُرسم الآن بعارض
      المحادثة نفسه (عناوين وخطّ عريض وقوائم)، حيًّا أثناء البثّ ثمّ رسمًا نهائيًّا. */
   function paint(text, final){
+    const el = answerEl; // v-religion-dialog: يُرسم في جواب الدور الجاري لا فوق الحوار كلّه
     try{
-      if(!final && typeof renderStreamingAssistant === 'function'){ renderStreamingAssistant(resultEl, text); return; }
-      resultEl.classList.remove('msg-streaming');
-      resultEl._omStreamHead = null; resultEl._omStreamHeadEl = null; resultEl._omStreamTailEl = null;
-      if(typeof buildSpokenWordSpans === 'function') buildSpokenWordSpans(resultEl, text);
-      else resultEl.textContent = text;
-    }catch(e){ __swallow(e, 'religion:paint'); resultEl.textContent = text; }
+      if(!final && typeof renderStreamingAssistant === 'function'){ renderStreamingAssistant(el, text); return; }
+      el.classList.remove('msg-streaming');
+      el._omStreamHead = null; el._omStreamHeadEl = null; el._omStreamTailEl = null;
+      if(typeof buildSpokenWordSpans === 'function') buildSpokenWordSpans(el, text);
+      else el.textContent = text;
+    }catch(e){ __swallow(e, 'religion:paint'); el.textContent = text; }
   }
 
   /* v-religion-race (فحص ١٧ أكتوبر): تغيير التبويب أثناء الكتابة كان يُكمل الطلب القديم في صندوق مخفيّ، فيكتب التبويب الجديد
@@ -2557,10 +2588,8 @@ function stud2ErrText(e, prefix, fbKey){
     /* v-religion-tabs («التبويبات… نفس فسّر بالضبط»، بلا فرق للمختار): علامة المختار relOn لا active — مصنّف الألوان الثلاثة
        يستثني .active من تعبئة الأسود فيبقى المختار بخلفيّة أفتح من «فسّر» */
     tabsWrap.querySelectorAll('.religionTabBtn').forEach(b => b.classList.toggle('relOn', b.dataset.tool === next));
-    const labelKey = 'religionInputLabel' + next.charAt(0).toUpperCase() + next.slice(1);
-    const placeholderKey = 'religionInputPlaceholder' + next.charAt(0).toUpperCase() + next.slice(1);
-    if(inputLabelEl) inputLabelEl.textContent = t(labelKey);
-    if(inputEl) inputEl.setAttribute('placeholder', t(placeholderKey));
+    history = []; answerEl = resultEl; // v-religion-dialog: تبويب جديد = حوار جديد
+    syncLabel();
     resultEl.style.display = 'none';
     resultEl.textContent = '';
     setStatus('');
@@ -2607,11 +2636,14 @@ function stud2ErrText(e, prefix, fbKey){
     btnGenerate.disabled = true;
     setStatus(t('religionGenerating'));
     resultEl.style.display = 'block';
-    resultEl.textContent = '';
+    if(!history.length) resultEl.textContent = '';
+    addTurn(query);
+    const prior = history.slice(-DIALOG_MAX);
     let done = false; // مزوّد تجاوزه حارس الخمول قد يكمل البثّ بعد الجواب أو الخطأ — لا يُرسم فوقهما
     try{
       const messages = [
-        { role: 'system', content: SYSTEM_PROMPTS[tool] },
+        { role: 'system', content: SYSTEM_PROMPTS[tool] + DIALOG_NOTE },
+        ...prior,
         { role: 'user', content: query },
       ];
       const onDelta = (partial) => { if(my === run && !done) paint(partial); };
@@ -2624,7 +2656,13 @@ function stud2ErrText(e, prefix, fbKey){
       const res = await callAIWithFallback(messages, onDelta, null, { taskPrompt: true });
       if(my !== run) return;
       done = true;
-      paint((res && res.reply) || '', true);
+      const reply = (res && res.reply) || '';
+      paint(reply, true);
+      if(String(reply).trim()){
+        history.push({ role: 'user', content: query }, { role: 'assistant', content: String(reply) });
+        if(inputEl.value.trim() === query){ inputEl.value = ''; fitInput(); } // الحقل يفرغ للردّ التالي (إلّا إن كتب فيه شيئًا أثناء الانتظار)
+        syncLabel();
+      }
       setStatus(t('religionDone'));
     }catch(e){
       if(my !== run) return;
@@ -2637,7 +2675,10 @@ function stud2ErrText(e, prefix, fbKey){
         setStatus(t('religionError'));
         console.warn('[religion]', e && e.message ? e.message : e);
       }
-      if(!String(resultEl.textContent || '').trim()) resultEl.style.display = 'none';
+      if(!String(answerEl.textContent || '').trim()){
+        if(answerEl === resultEl || !history.length) resultEl.style.display = 'none';
+        else { try{ resultEl.removeChild(answerEl.previousSibling); resultEl.removeChild(answerEl); }catch(err){ __swallow(err, 'religion:drop-turn'); } answerEl = resultEl; } // دور فشل بلا كلمة لا يبقى سطرًا معلّقًا في الحوار
+      }
     }finally{
       if(my === run){ done = true; btnGenerate.disabled = false; ctl = null; }
     }

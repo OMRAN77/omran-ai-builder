@@ -899,6 +899,8 @@ I18N['zh'] = {
     "religionNeedInput": "⚠️ 请先输入内容。",
     "religionGenerating": "🕊️ 正在解读...",
     "religionDone": "✅ 解读已完成",
+    "religionFollowLabel": "继续对话：就回答或任何宗教问题提问",
+    "religionFollowPlaceholder": "例如：这有什么依据？",
     "religionError": "❌ 出错，请重试",
     "studioAiTitle": "Style AI（风格AI）",
     "studioAiModalTitle": "💄 AI 风格工作室",
