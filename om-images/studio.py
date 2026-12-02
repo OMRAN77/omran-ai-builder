@@ -765,6 +765,48 @@ def build():
     return demo
 
 
+CLOUDFLARED = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64'
+_tunnel = None   # the backup link's process
+
+
+def backup_link(port, command=None, wait=90):
+    """A second public address through Cloudflare's free quick tunnel (no account), for when the page library's
+    own link service is down: on 2 Dec every gradio.live link answered 504, even a blank test page opened from the
+    owner's PC, while the studio itself was up. Returns the address, or None with the reason printed (the first
+    link may still work). `command` replaces the downloaded program in the test."""
+    global _tunnel
+    import re
+    import subprocess
+    import tempfile
+    import urllib.request
+    try:
+        if command is None:
+            program = Path(tempfile.gettempdir()) / 'cloudflared'
+            if not program.exists():
+                urllib.request.urlretrieve(CLOUDFLARED, program)
+                program.chmod(0o755)
+            command = [str(program)]
+        _tunnel = subprocess.Popen([*command, 'tunnel', '--no-autoupdate', '--url', f'http://127.0.0.1:{port}'],
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        found = []
+
+        def read():  # keeps reading for the tunnel's whole life: a full pipe would stall it
+            for line in _tunnel.stdout:
+                hit = re.search(r'https://[a-z0-9-]+\.trycloudflare\.com', line)
+                if hit and not found:
+                    found.append(hit.group(0))
+        threading.Thread(target=read, daemon=True).start()
+        end = time.time() + wait
+        while not found and time.time() < end and _tunnel.poll() is None:
+            time.sleep(0.5)
+        if found:
+            return found[0]
+        print(f'backup link: none (the tunnel gave no address, exit code {_tunnel.poll()})', flush=True)
+    except Exception as e:  # the first link stands on its own
+        print(f'backup link: none ({type(e).__name__}: {str(e)[:160]})', flush=True)
+    return None
+
+
 def launch(share=True, block=True):
     load()  # the downloads and the self-test happen before the link is shown: a link that cannot draw is worse than no link
     demo = build()
@@ -778,6 +820,9 @@ def launch(share=True, block=True):
         demo.launch(**opts)
     if share:
         print('\n>>> صفحتك هي الرابط اللي فوق وينتهي بـ gradio.live — افتحه من الجوال أو الكمبيوتر.', flush=True)
+        backup = backup_link(demo.server_port)
+        if backup:
+            print(f'>>> رابط احتياطي، إذا ما فتح الأوّل (Backup link): {backup}', flush=True)
     # In a notebook the cell must keep running: a free session that looks idle is shut down, and the page with it.
     while block:
         time.sleep(600)

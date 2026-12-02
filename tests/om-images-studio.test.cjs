@@ -256,3 +256,39 @@ test('الانتباه الخفيف على كروت ما قبل A100: bfloat16 �
   assert.deepStrictEqual(JSON.parse(r.stdout.trim().split('\n').pop()), [true, true, true, true],
     'يُركَّب مرّة، ويرجّع bfloat16 قريبًا من الدقّة الكاملة، ولا يلمس الدقّة الكاملة');
 });
+
+test('الرابط الاحتياطي: يلتقط عنوان النفق ويبقى يقرأ، ومن غير عنوان يرجع لا شي بسبب مكتوب (إن وُجد Python)', (t) => {
+  // ٢ ديسمبر: كلّ روابط gradio.live ردّت 504، حتى صفحة تجربة فاضية من جهاز المالك، والاستوديو نفسه شغّال
+  assert.match(fn('launch'), /backup = backup_link\(demo\.server_port\)[\s\S]*رابط احتياطي/, 'الرابط الثاني يُطبع تحت الأوّل');
+  assert.match(fn('backup_link'), /'tunnel', '--no-autoupdate', '--url', f'http:\/\/127\.0\.0\.1:\{port\}'/);
+  const py = python(['json']);
+  if (!py) { t.skip('يحتاج Python'); return; }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'om-tunnel-'));
+  const good = path.join(dir, 'good.py');
+  const bad = path.join(dir, 'bad.py');
+  fs.writeFileSync(good, [
+    'import sys, time',
+    "print('INF Requesting new quick Tunnel on trycloudflare.com...', flush=True)",
+    "for i in range(3000): print('INF filler line', i, flush=True)",
+    "print('INF |  https://calm-river-12ab.trycloudflare.com  |', flush=True)",
+    "for i in range(3000): print('INF still running', i, flush=True)",
+    'time.sleep(30)',
+  ].join('\n'));
+  fs.writeFileSync(bad, "print('ERR failed to request quick Tunnel', flush=True)\n");
+  const script = [
+    'import sys, json',
+    'sys.path.insert(0, sys.argv[1])',
+    'import studio',
+    'url = studio.backup_link(7861, [sys.executable, sys.argv[2]], wait=20)',
+    'alive = studio._tunnel.poll() is None',
+    'studio._tunnel.kill()',
+    'none = studio.backup_link(7861, [sys.executable, sys.argv[3]], wait=10)',
+    'print(json.dumps([url, alive, none]))',
+  ].join('\n');
+  const r = spawnSync(py, ['-X', 'utf8', '-c', script, DIR, good, bad], { encoding: 'utf8', env: { ...process.env, OM_IMAGES_FAKE: '1', PYTHONIOENCODING: 'utf-8' } });
+  assert.strictEqual(r.status, 0, r.stderr);
+  const lines = r.stdout.trim().split('\n');
+  assert.deepStrictEqual(JSON.parse(lines.pop()), ['https://calm-river-12ab.trycloudflare.com', true, null],
+    'العنوان من بين آلاف الأسطر، والنفق حيّ بعده (القراءة مستمرّة)، ومن غير عنوان: لا شي');
+  assert.ok(lines.some((l) => /backup link: none \(the tunnel gave no address/.test(l)), 'السبب مكتوب');
+});
