@@ -63,7 +63,10 @@ _crash_file = None
 _pipe = None        # the painter
 _mode = ''
 _writer = None      # (model, processor)
-_hooks = []         # the painter's parts take turns on one card; these put a part back in main memory
+_reader = None      # the painter's text reader (model, processor), on the writer's card
+_hooks = []         # the image network and the decoder take turns on one card; these put a part back in main memory
+READER_LAYERS = (4, 8, 12, 16, 20, 24, 28, 32)   # the makers' defaults for the distilled painter
+READER_PAD = 80
 _scene = ''         # the last scene the writer wrote, for the page
 
 
@@ -235,8 +238,10 @@ def write_scene(idea, images=(), size=None):
 
 
 def assemble(text_encoder, processor, vae, transformer, device=None):
-    """The painter from its four parts, as the makers' demo builds it. On a card (`device`) the parts take turns:
-    the text reader, then the image network, then the decoder, each put back in main memory by the next."""
+    """The painter from its four parts, as the makers' demo builds it, except the text reader: it stays where it was
+    loaded (the writer's card) and read_scene() hands its reading to the pipeline. On a card (`device`) the image
+    network and the decoder take turns, each put back in main memory by the next."""
+    global _reader
     import torch
     from diffusers.modular_pipelines import Flux3DistilledAutoBlocks
     keep = tuple(getattr(transformer, '_keep_in_fp32_modules', None) or ())
@@ -245,28 +250,125 @@ def assemble(text_encoder, processor, vae, transformer, device=None):
             module.to(torch.float32)
     blocks = Flux3DistilledAutoBlocks()
     blocks.sub_blocks.pop('prompt_upsampler')  # the scene is written once per request by write_scene(), on the other card
+    blocks.sub_blocks.pop('text_encoder')      # read by read_scene() on the reader's own card
     pipe = blocks.init_pipeline()
-    pipe.update_components(text_encoder=text_encoder, tokenizer=processor, vae=vae, transformer=transformer)
+    pipe.update_components(vae=vae, transformer=transformer)
+    _reader = (text_encoder.eval(), processor)
     del _hooks[:]
     if device is not None:
         from accelerate import cpu_offload_with_hook
         hook = None
-        for part in (text_encoder, transformer, vae):
+        for part in (transformer, vae):
             _, hook = cpu_offload_with_hook(part, f'cuda:{device}', prev_module_hook=hook)
             _hooks.append(hook)
     return pipe
 
 
-def load_painter(mode, device=0):
+def read_scene(scene, device, dtype):
+    """The written scene as the painter's text reader reads it, moved to the card that draws."""
+    from diffusers.modular_pipelines.flux3.encoders import Flux3DistilledTextEncoderStep
+    model, processor = _reader
+    embeds = Flux3DistilledTextEncoderStep._get_qwen3_vl_prompt_embeds(
+        text_encoder=model, tokenizer=processor, prompt=scene, device=model.device,
+        pad_multiple=READER_PAD, hidden_states_layers=READER_LAYERS)
+    return embeds.to(device=device, dtype=dtype)
+
+
+def trim():
+    """Hand freed main memory back to the machine (Linux keeps some of it inside the process otherwise)."""
+    import ctypes
+    import gc
+    gc.collect()
+    try:
+        ctypes.CDLL('libc.so.6').malloc_trim(0)
+    except OSError:  # not Linux: nothing to hand back this way
+        pass
+
+
+SAFETENSOR_TYPES = {'BF16': 'bfloat16', 'F16': 'float16', 'F32': 'float32', 'F64': 'float64', 'I64': 'int64',
+                    'I32': 'int32', 'I16': 'int16', 'I8': 'int8', 'U8': 'uint8', 'BOOL': 'bool'}
+
+
+def read_tensors(file):
+    """Every tensor of a .safetensors file, read with plain reads into memory of its own: no mapping of the whole
+    file, so nothing but the tensor in hand is held. The file's pages are dropped from the cache when it is done."""
+    import json
+    import struct
+    import torch
+    with open(file, 'rb', buffering=0) as f:
+        size = struct.unpack('<Q', f.read(8))[0]
+        header = json.loads(f.read(size))
+        header.pop('__metadata__', None)
+        start = 8 + size
+        for name, info in sorted(header.items(), key=lambda item: item[1]['data_offsets'][0]):
+            a, b = info['data_offsets']
+            buf = torch.empty(b - a, dtype=torch.uint8)
+            view, got = memoryview(buf.numpy()), 0
+            f.seek(start + a)
+            while got < b - a:
+                n = f.readinto(view[got:])
+                if not n:
+                    raise RuntimeError(f'{Path(file).name} ends inside {name}')
+                got += n
+            yield name, buf.view(getattr(torch, SAFETENSOR_TYPES[info['dtype']])).reshape(info['shape'])
+        try:
+            os.posix_fadvise(f.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+        except (AttributeError, OSError):  # not Linux: the cache is the machine's business
+            pass
+
+
+def lean_load(cls, folder, dtype):
+    """The image network one tensor at a time. On Kaggle (2 Dec) the machine (31 GB) was killed the moment the
+    painter started loading into main memory, after 20 GB of files: the libraries' loaders map whole files and
+    convert beside them. This way the peak is the weights plus one tensor, whatever the machine counts."""
+    import torch
+    from accelerate import init_empty_weights
+    from accelerate.utils import set_module_tensor_to_device
+    folder = Path(folder)
+    with init_empty_weights():
+        model = cls.from_config(cls.load_config(folder))
+    keep = set(getattr(model, '_keep_in_fp32_modules', None) or ())
+    files = sorted(folder.glob('*.safetensors'))
+    if not files:
+        raise RuntimeError(f'no weights in {folder}')
+    for file in files:
+        for name, tensor in read_tensors(file):
+            want = torch.float32 if keep & set(name.split('.')) else dtype
+            # dtype given: left out, the helper first converts to the empty model's float32 (twice the size)
+            set_module_tensor_to_device(model, name, 'cpu', value=tensor, dtype=want)
+            del tensor
+        trim()
+    left = [n for n, p in model.named_parameters() if p.device.type == 'meta']
+    if left:
+        raise RuntimeError(f'{len(left)} weights are not in the files, the first: {left[0]}')
+    return model.eval()
+
+
+def load_reader(device, compute):
+    """The painter's text reader in 4-bit on the writer's card (about 3 GB there): in main memory it was 9 GB more
+    beside the 11 GB image network, on a machine that died loading them. 4-bit is how the makers' own guide fits
+    this family's text reader on home cards; its weights load straight onto the card, as the writer's did."""
+    import torch
+    from transformers import AutoProcessor, BitsAndBytesConfig, Qwen3VLForConditionalGeneration
+    quant = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type='nf4', bnb_4bit_use_double_quant=True,
+                               bnb_4bit_compute_dtype=getattr(torch, compute))
+    model = Qwen3VLForConditionalGeneration.from_pretrained(PAINTER, subfolder='text_encoder', quantization_config=quant,
+                                                            dtype=getattr(torch, compute), device_map={'': f'cuda:{device}'})
+    return model.eval(), AutoProcessor.from_pretrained(PAINTER, subfolder='text_encoder')
+
+
+def load_painter(mode, device=0, reader_device=1):
     import torch
     from diffusers import AutoencoderKLFlux2, Flux3Transformer2DModel
-    from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
+    from huggingface_hub import snapshot_download
     dtype = getattr(torch, mode)
-    text_encoder = Qwen3VLForConditionalGeneration.from_pretrained(PAINTER, subfolder='text_encoder', dtype=dtype)
-    processor = AutoProcessor.from_pretrained(PAINTER, subfolder='text_encoder')
+    text_encoder, processor = load_reader(reader_device, mode)
+    say(f'  text reader on card {reader_device} | {usage()}')
+    root = Path(snapshot_download(PAINTER, allow_patterns=['transformer/*']))
+    transformer = lean_load(Flux3Transformer2DModel, root / 'transformer', dtype)
+    say(f'  image network in main memory | {usage()}')
     vae = AutoencoderKLFlux2.from_pretrained(PAINTER, subfolder='vae', torch_dtype=torch.float32)
-    transformer = Flux3Transformer2DModel.from_pretrained(PAINTER, subfolder='transformer', torch_dtype=dtype)
-    return assemble(text_encoder.eval(), processor, vae.eval(), transformer.eval(), device)
+    return assemble(text_encoder, processor, vae.eval(), transformer, device)
 
 
 def rest():
@@ -291,7 +393,10 @@ def shrink(image, budget):
 def draw(pipe, scene, width, height, seed, refs=None, steps=None):
     """One image from a written scene."""
     import torch
-    kwargs = dict(prompt=scene, height=height, width=width, num_inference_steps=steps or STEPS,
+    kinds = {p.dtype for p in pipe.components['transformer'].parameters()} - {torch.float32}
+    with torch.no_grad():
+        embeds = read_scene(scene, pipe._execution_device, kinds.pop() if kinds else torch.float32)
+    kwargs = dict(prompt_embeds=embeds, height=height, width=width, num_inference_steps=steps or STEPS,
                   generator=torch.Generator().manual_seed(seed), output='images')
     if refs:
         kwargs['image'] = [shrink(r, REF_PIXELS[min(len(refs), MAX_REFS)]) for r in refs]
@@ -406,7 +511,7 @@ def previous_run():
 
 def load():
     """The writer, then the painter in the first precision that passes the self-test on this card."""
-    global _pipe, _mode, _writer
+    global _pipe, _mode, _writer, _reader
     if _pipe is not None:
         return _pipe
     if FAKE:
@@ -447,19 +552,21 @@ def load():
     for mode in precisions():
         pipe = None
         try:
-            with watch(f'loading the painter ({mode}) into main memory'):
-                pipe = load_painter(mode)
+            with watch(f'loading the painter ({mode}): its text reader onto card {cards - 1}, its image network into main memory'):
+                pipe = load_painter(mode, 0, cards - 1)
             with watch('drawing two test images (512 px)'):
                 a, b = self_test(pipe, scene)
             _pipe, _mode = pipe, mode
             say(f'MODEL READY ({mode}): test image from text {a} s, with a reference {b} s (512 px, {STEPS} steps; a full-size image takes several times longer) | {usage()}')
             return _pipe
         except Exception as e:  # the next precision
-            last = e
-            say(f'{mode} did not work here: {type(e).__name__} {str(e)[:300]}')
+            # words, not the error: its traceback would keep this try's parts (the reader's 3 GB on the card) alive
+            last = f'{type(e).__name__}: {str(e)[:300]}'
+            say(f'{mode} did not work here: {last}')
             rest()
             del _hooks[:]
             del pipe
+            _reader = None
             _free_gpu()
     raise RuntimeError(f'the painter could not draw on this card: {last}')
 

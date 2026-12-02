@@ -72,7 +72,16 @@ test('المخرج والرسّام: الأسماء والإعدادات الر�
   assert.match(fn('write_scene'), /from diffusers\.modular_pipelines\.flux3\.prompt_upsampler import prepare_references, upsample_prompt/,
     'دالّة صانعيه نفسها: تعليماتها وطريقة قراءتها للصور');
   assert.match(fn('assemble'), /sub_blocks\.pop\('prompt_upsampler'\)/, 'المشهد يُكتب مرّة على الكرت الآخر، لا داخل الرسّام');
-  assert.match(fn('assemble'), /for part in \(text_encoder, transformer, vae\):[\s\S]*cpu_offload_with_hook/, 'أجزاء الرسّام تتناوب على كرت ١٦ جيجا');
+  assert.match(fn('assemble'), /sub_blocks\.pop\('text_encoder'\)/, 'قارئ النصّ خارج الخطّ: على كرت المخرج');
+  assert.match(fn('assemble'), /for part in \(transformer, vae\):[\s\S]*cpu_offload_with_hook/, 'شبكة الصورة والمفكّك يتناوبان على كرت ١٦ جيجا');
+  // Kaggle ٢ ديسمبر: الجهاز (٣١ جيجا) قُتل لحظة بدأ تحميل الرسّام في ذاكرته (قارئ ٩ جيجا + شبكة ١١ جيجا ومحمّلات المكتبات)
+  assert.match(fn('load_reader'), /load_in_4bit=True[\s\S]*device_map=\{'': f'cuda:\{device\}'\}/, 'قارئ النصّ بأربع بتات على كرت المخرج، لا في ذاكرة الجهاز');
+  assert.match(fn('load_painter'), /load_reader\(reader_device, mode\)[\s\S]*lean_load\(Flux3Transformer2DModel/, 'القارئ إلى الكرت أوّلًا، ثمّ الشبكة قطعة قطعة');
+  assert.doesNotMatch(fn('load_painter'), /Flux3Transformer2DModel\.from_pretrained|Qwen3VLForConditionalGeneration\.from_pretrained\(PAINTER, subfolder='text_encoder', dtype=dtype\)/,
+    'لا محمّل المكتبة للشبكة، ولا القارئ كاملًا في الذاكرة');
+  assert.doesNotMatch(fn('read_tensors'), /safe_open|mmap|load_file/, 'قراءة عاديّة: لا ربط للملفّ كلّه');
+  assert.match(fn('lean_load'), /set_module_tensor_to_device\(model, name, 'cpu', value=tensor, dtype=want\)/, 'الدقّة تُعطى: بدونها تحويل أوّل إلى float32 بضعف الحجم');
+  assert.match(fn('draw'), /read_scene\(scene, pipe\._execution_device[\s\S]*prompt_embeds=embeds/, 'الرسّام يأخذ قراءة المشهد جاهزة');
   // النصوص التي يراها المالك: كلّ سلسلة عربيّة في الملفّ
   const shown = [...studio.matchAll(/'([^'\n]*[؀-ۿ][^'\n]*)'/g)].map((m) => m[1]).join('\n');
   assert.ok(shown.includes('استوديو الصور الخاص') && shown.includes('ولّد') && shown.includes('المخرج'));
@@ -86,7 +95,7 @@ test('الترتيب: الصلاحية أوّلًا، ثمّ المخرج بأو
   assert.match(fn('assemble'), /_keep_in_fp32_modules[\s\S]*module\.to\(torch\.float32\)/, 'ما يطلب صانعوه بقاءه بدقّة كاملة يبقى');
   const load = fn('load');
   const order = ['pick_cache()', 'previous_run()', 'check_access()', 'snapshot_download(WRITER)', 'load_writer(', 'write_scene(TEST_IDEA)',
-    'looks_like_scene(scene)', 'snapshot_download(PAINTER', 'load_painter(mode)', 'self_test(pipe, scene)'];
+    'looks_like_scene(scene)', 'snapshot_download(PAINTER', 'load_painter(mode, 0, cards - 1)', 'self_test(pipe, scene)'];
   order.reduce((at, step) => {
     const i = load.indexOf(step, at);
     assert.ok(i > at, `${step} بعد ما قبله في load()`);
@@ -192,4 +201,25 @@ test('منطق الاستوديو بالبديل المرسوم: المشهد، 
     'خطوات التشغيل السابق وانهياره تُقرأ ثمّ يبدأ ملفّ جديد؛ ومن مات وهو ينزّل ينزّل هذه المرّة بالطريقة العاديّة، ومن تجاوز التنزيل لا');
   assert.deepStrictEqual(got.watch, [true, true, true], 'الخطوة الطويلة: بدايتها، وذاكرتها في أثنائها، ونهايتها');
   assert.strictEqual(got.after_ready, 1);
+});
+
+test('قارئ الأوزان بلا ربط الملفّ: كلّ نوع وشكل يرجع كما حُفظ (إن وُجد Python مع torch وsafetensors)', (t) => {
+  const py = python(['torch', 'safetensors', 'numpy']);
+  if (!py) { t.skip('يحتاج Python مع torch وsafetensors'); return; }
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'om-st-')), 'w.safetensors');
+  const script = [
+    'import sys, json, torch',
+    'from safetensors.torch import save_file',
+    'sys.path.insert(0, sys.argv[1])',
+    'import studio',
+    'torch.manual_seed(0)',
+    "w = {'a.weight': torch.randn(7, 5).to(torch.bfloat16), 'b.norm_q.weight': torch.randn(16), 'c': torch.randn(3, 2, 4).half(),",
+    "     'd': torch.arange(9, dtype=torch.int64).reshape(3, 3), 'e': torch.tensor(2.5), 'f': torch.tensor([True, False])}",
+    'save_file(w, sys.argv[2], metadata={"format": "pt"})',
+    'got = dict(studio.read_tensors(sys.argv[2]))',
+    "print(json.dumps([sorted(got) == sorted(w)] + [got[k].dtype == w[k].dtype and tuple(got[k].shape) == tuple(w[k].shape) and torch.equal(got[k], w[k]) for k in sorted(w)]))",
+  ].join('\n');
+  const r = spawnSync(py, ['-X', 'utf8', '-c', script, DIR, file], { encoding: 'utf8', env: { ...process.env, OM_IMAGES_FAKE: '1', PYTHONIOENCODING: 'utf-8' } });
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.deepStrictEqual(JSON.parse(r.stdout.trim().split('\n').pop()), [true, true, true, true, true, true, true], 'الأسماء والأنواع والأشكال والقيم كما حُفظت');
 });
