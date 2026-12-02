@@ -50,6 +50,17 @@ assert len(gpus.splitlines()) >= 2, 'يبي كرتين: يمين الصفحة �
 `;
 
 const RUN = `
+# أحدث نسخة من الاستوديو: أي تصليح بعد ما فتحت هالنوتبوك يوصلك هني بـ Run All، بدون رابط جديد.
+import json, urllib.request
+BRANCH, REPO = 'claude/om-images-studio', 'OMRAN77/omran-ai-builder'
+try:
+    sha = json.load(urllib.request.urlopen(f'https://api.github.com/repos/{REPO}/commits/{BRANCH}', timeout=20))['sha']
+    code = urllib.request.urlopen(f'https://raw.githubusercontent.com/{REPO}/{sha}/om-images/studio.py', timeout=60).read().decode('utf-8')
+    compile(code, 'studio.py', 'exec')  # a broken download never replaces the working copy
+    open('studio.py', 'w', encoding='utf-8').write(code)
+    print('studio.py: newest version', sha[:8])
+except Exception as e:
+    print('studio.py: the copy in this notebook (no update:', type(e).__name__, str(e)[:120], ')')
 # يشغّل الاستوديو. الرابط اللي ينتهي بـ gradio.live هو صفحتك. خلّ هالخلية شغّالة طول ما تستخدمه.
 import studio
 studio.launch()

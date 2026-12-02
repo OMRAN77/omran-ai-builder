@@ -17,10 +17,12 @@ the first. The same file runs on one bigger card at home.
 
 Nothing here names a model on the page: the page is his, the names are for whoever reads the code.
 """
+import faulthandler
 import math
 import os
 import random
 import shutil
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -50,6 +52,13 @@ ACCESS_HELP = (
     'Then Run All again.\n'
     'ما في صلاحية على ملفات النموذج: اضغط Agree في صفحته بحسابك، وفعّل السر HF_TOKEN من Add-ons ← Secrets، ثم Run All.'
 )
+
+# The owner's first run of this version ended after one line, with no error: the machine killed the process (the
+# usual cause is main memory running out), which leaves nothing on the page. So every step goes to a file that
+# outlives the process, with the memory in use every few seconds, and the next run says where the last one stopped.
+STEPS_LOG = OUT.parent / 'om-steps.log'
+CRASH_LOG = OUT.parent / 'om-crash.log'
+_crash_file = None
 
 _pipe = None        # the painter
 _mode = ''
@@ -275,6 +284,81 @@ def memory_line():
     return ', '.join(parts)
 
 
+def ram_line(meminfo='/proc/meminfo'):
+    """Main memory in use, from the kernel's own count: what runs out when a process is killed without a word."""
+    try:
+        info = dict(line.split(':', 1) for line in Path(meminfo).read_text().splitlines() if ':' in line)
+        total = int(info['MemTotal'].split()[0]) / 2 ** 20
+        free = int(info['MemAvailable'].split()[0]) / 2 ** 20
+        return f'RAM {round(total - free, 1)} of {round(total, 1)} GB used'
+    except (OSError, KeyError, ValueError):  # not Linux: no such count, and no line
+        return ''
+
+
+def usage():
+    parts = [ram_line()]
+    try:
+        parts.append(memory_line())
+    except Exception as e:  # no card visible (a test run): memory of the machine only
+        parts.append(f'no cards ({type(e).__name__})')
+    return ' | '.join(p for p in parts if p)
+
+
+def say(message):
+    """A line on the page and in the steps file, which survives the process."""
+    print(message, flush=True)
+    try:
+        with open(STEPS_LOG, 'a', encoding='utf-8') as f:
+            f.write(time.strftime('%H:%M:%S ') + message + '\n')
+    except OSError as e:  # a read-only folder: the page still has the line
+        print(f'(steps file not written: {e})', flush=True)
+
+
+class watch:
+    """A long step, said when it starts and ends, with the memory in use every `every` seconds in between."""
+
+    def __init__(self, label, every=15):
+        self.label, self.every = label, every
+
+    def __enter__(self):
+        self.t, self.stop = time.time(), threading.Event()
+        say(f'{self.label}... | {usage()}')
+
+        def tick():
+            while not self.stop.wait(self.every):
+                say(f'  {self.label}: {round(time.time() - self.t)} s | {usage()}')
+        threading.Thread(target=tick, daemon=True).start()
+        return self
+
+    def __exit__(self, kind, error, trace):
+        self.stop.set()
+        state = 'done' if kind is None else f'FAILED ({kind.__name__})'
+        say(f'{self.label}: {state} in {round(time.time() - self.t)} s | {usage()}')
+        return False
+
+
+def previous_run():
+    """What the last run in this session left behind, when it did not reach MODEL READY: its last steps and, if
+    the process crashed in native code, where. Then a fresh start for both files."""
+    global _crash_file
+    lines = STEPS_LOG.read_text(encoding='utf-8').splitlines() if STEPS_LOG.exists() else []
+    crash = CRASH_LOG.read_text(encoding='utf-8', errors='replace').strip() if CRASH_LOG.exists() else ''
+    if lines and not any('MODEL READY' in line for line in lines):
+        print('THE PREVIOUS RUN STOPPED HERE (its last steps):\n  ' + '\n  '.join(lines[-8:]), flush=True)
+        if crash:
+            print('and it crashed in native code:\n' + crash[-1500:], flush=True)
+        if 'downloading' in lines[-1] and ': done' not in lines[-1]:
+            # it died downloading: this time the plain download, which streams to disk, instead of the faster
+            # chunked one, which holds parts in memory. Read by the hub library when it is first imported, after this.
+            os.environ['HF_HUB_DISABLE_XET'] = '1'
+            print('it died while downloading: this run downloads the plain way (slower, lighter on memory)', flush=True)
+    STEPS_LOG.parent.mkdir(parents=True, exist_ok=True)
+    STEPS_LOG.write_text('', encoding='utf-8')
+    _crash_file = open(CRASH_LOG, 'w', encoding='utf-8')  # kept open: the handler writes to it when the process dies
+    faulthandler.enable(file=_crash_file)
+    return lines, crash
+
+
 def load():
     """The writer, then the painter in the first precision that passes the self-test on this card."""
     global _pipe, _mode, _writer
@@ -284,42 +368,50 @@ def load():
         _pipe, _mode, _writer = 'fake', 'fake', 'fake'
         return _pipe
     pick_cache()
+    previous_run()
     import torch
     cards = torch.cuda.device_count()
+    say(f'start | {usage()}')
     if cards < 2:
         raise RuntimeError(f'this needs two cards and found {cards}: Settings > Accelerator > GPU T4 x2. (كرتين: اختر GPU T4 x2)')
-    check_access()
+    with watch('checking access to the painter files'):
+        check_access()
+    from huggingface_hub import snapshot_download
+    with watch('downloading the scene writer (19 GB)'):
+        snapshot_download(WRITER)
 
     scene = ''
     for compute in precisions():   # the same card question for the writer: its first precision that writes a scene
+        with watch(f'loading the scene writer in 4-bit ({compute}) on card {cards - 1}'):
+            _writer = load_writer(cards - 1, compute)
         t = time.time()
-        _writer = load_writer(cards - 1, compute)
-        print(f'scene writer loaded (4-bit, {compute}) in {round(time.time() - t)} s | {memory_line()}', flush=True)
-        t = time.time()
-        scene = write_scene(TEST_IDEA)
+        with watch('the scene writer writes a test scene from an Arabic idea'):
+            scene = write_scene(TEST_IDEA)
         if looks_like_scene(scene):
             break
-        print(f'{compute} writer did not write a scene here. It answered: {scene[:200]!r}', flush=True)
+        say(f'{compute} writer did not write a scene here. It answered: {scene[:200]!r}')
         _writer = None
         _free_gpu()
     if _writer is None:
         raise RuntimeError('the scene writer could not write a scene on this card')
-    print(f'SCENE WRITER READY: {len(scene.split())} words in {round(time.time() - t)} s from an Arabic idea:\n  {scene[:260]}...', flush=True)
+    say(f'SCENE WRITER READY: {len(scene.split())} words in {round(time.time() - t)} s from an Arabic idea:\n  {scene[:260]}...')
 
+    with watch('downloading the painter (20 GB)'):
+        snapshot_download(PAINTER, allow_patterns=['*.json', '*.txt', '*.jinja', 'text_encoder/*', 'transformer/*', 'vae/*'])
     last = None
     for mode in precisions():
         pipe = None
         try:
-            t = time.time()
-            pipe = load_painter(mode)
-            print(f'painter loaded ({mode}) in {round(time.time() - t)} s, drawing two test images...', flush=True)
-            a, b = self_test(pipe, scene)
+            with watch(f'loading the painter ({mode}) into main memory'):
+                pipe = load_painter(mode)
+            with watch('drawing two test images (512 px)'):
+                a, b = self_test(pipe, scene)
             _pipe, _mode = pipe, mode
-            print(f'MODEL READY ({mode}): test image from text {a} s, with a reference {b} s (512 px, {STEPS} steps; a full-size image takes several times longer) | {memory_line()}', flush=True)
+            say(f'MODEL READY ({mode}): test image from text {a} s, with a reference {b} s (512 px, {STEPS} steps; a full-size image takes several times longer) | {usage()}')
             return _pipe
         except Exception as e:  # the next precision
             last = e
-            print(f'{mode} did not work here: {type(e).__name__} {str(e)[:300]}', flush=True)
+            say(f'{mode} did not work here: {type(e).__name__} {str(e)[:300]}')
             rest()
             del _hooks[:]
             del pipe

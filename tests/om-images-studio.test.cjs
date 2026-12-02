@@ -46,6 +46,13 @@ test('النوتبوك: كرتان وإنترنت، المكتبات بالنس�
   assert.match(code[0], /'pip', 'uninstall', '-y', '-q', 'torchao'\]/, 'المكتبة الاختياريّة القديمة تُزال');
   assert.doesNotMatch(code[0], /import (diffusers|studio|huggingface_hub)/, 'لا استيراد قبل الإزالة: حكمها على وجود المكتبة يُحسب مرّة عند أوّل استيراد');
   assert.match(code[2], /import studio\s+studio\.launch\(\)/);
+  // الإصلاح يصل المالك بـ Run All في النوتبوك الذي جهّزه (السرّ والكرتان)، بلا رابط جديد: أحدث studio.py من الفرع بالبصمة،
+  // ولا يحلّ محلّ النسخة المضمَّنة إلّا ملفّ يُترجَم سليمًا.
+  assert.match(code[2], /api\.github\.com\/repos\/\{REPO\}\/commits\/\{BRANCH\}[\s\S]*raw\.githubusercontent\.com\/\{REPO\}\/\{sha\}\/om-images\/studio\.py/);
+  assert.match(code[2], /BRANCH, REPO = 'claude\/om-images-studio', 'OMRAN77\/omran-ai-builder'/);
+  assert.ok(code[2].indexOf("compile(code, 'studio.py', 'exec')") < code[2].indexOf("open('studio.py', 'w'"), 'يُترجَم قبل أن يُكتب');
+  assert.ok(code[2].indexOf("open('studio.py', 'w'") < code[2].indexOf('import studio'), 'يُكتب قبل الاستيراد');
+  assert.match(code[2], /except Exception as e:\s+print\('studio\.py: the copy in this notebook/, 'بلا شبكة: النسخة المضمَّنة');
   const intro = cells[0].src;
   assert.match(intro, /huggingface\.co\/black-forest-labs\/flux-3-image-klein\b/, 'رابط صفحة الرخصة ليضغط Agree');
   assert.match(intro, /HF_TOKEN/);
@@ -78,7 +85,8 @@ test('الترتيب: الصلاحية أوّلًا، ثمّ المخرج بأو
   assert.match(fn('load_painter'), /AutoencoderKLFlux2\.from_pretrained\(PAINTER, subfolder='vae', torch_dtype=torch\.float32\)/, 'المفكّك بدقّة كاملة: نصف الدقّة فيه يُخرج إطارًا أسود');
   assert.match(fn('assemble'), /_keep_in_fp32_modules[\s\S]*module\.to\(torch\.float32\)/, 'ما يطلب صانعوه بقاءه بدقّة كاملة يبقى');
   const load = fn('load');
-  const order = ['pick_cache()', 'check_access()', 'load_writer(', 'write_scene(TEST_IDEA)', 'looks_like_scene(scene)', 'load_painter(mode)', 'self_test(pipe, scene)'];
+  const order = ['pick_cache()', 'previous_run()', 'check_access()', 'snapshot_download(WRITER)', 'load_writer(', 'write_scene(TEST_IDEA)',
+    'looks_like_scene(scene)', 'snapshot_download(PAINTER', 'load_painter(mode)', 'self_test(pipe, scene)'];
   order.reduce((at, step) => {
     const i = load.indexOf(step, at);
     assert.ok(i > at, `${step} بعد ما قبله في load()`);
@@ -128,6 +136,27 @@ test('منطق الاستوديو بالبديل المرسوم: المشهد، 
     "r['scene_check'] = [studio.looks_like_scene('Full-color outdoor photograph, ' + 'a wide creek at golden hour with an old house ' * 5), studio.looks_like_scene('صقر على يد رجل في الصحراء وقت الغروب ' * 5), studio.looks_like_scene('Sorry.')]",
     "r['canvas'] = [studio.canvas_line(1024, 1024), studio.canvas_line(768, 1344), studio.canvas_line(1344, 768)]",
     "r['shrink'] = [studio.shrink(Image.new('RGB', (2000, 1000)), 512 * 512).size, studio.shrink(Image.new('RGB', (320, 240)), 512 * 512).size]",
+    "import os, time",
+    "os.environ.pop('HF_HUB_DISABLE_XET', None)",
+    "mi = studio.OUT.parent / 'meminfo'",
+    "mi.write_text('MemTotal:       30000000 kB\\nMemFree: 1 kB\\nMemAvailable:   10000000 kB\\n')",
+    "r['ram'] = [studio.ram_line(str(mi)), studio.ram_line(str(studio.OUT.parent / 'none'))]",
+    "studio.STEPS_LOG = studio.OUT.parent / 'steps.log'",
+    "studio.CRASH_LOG = studio.OUT.parent / 'crash.log'",
+    "studio.STEPS_LOG.write_text('08:00:01 start\\n08:00:02 downloading the scene writer (19 GB)... | RAM 3 of 29 GB used\\n')",
+    "studio.CRASH_LOG.write_text('Fatal Python error: Aborted\\n')",
+    "lines, crash = studio.previous_run()",
+    "r['previous'] = [len(lines), crash, studio.STEPS_LOG.read_text(), os.environ.get('HF_HUB_DISABLE_XET')]",
+    "os.environ.pop('HF_HUB_DISABLE_XET', None)",
+    "studio.STEPS_LOG.write_text('08:00:01 start\\n08:00:09 downloading the scene writer (19 GB): done in 50 s | RAM 3 of 29 GB used\\n08:00:10 loading the scene writer...\\n')",
+    "studio.previous_run()",
+    "r['previous'].append(os.environ.get('HF_HUB_DISABLE_XET'))",
+    "with studio.watch('a long step', every=0.05):",
+    "    time.sleep(0.3)",
+    "steps = studio.STEPS_LOG.read_text(encoding='utf-8').splitlines()",
+    "r['watch'] = ['a long step...' in steps[0], sum('  a long step:' in s for s in steps) >= 2, 'a long step: done in' in steps[-1]]",
+    "studio.STEPS_LOG.write_text('x MODEL READY (float16)\\n')",
+    "r['after_ready'] = len(studio.previous_run()[0])",
     "r['access'] = [studio.access_help(None, False) == studio.ACCESS_HELP, studio.access_help(401, True) == studio.ACCESS_HELP, studio.TOKEN_SCOPE_HELP in studio.access_help(403, True), studio.TOKEN_SCOPE_HELP in studio.access_help(403, False)]",
     'print(json.dumps(r, ensure_ascii=False))',
   ].join('\n');
@@ -151,4 +180,11 @@ test('منطق الاستوديو بالبديل المرسوم: المشهد، 
   assert.deepStrictEqual(got.shrink, [[720, 352], [320, 240]], 'المرجع يُصغَّر لميزانيّته بمضاعفات ١٦، والصغير يبقى');
   // بلا توكن أو توكن مرفوض: الخطوتان. توكن مقبول والملفّ ممنوع (403): لم يضغط Agree، أو توكنه لا يفتح المستودعات المقفلة.
   assert.deepStrictEqual(got.access, [true, true, true, false], 'الرسالة تسمّي الخطوة الناقصة');
+  // تشغيل المالك الثاني (٢ ديسمبر): الخليّة انتهت بعد سطر واحد بلا خطأ — الجهاز قتل العمليّة، والصفحة لا تبقي شيئًا.
+  // كلّ خطوة تُكتب في ملفّ يبقى بعد العمليّة، مع الذاكرة كلّ بضع ثوانٍ، والتشغيل التالي يقول أين وقف السابق.
+  assert.deepStrictEqual(got.ram, ['RAM 19.1 of 28.6 GB used', ''], 'ذاكرة الجهاز من عدّ النواة نفسه، وبلا عدّ لا سطر');
+  assert.deepStrictEqual(got.previous, [2, 'Fatal Python error: Aborted', '', '1', null],
+    'خطوات التشغيل السابق وانهياره تُقرأ ثمّ يبدأ ملفّ جديد؛ ومن مات وهو ينزّل ينزّل هذه المرّة بالطريقة العاديّة، ومن تجاوز التنزيل لا');
+  assert.deepStrictEqual(got.watch, [true, true, true], 'الخطوة الطويلة: بدايتها، وذاكرتها في أثنائها، ونهايتها');
+  assert.strictEqual(got.after_ready, 1);
 });
