@@ -570,17 +570,19 @@ test('٧-و. v-socpub-who: إنستغرام وفيسبوك باسم الحساب
   assert.equal(await relink(perms(ALL_SCOPES)), 'ok');
   let a = await call('accounts', owner());
   assert.deepEqual(a.body.who, { instagram: '@om.ai', facebook: 'OM Ai' });
+  assert.deepEqual(a.body.relink, ['instagram', 'facebook'], 'v-socpub-switch: الموصول مباشرة يُعاد ربطه بحساب آخر');
   leaks(a.body);
   kv.set('socdir:meta:bad:facebook', 'e200');
   a = await call('accounts', owner());
   assert.deepEqual([a.body.connect, a.body.who], [['facebook'], { instagram: '@om.ai', facebook: 'OM Ai' }], 'أيّ صفحة تحتاج الربط');
+  assert.deepEqual(a.body.relink, ['instagram'], 'المحتاج ربطًا مدخله «يحتاج إعادة ربط» نفسه');
   kv.set('socdir:meta:reauth', '1');
   a = await call('accounts', owner());
   assert.deepEqual([a.body.on, a.body.who], [[], { instagram: '@om.ai', facebook: 'OM Ai' }], 'توكن ميّت (١٩٠): المنصّتان تحتاجان الربط، والاسم يقول أيّ حساب كان مربوطًا');
   leaks(a.body);
   kv.delete('socdir:meta');
   a = await call('accounts', owner());
-  assert.deepEqual(a.body.who, {}, 'بلا ربط محفوظ: لا اسم');
+  assert.deepEqual([a.body.who, a.body.relink], [{}, []], 'بلا ربط محفوظ: لا اسم ولا «غيّر الحساب»');
   // ربط بلا اسم (صفحة بلا name، وإنستغرام بلا username أو بمحارف خفيّة فقط): لا «@» وحدها ولا اسم فارغ
   const noNames = { status: 200, body: { data: [{ id: 'P1', name: '', access_token: PAGE_TOKEN, instagram_business_account: { id: 'IG1', username: '\u200f' } }] } };
   assert.equal(await relink(perms(ALL_SCOPES), noNames), 'ok');

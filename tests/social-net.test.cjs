@@ -81,7 +81,8 @@ test('٢. «اربط» لكلّ منصّة: المالك وحده، رابط ص�
   assert.deepEqual([li.searchParams.get('client_id'), li.searchParams.get('scope'), li.searchParams.get('redirect_uri')], ['li-id', 'openid profile w_member_social', SITE + '/api/social-cb']);
   const yt = new URL((await call('net-connect', Object.assign(owner(), { platform: 'youtube' }))).body.url);
   assert.equal(yt.origin, 'https://accounts.google.com');
-  assert.deepEqual([yt.searchParams.get('scope'), yt.searchParams.get('access_type'), yt.searchParams.get('prompt')], ['https://www.googleapis.com/auth/youtube.upload', 'offline', 'consent']);
+  assert.deepEqual([yt.searchParams.get('scope'), yt.searchParams.get('access_type'), yt.searchParams.get('prompt'), yt.searchParams.get('login_hint')], ['https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly', 'offline', 'select_account consent', null],
+    'v-socpub-switch: منتقي الحساب والقناة في كلّ ربط (consent وحده يتخطّاه فينزل الرفع في القناة الشخصيّة)، وrefresh جديد دائمًا');
   const tt = new URL((await call('net-connect', Object.assign(owner(), { platform: 'tiktok' }))).body.url);
   assert.equal(tt.origin + tt.pathname, 'https://www.tiktok.com/v2/auth/authorize/');
   assert.deepEqual([tt.searchParams.get('client_key'), tt.searchParams.get('scope'), tt.searchParams.get('client_id')], ['tt-key', 'user.info.basic,video.upload', null], 'v-tiktok-scope: بلا موافقة تيك توك لا تُطلب video.publish (يرفض الصفحة كلّها)');
@@ -100,6 +101,8 @@ const tokenRoutes = () => ({
   'oauth2.googleapis.com/token': (u, o) => (params({ method: 'POST', body: o.body }).get('grant_type') === 'refresh_token'
     ? { status: 200, body: { access_token: 'YT-ACCESS-2', expires_in: 3600 } }
     : { status: 200, body: { access_token: 'YT-ACCESS', refresh_token: 'YT-REFRESH', expires_in: 3600 } }),
+  // v-socpub-switch: افتراضيًّا القراءة غير ممنوحة (الموافقة المجزّأة أسقطتها) — الاسم من ردّ الرفع كما كان؛ اختبار ١٣ يمنحها
+  'www.googleapis.com/youtube/v3/channels': { status: 403, body: { error: { code: 403, message: 'Request had insufficient authentication scopes.', errors: [{ reason: 'insufficientPermissions' }] } } },
   'open.tiktokapis.com/v2/oauth/token/': { status: 200, body: { access_token: 'TT-ACCESS', refresh_token: 'TT-REFRESH', open_id: 'tt-open', expires_in: 86400, scope: 'user.info.basic,video.upload,video.publish' } },
   // v-tiktok-direct: افتراضيًّا إعدادات الحساب مرفوضة ← الصندوق (الاحتياط)؛ اختبار ٩ يفتح النشر المباشر
   'open.tiktokapis.com/v2/post/publish/creator_info/query/': { status: 403, body: { data: {}, error: { code: 'scope_not_authorized', message: 'no' } } },
@@ -593,9 +596,81 @@ test('١٢. v-socpub-who (المراجعة): الاسم لا يُنسب لحسا
     kv.set('socnet:bad:tiktok', '1');
     r = await call('accounts', owner());
     assert.deepEqual([r.body.on.includes('tiktok'), r.body.connect.includes('tiktok'), r.body.who.tiktok, r.body.who.linkedin], [true, false, undefined, 'New Name']);
+    assert.ok(r.body.relink.includes('tiktok'), 'v-socpub-switch: موصول الوسيط وربطه المباشر مضبوط ← «غيّر الحساب» يربطه مباشرة');
     kv.delete('socnet:bad:tiktok');
     r = await call('accounts', owner());
     assert.equal(r.body.who.tiktok, '@omran.ai', 'الربط المباشر حيّ وهو طريق النشر ← اسمه');
+    routes['/uploadposts/users'] = { status: 200, body: { profiles: [{ username: 'omranaibuilder', social_accounts: { twitter: { u: 1 }, tiktok: { u: 1 } } }] } };
+    r = await call('accounts', owner());
+    assert.deepEqual([r.body.on.includes('x'), r.body.relink], [true, ['tiktok', 'youtube', 'linkedin']], 'X عند الوسيط بلا مفاتيحه المباشرة: لا «غيّر الحساب»');
   } finally { delete process.env.UPLOAD_POST_API_KEY; kv.delete('socnet:bad:tiktok'); }
   leaks(r.body);
+});
+
+test('١٣. v-socpub-switch: ربط يوتيوب يقول أيّ قناة رُبطت قبل أيّ نشر (الشخصيّة أو قناة الحساب التجاريّ)، وrefresh حساب لا يُستعار لحساب آخر، وما يُسقطه الربط يُقال', async () => {
+  keysOn();
+  routes = tokenRoutes();
+  const enc = require(rp('api/_lib/_emailCrypto.js'));
+  const cred = (p) => JSON.parse(enc.decrypt(kv.get('socnet:cred:' + p)));
+  const UP = 'https://www.googleapis.com/auth/youtube.upload', RO = 'https://www.googleapis.com/auth/youtube.readonly';
+  let tok = { access_token: 'YT-ACCESS', refresh_token: 'YT-REFRESH', expires_in: 3600, scope: UP + ' ' + RO };
+  routes['oauth2.googleapis.com/token'] = (u, o) => (params({ method: 'POST', body: o.body }).get('grant_type') === 'refresh_token'
+    ? { status: 200, body: { access_token: 'YT-ACCESS-2', expires_in: 3600 } } : { status: 200, body: tok });
+  let chan = { status: 200, body: { items: [{ id: 'UC-OM', snippet: { title: 'OM' } }] } };
+  routes['www.googleapis.com/youtube/v3/channels'] = () => chan;
+  // قناة الحساب التجاريّ المختارة: اسمها ومعرّفها عند الربط نفسه
+  calls.length = 0;
+  let r = await link('youtube');
+  assert.equal(r.headers.Location, SITE + '/?socpub=youtube-ok');
+  const ch = calls.filter((c) => c.url.includes('/youtube/v3/channels'));
+  assert.equal(ch.length, 1);
+  assert.deepEqual([new URL(ch[0].url).searchParams.get('part'), new URL(ch[0].url).searchParams.get('mine'), ch[0].headers.Authorization], ['snippet', 'true', 'Bearer YT-ACCESS']);
+  assert.deepEqual([cred('youtube').sub, cred('youtube').refresh, kv.get('socnet:who:youtube'), ttl.get('socnet:who:youtube')], ['UC-OM', 'YT-REFRESH', 'OM', undefined]);
+  let a = (await call('accounts', owner())).body;
+  assert.deepEqual([a.who.youtube, a.relink.includes('youtube')], ['OM', true], 'الاسم قبل أيّ نشر، و«غيّر الحساب» عليه');
+  leaks(a);
+  // حساب آخر بلا refresh جديد: لا يُستعار refresh القديم (كان يرجع بعد ساعة للقناة القديمة) — والربط القديم يبقى كما هو
+  tok = { access_token: 'YT-OTHER', expires_in: 3600, scope: UP + ' ' + RO };
+  chan = { status: 200, body: { items: [{ id: 'UC-PERSONAL', snippet: { title: 'Omran Personal' } }] } };
+  assert.equal((await link('youtube')).headers.Location, SITE + '/?socpub=youtube-fail-norefresh');
+  assert.deepEqual([cred('youtube').sub, cred('youtube').access, cred('youtube').refresh, kv.get('socnet:who:youtube')], ['UC-OM', 'YT-ACCESS', 'YT-REFRESH', 'OM']);
+  // القناة نفسها بلا refresh جديد: يُستعار refresh الربط نفسه
+  tok = { access_token: 'YT-SAME', expires_in: 3600, scope: UP + ' ' + RO };
+  chan = { status: 200, body: { items: [{ id: 'UC-OM', snippet: { title: 'OM' } }] } };
+  assert.equal((await link('youtube')).headers.Location, SITE + '/?socpub=youtube-ok');
+  assert.deepEqual([cred('youtube').access, cred('youtube').refresh], ['YT-SAME', 'YT-REFRESH']);
+  // الموافقة المجزّأة أسقطت الرفع: لا ربط ولا سؤال قناة، والقديم يبقى
+  tok = { access_token: 'YT-NOUP', refresh_token: 'R2', expires_in: 3600, scope: RO + ' openid' };
+  calls.length = 0;
+  assert.equal((await link('youtube')).headers.Location, SITE + '/?socpub=youtube-fail-scope-youtube.upload');
+  assert.deepEqual([calls.filter((c) => c.url.includes('/youtube/v3/channels')).length, cred('youtube').access], [0, 'YT-SAME']);
+  // حساب Google بلا قناة يوتيوب: يُقال عند الربط لا عند النشر، والقديم يبقى
+  tok = { access_token: 'YT-NOCH', refresh_token: 'R3', expires_in: 3600, scope: UP + ' ' + RO };
+  chan = { status: 200, body: { kind: 'youtube#channelListResponse', pageInfo: { totalResults: 0 } } };
+  assert.equal((await link('youtube')).headers.Location, SITE + '/?socpub=youtube-fail-nochannel');
+  assert.deepEqual([cred('youtube').access, kv.get('socnet:who:youtube')], ['YT-SAME', 'OM']);
+  // القراءة مرفوضة (أُسقطت): يُربط كما كان بلا اسم (قد يكون حسابًا آخر) والاسم من ردّ أوّل رفع؛ ولا معرّف ← لا استعارة refresh بعده
+  tok = { access_token: 'YT-NORO', refresh_token: 'R4', expires_in: 3600, scope: UP };
+  chan = { status: 403, body: { error: { code: 403, errors: [{ reason: 'insufficientPermissions' }] } } };
+  assert.equal((await link('youtube')).headers.Location, SITE + '/?socpub=youtube-ok');
+  assert.deepEqual([cred('youtube').access, cred('youtube').refresh, cred('youtube').sub, kv.has('socnet:who:youtube')], ['YT-NORO', 'R4', undefined, false]);
+  tok = { access_token: 'YT-NORO2', expires_in: 3600, scope: UP };
+  assert.equal((await link('youtube')).headers.Location, SITE + '/?socpub=youtube-fail-norefresh', 'بلا معرّف لا يُعرف أنّه الحساب نفسه');
+  // شبكة القراءة انقطعت: الربط لا يفشل بسببها
+  tok = { access_token: 'YT-NET', refresh_token: 'R5', expires_in: 3600, scope: UP + ' ' + RO };
+  routes['www.googleapis.com/youtube/v3/channels'] = () => { throw new Error('net down'); };
+  assert.equal((await link('youtube')).headers.Location, SITE + '/?socpub=youtube-ok');
+  assert.ok(con.some((l) => /channel youtube/.test(l)));
+  // تيك توك: refresh حسابه نفسه (open_id نفسه) فقط
+  kv.delete('socnet:bad:tiktok');
+  await link('tiktok');
+  routes['open.tiktokapis.com/v2/oauth/token/'] = { status: 200, body: { access_token: 'TT-2', open_id: 'tt-other', expires_in: 86400, scope: 'user.info.basic,video.upload' } };
+  await link('tiktok');
+  assert.deepEqual([cred('tiktok').sub, cred('tiktok').refresh], ['tt-other', ''], 'حساب تيك توك آخر: لا refresh القديم');
+  routes['open.tiktokapis.com/v2/oauth/token/'] = { status: 200, body: { access_token: 'TT-1', refresh_token: 'TT-R1', open_id: 'tt-open', expires_in: 86400, scope: 'user.info.basic,video.upload' } };
+  await link('tiktok');
+  routes['open.tiktokapis.com/v2/oauth/token/'] = { status: 200, body: { access_token: 'TT-3', open_id: 'tt-open', expires_in: 86400, scope: 'user.info.basic,video.upload' } };
+  await link('tiktok');
+  assert.deepEqual([cred('tiktok').access, cred('tiktok').refresh], ['TT-3', 'TT-R1'], 'الحساب نفسه: refresh ربطه');
+  assert.ok(!con.join('\n').match(SECRETS), 'لا توكن في السجلّ');
 });

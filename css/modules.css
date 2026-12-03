@@ -910,6 +910,9 @@ html:not(.mobile-ui) #videoMakerModal .vmk-pub-res small{flex:0 1 auto;max-width
 /* v-socpub-who: اسم الحساب المربوط جنب المنصّة على الحاسوب (inline-block فلا يرث خطّ «يحتاج إعادة ربط»؛ المسافة على الجهتين لأنّ dir=auto يقلب «البداية» للاسم اللاتينيّ)؛ الجوّال كما كان بلا تغيير */
 html:not(.mobile-ui) #videoMakerModal .vmk-pub-who{display:inline-block;margin-inline-start:6px;color:var(--muted,#9a9a9e);font-size:12px;font-weight:400;text-decoration:none;unicode-bidi:plaintext}
 html.mobile-ui #videoMakerModal .vmk-pub-who{display:none}
+/* v-socpub-switch: الاسم يفتح «غيّر الحساب» — خطّ منقّط يقول إنّه يُضغط، والمؤشّر يدًا */
+html:not(.mobile-ui) #videoMakerModal .vmk-pub-who.is-swap{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+html:not(.mobile-ui) #videoMakerModal .vmk-pub-who.is-swap:hover,html:not(.mobile-ui) #videoMakerModal .vmk-pub-who.is-swap:focus-visible{color:var(--text,#f2f2f2);text-decoration-style:solid;outline:none}
 html[data-mode="light"] #videoMakerModal button.vmk-dir-dl,html[data-mode="light"] #videoMakerModal #vdTlAdd{color:#8a5a12;background:#fff}
 html[data-mode="light"] #videoMakerModal .vmk-pub{background:#fff;border-color:rgba(0,0,0,.12)}
 html[data-mode="light"] #videoMakerModal .vmk-pub-msg.err,html[data-mode="light"] #videoMakerModal .vmk-pub-res li.is-fail span{color:#b42318}

@@ -397,7 +397,7 @@ function panel() {
     fetch: async (url, o) => {
       const u = String(url);
       if (u.startsWith('blob:')) { blobFetches.push(u); return { blob: async () => ({ size: 10, type: ctx.blobType || 'video/mp4' }) }; }
-      const op = /[?&]op=(\w+)/.exec(u)[1], body = JSON.parse(o.body);
+      const op = /[?&]op=([\w-]+)/.exec(u)[1], body = JSON.parse(o.body); // net-connect / meta-connect بشرطتهما
       if (op === 'note') { notes.push([body.stage, body.why]); return { json: async () => ({ ok: true }) }; } // v-socpub-note: بلاغ الوقوف يُعدّ وحده — `api` نداءات النشر
       api.push({ op, body });
       const r = replies[op], out = typeof r === 'function' ? r(body) : r;
@@ -526,15 +526,15 @@ test('١١. الحسابات تُسأل عند كلّ فتح: الموصول ح�
   assert.match(els.vdPubMsg.textContent, /^vdPubFail/);
 });
 
-test('١٢. النصوص الخمسة والعشرون بالـ١٤ لغة بلا اسم مزوّد، والوسوم مرفوعة', () => {
+test('١٢. النصوص الستّة والعشرون بالـ١٤ لغة بلا اسم مزوّد، والوسوم مرفوعة', () => {
   const KEYS = ['vdPubBtn', 'vdPubCap', 'vdPubPh', 'vdPubGo', 'vdPubLoading', 'vdPubNoAcc', 'vdPubReauth', 'vdPubNoKey', 'vdPubNeedCap', 'vdPubPick', 'vdPubConfirm',
     'vdPubUp', 'vdPubSent', 'vdPubOk', 'vdPubNo', 'vdPubWait', 'vdPubOpen', 'vdPubDone', 'vdPubSlow', 'vdPubFail', 'vdPubLimit', 'vdPubBig',
-    'vdPubAgain', 'vdPubUnsure', 'vdPubLost'];
+    'vdPubAgain', 'vdPubUnsure', 'vdPubLost', 'vdPubSwitch']; // v-socpub-switch: «غيّر الحساب»
   const BANNED = /claude|anthropic|gemini|google|\bgpt|openai|runway|\bveo\b|kling|minimax|\bluma\b|\bsora\b/i;
   const base = { $: () => null, document: { getElementById: () => null, querySelector: () => null }, window: {}, localStorage: { getItem: () => null } }; base.window = base;
   vm.runInNewContext(read('js/app-03-i18n-data.js'), base);
   for (const lg of ['ar', 'en']) for (const k of KEYS) { const v = base.I18N[lg][k]; assert.ok(v && v.length > 1, lg + ' ' + k); assert.doesNotMatch(v, BANNED, lg + ' ' + k); }
-  const seen = new Set(), seenNew = new Set();
+  const seen = new Set(), seenNew = new Set(), seenSw = new Set();
   for (const lg of ['fr', 'es', 'tr', 'ru', 'zh', 'hi', 'ur', 'bn', 'ne', 'ml', 'id', 'fil']) {
     const m = read('i18n/' + lg + '.js').match(/v-director-publish[^\n]*Object\.assign\(I18N\["(\w+)"\], (\{.*\})\);/);
     assert.ok(m && m[1] === lg, lg + ' كتلة الترجمة');
@@ -543,10 +543,12 @@ test('١٢. النصوص الخمسة والعشرون بالـ١٤ لغة بل�
       assert.ok(o[k] && o[k].trim().length > 1, lg + ' ' + k); assert.doesNotMatch(o[k], BANNED, lg + ' ' + k);
       assert.equal((o[k].match(/\{\w+\}/g) || []).sort().join(), (base.I18N.en[k].match(/\{\w+\}/g) || []).sort().join(), lg + ' ' + k + ' المتغيّرات');
     }
-    seen.add(o.vdPubBtn); seenNew.add(o.vdPubAgain + o.vdPubUnsure + o.vdPubLost);
+    seen.add(o.vdPubBtn); seenNew.add(o.vdPubAgain + o.vdPubUnsure + o.vdPubLost); seenSw.add(o.vdPubSwitch);
   }
   assert.equal(seen.size, 12, 'ترجمات لا نسخ');
   assert.equal(seenNew.size, 12, 'النصوص الثلاثة الجديدة مترجمة لا منسوخة');
+  assert.equal(seenSw.size, 12, '«غيّر الحساب» مترجم لا منسوخ');
+  assert.ok(!['ar', 'en'].some((lg) => [...seenSw].includes(base.I18N[lg].vdPubSwitch)), 'ولا نسخة من العربيّ أو الإنجليزيّ');
   const v = read('js/video.js');
   /* المفاتيح = كلّ نصّ 'vdPub…' في الكود ما عدا معرّفات العناصر (id('…') و'#…') — L(r.state==='ok'?'vdPubOk':…) يُعدّ */
   const used = new Set([...v.matchAll(/(?<!id\()'(vdPub\w+)'/g)].map((m) => m[1]).filter((k) => !/^vdPubSnap/.test(k))); // v-pub-snap: نصّاه في كتلتهما (tests/pub-snap.test.cjs)
@@ -1364,5 +1366,50 @@ test('٢٦. v-socpub-who: اسم الحساب المربوط جنب كلّ من�
   assert.match(rule[1], /unicode-bidi:plaintext/, 'اتجاه الاسم من نصّه ومعزول عمّا حوله (بديل dir=auto)');
   assert.match(rule[1], /margin-inline-start:6px/, 'المسافة على جهة ما قبله باتجاه الواجهة');
   assert.doesNotMatch(rule[1], /margin-inline:/, 'لا مسافة على الجهتين');
+  assert.match(css, /(?:^|\n)html\.mobile-ui #videoMakerModal \.vmk-pub-who\{display:none\}/, 'الجوّال كما كان');
+});
+
+test('٢٧. v-socpub-switch: الموصول الذي يربطه التطبيق يُعاد ربطه بحساب آخر من اسمه (أو «غيّر الحساب» بلا اسم) — لا يقلب خانة المنصّة، ولا أثناء نشر، وموصول الوسيط بلا مدخل', async () => {
+  const p = panel();
+  p.ctx.location = { href: '', search: '' };
+  p.replies.accounts = { ok: true, on: ['youtube', 'x', 'tiktok'], reauth: [], connect: [], why: '', whyBy: {}, who: { youtube: 'Omran Personal' }, relink: ['youtube', 'x'] };
+  p.replies['net-connect'] = (b) => ({ ok: true, url: 'https://accounts.google.com/o/oauth2/v2/auth?p=' + b.platform, host: 'accounts.google.com' });
+  p.ctx.pbLoad(); await flush(); await flush();
+  const whoEl = (el) => el.children.find((c) => /(^| )vmk-pub-who( |$)/.test(c.className));
+  const label = (v) => p.els.vdPubPlats.children.find((c) => c.tagName === 'label' && c.children[0].value === v);
+  const yt = whoEl(label('youtube'));
+  assert.deepEqual([yt.className, yt.textContent, yt.attrs.role, yt.tabIndex, yt.title, yt.attrs['aria-label']],
+    ['vmk-pub-who is-swap', 'Omran Personal', 'button', 0, 'vdPubSwitch', 'Omran Personal — vdPubSwitch'], 'الاسم نفسه يُضغط ويقول ما يفعل');
+  const x = whoEl(label('x'));
+  assert.deepEqual([x.className, x.textContent, x.attrs['aria-label']], ['vmk-pub-who is-swap', 'vdPubSwitch', 'vdPubSwitch'], 'بلا اسم: «غيّر الحساب» نصًّا');
+  assert.equal(whoEl(label('tiktok')), undefined, 'موصول عند الوسيط (لا يربطه التطبيق) ولا اسم: لا عنصر');
+  // الضغط: يمنع تبديل الخانة (العنصر داخل label) ويفتح صفحة ربط المنصّة نفسها
+  const box = label('youtube').children[0], before = box.checked;
+  const ev = { prevented: 0, stopped: 0, preventDefault() { this.prevented++; }, stopPropagation() { this.stopped++; } };
+  yt.onclick(ev); await flush(); await flush();
+  assert.deepEqual([ev.prevented, ev.stopped, box.checked], [1, 1, before]);
+  assert.deepEqual(p.api.filter((a) => a.op === 'net-connect').map((a) => a.body.platform), ['youtube']);
+  assert.equal(p.ctx.location.href, 'https://accounts.google.com/o/oauth2/v2/auth?p=youtube');
+  // لوحة المفاتيح: Enter ومسافة، وغيرهما لا
+  p.ctx.location.href = '';
+  const k = (key) => ({ key, preventDefault() {}, stopPropagation() {} });
+  x.onkeydown(k('Tab')); await flush();
+  assert.equal(p.api.filter((a) => a.op === 'net-connect').length, 1, 'Tab لا يفتح');
+  x.onkeydown(k('Enter')); await flush(); await flush();
+  x.onkeydown(k(' ')); await flush(); await flush();
+  assert.deepEqual(p.api.filter((a) => a.op === 'net-connect').map((a) => a.body.platform), ['youtube', 'x', 'x']);
+  // أثناء نشر جارٍ: لا يُترك الرفع في منتصفه
+  p.ctx.PB.busy = true;
+  yt.onclick(ev); await flush();
+  assert.equal(p.api.filter((a) => a.op === 'net-connect').length, 3, 'لا ربط أثناء النشر');
+  p.ctx.PB.busy = false;
+  // ردّ بلا relink (خادم أقدم): كما كان — الاسم وحده بلا ضغط
+  p.replies.accounts = { ok: true, on: ['youtube', 'x'], reauth: [], connect: [], why: '', whyBy: {}, who: { youtube: 'Omran Personal' } };
+  p.ctx.pbLoad(); await flush(); await flush();
+  const yt2 = whoEl(label('youtube'));
+  assert.deepEqual([yt2.className, yt2.attrs.role, typeof yt2.onclick, whoEl(label('x'))], ['vmk-pub-who', undefined, 'undefined', undefined]);
+  // الستايل: الحاسوب وحده، يُعرف أنّه يُضغط
+  const css = fs.readFileSync(path.join(root, 'css/modules.css'), 'utf8');
+  assert.match(css, /(?:^|\n)html:not\(\.mobile-ui\) #videoMakerModal \.vmk-pub-who\.is-swap\{[^}]*cursor:pointer[^}]*text-decoration:underline dotted/);
   assert.match(css, /(?:^|\n)html\.mobile-ui #videoMakerModal \.vmk-pub-who\{display:none\}/, 'الجوّال كما كان');
 });

@@ -84,7 +84,7 @@ test('٢. يوتيوب بعميل «الدخول بحساب Google» القائ�
   const c = await call('net-connect', { platform: 'youtube' });
   const u = new URL(c.body.url);
   assert.deepEqual([c.status, c.body.host, u.searchParams.get('client_id'), u.searchParams.get('redirect_uri'), u.searchParams.get('scope')],
-    [200, 'accounts.google.com', 'g-signin-id.apps.example', 'https://omran-ai-builder.vercel.app/api/social-cb', 'https://www.googleapis.com/auth/youtube.upload']);
+    [200, 'accounts.google.com', 'g-signin-id.apps.example', 'https://omran-ai-builder.vercel.app/api/social-cb', 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly']);
   assert.ok(!JSON.stringify(c.body).includes('g-signin-secret-x'), 'السرّ لا يعود');
   assert.equal((await call('net-connect', { platform: 'tiktok' })).status, 400, 'تيك توك بلا مفاتيحه لا ربط له');
 });

@@ -201,7 +201,9 @@ async function accounts(res, upAccounts) {
   const c = m.rec || null;
   if (c && c.ig && net.whoText(c.igName)) who.instagram = '@' + net.whoText(c.igName);
   if (c && c.page && net.whoText(c.pageName)) who.facebook = net.whoText(c.pageName);
-  return res.status(200).json({ ok: true, on, reauth, connect, why, whyBy, who });
+  // v-socpub-switch (المالك ٣ ديسمبر: «اليوتيوب… حسابي الشخصي مش حساب OM»): الموصول الذي يربطه التطبيق بنفسه يُعاد ربطه بحساب آخر من اللوحة
+  const relink = on.filter((p) => mine.includes(p));
+  return res.status(200).json({ ok: true, on, reauth, connect, why, whyBy, who, relink });
 }
 
 /** لماذا منصّات Meta غير مربوطة: سرّ التطبيق يُفحص (رمز تطبيق = المعرّف|السرّ) ويُخزَّن عشر دقائق، ثمّ آخر نتيجة رجوع، ثمّ توكن منتهٍ. رموز لا نصوص. */

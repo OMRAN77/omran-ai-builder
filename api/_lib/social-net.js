@@ -23,8 +23,11 @@ const PROV = {
     alt: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'], // v-socpub-paused: بلا مفتاحَي يوتيوب يُستعمل عميل «الدخول بحساب Google» القائم — لا عميل جديد ولا سرّ يُنسخ
 
     auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token',
-    scope: 'https://www.googleapis.com/auth/youtube.upload', host: 'accounts.google.com',
-    extra: { access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' },
+    // youtube.readonly لسؤال واحد عند الربط: أيّ قناة رُبطت (channels.list لا يقبل youtube.upload) — يظهر اسمها قبل أيّ نشر (v-socpub-switch)
+    scope: 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly', host: 'accounts.google.com',
+    /* v-socpub-switch (المالك ٣ ديسمبر: «اليوتيوب… حسابي الشخصي مش حساب OM»): consent وحده يعيد الموافقة للحساب الذي اختاره Google ويتخطّى
+       منتقي الحساب ومعه منتقي القناة (قنوات الحساب التجاريّ) فينزل الرفع في القناة الشخصيّة — select_account يعرضهما في كلّ ربط */
+    extra: { access_type: 'offline', prompt: 'select_account consent', include_granted_scopes: 'true' },
   },
   tiktok: {
     id: 'TIKTOK_CLIENT_KEY', secret: 'TIKTOK_CLIENT_SECRET', idParam: 'client_key',
@@ -40,6 +43,7 @@ const PROV = {
   },
 };
 const PLATS = Object.keys(PROV);
+const YT_UPLOAD = 'https://www.googleapis.com/auth/youtube.upload';
 const MAX = 256 * 1024 * 1024;
 const UP_LOCK = 300;
 const MB = 1024 * 1024;
@@ -204,14 +208,28 @@ async function callback(req, res) {
     const t = await tokenCall(p, Object.assign({ code: String(q.code), grant_type: 'authorization_code', redirect_uri: redirectUri() }, P.pkce ? { code_verifier: String(rec.v || '') } : {}));
     if (!t.ok || !t.j.access_token) { logErr('token ' + p, codeOf(t)); return back(p, 'fail-token-' + codeOf(t)); }
     const old = await getCred(p).catch(() => null);
-    const cred = { access: t.j.access_token, refresh: t.j.refresh_token || (old && old.refresh) || '', exp: Date.now() + (Number(t.j.expires_in) || 3600) * 1000, at: Date.now() };
+    const cred = { access: t.j.access_token, refresh: t.j.refresh_token || '', exp: Date.now() + (Number(t.j.expires_in) || 3600) * 1000, at: Date.now() };
     if (p === 'tiktok') { cred.sub = String(t.j.open_id || ''); cred.scope = String(t.j.scope || ''); }
+    if (p === 'youtube') {
+      /* v-socpub-switch: القناة التي رُبطت فعلًا (الشخصيّة أو قناة الحساب التجاريّ المختارة) — معرّفها واسمها قبل أيّ نشر. الموافقة المجزّأة قد تُسقط
+         إذنًا: بلا youtube.upload لا ربط؛ وبلا القراءة يبقى الاسم من ردّ أوّل رفع كما كان. */
+      const got = String(t.j.scope || '').split(/\s+/).filter(Boolean);
+      if (got.length && !got.includes(YT_UPLOAD)) { logErr('scope ' + p, got.join(' ')); return back(p, 'fail-scope-youtube.upload'); }
+      const ch = await call('GET', 'https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true', { headers: { Authorization: 'Bearer ' + cred.access } })
+        .catch((e) => { logErr('channel ' + p, e); return null; });
+      const it = ch && ch.ok && Array.isArray(ch.j.items) ? ch.j.items[0] : null;
+      if (it && it.id) { cred.sub = String(it.id); cred.who = whoText(it.snippet && it.snippet.title); }
+      else if (ch && ch.ok) { logErr('channel ' + p, 'none'); return back(p, 'fail-nochannel'); } // حساب بلا قناة: الرفع يُرفض — يُقال الآن لا عند النشر
+      else if (ch) logErr('channel ' + p, codeOf(ch));
+    }
     if (p === 'linkedin') {
       const me = await call('GET', 'https://api.linkedin.com/v2/userinfo', { headers: { Authorization: 'Bearer ' + cred.access } });
       if (!me.ok || !me.j.sub) { logErr('me ' + p, codeOf(me)); return back(p, 'fail-me-' + codeOf(me)); }
       cred.sub = String(me.j.sub);
       cred.who = whoText(me.j.name || [me.j.given_name, me.j.family_name].filter(Boolean).join(' '));
     }
+    /* v-socpub-switch: refresh القديم لا يُستعار إلّا للحساب نفسه (المعرّف نفسه) — ربط بحساب آخر بلا refresh جديد كان يرجع بعد ساعة للحساب القديم */
+    if (!cred.refresh && old && old.refresh && old.sub && old.sub === cred.sub) cred.refresh = old.refresh;
     if ((p === 'youtube' || p === 'x') && !cred.refresh) return back(p, 'fail-norefresh'); // X: توكن ساعتين بلا offline.access // بلا refresh يموت الربط بعد ساعة
     const who = cred.who || ''; delete cred.who;
     await putCred(p, cred);
