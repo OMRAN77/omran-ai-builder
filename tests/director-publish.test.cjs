@@ -1328,3 +1328,22 @@ test('٢٥. v-meta-publish-reason: بعد نشر فيه «ما نزل» تُسأ
   const base = /(?:^|\n)#videoMakerModal \.vmk-pub-res small\{([^}]*)\}/.exec(css);
   assert.ok(base && /flex-basis\s*:\s*100%/.test(base[1]), 'القاعدة العامّة (الجوّال) كما كانت: سطر كامل');
 });
+
+test('٢٦. v-socpub-who: اسم الحساب المربوط جنب كلّ منصّة (المربوطة و«يحتاج إعادة ربط») — بيانات لا نصّ واجهة، ولا عنصر بلا اسم، وعلى الحاسوب وحده', async () => {
+  const p = panel();
+  p.replies.accounts = { ok: true, on: ['youtube', 'x'], reauth: ['instagram'], connect: ['instagram'], why: '', whyBy: { instagram: 'e200' }, who: { youtube: 'قناة عمران', instagram: '@om.ai' } };
+  p.ctx.pbLoad(); await flush(); await flush();
+  const kids = p.els.vdPubPlats.children;
+  const whoEl = (el) => el.children.find((c) => c.className === 'vmk-pub-who');
+  const label = (v) => kids.find((c) => c.tagName === 'label' && c.children[0].value === v);
+  assert.equal(whoEl(label('youtube')).textContent, 'قناة عمران', 'اسم القناة جنب يوتيوب');
+  assert.equal(whoEl(label('youtube')).dir, 'auto', 'اتجاه الاسم من نصّه');
+  assert.equal(whoEl(label('x')), undefined, 'بلا اسم: لا عنصر فارغ');
+  const off = kids.find((c) => c.className === 'off');
+  assert.equal(whoEl(off).textContent, '@om.ai', 'المربوط القديم يُسمّى أيضًا جنب «يحتاج إعادة ربط»');
+  assert.equal(off.textContent, 'vdPubReauth {"p":"Instagram"} (e200)@om.ai', 'السبب ثمّ الاسم');
+  const css = fs.readFileSync(path.join(root, 'css/modules.css'), 'utf8');
+  assert.match(css, /(?:^|\n)html:not\(\.mobile-ui\) #videoMakerModal \.vmk-pub-who\{[^}]*display:inline-block[^}]*unicode-bidi:isolate/, 'الحاسوب: بجنب المنصّة ومعزول الاتجاه');
+  assert.match(css, /(?:^|\n)html\.mobile-ui #videoMakerModal \.vmk-pub-who\{display:none\}/, 'الجوّال كما كان');
+  assert.match(css, /\.vmk-pub-who\{[^}]*margin-inline:6px[;}]/, 'المسافة على الجهتين: dir=auto يقلب «البداية» للاسم اللاتينيّ فيلتصق بالقوس');
+});

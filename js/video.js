@@ -656,12 +656,14 @@
     PB.loading=true; if(!PB.plats){ if(!pbKeep()) pbMsg(''); pbPlats(); } syncDirector();
     pbApi('accounts').then(function(d){
       PB.loading=false; var keep=pbKeep(); /* رسالة رفع أو نشر قائم أو منتهٍ لا تُمسح */
-      if(d&&d.ok){ PB.plats=d.on||[]; PB.reauth=d.reauth||[]; PB.connect=d.connect||[]; PB.why=String(d.why||''); PB.whyBy=d.whyBy||{}; if(!keep) pbMsg(PB.plats.length?'':L('vdPubNoAcc'),!PB.plats.length); }
+      if(d&&d.ok){ PB.plats=d.on||[]; PB.reauth=d.reauth||[]; PB.connect=d.connect||[]; PB.why=String(d.why||''); PB.whyBy=d.whyBy||{}; PB.who=d.who||{}; if(!keep) pbMsg(PB.plats.length?'':L('vdPubNoAcc'),!PB.plats.length); }
       if(d&&d.ok&&PB_BACK){ var bk=PB_BACK; PB_BACK=''; var bp=/^(linkedin|youtube|tiktok)-/.exec(bk); if(!/(^|-)ok$/.test(bk)&&!keep) pbMsg(drT('vdPubReauth',{p:bp?PB_NAMES[bp[1]]:'Instagram / Facebook'}),true,bp?bk.slice(bp[0].length):bk); } /* الربط ما اكتمل: يقولها مرّة مع رمز السبب */
       else if(!keep) pbMsg(pbErr(d),true,pbWhy(d)); /* القائمة السابقة تبقى؛ وبلا قائمة يعيد الفتح التالي السؤال (مفتاح أُضيف بعدها) */
       pbPlats(); syncDirector();
     }).catch(function(e){ PB.loading=false; if(!pbKeep()) pbMsg(L('vdPubFail'),true,String((e&&e.message)||e)); pbPlats(); syncDirector(); });
   }
+  /* v-socpub-who (المالك ٣ ديسمبر: «شوف اي حساب مربوط في هذيل كلهم»): اسم الحساب المربوط (القناة، اليوزر، الصفحة) جنب المنصّة — بيانات لا نصّ واجهة */
+  function pbWho(el,p){ var w=String((PB.who||{})[p]||''); if(!w) return; var sm=document.createElement('small'); sm.className='vmk-pub-who'; sm.dir='auto'; sm.textContent=w; el.appendChild(sm); }
   function pbKeep(){ return PB.busy||Object.keys(PB.reqs).length>0||Object.keys(PB.rows).length>0; }
   function pbPlats(){
     var box=id('vdPubPlats'); if(!box) return;
@@ -672,11 +674,12 @@
       var l=document.createElement('label'), c=document.createElement('input'), st=PB.sent[p];
       c.type='checkbox'; c.value=p; c.checked=!st&&!off[p]; c.disabled=!!st; /* أخذ هذا الفيديو (نزل أو ينتظر): لا يُرسل له مرّة ثانية */
       if(st) l.className='is-sent';
-      l.appendChild(c); l.appendChild(pbLogo(p)); l.appendChild(document.createTextNode((PB_NAMES[p]||p)+(st?' · '+L(st==='ok'?'vdPubOk':'vdPubWait'):''))); box.appendChild(l);
+      l.appendChild(c); l.appendChild(pbLogo(p)); l.appendChild(document.createTextNode((PB_NAMES[p]||p)+(st?' · '+L(st==='ok'?'vdPubOk':'vdPubWait'):''))); pbWho(l,p); box.appendChild(l);
     });
     (PB.reauth||[]).forEach(function(p){
       var s=document.createElement('span'); s.className='off'; var pw=(PB.connect||[]).indexOf(p)>=0?String((PB.whyBy||{})[p]||''):''; s.appendChild(pbLogo(p)); s.appendChild(document.createTextNode(drT('vdPubReauth',{p:PB_NAMES[p]||p})+(pw?' ('+pw+')':''))); /* v-social-direct-why: السبب رمزًا جنب المنصّة دائمًا */
       /* v-social-direct: المنصّة التي يربطها التطبيق بنفسه — الضغط يفتح ربطها (نصّ «يحتاج إعادة ربط» نفسه، فلا نصّ جديد) */
+      pbWho(s,p);
       if((PB.connect||[]).indexOf(p)>=0){ s.setAttribute('role','button'); s.tabIndex=0; s.style.cursor='pointer'; s.style.textDecoration='underline'; s.onclick=function(){ pbConnect(p); }; }
       box.appendChild(s);
     });

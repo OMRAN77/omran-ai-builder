@@ -116,6 +116,6 @@ test('النصوص بالـ١٤ لغة والوسوم مرفوعة', () => {
     assert.ok(/\{n\}/.test(s.match(/vclTooBig: "([^"]+)"/)[1]), lg + ' vclTooBig {n}');
   });
   const h = read('index.html');
-  assert.ok(h.includes('src="/js/video.js?v=477"') && h.includes('modules.css?v=702'));
+  assert.ok(h.includes('src="/js/video.js?v=478"') && h.includes('modules.css?v=703'));
   assert.ok(read('js/app-04-i18n-state.js').includes(".js?v=812'"));
 });

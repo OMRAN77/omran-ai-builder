@@ -434,3 +434,59 @@ test('١٠. v-social-x: X — ربط بـPKCE وBasic، رفع الفيديو ق
     assert.deepEqual(r.body.results, [{ platform: 'x', state: 'fail', url: '', error: 'init-e402-creditsdepleted' }]);
   } finally { delete process.env.X_CLIENT_ID; delete process.env.X_CLIENT_SECRET; }
 });
+
+test('١١. v-socpub-who: اسم الحساب المربوط لكلّ منصّة — LinkedIn من الربط، تيك توك بسؤال واحد يُحفظ، يوتيوب اسم القناة من ردّ الرفع، والفشل يُذكر يومًا، وإعادة الربط تمسح الاسم، ولا سؤال هويّة مدفوع لـX', async () => {
+  keysOn();
+  routes = tokenRoutes();
+  for (const p of ['linkedin', 'youtube', 'tiktok']) { kv.delete('socnet:who:' + p); kv.delete('socnet:bad:' + p); }
+  for (const p of ['linkedin', 'youtube', 'tiktok']) await link(p);
+  assert.equal(kv.get('socnet:who:linkedin'), 'Omran', 'LinkedIn: الاسم من userinfo الذي يسأله الربط أصلًا');
+  assert.equal(ttl.get('socnet:who:linkedin'), undefined, 'يبقى حتّى إعادة الربط');
+  assert.ok(!kv.has('socnet:who:youtube') && !kv.has('socnet:who:tiktok'));
+  // تيك توك: سؤال واحد بتوكن الربط، والاسم بلا محارف اتجاه خفيّة
+  routes['open.tiktokapis.com/v2/user/info/'] = { status: 200, body: { data: { user: { open_id: 'tt-open', display_name: '‮Om Tik' } }, error: { code: 'ok', message: '' } } };
+  calls.length = 0;
+  let r = await call('accounts', owner());
+  assert.deepEqual(r.body.who, { tiktok: 'Om Tik', linkedin: 'Omran' });
+  leaks(r.body);
+  const ui = calls.filter((c) => c.url.includes('/v2/user/info/'));
+  assert.equal(ui.length, 1);
+  assert.deepEqual([new URL(ui[0].url).searchParams.get('fields'), ui[0].headers.Authorization], ['open_id,display_name', 'Bearer TT-ACCESS']);
+  calls.length = 0;
+  r = await call('accounts', owner());
+  assert.equal(calls.filter((c) => c.url.includes('/v2/user/info/')).length, 0, 'محفوظ: لا سؤال كلّ فتح');
+  assert.deepEqual(r.body.who, { tiktok: 'Om Tik', linkedin: 'Omran' });
+  // الفشل يُذكر يومًا: لا اسم ولا سؤال في كلّ فتح
+  kv.delete('socnet:who:tiktok');
+  routes['open.tiktokapis.com/v2/user/info/'] = { status: 401, body: { data: {}, error: { code: 'access_token_invalid', message: 'x' } } };
+  r = await call('accounts', owner());
+  assert.deepEqual([r.body.who.tiktok, kv.get('socnet:who:tiktok'), ttl.get('socnet:who:tiktok')], [undefined, '-', 86400]);
+  calls.length = 0;
+  await call('accounts', owner());
+  assert.equal(calls.filter((c) => c.url.includes('/v2/user/info/')).length, 0, 'الفشل لا يُعاد سؤاله في اليوم نفسه');
+  // يوتيوب: اسم القناة من ردّ الرفع نفسه (youtube.upload لا يقرأ القناة) — بعد نشر واحد
+  const V2 = 'e'.repeat(24);
+  kv.set('socpub:file:' + V2, FILE);
+  Object.assign(routes, {
+    'v3.fal.media/files/om-net.mp4': { status: 200, bytes: BYTES },
+    'www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable': { status: 200, headers: { location: 'https://upload.yt.example/session2' } },
+    'upload.yt.example/session2': { status: 200, body: { id: 'YTID2', snippet: { channelId: 'UC1', channelTitle: 'قناة عمران' }, status: { uploadStatus: 'uploaded', privacyStatus: 'public' } } },
+  });
+  const pub = await call('publish', Object.assign(owner(), { id: V2, caption: 'نصّ', platforms: ['youtube'] }));
+  const s = await call('status', Object.assign(owner(), { request: pub.body.request }));
+  assert.deepEqual(s.body.results, [{ platform: 'youtube', state: 'ok', url: 'https://youtu.be/YTID2', error: '' }]);
+  r = await call('accounts', owner());
+  assert.equal(r.body.who.youtube, 'قناة عمران', 'القناة التي نزل فيها فعلًا');
+  // المربوط الذي يحتاج ربطًا يُسمّى أيضًا، وإعادة الربط تمسح الاسم القديم (قد يكون حسابًا آخر)
+  kv.set('socnet:bad:linkedin', '1');
+  r = await call('accounts', owner());
+  assert.deepEqual([r.body.reauth.includes('linkedin'), r.body.who.linkedin], [true, 'Omran']);
+  await link('youtube');
+  assert.equal(kv.has('socnet:who:youtube'), false, 'ربط يوتيوب جديد: لا اسم قديم');
+  r = await call('accounts', owner());
+  assert.equal(r.body.who.youtube, undefined);
+  // X: سؤال هويّته مدفوع بالاستخدام — لا يُضاف
+  assert.doesNotMatch(require('node:fs').readFileSync(path.join(root, 'api/_lib/social-net.js'), 'utf8'), /users\/me/, 'لا نداء هويّة مدفوع لـX');
+  assert.ok(!con.join('\n').match(SECRETS), 'لا توكن في السجلّ');
+  kv.delete('socnet:bad:linkedin');
+});

@@ -565,3 +565,21 @@ test('٧-هـ. رفض الربط بإذن ناقص لا يمسح المخزَّ�
   delete process.env.UPLOAD_POST_API_KEY;
   assert.equal(await relink(perms(ALL_SCOPES)), 'ok');
 });
+
+test('٧-و. v-socpub-who: إنستغرام وفيسبوك باسم الحساب المربوط (يوزر إنستغرام واسم الصفحة) من الربط المحفوظ — بلا توكن، وحتّى وهي «تحتاج إعادة ربط»، وحتّى مع توكن ميّت، ولا اسم بلا ربط', async () => {
+  assert.equal(await relink(perms(ALL_SCOPES)), 'ok');
+  let a = await call('accounts', owner());
+  assert.deepEqual(a.body.who, { instagram: '@om.ai', facebook: 'OM Ai' });
+  leaks(a.body);
+  kv.set('socdir:meta:bad:facebook', 'e200');
+  a = await call('accounts', owner());
+  assert.deepEqual([a.body.connect, a.body.who], [['facebook'], { instagram: '@om.ai', facebook: 'OM Ai' }], 'أيّ صفحة تحتاج الربط');
+  kv.set('socdir:meta:reauth', '1');
+  a = await call('accounts', owner());
+  assert.deepEqual([a.body.on, a.body.who], [[], { instagram: '@om.ai', facebook: 'OM Ai' }], 'توكن ميّت (١٩٠): المنصّتان تحتاجان الربط، والاسم يقول أيّ حساب كان مربوطًا');
+  leaks(a.body);
+  kv.delete('socdir:meta');
+  a = await call('accounts', owner());
+  assert.deepEqual(a.body.who, {}, 'بلا ربط محفوظ: لا اسم');
+  assert.equal(await relink(perms(ALL_SCOPES)), 'ok');
+});

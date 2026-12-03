@@ -58,6 +58,12 @@ const credKey = (p) => 'socnet:cred:' + p;
 const badKey = (p) => 'socnet:bad:' + p;
 const lastKey = (p) => 'socnet:last:' + p;
 const upKey = (r, p) => 'socnet:up:' + r + ':' + p;
+/* v-socpub-who (المالك ٣ ديسمبر: «شوف اي حساب مربوط في هذيل كلهم»): اسم الحساب المربوط جنب كلّ منصّة في اللوحة — من ردود المنصّة بلا صلاحيّة
+   إضافيّة ولا كلفة: LinkedIn من userinfo (الربط يسأله أصلًا)، وتيك توك من user/info (user.info.basic) أو يوزره من النشر المباشر، ويوتيوب اسم القناة
+   من ردّ الرفع (youtube.upload لا يقرأ القناة)، وX بلا (سؤال هويّته مدفوع بالاستخدام). يُحفظ حتّى إعادة الربط؛ الفشل يُذكر يومًا فلا يُسأل كلّ فتح. */
+const whoKey = (p) => 'socnet:who:' + p;
+const WHO_MISS = '-';
+const whoText = (s) => String(s || '').replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 40);
 
 const env = (k) => String(process.env[k] || '').trim();
 /** مفتاحا المنصّة: زوجها الخاصّ إن اكتمل، وإلّا البديل المكتمل (`alt`) — لا خلط بين زوجين */
@@ -122,21 +128,39 @@ async function token(p) {
   return n;
 }
 
-/** الموصول مباشرة من المنصّات المضبوطة، وما يحتاج ربطًا مع سببه رمزًا. */
-async function state() {
-  const on = [], need = [], whyBy = {};
+/** الموصول مباشرة من المنصّات المضبوطة، وما يحتاج ربطًا مع سببه رمزًا؛ ومع opts.who اسم الحساب المربوط لكلّ منصّة (v-socpub-who). */
+async function state(opts) {
+  const on = [], need = [], whyBy = {}, who = {};
   for (const p of PLATS) {
     if (!configured(p)) continue;
     const c = await getCred(p).catch(() => null);
     const bad = !!(await kvGetRaw(badKey(p)).catch(() => null));
     const expired = c && p === 'linkedin' && Number(c.exp) > 0 && Date.now() > Number(c.exp);
     const noPub = c && p === 'tiktok' && ttDirect() && !hasPub(c); // v-tiktok-direct: ربط قديم بلا صلاحيّة النشر المباشر ← إعادة ربط مرّة
-    if (c && c.access && !bad && !expired && !noPub) { on.push(p); continue; }
+    const live = !!(c && c.access && !bad && !expired && !noPub);
+    if (opts && opts.who && c) { const w = await whoOf(p, live); if (w) who[p] = w; } // المربوط القديم يُسمّى أيضًا: أيّ حساب يحتاج الربط
+    if (live) { on.push(p); continue; }
     need.push(p);
     const last = readJSON(await kvGetRaw(lastKey(p)).catch(() => null));
     whyBy[p] = (bad || expired) ? 'expired' : noPub ? 'need-publish' : (last && last.why && last.why !== 'ok' ? last.why : '');
   }
-  return { on, need, whyBy };
+  return { on, need, whyBy, who };
+}
+
+/** اسم الحساب المربوط: المحفوظ، وإلّا سؤال واحد مجّانيّ (LinkedIn وتيك توك) والتوكن حيّ — يُحفظ حتّى إعادة الربط، والفشل يومًا. */
+async function whoOf(p, live) {
+  const v = await kvGetRaw(whoKey(p)).catch(() => null);
+  if (v) return v === WHO_MISS ? '' : whoText(v);
+  if (!live || (p !== 'linkedin' && p !== 'tiktok')) return '';
+  const c = await token(p).catch(() => null);
+  if (!c) return '';
+  const r = await call('GET', p === 'linkedin' ? 'https://api.linkedin.com/v2/userinfo' : 'https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name',
+    { headers: { Authorization: 'Bearer ' + c.access } }).catch((e) => { logErr('who ' + p, e); return null; });
+  const j = (r && r.j) || {};
+  const w = whoText(p === 'linkedin' ? (j.name || [j.given_name, j.family_name].filter(Boolean).join(' ')) : (j.data && j.data.user && j.data.user.display_name));
+  if (!(r && r.ok && w)) { if (r) logErr('who ' + p, codeOf(r)); await kvSetRaw(whoKey(p), WHO_MISS, 86400).catch(() => null); return ''; }
+  await kvSetRaw(whoKey(p), w).catch(() => null);
+  return w;
 }
 
 async function connect(res, user, p) {
@@ -178,10 +202,13 @@ async function callback(req, res) {
       const me = await call('GET', 'https://api.linkedin.com/v2/userinfo', { headers: { Authorization: 'Bearer ' + cred.access } });
       if (!me.ok || !me.j.sub) { logErr('me ' + p, codeOf(me)); return back(p, 'fail-me-' + codeOf(me)); }
       cred.sub = String(me.j.sub);
+      cred.who = whoText(me.j.name || [me.j.given_name, me.j.family_name].filter(Boolean).join(' '));
     }
     if ((p === 'youtube' || p === 'x') && !cred.refresh) return back(p, 'fail-norefresh'); // X: توكن ساعتين بلا offline.access // بلا refresh يموت الربط بعد ساعة
+    const who = cred.who || ''; delete cred.who;
     await putCred(p, cred);
     await kvDel(badKey(p));
+    if (who) await kvSetRaw(whoKey(p), who); else await kvDel(whoKey(p)); // ربط جديد قد يكون حسابًا آخر: الاسم القديم لا يبقى
     return back(p, 'ok');
   } catch (e) {
     logErr('callback ' + p, e);
@@ -218,6 +245,8 @@ async function upload(p, j, c, file, cap, ctx) {
     if (!init.ok || !loc) return { state: 'fail', error: 'init-' + codeOf(init) };
     const put = await call('PUT', loc, { headers: { 'Content-Type': 'video/mp4' }, body: buf });
     if (!put.ok || !put.j.id) return { state: 'fail', error: 'up-' + codeOf(put) };
+    const ch = whoText(put.j.snippet && put.j.snippet.channelTitle); // v-socpub-who: القناة التي نزل فيها فعلًا
+    if (ch) await kvSetRaw(whoKey('youtube'), ch).catch((e) => logErr('who youtube', e));
     const priv = put.j.status && put.j.status.privacyStatus;
     return { state: 'ok', url: 'https://youtu.be/' + encodeURIComponent(put.j.id), error: priv && priv !== 'public' ? priv : '' }; // غير مدقّق ← private
   }
@@ -242,7 +271,7 @@ async function upload(p, j, c, file, cap, ctx) {
         let lvl = opts.includes('PUBLIC_TO_EVERYONE') ? 'PUBLIC_TO_EVERYONE' : (opts.includes('SELF_ONLY') ? 'SELF_ONLY' : String(opts[0] || 'SELF_ONLY'));
         init = await post(lvl);
         if (!init.ok && lvl !== 'SELF_ONLY' && /unaudited|private/.test(codeOf(init))) { lvl = 'SELF_ONLY'; init = await post(lvl); }
-        if (init.ok) { mode = 'direct'; priv = lvl === 'PUBLIC_TO_EVERYONE' ? '' : 'private'; }
+        if (init.ok) { mode = 'direct'; priv = lvl === 'PUBLIC_TO_EVERYONE' ? '' : 'private'; if (user) await kvSetRaw(whoKey('tiktok'), '@' + user).catch((e) => logErr('who tiktok', e)); }
         else logErr('direct tiktok', codeOf(init) + ' ' + msgOf(init) + ' lvl=' + lvl);
       } else logErr('creator tiktok', codeOf(ci) + ' ' + msgOf(ci));
     }
@@ -369,4 +398,4 @@ async function poll(p, j, reqId, d, ctx) {
   return j;
 }
 
-module.exports = { PLATS, PROV, configured, any, state, connect, callback, poll, token, redirectUri, MAX };
+module.exports = { PLATS, PROV, configured, any, state, connect, callback, poll, token, redirectUri, MAX, whoText };

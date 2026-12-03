@@ -78,7 +78,7 @@ async function metaState() {
     if (c.page && !(await kvGetRaw(badKey('facebook')))) on.push('facebook');
   }
   const need = DIRECT.filter((p) => !on.includes(p));
-  return { on, reauth: need, connect: need, c: bad ? null : c };
+  return { on, reauth: need, connect: need, c: bad ? null : c, rec: c }; // rec: الربط المحفوظ ولو ميّتًا — لاسم الحساب وحده (v-socpub-who)
 }
 
 async function connect(res, user) {
@@ -179,7 +179,7 @@ async function accounts(res, upAccounts) {
   // كان ضبط مفاتيح Meta وحده يقلب إنستغرام الموصول عند الوسيط إلى «يحتاج إعادة ربط». الآن: الموصول مباشرة + كلّ الموصول عند الوسيط،
   // و«يحتاج ربط» لما ليس موصولًا في أيّ منهما؛ وconnect لمنصّات Meta الظاهرة «يحتاج ربط» وحدها (مدخل الربط المباشر).
   const m = configured() ? await metaState() : { on: [] };
-  const n = await net.state();
+  const n = await net.state({ who: true });
   const mine = metaPlats().concat(n.on, n.need); // كلّ منصّة مباشرة مضبوطة
   const u = upAccounts ? await upAccounts().catch((e) => { logErr('up-accounts', e); return null; }) : null;
   /* v-meta-reconnect (لقطة المالك ٣ ديسمبر: إنستغرام وفيسبوك ✓ من قائمة الوسيط الموقوف، والنشر يفشل «ما نزل» وما يظهر زر إعادة الربط):
@@ -194,7 +194,12 @@ async function accounts(res, upAccounts) {
   const whyBy = {};
   for (const p of connect) { const w = DIRECT.includes(p) ? (/^fail-scope/.test(why) ? why : (pf[p] || why)) : (n.whyBy[p] || ''); if (w) whyBy[p] = w; }
   if (u && u.paused) for (const p of connect) if (!whyBy[p]) whyBy[p] = 'paused-402'; // v-socpub-paused: الوسيط موقوف — الربط المباشر مدخلها
-  return res.status(200).json({ ok: true, on, reauth, connect, why, whyBy });
+  /* v-socpub-who: أيّ حساب مربوط بكلّ منصّة — Meta من الربط المحفوظ ولو ميّتًا (اسم الصفحة ويوزر إنستغرام، بلا توكن)، والباقي من social-net */
+  const who = Object.assign({}, n.who || {});
+  const c = m.rec || null;
+  if (c && c.ig && net.whoText(c.igName)) who.instagram = '@' + net.whoText(c.igName);
+  if (c && c.page && net.whoText(c.pageName)) who.facebook = net.whoText(c.pageName);
+  return res.status(200).json({ ok: true, on, reauth, connect, why, whyBy, who });
 }
 
 /** لماذا منصّات Meta غير مربوطة: سرّ التطبيق يُفحص (رمز تطبيق = المعرّف|السرّ) ويُخزَّن عشر دقائق، ثمّ آخر نتيجة رجوع، ثمّ توكن منتهٍ. رموز لا نصوص. */
