@@ -350,3 +350,19 @@ test('المخرج لا يعلق في تكرار ولا يمرّر حروفًا 
   assert.strictEqual(got[1], 'A dome, under a clear sky.', 'عبارة مكرّرة تبقى مرّة');
   assert.strictEqual(got[2], cases[2], 'المشهد السليم كما هو');
 });
+
+test('الذاكرة لا تكبر صورة بعد صورة (٣ ديسمبر: الجهاز امتلأ بعد الصورة الثانية وأعاد التشغيل) (إن وُجد Python)', (t) => {
+  const load = fn('load');
+  assert.ok(load.indexOf('blocks_straight_back()') > -1 && load.indexOf('blocks_straight_back()') < load.indexOf('load_writer('), 'الكتل الكبيرة ترجع للجهاز من قبل أيّ تحميل');
+  assert.match(fn('blocks_straight_back'), /mallopt\(M_MMAP_THRESHOLD, BIG_BLOCK\)/);
+  assert.match(studio, /M_MMAP_THRESHOLD = -3/, 'رقم الخيار في glibc');
+  assert.match(fn('draw'), /finally:\s+trim\(\)/, 'بعد كلّ رسمة، نجحت أو فشلت، ترجع الذاكرة المحرّرة');
+  assert.match(fn('paint'), /say\(f'image \{len\(drawn\(\)\) \+ 1\}: .*usage\(\)/, 'كلّ صورة تكتب وقتها والذاكرة بعدها');
+  const py = python(['ctypes']);
+  if (!py) { t.skip('يحتاج Python'); return; }
+  const code = 'import sys\nsys.path.insert(0, sys.argv[1])\nimport studio\nprint(studio.blocks_straight_back(), sys.platform)';
+  const r = spawnSync(py, ['-c', code, DIR], { encoding: 'utf8', env: { ...process.env, OM_IMAGES_FAKE: '1' } });
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  const [ok, platform] = r.stdout.trim().split('\n').pop().split(' ');
+  assert.strictEqual(ok, platform === 'linux' ? 'True' : 'False', 'على لينكس ينطبق، وغيره يرجع بلا خطأ');
+});

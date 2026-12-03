@@ -360,6 +360,22 @@ def trim():
         pass
 
 
+M_MMAP_THRESHOLD = -3      # glibc's mallopt() option number
+BIG_BLOCK = 1 << 20        # 1 MB
+
+
+def blocks_straight_back():
+    """Every block of 1 MB or more taken from the machine directly and given back the moment it is freed. Each
+    image moves the 11 GB image network to the card and back to main memory; Linux by default serves blocks up to
+    32 MB from the process's own pool and keeps them there, so the pool grew by image until the machine ran out
+    (Kaggle, 3 Dec: "tried to allocate more memory than is available. It has restarted." after the second image)."""
+    import ctypes
+    try:
+        return bool(ctypes.CDLL('libc.so.6').mallopt(M_MMAP_THRESHOLD, BIG_BLOCK))
+    except OSError:  # not Linux
+        return False
+
+
 SAFETENSOR_TYPES = {'BF16': 'bfloat16', 'F16': 'float16', 'F32': 'float32', 'F64': 'float64', 'I64': 'int64',
                     'I32': 'int32', 'I16': 'int16', 'I8': 'int8', 'U8': 'uint8', 'BOOL': 'bool'}
 
@@ -533,6 +549,8 @@ def draw(pipe, scene, width, height, seed, refs=None, steps=None):
     except Exception:
         rest()
         raise
+    finally:
+        trim()   # what the move back from the card freed goes back to the machine before the next image
 
 
 def self_test(pipe, scene):
@@ -648,6 +666,7 @@ def load():
         return _pipe
     pick_cache()
     previous_run()
+    say(f'big blocks straight back to the machine: {blocks_straight_back()}')
     import torch
     cards = torch.cuda.device_count()
     if any(torch.cuda.get_device_capability(i)[0] < 8 for i in range(cards)):
@@ -918,7 +937,9 @@ def paint(job):
     if FAKE:
         image = _fake(job['scene'], job['width'], job['height'], seed, job['images'])
     else:
+        t = time.time()
         image = draw(_pipe, job['scene'], job['width'], job['height'], seed, job['images'])
+        say(f'image {len(drawn()) + 1}: {time.time() - t:.0f} s | {usage()}')   # main memory must not climb image by image
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f'om-{len(made()) + 1:03d}-{seed}.png'
     clean_copy(path).parent.mkdir(parents=True, exist_ok=True)
