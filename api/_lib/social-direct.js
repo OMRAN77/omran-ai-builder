@@ -23,6 +23,11 @@ const CRED = 'socdir:meta';
 const BAD = 'socdir:meta:reauth';
 const LAST = 'socdir:meta:last'; // آخر نتيجة رجوع من Meta
 const CHECK = 'socdir:meta:check'; // فحص سرّ التطبيق (عشر دقائق)
+/* v-meta-publish-reason: خطأ صلاحيّة (١٠ أو ١٠٢ أو ٢٠٠–٢٩٩) من نشر منصّة واحدة يعلّمها وحدها «تحتاج ربطًا» برمزه — لا يوقف الأخرى (١٩٠ توكن ميّت للاثنتين فيبقى BAD) */
+const badKey = (p) => 'socdir:meta:bad:' + p;
+const permErr = (c) => c === 10 || c === 102 || (c >= 200 && c < 300);
+const NEED_SCOPES = ['pages_manage_posts', 'pages_read_engagement']; // فيسبوك (وإنستغرام يحتاجها أيضًا)
+const NEED_SCOPES_IG = ['instagram_basic', 'instagram_content_publish'];
 const stateKey = (s) => 'socdir:state:' + s;
 const recKey = (r) => 'socdir:req:' + r;
 const sentKey = (v, p) => 'socdir:sent:' + v + ':' + p;
@@ -65,7 +70,10 @@ async function metaState() {
   const c = await creds();
   const bad = !!(await kvGetRaw(BAD));
   const on = [];
-  if (c && !bad) { if (c.ig) on.push('instagram'); if (c.page) on.push('facebook'); }
+  if (c && !bad) {
+    if (c.ig && !(await kvGetRaw(badKey('instagram')))) on.push('instagram');
+    if (c.page && !(await kvGetRaw(badKey('facebook')))) on.push('facebook');
+  }
   const need = DIRECT.filter((p) => !on.includes(p));
   return { on, reauth: need, connect: need, c: bad ? null : c };
 }
@@ -75,7 +83,8 @@ async function connect(res, user) {
   await kvSetRaw(stateKey(state), String(user), STATE_TTL);
   // تطبيقات «الأعمال» الجديدة عند Meta قد ترفض scope وتطلب تهيئة (config_id) من «تسجيل دخول فيسبوك للأعمال» — احتياط بمتغيّر واحد
   const cfg = env('META_CONFIG_ID');
-  const q = new URLSearchParams(Object.assign({ client_id: env('META_APP_ID'), redirect_uri: redirectUri(), state, response_type: 'code' }, cfg ? { config_id: cfg } : { scope: SCOPES }));
+  /* auth_type=rerequest: صلاحيّة رفضها المالك مرّة لا تُسأل ثانية بلاه — فإعادة الربط كانت تعود بالتوكن الناقص نفسه */
+  const q = new URLSearchParams(Object.assign({ client_id: env('META_APP_ID'), redirect_uri: redirectUri(), state, response_type: 'code' }, cfg ? { config_id: cfg } : { scope: SCOPES, auth_type: 'rerequest' }));
   return res.status(200).json({ ok: true, url: 'https://www.facebook.com/' + ver() + '/dialog/oauth?' + q, host: 'www.facebook.com' });
 }
 
@@ -99,6 +108,7 @@ async function callback(req, res) {
     // v-social-direct-step: الرمز يحمل الخطوة — «e1» وحده ما يقول أين (سرّ التطبيق الخاطئ يرجع code 1 عند تبديل الرمز)
     if (!a.ok || !a.j.access_token) { logErr('callback', 'token ' + errOf(a)); return await back('fail-token-' + errOf(a)); }
     const l = await graph('GET', G() + '/oauth/access_token', { grant_type: 'fb_exchange_token', client_id: id, client_secret: secret, fb_exchange_token: a.j.access_token });
+    if (!(l.ok && l.j.access_token)) logErr('callback', 'long ' + errOf(l)); // توكن قصير العمر يمرّ بصمت: الصفحة منه تنتهي بعد ساعات — يُسجَّل ولا يُمنع (ربّما تهيئة «للأعمال» ترجع طويلًا)
     const user = (l.ok && l.j.access_token) || a.j.access_token;
     // توكن الصفحة المأخوذ بتوكن مستخدم طويل لا ينتهي
     const FIELDS = 'id,name,access_token,instagram_business_account{id,username}';
@@ -135,13 +145,26 @@ async function callback(req, res) {
     const pick = pages.find((x) => igOf(x) && om(x)) || pages.find(igOf) || pages.find(om) || pages[0];
     if (!pick) return await back('no_page');
     const rec = { page: pick.id, pageName: pick.name || '', token: pick.access_token, ig: igOf(pick) || '', igName: (pick.instagram_business_account && pick.instagram_business_account.username) || '', at: Date.now() };
+    /* v-meta-publish-reason: ربط «ناجح» ينقصه إذن النشر يبقى ✓ ثمّ يفشل كلّ نشر — يُرفض هنا باسم الإذن الناقص (لا يُعرف = لا يُمنع) */
+    const miss = await missingScope(user, rec);
+    if (miss) { logErr('callback', 'scope ' + miss); return await back('fail-scope-' + miss); }
     await kvSetRaw(CRED, require('./_emailCrypto.js').encrypt(JSON.stringify(rec)));
     await kvDel(BAD); await kvDel(CHECK);
+    for (const p of DIRECT) await kvDel(badKey(p));
     return await back(rec.ig ? 'ok' : 'no_ig');
   } catch (e) {
     logErr('callback', e);
     return await back('fail');
   }
+}
+
+/** الإذن الناقص للنشر من أذونات التوكن الممنوحة؛ «» إن اكتملت أو لم نعرف (فشل السؤال أو قائمة فارغة لا يمنعان الربط). */
+async function missingScope(user, rec) {
+  const r = await graph('GET', G() + '/me/permissions', { access_token: user }).catch(() => null);
+  const list = r && r.ok && r.j && Array.isArray(r.j.data) ? r.j.data : null;
+  if (!list || !list.length) return '';
+  const got = new Set(list.filter((x) => x && x.status === 'granted').map((x) => String(x.permission)));
+  return NEED_SCOPES.concat(rec.ig ? NEED_SCOPES_IG : []).find((s) => !got.has(s)) || '';
 }
 
 /** الحسابات: المباشر أوّلًا، ثمّ ما عند الوسيط لغير منصّاته (إن وُجد مفتاحه ونجح سؤاله). */
@@ -160,8 +183,10 @@ async function accounts(res, upAccounts) {
   const reauth = ORDER.filter((p) => !on.includes(p) && (mine.includes(p) || ((u && u.reauth) || []).includes(p)));
   const connect = reauth.filter((p) => mine.includes(p));
   const why = connect.some((p) => DIRECT.includes(p)) ? await metaWhy() : '';
+  const pf = {}; // v-meta-publish-reason: رمز رفض Meta لمنصّة بعينها (e200…) أدقّ من السبب العامّ
+  if (configured()) for (const p of DIRECT) { const v = await kvGetRaw(badKey(p)); if (v) pf[p] = String(v).slice(0, 30); }
   const whyBy = {};
-  for (const p of connect) { const w = DIRECT.includes(p) ? why : (n.whyBy[p] || ''); if (w) whyBy[p] = w; }
+  for (const p of connect) { const w = DIRECT.includes(p) ? (pf[p] || why) : (n.whyBy[p] || ''); if (w) whyBy[p] = w; }
   if (u && u.paused) for (const p of connect) if (!whyBy[p]) whyBy[p] = 'paused-402'; // v-socpub-paused: الوسيط موقوف — الربط المباشر مدخلها
   return res.status(200).json({ ok: true, on, reauth, connect, why, whyBy });
 }
@@ -183,12 +208,14 @@ async function metaWhy() {
 
 /** يُنشئ منشور منصّة: فيسبوك فيديو صفحة، وإنستغرام حاوية ريلز (تُنشر في status حين تجهز). */
 async function start(p, c, cap, file) {
+  /* v-meta-publish-reason: ردّ الرفض كان يُختصر إلى رمزه والرسالة تضيع — فلا يُعرف من سجلّ الخادم لماذا فشل النشر. الآن رمزه ونوعه ورسالته ومعرّف تتبّعه في السجلّ (لا في ردّ اللوحة) */
+  const bad = (r) => { const e = (r.j && r.j.error) || {}; logErr('graph ' + p, errOf(r) + ' ' + String(e.type || '') + ' ' + String(e.message || '') + ' trace=' + String(e.fbtrace_id || '')); return { state: 'fail', error: errOf(r), code: e.code }; };
   if (p === 'facebook') {
     const r = await graph('POST', GV() + '/' + c.page + '/videos', { file_url: file, title: cap.yt, description: cap.cap, access_token: c.token });
-    return r.ok && r.j.id ? { state: 'wait', id: String(r.j.id) } : { state: 'fail', error: errOf(r), code: r.j.error && r.j.error.code };
+    return r.ok && r.j.id ? { state: 'wait', id: String(r.j.id) } : bad(r);
   }
   const r = await graph('POST', G() + '/' + c.ig + '/media', { media_type: 'REELS', video_url: file, caption: cap.cap, share_to_feed: 'true', access_token: c.token });
-  return r.ok && r.j.id ? { state: 'wait', box: String(r.j.id) } : { state: 'fail', error: errOf(r), code: r.j.error && r.j.error.code };
+  return r.ok && r.j.id ? { state: 'wait', box: String(r.j.id) } : bad(r);
 }
 
 async function publish(res, body, d) {
@@ -233,6 +260,7 @@ async function publish(res, body, d) {
     if (net.PLATS.includes(p)) { const cp = capFor(p); jobs[p] = { state: 'wait', stage: 'queued', id, cap: { cap: cp.cap, yt: cp.yt, x: cp.x } }; continue; } // الرفع في خلفيّة هذا النداء وفي status (v-socnet-fast)
     const j = await start(p, m.c, capFor(p), file).catch((e) => { logErr('start ' + p, e); return { state: 'fail', error: 'retry' }; });
     if (j.code === 190) await kvSetRaw(BAD, '1');
+    else if (j.state === 'fail' && DIRECT.includes(p) && permErr(j.code)) await kvSetRaw(badKey(p), String(j.error)); // v-meta-publish-reason: ✓ ما عادت تُعرض على ما رفضته Meta بصلاحيّة
     if (j.state === 'fail') await kvDel(sentKey(vid, p)); // ما نُشر يتحرّر فتصحّ محاولة ثانية
     jobs[p] = j;
   }

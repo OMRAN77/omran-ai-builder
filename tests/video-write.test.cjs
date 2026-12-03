@@ -62,7 +62,7 @@ test('الربط: التوجيه، السلسلة، الواجهة، النصو�
     assert.ok(/\{n\}/.test(s.match(/vwFit: "([^"]+)"/)[1]) && /\{w\}/.test(s.match(/vwFit: "([^"]+)"/)[1]), lg + ' vwFit');
   });
   const h = read('index.html');
-  assert.ok(h.includes('src="/js/video.js?v=476"') && h.includes('modules.css?v=701'));
+  assert.ok(h.includes('src="/js/video.js?v=477"') && h.includes('modules.css?v=702'));
   assert.ok(read('js/app-04-i18n-state.js').includes(".js?v=812'"));
 });
 

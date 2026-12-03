@@ -817,7 +817,8 @@
       if(!PB.busy){ /* رسالة الرفع الجاري لا تُغطّى */
         if(lost) pbMsg(L('vdPubLost'),true);
         else if(slow) pbMsg(L('vdPubSlow'));
-        else if(!Object.keys(PB.reqs).length){ var all=pbRowList(), ok=all.filter(function(x){ return x.state==='ok'; }).length; pbMsg(drT('vdPubDone',{ok:ok,n:all.length}),!ok); }
+        else if(!Object.keys(PB.reqs).length){ var all=pbRowList(), ok=all.filter(function(x){ return x.state==='ok'; }).length; pbMsg(drT('vdPubDone',{ok:ok,n:all.length}),!ok);
+          if(ok<all.length) pbLoad(); /* v-meta-publish-reason: ما نزل شيء ← الحسابات تُسأل من جديد (رسالة النتيجة تبقى: pbKeep) فمنصّة رفضت بصلاحيّة أو توكن ميّت تنقلب «يحتاج إعادة ربط» بزرّها بلا إغلاق اللوحة */ }
       }
     }finally{ PB.ticking=false; pbPoll(); }
   }
