@@ -1734,3 +1734,8 @@
 - `channels.list?mine=true` لا يقبل توكن `youtube.upload` وحده (٤٠٣ insufficientPermissions) — أيّ قناة رُبطت يحتاج `youtube.readonly`، وردّ الرفع
   (`snippet.channelId`) يقولها بعد النشر فقط. ومع أكثر من إذن تُظهر Google مربّعات اختيار: افحص `scope` في ردّ التوكن ولا تفترض كلّ ما طلبت.
 - لا تستعر refresh ربط سابق لربط جديد إلّا إن ثبت أنّه الحساب نفسه (المعرّف نفسه): ربط بحساب آخر يرجع للقديم عند أوّل تجديد بعد ساعة.
+
+## فخّ ٣ ديسمبر ٢٠٢٦ — `page.evaluate` يتجاوز CSP في eval (v-no-eval-check)
+- `page.evaluate` في Playwright يمرّ عبر CDP `Runtime.evaluate` الذي يسمح افتراضيًّا بـeval رغم منع السياسة (`allowUnsafeEvalBlockedByCSP`): `new Function` داخله ينجح
+  تحت `script-src` بلا `'unsafe-eval'`، فاختبار «هل يعمل بلا eval؟» يمرّ كاذبًا. شغّل الفحص في `<script>` داخل الصفحة واكتب النتيجة في `window`، ثمّ اقرأها بـevaluate.
+- وفي Chromium تحت سياسة تمنع eval: `new Function(نصّ)` يرمي EvalError للسليم والمكسور معًا (لا يحلّل أوّلًا) — لا تبنِ على SyntaxError منه.

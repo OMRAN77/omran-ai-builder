@@ -1867,6 +1867,45 @@ function omranEditApply(base, blocks){
   }
   return { ok: !failed.length && blocks.length > 0, code, applied: blocks.length - failed.length, failed };
 }
+/* v-no-eval-check: فحص صياغة JS بلا eval. التطبيق نفسه كان يحتاج 'unsafe-eval' في CSP لسطرين فقط (new Function لفحص الصياغة هنا
+   وفي app-24) — وإزالته (v-csp-watch) كانت ستجعل new Function يرمي EvalError: هنا يُعدّ «لا خطأ» فيقبل رقعة تكسر الصفحة، وفي app-24
+   «لم يُحفظ» لكلّ رقعة. الآن محلّل acorn (js/vendor/acorn.js، MIT، يُحمَّل عند أوّل حاجة لا عند الإقلاع) يحكم بالقواعد نفسها
+   (جسم دالّة: return مسموح). قبل وصوله: new Function ما دام مسموحًا، وإن منعته السياسة فالنتيجة undefined = «لم يُفحص» لا «سليم». */
+let __omAcornP = null;
+function omranLoadAcorn(){
+  if(window.acorn && typeof window.acorn.parse === 'function') return Promise.resolve(true);
+  if(__omAcornP) return __omAcornP;
+  if(typeof document === 'undefined' || !document.createElement) return Promise.resolve(false); // بلا DOM (عامل أو اختبار): لا تحميل
+  __omAcornP = new Promise((res) => {
+    const s = document.createElement('script');
+    s.src = '/js/vendor/acorn.js?v=8.15.0';
+    s.async = true;
+    s.onload = () => res(!!(window.acorn && typeof window.acorn.parse === 'function'));
+    s.onerror = () => { __omAcornP = null; res(false); };
+    (document.head || document.documentElement).appendChild(s);
+  });
+  return __omAcornP;
+}
+/* خطأ الصياغة (SyntaxError) أو null للسليم أو undefined إن تعذّر الفحص */
+function omranJsSyntaxErr(code){
+  const src = String(code == null ? '' : code);
+  const ac = window.acorn;
+  if(ac && typeof ac.parse === 'function'){
+    try{ ac.parse(src, { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true, allowHashBang: true }); return null; }
+    catch(e){ return (e instanceof SyntaxError) ? e : undefined; }
+  }
+  omranLoadAcorn();
+  try{ new Function(src); return null; } // eslint-disable-line no-new-func — احتياط حتّى يصل المحلّل
+  catch(e){ return (e && e.name === 'SyntaxError') ? e : undefined; }
+}
+window.omranLoadAcorn = omranLoadAcorn;
+/* مشروع بكود مفتوح = تعديل بالمحادثة محتمل: المحلّل يُحمَّل في وقت الفراغ بعد الإقلاع، فأوّل رقعة تُفحص به لا بالاحتياط */
+if(typeof window.addEventListener === 'function') window.addEventListener('om:late-ready', () => {
+  (window.requestIdleCallback || ((f) => setTimeout(f, 2000)))(() => {
+    try{ const c = (typeof getCurrent === 'function') ? getCurrent() : null; if(c && c.code) omranLoadAcorn(); }catch(e){ __swallow(e, 'edit:acorn-preload'); }
+  });
+}, { once: true });
+window.omranJsSyntaxErr = omranJsSyntaxErr;
 // أخطاء صياغة السكربتات المضمّنة الكلاسيكيّة (كما يفحص app-24 قبل حفظ رقعة) — تُقارن قبل الرقعة وبعدها
 function omranEditScriptErrors(html){
   let n = 0, m;
@@ -1876,7 +1915,7 @@ function omranEditScriptErrors(html){
     if(/\bsrc\s*=/i.test(attrs)) continue;
     const ty = (attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i) || [0, ''])[1].toLowerCase();
     if(ty && !/^(?:text\/javascript|application\/javascript|javascript)$/.test(ty)) continue; // module/json/babel…
-    try{ new Function(m[2]); }catch(e){ if(e && e.name === 'SyntaxError') n++; }
+    if(omranJsSyntaxErr(m[2])) n++; // v-no-eval-check
   }
   return n;
 }
