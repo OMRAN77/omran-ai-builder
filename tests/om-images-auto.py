@@ -61,4 +61,19 @@ if 'offline' not in r:
     path = studio.paint(job)
     r['missed'] = [job.get('missed'), job['words'],
                    ImageChops.difference(Image.open(path).convert('RGB'), Image.open(studio.clean_copy(path)).convert('RGB')).getbbox() is None]
+
+    # refused while the painter drew: once more after the drawing, as the page's «اكتب الكلام» would
+    def refused():
+        f = Future()
+        f.set_exception(ValueError('المحرّر ما كتب'))
+        return f
+    job = studio.plan('قارب', [], 'مربّع', 1, '', studio.AUTO, '1 رقعة', True)
+    job['words'], job['again'] = refused(), ('غزل', '', 'قارب')
+    path = studio.paint(job)
+    r['again'] = [job.get('missed'), job['words'].split('\n')[0],
+                  ImageChops.difference(Image.open(path).convert('RGB'), Image.open(studio.clean_copy(path)).convert('RGB')).getbbox() is not None]
+    job = studio.plan('قارب', [], 'مربّع', 1, '', studio.AUTO, '1 رقعة', True)
+    job['words'], job['again'] = refused(), ('ليس نوعًا', '', 'قارب')
+    studio.paint(job)
+    r['again_missed'] = [job.get('missed'), job['words']]
 print(json.dumps(r, ensure_ascii=False))

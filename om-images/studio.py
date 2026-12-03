@@ -1217,10 +1217,12 @@ def compose(kind, topic='', idea=''):
     load()
     about = f'عن: {topic}' if topic else (f'يناسب صورة فيها: {idea}' if idea else '')
     ask = ' '.join(WRITE_ASK[kind].format(about=about).split()) + ' ' + WRITE_FORM
-    for _ in range(2):
-        text = tidy_words(writer_says(ask))
+    for i in range(2):
+        said = writer_says(ask)
+        text = tidy_words(said)
         if usable(text, kind):
             return text
+        say(f'words not usable ({kind}, try {i + 1}): {said[:240]!r}')   # why, for the next fix
     raise ValueError('المحرّر ما كتب كلام عربي مضبوط هالمرّة: اضغط «اكتب الكلام» مرّة ثانية، أو اكتب الكلام بنفسك.')
 
 
@@ -1266,8 +1268,19 @@ def paint(job):
     if isinstance(words, Future):   # written on the writer's card while this was drawn on the other
         try:
             words = words.result()
-        except ValueError as e:      # nothing usable: the picture without words, and the reason on the page
-            job['missed'], words = str(e), ''
+        except ValueError as e:
+            # nothing usable: once more now that the drawing is done (3 Dec: twice refused while the painter drew, then
+            # the owner's «اكتب الكلام» wrote it at once); still nothing: the picture without words, the reason on the page
+            words, why = '', str(e)
+            if job.get('again'):
+                try:
+                    words = words_for(*job['again'])
+                except ValueError as again:
+                    why = str(again)
+                except Exception as again:  # shown on the page: the picture is kept without words
+                    why = f'ما انكتب الكلام: {type(again).__name__}: {str(again)[:160]}'
+            if not words:
+                job['missed'] = why
         except Exception as e:  # shown on the page: the picture is kept without words
             job['missed'], words = f'ما انكتب الكلام: {type(e).__name__}: {str(e)[:160]}', ''
         job['words'] = words
@@ -1354,10 +1367,11 @@ def build():
             job = plan(prompt, refs, size, count, words, place, style, pending)
             if pending:
                 job['words'] = _helper.submit(words_for, kind, topic, prompt)
+                job['again'] = (kind, topic, prompt)
             n = job['count']
             for i in range(n):
                 also = ' والمحرّر يكتب الكلام معه' if isinstance(job['words'], Future) else ''
-                yield gr.update(), counter(), f'الرسام يرسم {i + 1} من {n}{also}... (دقيقة ونص للصورة)', job['scene'], gr.update()
+                yield gr.update(), counter(), f'الرسام يرسم {i + 1} من {n}{also}... (أقلّ من دقيقة للصورة)', job['scene'], gr.update()
                 paint(job)
                 yield gallery_now(), counter(), f'طلعت {i + 1} من {n}.', job['scene'], job['words']
             missed = f' {job["missed"]}' if job.get('missed') else ''
@@ -1381,7 +1395,7 @@ def build():
 
     with gr.Blocks(title='استوديو الصور الخاص') as demo:
         gr.Markdown('# استوديو الصور الخاص', elem_id='om-title')
-        gr.Markdown('اكتب فكرتك بالعربي: المخرج يكتب المشهد كامل والرسام يرسمه، على كرتك بدون ما تدفع بالصورة. الصورة تاخذ كم دقيقة.')
+        gr.Markdown('اكتب فكرتك بالعربي: المخرج يكتب المشهد كامل والرسام يرسمه، على كرتك بدون ما تدفع بالصورة. الصورة تاخذ أقلّ من دقيقة.')
         prompt = gr.Textbox(label='فكرة الصورة', lines=3, rtl=True, elem_id='om-prompt',
                             placeholder='مثال: صورة بين الماضي والحاضر لاتحاد الإمارات')
         with gr.Row():
