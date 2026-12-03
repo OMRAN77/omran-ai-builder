@@ -311,10 +311,10 @@ test('الكتابة على الصورة بخطّ عربي حقيقي: الحر�
   // ٢ ديسمبر: «دعاء الجمعة» من الرسّام طلع مقلوبًا وتحته أسطر مخترعة — «الخط مقلوب»
   assert.match(fn('plan'), /NO_WRITING/, 'الرسّام يُطلب منه دائمًا ألّا يكتب');
   assert.match(fn('paint'), /image\.save\(clean_copy\(path\)\)[\s\S]*write_words\(/, 'النسخة بلا كتابة تُحفظ قبل الكتابة');
-  assert.match(fn('build'), /الكتابة على الصورة[\s\S]*اكتب على آخر صورة بدون رسم جديد/, 'خانة الكلام وزرّ إعادة الكتابة في الصفحة');
-  assert.match(studio, /'نسخ': 'https:\/\/github\.com\/google\/fonts\/raw\/main\/ofl\/scheherazadenew\/ScheherazadeNew-Bold\.ttf'/, 'خطّ نسخ يضع الحركات على حروفها (أميري رفعها)');
-  const py = python(['PIL', 'uharfbuzz', 'freetype']);
-  if (!py) { t.skip('يحتاج Python مع uharfbuzz وfreetype-py'); return; }
+  assert.match(fn('build'), /الكلام على الصورة[\s\S]*اكتب على آخر صورة بدون رسم جديد/, 'خانة الكلام وزرّ إعادة الكتابة في الصفحة');
+  assert.match(studio, /'1 رقعة': \('arefruqaa\/ArefRuqaa-Bold\.ttf', None\)/, 'الخطوط بأرقام ورقة ٣ ديسمبر، والأوّل رقعة');
+  const py = python(['PIL', 'uharfbuzz', 'freetype', 'fontTools', 'numpy']);
+  if (!py) { t.skip('يحتاج Python مع uharfbuzz وfreetype-py وfonttools وnumpy'); return; }
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'om-words-'));
   const script = fs.readFileSync(path.join(__dirname, 'om-images-words.py'), 'utf8');
   const r = spawnSync(py, ['-X', 'utf8', '-c', script, DIR], { encoding: 'utf8', env: { ...process.env, OM_IMAGES_FAKE: '1', OM_IMAGES_OUT: out, OM_IMAGES_FONTS: path.join(os.tmpdir(), 'om-fonts'), PYTHONIOENCODING: 'utf-8' } });
@@ -330,6 +330,8 @@ test('الكتابة على الصورة بخطّ عربي حقيقي: الحر�
   assert.ok(got.room, 'المخرج يُطلب منه ترك مساحة للعنوان');
   assert.deepStrictEqual(got.reword, [true, true, 1, 'سويت **1** صورة من 30.'], 'إعادة الكتابة صورة جديدة في آخر المعرض، ولا تُعدّ من الثلاثين');
   assert.match(got.reword_empty, /اكتب الكلام/);
+  assert.deepStrictEqual(got.fallback, [true, true], 'الخطّ المختار يرسم العنوان، والاحتياطي فيه علامات القرآن كلّها');
+  assert.ok(got.many, 'خمسة أسطر تسعها ثلاثة أخماس الصورة');
 });
 
 test('المخرج لا يعلق في تكرار ولا يمرّر حروفًا عربيّة للرسّام (٣ ديسمبر: «اللّه آلّه آلّه…» لين الحدّ) (إن وُجد Python)', (t) => {
@@ -365,4 +367,44 @@ test('الذاكرة لا تكبر صورة بعد صورة (٣ ديسمبر: ا
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
   const [ok, platform] = r.stdout.trim().split('\n').pop().split(' ');
   assert.strictEqual(ok, platform === 'linux' ? 'True' : 'False', 'على لينكس ينطبق، وغيره يرجع بلا خطأ');
+});
+
+test('الكلام نفسه (٣ ديسمبر: «انا اطلب دعاء مش كلمة دعاء الجمعه»): آيات حرفًا بحرف، ودعاء عامّ لا ينسب، و١٦ خطًّا ذهبيًّا (إن وُجد Python)', (t) => {
+  const quran = JSON.parse(fs.readFileSync(path.join(__dirname, 'om-images-quran.json'), 'utf8'));
+  const block = studio.slice(studio.indexOf('QURAN_DUAS = ('), studio.indexOf('\nWRITE_SYSTEM'));
+  const duas = [...block.matchAll(/\('([^']+)',\s+'([^']+)',\s+'([\d: ]+)',/g)].map((m) => [m[1].replace(/\\n/g, ' '), m[3]]);
+  assert.strictEqual(duas.length, 12, 'اثنا عشر دعاءً من القرآن');
+  // NFC: the source writes the shadda before its vowel, this file after it, which Unicode counts as the same text
+  const plain = (s) => s.normalize('NFC').replace(/[\u06D6-\u06DC\u06DE]/g, '').replace(/\s+/g, ' ').trim();
+  for (const [text, refs] of duas) {
+    const verses = plain(refs.split(' ').map((r) => quran[r]).join(' '));
+    assert.ok(verses.includes(plain(text)), `«${text}» ليس حرفًا بحرف من ${refs}`);
+  }
+  assert.match(fn('compose'), /if kind == KINDS\[0\]:\s+return pick_dua\(topic\)/, 'دعاء القرآن من القائمة، لا من المحرّر');
+  assert.match(studio, /'دعاء عام': '[^']*لا تقتبس آيات ولا أحاديث، ولا تنسب/, 'الدعاء العامّ لا يقتبس ولا ينسب');
+  const py = python(['json']);
+  if (!py) { t.skip('يحتاج Python'); return; }
+  const code = [
+    'import json, sys', 'sys.path.insert(0, sys.argv[1])', 'import studio',
+    "r = {'friday': studio.pick_dua('يوم الجمعة').split(chr(10)), 'mother': studio.pick_dua('لأمي').split(chr(10)),",
+    "     'none': studio.pick_dua('').split(chr(10))[0],",
+    "     'tidy': studio.tidy_words('1. غزل الروح' + chr(10) + '- **عيناك** بحر' + chr(10) + 'Here is a poem' + chr(10) + '«وقلبي» مرسى'),",
+    "     'quoting': studio.usable('دعاء' + chr(10) + 'قال رسول الله ﷺ', 'دعاء عام'), 'plain': studio.usable('دعاء' + chr(10) + 'اللهم اغفر لنا', 'دعاء عام'),",
+    "     'fake': studio.compose('غزل', 'لزوجتي').split(chr(10))[0], 'fonts': len(studio.FONTS)}",
+    'try:', "    studio.compose('شي ثاني')", 'except ValueError as e:', "    r['bad_kind'] = str(e)",
+    'print(json.dumps(r, ensure_ascii=False))',
+  ].join('\n');
+  const r = spawnSync(py, ['-X', 'utf8', '-c', code, DIR], { encoding: 'utf8', env: { ...process.env, OM_IMAGES_FAKE: '1', PYTHONIOENCODING: 'utf-8' } });
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  const got = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.strictEqual(got.friday[0], 'دعاء يوم الجمعة', 'العنوان من الموضوع');
+  assert.match(got.friday[got.friday.length - 1], /^(البقرة|إبراهيم|التحريم)  /, 'دعاء فيه ذكر الجمعة أو الخير، ومصدره آخر سطر');
+  assert.deepStrictEqual(got.mother.slice(1), ['رَبِّ ارْحَمْهُمَا', 'كَمَا رَبَّيَانِي صَغِيرًا', 'الإسراء  ٢٤'], 'للأمّ: دعاء الوالدين');
+  assert.strictEqual(got.none, 'دعاء');
+  assert.strictEqual(got.tidy, 'غزل الروح\nعيناك بحر\nوقلبي مرسى', 'بلا ترقيم ولا تنصيص ولا إنجليزي');
+  assert.strictEqual(got.quoting, false, 'دعاء عامّ ينسب للنبي ﷺ يُرفض');
+  assert.strictEqual(got.plain, true);
+  assert.strictEqual(got.fake, 'غزل لزوجتي');
+  assert.strictEqual(got.fonts, 16, 'الخطوط الستّة عشر كلّها في الصفحة');
+  assert.match(got.bad_kind, /اختر نوع الكلام/);
 });

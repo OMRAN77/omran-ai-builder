@@ -33,7 +33,7 @@ const INTRO = `
 const SETUP = `
 # المكتبات اللي يحتاجها المخرج والرسام (أول نسخة رسمية فيها الاثنين).
 import subprocess, sys
-subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '-U', 'diffusers==0.43.0', 'transformers', 'accelerate', 'safetensors', 'gradio', 'bitsandbytes', 'uharfbuzz', 'freetype-py'], check=True)  # -U: the machine's own older copies cannot load these models
+subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '-U', 'diffusers==0.43.0', 'transformers', 'accelerate', 'safetensors', 'gradio', 'bitsandbytes', 'uharfbuzz', 'freetype-py', 'fonttools'], check=True)  # -U: the machine's own older copies cannot load these models
 # الجهاز المجّاني عليه نسخة قديمة من مكتبة اختيارية (torchao) تكسر تحميل النموذج، وما نستعملها: نشيلها قبل أي استيراد.
 subprocess.run([sys.executable, '-m', 'pip', 'uninstall', '-y', '-q', 'torchao'], check=False)
 gpus = subprocess.run(['nvidia-smi', '--query-gpu=name,memory.total', '--format=csv,noheader'], capture_output=True, text=True).stdout.strip()

@@ -241,9 +241,10 @@ def write_scene(idea, images=(), size=None):
         return f'SCENE ({len(images)} refs): ' + canvas_line(*(size or (1, 1))).strip() + ' ' + idea
     from diffusers.modular_pipelines.flux3.prompt_upsampler import prepare_references, upsample_prompt
     model, processor = _writer
-    if images:
-        return tidy_scene(upsample_prompt(model, processor, request=idea, images=prepare_references(list(images)), max_new_tokens=WRITER_TOKENS))
-    return tidy_scene(upsample_prompt(model, processor, request=canvas_line(*(size or (1, 1))) + idea, max_new_tokens=WRITER_TOKENS))
+    with _writer_lock:
+        if images:
+            return tidy_scene(upsample_prompt(model, processor, request=idea, images=prepare_references(list(images)), max_new_tokens=WRITER_TOKENS))
+        return tidy_scene(upsample_prompt(model, processor, request=canvas_line(*(size or (1, 1))) + idea, max_new_tokens=WRITER_TOKENS))
 
 
 ARABIC_LETTERS = r'[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]+'
@@ -740,29 +741,86 @@ def _fake(scene, width, height, seed, refs):
 # Words on the picture. The painter draws Arabic letters as shapes: on 2 Dec its «دعاء الجمعة» came out reversed with
 # made-up lines under it (the owner: «الخط مقلوب»). So the painter is told to leave writing out, and the owner's words
 # are set afterwards in a real Arabic typeface, which never reverses a letter.
-FONTS = {   # name on the page -> typeface (both SIL Open Font License)
-    'نسخ': 'https://github.com/google/fonts/raw/main/ofl/scheherazadenew/ScheherazadeNew-Bold.ttf',   # Amiri left its marks high
-    'حديث': 'https://github.com/google/fonts/raw/main/ofl/tajawal/Tajawal-ExtraBold.ttf',
+# The owner (3 Dec) on the first two typefaces: «الكتابات ضعيفه جدا والخط عادي», then «عطني الخطوط اكثر»: these are the
+# sixteen of the sheet he was shown, numbered the same (all SIL Open Font License, from Google Fonts), drawn in gold.
+FONT_HOME = 'https://github.com/google/fonts/raw/main/ofl/'
+FONTS = {   # name on the page -> (file under FONT_HOME, weight taken from a variable face, or None)
+    '1 رقعة': ('arefruqaa/ArefRuqaa-Bold.ttf', None),
+    '2 رقعة عريضة': ('rakkas/Rakkas-Regular.ttf', None),
+    '3 نستعليق': ('notonastaliqurdu/NotoNastaliqUrdu[wght].ttf', 700),
+    '4 نسخ قديم': ('amiriquran/AmiriQuran-Regular.ttf', None),
+    '5 كاتبة': ('katibeh/Katibeh-Regular.ttf', None),
+    '6 كوفي مزخرف': ('reemkufi/ReemKufi[wght].ttf', 700),
+    '7 كوفي عريض': ('kufam/Kufam[wght].ttf', 800),
+    '8 كوفي حديث': ('mada/Mada[wght].ttf', 800),
+    '9 ملصق': ('lalezar/Lalezar-Regular.ttf', None),
+    '10 مدوّر': ('lemonada/Lemonada[wght].ttf', 700),
+    '11 مرح': ('marhey/Marhey[wght].ttf', 700),
+    '12 مضغوط': ('jomhuria/Jomhuria-Regular.ttf', None),
+    '13 عريض حديث': ('changa/Changa[wght].ttf', 800),
+    '14 مدوّر عريض': ('baloobhaijaan2/BalooBhaijaan2[wght].ttf', 800),
+    '15 أنيق': ('elmessiri/ElMessiri[wght].ttf', 700),
+    '16 ثقيل': ('cairo/Cairo[slnt,wght].ttf', 800),
 }
+DEFAULT_FONT = '1 رقعة'
+FALLBACK_FONT = '4 نسخ قديم'   # has every vowel and Quran mark: a line another face cannot draw whole is set in it
 PLACES = ('فوق', 'تحت')
 NO_WRITING = 'مهم: بدون أي كتابة أو حروف أو خطّ في الصورة نفسها.'
 NO_WRITING_SCENE = 'The image itself contains no text, no letters, no calligraphy and no writing of any kind.'
 ROOM = {'فوق': 'واترك أعلى الصورة هادئًا وبسيطًا لعنوان يُضاف بعدين.',
         'تحت': 'واترك أسفل الصورة هادئًا وبسيطًا لعنوان يُضاف بعدين.'}
-INK = (248, 231, 176)        # warm gold-white
-INK_EDGE = (28, 20, 6)
+ROOM_MANY = {'فوق': 'واترك النصف العلوي من الصورة هادئًا وبسيطًا لكلام من عدّة أسطر يُضاف بعدين.',
+             'تحت': 'واترك النصف السفلي من الصورة هادئًا وبسيطًا لكلام من عدّة أسطر يُضاف بعدين.'}
+INK_EDGE = (34, 20, 5)
+GOLD = ((0.0, (255, 246, 205)), (0.38, (240, 198, 92)), (0.55, (196, 136, 38)), (0.72, (250, 212, 118)),
+        (1.0, (150, 92, 20)))
+CREAM = ((0.0, (255, 255, 248)), (1.0, (246, 232, 200)))
+EDGE = 0.06                  # the dark edge, as a share of the letters' size
+
+
+def room(place, words):
+    """What the painter is told to leave calm for the words: a title's strip, or half the picture for many lines."""
+    many = len([line for line in (words or '').splitlines() if line.strip()]) > 2
+    return (ROOM_MANY if many else ROOM).get(place, (ROOM_MANY if many else ROOM)['فوق'])
 
 
 def font_file(style):
-    """The typeface's file, fetched once."""
+    """The typeface's file, fetched once; a variable face is fixed at its weight once too (a heavy static copy)."""
     import tempfile
+    import urllib.parse
     import urllib.request
-    url = FONTS.get(style, FONTS['نسخ'])
-    path = Path(os.environ.get('OM_IMAGES_FONTS', Path(tempfile.gettempdir()) / 'om-fonts')) / url.rsplit('/', 1)[1]
-    if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(url, path)
-    return path
+    name, weight = FONTS.get(style, FONTS[DEFAULT_FONT])
+    folder = Path(os.environ.get('OM_IMAGES_FONTS', Path(tempfile.gettempdir()) / 'om-fonts'))
+    raw = folder / name.rsplit('/', 1)[1].replace('[', '-').replace(']', '').replace(',', '-')
+    if not raw.exists():
+        folder.mkdir(parents=True, exist_ok=True)
+        urllib.request.urlretrieve(FONT_HOME + urllib.parse.quote(name), raw)
+    if weight is None:
+        return raw
+    fixed = raw.with_name(f'{raw.stem}-{weight}.ttf')
+    if not fixed.exists():
+        instancer = font_tools()
+        from fontTools.ttLib import TTFont
+        face = TTFont(raw)
+        axes = {a.axisTag: a for a in face['fvar'].axes}
+        place = {tag: a.defaultValue for tag, a in axes.items()}
+        place['wght'] = min(axes['wght'].maxValue, weight)
+        if 'slnt' in axes:
+            place['slnt'] = 0
+        instancer.instantiateVariableFont(face, place).save(fixed)
+    return fixed
+
+
+def font_tools():
+    """fontTools fixes a variable face at one weight. Installed on first use."""
+    try:
+        from fontTools.varLib import instancer
+    except ImportError:
+        import subprocess
+        import sys
+        subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'fonttools'], check=True)
+        from fontTools.varLib import instancer
+    return instancer
 
 
 def text_tools():
@@ -843,52 +901,97 @@ def ink_line(text, path, size):
     return mask, up
 
 
-def write_words(image, words, place='فوق', style='نسخ'):
-    """The owner's words on the picture: the first line as the title, the others smaller, each wrapped to the width,
-    all shrunk together to fit a third of the height, on a soft dark band from the edge so they read on any scene."""
+def covers(text, path):
+    """Whether the typeface has every letter and mark of the line (HarfBuzz gives glyph 0 for a missing one)."""
+    return all(glyph != 0 for glyph, _, _ in shape(text, path, 64)[0])
+
+
+def metal(mask, size, stops, bevel):
+    """The letters' face: a vertical blend of `stops` over their height, lit from the top left when `bevel`."""
+    import numpy as np
     from PIL import Image, ImageFilter
+    ys = np.linspace(0, 1, mask.height)
+    face = np.stack([np.interp(ys, [s for s, _ in stops], [c[i] for _, c in stops]) for i in range(3)], axis=1)
+    face = np.repeat(face[:, None, :], mask.width, axis=1)
+    if bevel:
+        soft = np.asarray(mask.filter(ImageFilter.GaussianBlur(size * 0.035)), dtype=np.float32) / 255
+        dy, dx = np.gradient(soft)
+        light = 0.6 * dx + 0.8 * dy
+        face = face + light[..., None] / (np.abs(light).max() + 1e-6) * 110
+    return Image.fromarray(np.clip(face, 0, 255).astype(np.uint8))
+
+
+def gold_line(picture, text, path, size, top, title):
+    """One line, centred, its ink starting at `top`: a soft dark halo so it reads on a light sky, a drop shadow, a
+    dark edge, and the letters in gold leaf with a bevel (the title) or in cream (the lines under it). -> ink height."""
+    from PIL import Image, ImageFilter
+    mask, _ = ink_line(text, path, size)
+    box = mask.getbbox()
+    if not box:
+        return 0
+    ink = mask.crop((0, box[1], mask.width, box[3]))
+    pad = int(size * 0.5)
+    m = Image.new('L', (ink.width + 2 * pad, ink.height + 2 * pad))
+    m.paste(ink, (pad, pad))
+    spot = ((picture.width - m.width) // 2, int(top) - pad)
+
+    def grown(share):
+        return m.filter(ImageFilter.MaxFilter(2 * max(1, int(size * share)) + 1))
+
+    halo = grown(0.08).filter(ImageFilter.GaussianBlur(size * 0.22)).point(lambda v: int(v * 0.45))
+    picture.paste(Image.new('RGB', m.size, (10, 12, 20)), spot, halo)
+    shadow = grown(EDGE).filter(ImageFilter.GaussianBlur(size * 0.05)).point(lambda v: int(v * 0.7))
+    picture.paste(Image.new('RGB', m.size, (0, 0, 0)), (spot[0] + int(size * 0.04), spot[1] + int(size * 0.06)), shadow)
+    picture.paste(Image.new('RGB', m.size, INK_EDGE), spot, grown(EDGE))
+    picture.paste(metal(m, size, GOLD if title else CREAM, title), spot, m)
+    return ink.height
+
+
+def write_words(image, words, place='فوق', style=DEFAULT_FONT):
+    """The owner's words on the picture: the first line as the title in gold, the others smaller in cream, each wrapped
+    to the width, all shrunk together to fit a third of the height (more than two lines: three fifths), over a light
+    shade from the edge. A line the chosen typeface cannot draw whole (a Quran mark, say) is set in the fallback face."""
+    from PIL import Image
     lines = [line.strip() for line in (words or '').splitlines() if line.strip()]
     if not lines:
         return image
     picture = image.convert('RGB')
     width, height = picture.size
-    path = font_file(style)
+    chosen = font_file(style)
+    faces = [chosen if covers(line, chosen) else font_file(FALLBACK_FONT) for line in lines]
+    share = 0.34 if len(lines) <= 2 else 0.6
 
     def lay_out(scale):
         rows = []
-        for i, line in enumerate(lines):
-            size = max(14, int(min(width, height) * (0.105 if i == 0 else 0.055) * scale))   # a tall picture: by its width
+        for i, (line, path) in enumerate(zip(lines, faces)):
+            size = max(14, int(min(width, height) * (0.12 if i == 0 else 0.062) * scale))   # a tall picture: by its width
             row = []
             for word in line.split():
                 if row and shape(' '.join(row + [word]), path, size)[1] > width * 0.88:
-                    rows.append((' '.join(row), size))
+                    rows.append((' '.join(row), size, path, i == 0))
                     row = []
                 row.append(word)
-            rows.append((' '.join(row), size))
-        return rows, sum(int(size * 1.5) for _, size in rows) - int(rows[-1][1] * 0.5)
+            rows.append((' '.join(row), size, path, i == 0))
+        return rows, sum(int(size * 1.45) for _, size, _, _ in rows) - int(rows[-1][1] * 0.45)
 
     scale = 1.0
     rows, block = lay_out(scale)
-    while block > height * 0.34 and scale > 0.3:
+    while block > height * share and scale > 0.3:
         scale *= 0.9
         rows, block = lay_out(scale)
     margin = int(height * 0.05)
     band = int(block + margin * 2.6)
     shade = Image.new('L', (1, band))
     for y in range(band):
-        shade.putpixel((0, y), int(190 * (1 - y / band) ** 1.3))
+        shade.putpixel((0, y), int(130 * (1 - y / band) ** 1.1))
     shade = shade.resize((width, band))
     if place != 'فوق':
         shade = shade.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-    picture.paste(Image.new('RGB', (width, band), (0, 0, 0)), (0, 0 if place == 'فوق' else height - band), shade)
+    picture.paste(Image.new('RGB', (width, band), (8, 14, 30)), (0, 0 if place == 'فوق' else height - band), shade)
     y = margin if place == 'فوق' else height - margin - block
-    for text, size in rows:
-        mask, baseline = ink_line(text, path, size)
-        edge = mask.filter(ImageFilter.MaxFilter(2 * max(1, size // 24) + 1))
-        spot = (int((width - mask.width) / 2), int(y + size - baseline))
-        picture.paste(Image.new('RGB', mask.size, INK_EDGE), spot, edge)
-        picture.paste(Image.new('RGB', mask.size, INK), spot, mask)
-        y += int(size * 1.5)
+    for text, size, path, title in rows:
+        gold_line(picture, text, path, size, y, title)
+        y += int(size * 1.45)
     return picture
 
 
@@ -910,7 +1013,117 @@ def last_scene():
     return _scene
 
 
-def plan(prompt, refs, size, count, words='', place='فوق', style='نسخ'):
+# The words themselves (3 Dec, the owner: «انا اطلب دعاء مش كلمة دعاء الجمعه، وكلام غزل وكلام طيب وشعر…»). The writer on
+# the second card writes them. A verse is never written from memory: «دعاء من القرآن» takes one of QURAN_DUAS, word for
+# word from the Tanzil «simple» text (the verses are in tests/om-images-quran.json; only the pause signs are left out).
+# The prophet's own supplications are not here: no hadith source could be checked when this was written.
+KINDS = ('دعاء من القرآن', 'دعاء عام', 'غزل', 'كلام طيب', 'شعر', 'حكمة', 'تهنئة')
+QURAN_DUAS = (   # (lines, where, verses, topic words)
+    ('رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً\nوَفِي الْآخِرَةِ حَسَنَةً\nوَقِنَا عَذَابَ النَّارِ', 'البقرة  ٢٠١', '2:201',
+     'دنيا آخرة خير جمعة'),
+    ('رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا\nوَهَبْ لَنَا مِنْ لَدُنْكَ رَحْمَةً\nإِنَّكَ أَنْتَ الْوَهَّابُ',
+     'آل عمران  ٨', '3:8', 'قلب هداية ثبات رحمة'),
+    ('رَبِّ اشْرَحْ لِي صَدْرِي\nوَيَسِّرْ لِي أَمْرِي', 'طه  ٢٥–٢٦', '20:25 20:26', 'امتحان اختبار دراسة تيسير عمل شغل'),
+    ('رَبِّ زِدْنِي عِلْمًا', 'طه  ١١٤', '20:114', 'علم دراسة امتحان اختبار مدرسة جامعة'),
+    ('رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا\nوَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ\nوَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا', 'الفرقان  ٧٤',
+     '25:74', 'زوج زوجة عيال أولاد ذرية بيت عائلة أسرة زواج'),
+    ('رَبِّ ارْحَمْهُمَا\nكَمَا رَبَّيَانِي صَغِيرًا', 'الإسراء  ٢٤', '17:24', 'أمي أبوي والد والدين والدي والدتي'),
+    ('رَبَّنَا اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ\nيَوْمَ يَقُومُ الْحِسَابُ', 'إبراهيم  ٤١', '14:41',
+     'والدين والدي والدتي مغفرة جمعة'),
+    ('رَبِّ إِنِّي لِمَا أَنْزَلْتَ إِلَيَّ\nمِنْ خَيْرٍ فَقِيرٌ', 'القصص  ٢٤', '28:24', 'رزق عمل شغل وظيفة خير'),
+    ('حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ', 'آل عمران  ١٧٣', '3:173', 'ظلم خوف توكل كرب'),
+    ('لَا إِلَٰهَ إِلَّا أَنْتَ سُبْحَانَكَ\nإِنِّي كُنْتُ مِنَ الظَّالِمِينَ', 'الأنبياء  ٨٧', '21:87', 'كرب ضيق حزن توبة'),
+    ('رَبَّنَا ظَلَمْنَا أَنْفُسَنَا\nوَإِنْ لَمْ تَغْفِرْ لَنَا وَتَرْحَمْنَا\nلَنَكُونَنَّ مِنَ الْخَاسِرِينَ', 'الأعراف  ٢٣', '7:23',
+     'توبة مغفرة ذنب استغفار'),
+    ('رَبَّنَا أَتْمِمْ لَنَا نُورَنَا وَاغْفِرْ لَنَا\nإِنَّكَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ', 'التحريم  ٨', '66:8', 'نور مغفرة جمعة'),
+)
+WRITE_SYSTEM = ('أنت كاتب عربي بارع. تكتب كلامًا قصيرًا جميلًا يُكتب على صورة، بالعربي الفصيح السليم، '
+                'وتكتب الكلام وحده بلا شرح ولا ترقيم ولا علامات تنصيص.')
+WRITE_ASK = {
+    'دعاء عام': 'اكتب دعاءً عامًّا {about}. ابدأ الدعاء بـ«اللهم». لا تقتبس آيات ولا أحاديث، ولا تنسب أيّ كلام للنبي ﷺ ولا لغيره.',
+    'غزل': 'اكتب غزلًا عفيفًا راقيًا {about}.',
+    'كلام طيب': 'اكتب كلامًا طيّبًا جميلًا يفرّح القلب {about}.',
+    'شعر': 'اكتب أبيات شعر عربي موزونة مقفّاة {about}، كلّ شطر في سطر.',
+    'حكمة': 'اكتب حكمة بليغة {about}.',
+    'تهنئة': 'اكتب تهنئة جميلة {about}.',
+}
+WRITE_FORM = 'السطر الأوّل عنوان من كلمتين إلى أربع، وبعده من ثلاثة إلى خمسة أسطر قصيرة، كلّ سطر لين سبع كلمات.'
+QUOTING = ('﴿', 'قال تعالى', 'قال الله', 'قال رسول', 'قال النبي', 'صلى الله عليه', 'رواه', 'ﷺ')   # a general prayer quotes no one
+WRITER_WORDS = 220
+_writer_lock = threading.Lock()   # the scene and the words share one writer on one card
+_dua_turn = 0
+
+
+def pick_dua(topic=''):
+    """A verse supplication for the topic (its words matched loosely), the next one each time -> title, lines, where."""
+    import re
+    global _dua_turn
+    topic = (topic or '').strip()
+    said = [w for w in re.findall(r'[ء-ي]+', topic) if len(w) > 2]
+
+    def hits(entry):
+        return sum(1 for key in entry[3].split() if any(key in w or w in key for w in said))
+
+    best = max(hits(e) for e in QURAN_DUAS)
+    pool = [e for e in QURAN_DUAS if hits(e) == best] if best else list(QURAN_DUAS)
+    lines, where, _, _ = pool[_dua_turn % len(pool)]
+    _dua_turn += 1
+    title = f'دعاء {topic}' if topic and len(topic) <= 24 else 'دعاء'
+    return f'{title}\n{lines}\n{where}'
+
+
+def tidy_words(text):
+    """The writer's answer as lines for the picture: no numbering, bullets, quotes or Latin lines; seven at most."""
+    import re
+    lines = []
+    for line in (text or '').splitlines():
+        line = re.sub(r'^[\s\-–—•*#\d٠-٩.:)(]+', '', line)
+        line = re.sub(r'[*_#"“”«»]', '', line).strip()
+        if line and not re.search(r'[A-Za-z]', line):
+            lines.append(line)
+    return '\n'.join(lines[:7])
+
+
+def usable(text, kind):
+    """At least a title and a line, all Arabic; a general prayer that quotes or attributes is not used."""
+    if len(text.splitlines()) < 2:
+        return False
+    return not (kind == 'دعاء عام' and any(mark in text for mark in QUOTING))
+
+
+def writer_says(ask):
+    """The writer's own words (not a scene): a short answer, sampled, on its card."""
+    import torch
+    model, processor = _writer
+    messages = [{'role': 'system', 'content': [{'type': 'text', 'text': WRITE_SYSTEM}]},
+                {'role': 'user', 'content': [{'type': 'text', 'text': ask}]}]
+    inputs = processor.apply_chat_template(messages, add_generation_prompt=True, tokenize=True, return_dict=True,
+                                           return_tensors='pt', enable_thinking=False).to(model.device)
+    with _writer_lock, torch.no_grad():
+        out = model.generate(**inputs, max_new_tokens=WRITER_WORDS, do_sample=True, temperature=0.8, top_p=0.9,
+                             repetition_penalty=WRITER_REPEAT)
+    return processor.decode(out[0, inputs['input_ids'].shape[1]:], skip_special_tokens=True)
+
+
+def compose(kind, topic=''):
+    """The words for the picture, first line the title: a verse for «دعاء من القرآن», the writer's for the rest."""
+    topic = (topic or '').strip()
+    if kind not in KINDS:
+        raise ValueError('اختر نوع الكلام أول.')
+    if kind == KINDS[0]:
+        return pick_dua(topic)
+    if FAKE:
+        return f'{kind}{" " + topic if topic else ""}\nسطر أول من الكلام\nوسطر ثاني بعده'
+    load()
+    ask = ' '.join(WRITE_ASK[kind].format(about=f'عن: {topic}' if topic else '').split()) + ' ' + WRITE_FORM
+    for _ in range(2):
+        text = tidy_words(writer_says(ask))
+        if usable(text, kind):
+            return text
+    raise ValueError('المحرّر ما كتب كلام عربي مضبوط هالمرّة: اضغط «اكتب الكلام» مرّة ثانية، أو اكتب الكلام بنفسك.')
+
+
+def plan(prompt, refs, size, count, words='', place='فوق', style=DEFAULT_FONT):
     """One request from the page, checked, with its scene written: everything paint() needs. The painter is always
     told to leave writing out (it reverses Arabic letters); the owner's words, if any, go on afterwards."""
     global _scene
@@ -926,7 +1139,7 @@ def plan(prompt, refs, size, count, words='', place='فوق', style='نسخ'):
         path = item[0] if isinstance(item, (list, tuple)) else item
         images.append(path if hasattr(path, 'size') else Image.open(path).convert('RGB'))
     load()
-    idea = f'{prompt}\n\n{NO_WRITING}' + (f' {ROOM.get(place, ROOM["فوق"])}' if words else '')
+    idea = f'{prompt}\n\n{NO_WRITING}' + (f' {room(place, words)}' if words else '')
     _scene = f'{write_scene(idea, images, (width, height)).rstrip()} {NO_WRITING_SCENE}'
     return dict(scene=_scene, images=images, width=width, height=height, count=count, words=words, place=place, style=style)
 
@@ -945,12 +1158,12 @@ def paint(job):
     clean_copy(path).parent.mkdir(parents=True, exist_ok=True)
     image.save(clean_copy(path))
     if job.get('words'):
-        image = write_words(image, job['words'], job.get('place', 'فوق'), job.get('style', 'نسخ'))
+        image = write_words(image, job['words'], job.get('place', 'فوق'), job.get('style', DEFAULT_FONT))
     image.save(path)
     return str(path)
 
 
-def reword(words, place='فوق', style='نسخ'):
+def reword(words, place='فوق', style=DEFAULT_FONT):
     """New words on the latest picture, without drawing it again (an image takes minutes) -> the new copy's path."""
     words = (words or '').strip()
     if not words:
@@ -966,7 +1179,7 @@ def reword(words, place='فوق', style='نسخ'):
     return str(path)
 
 
-def generate(prompt, refs, size, count, words='', place='فوق', style='نسخ'):
+def generate(prompt, refs, size, count, words='', place='فوق', style=DEFAULT_FONT):
     """One request from the page -> the new images' paths."""
     job = plan(prompt, refs, size, count, words, place, style)
     return [paint(job) for _ in range(job['count'])]
@@ -1003,22 +1216,33 @@ def build():
     def gallery_now():
         return [str(p) for p in reversed(made())]
 
-    def on_go(prompt, words, place, style, refs, size, count):
+    def on_compose(kind, topic):
+        try:
+            return compose(kind, topic), 'كتبت الكلام تحت: عدّله إذا تبي، وبعدين ولّد أو اكتبه على آخر صورة.'
+        except ValueError as e:
+            return gr.update(), str(e)
+        except Exception as e:  # shown on the page
+            return gr.update(), f'ما انكتب الكلام: {type(e).__name__}: {str(e)[:200]}'
+
+    def on_go(prompt, words, place, style, refs, size, count, kind, topic):
         """Said step by step: an image takes minutes, and a silent page looks broken."""
         t = time.time()
         try:
-            yield gr.update(), counter(), 'المخرج يكتب المشهد...', gr.update()
+            if kind and not (words or '').strip():   # a kind chosen and no words yet: write them first, and show them
+                yield gr.update(), counter(), 'المحرّر يكتب الكلام...', gr.update(), gr.update()
+                words = compose(kind, topic)
+            yield gr.update(), counter(), 'المخرج يكتب المشهد...', gr.update(), words
             job = plan(prompt, refs, size, count, words, place, style)
             n = job['count']
             for i in range(n):
-                yield gr.update(), counter(), f'الرسام يرسم {i + 1} من {n}... (كم دقيقة للصورة)', job['scene']
+                yield gr.update(), counter(), f'الرسام يرسم {i + 1} من {n}... (كم دقيقة للصورة)', job['scene'], words
                 paint(job)
-                yield gallery_now(), counter(), f'طلعت {i + 1} من {n}.', job['scene']
-            yield gallery_now(), counter(), f'طلعت {n} في {round(time.time() - t)} ثانية.', job['scene']
+                yield gallery_now(), counter(), f'طلعت {i + 1} من {n}.', job['scene'], words
+            yield gallery_now(), counter(), f'طلعت {n} في {round(time.time() - t)} ثانية.', job['scene'], words
         except ValueError as e:
-            yield gr.update(), counter(), str(e), gr.update()
+            yield gr.update(), counter(), str(e), gr.update(), gr.update()
         except Exception as e:  # shown on the page: the person at the page has no log to read
-            yield gallery_now(), counter(), f'ما طلعت الصورة: {type(e).__name__}: {str(e)[:200]}', gr.update()
+            yield gallery_now(), counter(), f'ما طلعت الصورة: {type(e).__name__}: {str(e)[:200]}', gr.update(), gr.update()
 
     def on_reword(words, place, style):
         try:
@@ -1037,11 +1261,17 @@ def build():
         gr.Markdown('اكتب فكرتك بالعربي: المخرج يكتب المشهد كامل والرسام يرسمه، على كرتك بدون ما تدفع بالصورة. الصورة تاخذ كم دقيقة.')
         prompt = gr.Textbox(label='فكرة الصورة', lines=3, rtl=True, elem_id='om-prompt',
                             placeholder='مثال: صورة بين الماضي والحاضر لاتحاد الإمارات')
-        words = gr.Textbox(label='الكتابة على الصورة (اختياري): تنكتب بخطّ عربي صحيح فوق الرسمة، والرسام ما يكتب شي',
-                           lines=2, rtl=True, elem_id='om-words', placeholder='مثال: دعاء الجمعة (السطر الأول عنوان، والباقي أصغر)')
+        with gr.Row():
+            kind = gr.Dropdown(list(KINDS), value=None, label='اكتب لي كلام (اختياري)', elem_id='om-kind', scale=2)
+            topic = gr.Textbox(label='عن شنو؟', rtl=True, elem_id='om-topic', scale=3,
+                               placeholder='مثال: يوم الجمعة، لزوجتي، لأمي، للعيد')
+            compose_btn = gr.Button('اكتب الكلام', elem_id='om-compose', scale=1)
+        words = gr.Textbox(label='الكلام على الصورة (اختياري): السطر الأوّل عنوان بالذهبي والباقي تحته، وتقدر تعدّله. '
+                                 'ينكتب بخطّ عربي صحيح بعد الرسم، والرسام ما يكتب شي',
+                           lines=4, rtl=True, elem_id='om-words', placeholder='مثال:\nدعاء يوم الجمعة\nاللهم اغفر لنا...')
         with gr.Row():
             place = gr.Radio(list(PLACES), value='فوق', label='مكان الكتابة', elem_id='om-place')
-            style = gr.Radio(list(FONTS), value='نسخ', label='نوع الخطّ', elem_id='om-style')
+            style = gr.Dropdown(list(FONTS), value=DEFAULT_FONT, label='نوع الخطّ (الأرقام نفس ورقة الخطوط)', elem_id='om-style')
         refs = gr.Gallery(label='صور شخصياتك (اختياري، لين ٤): عشان تبقى الشخصية نفسها في المشهد الجديد', type='filepath',
                           interactive=True, columns=4, height=180, elem_id='om-refs')
         with gr.Row():
@@ -1058,7 +1288,8 @@ def build():
         with gr.Row():
             zip_btn = gr.Button('جهّز ملف فيه كل الصور', elem_id='om-zip')
             zip_file = gr.File(label='نزّل كل الصور', elem_id='om-zipfile')
-        go.click(on_go, [prompt, words, place, style, refs, size, count], [gallery, count_md, note, scene])
+        compose_btn.click(on_compose, [kind, topic], [words, note])
+        go.click(on_go, [prompt, words, place, style, refs, size, count, kind, topic], [gallery, count_md, note, scene, words])
         reword_btn.click(on_reword, [words, place, style], [gallery, count_md, note])
         zip_btn.click(on_zip, None, zip_file)
         # the page opened again (the phone after the computer): show what was made so far, not what was there at start
