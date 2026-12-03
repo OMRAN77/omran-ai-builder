@@ -414,6 +414,10 @@ function panel() {
     localStorage: { getItem: (k) => (k in ctx.ls ? ctx.ls[k] : null), setItem: (k, v2) => { ctx.ls[k] = String(v2); } },
   };
   ctx.window = ctx; ctx.confirm = (q) => { ctx.confirms.push(q); return ctx.answer; };
+  // v-socpub-switch: تبويب الربط الجديد ومستمعو النافذة (رجوع الربط من التبويب الآخر)
+  ctx.opened = []; ctx.listeners = {}; ctx.blockPopup = false;
+  ctx.open = (u, t) => { if (ctx.blockPopup) return null; const w = { url: u, target: t, location: { href: '' }, opener: ctx, closed: false, close() { w.closed = true; } }; ctx.opened.push(w); return w; };
+  ctx.addEventListener = (t, f) => { ctx.listeners[t] = f; };
   clientSlice('js/video.js', '  var PB={busy:false', '  function syncDirector(){', ctx);
   const boxes = () => els.vdPubPlats.children.filter((l) => l.tagName === 'label')
     .map((l) => ({ p: l.children[0].value, on: l.children[0].checked, off: l.children[0].disabled, text: l.textContent, box: l.children[0] }));
@@ -1369,7 +1373,7 @@ test('٢٦. v-socpub-who: اسم الحساب المربوط جنب كلّ من�
   assert.match(css, /(?:^|\n)html\.mobile-ui #videoMakerModal \.vmk-pub-who\{display:none\}/, 'الجوّال كما كان');
 });
 
-test('٢٧. v-socpub-switch: الموصول الذي يربطه التطبيق يُعاد ربطه بحساب آخر من اسمه (أو «غيّر الحساب» بلا اسم) — لا يقلب خانة المنصّة، ولا أثناء نشر، وموصول الوسيط بلا مدخل', async () => {
+test('٢٧. v-socpub-switch: الموصول الذي يربطه التطبيق يُعاد ربطه بحساب آخر من اسمه (أو «غيّر الحساب» بلا اسم) — في تبويب جديد فلا يضيع الفيديو ولا متابعة النشر، ونتيجة الربط ترجع للوحة، وموصول الوسيط بلا مدخل', async () => {
   const p = panel();
   p.ctx.location = { href: '', search: '' };
   p.replies.accounts = { ok: true, on: ['youtube', 'x', 'tiktok'], reauth: [], connect: [], why: '', whyBy: {}, who: { youtube: 'Omran Personal' }, relink: ['youtube', 'x'] };
@@ -1383,26 +1387,87 @@ test('٢٧. v-socpub-switch: الموصول الذي يربطه التطبيق �
   const x = whoEl(label('x'));
   assert.deepEqual([x.className, x.textContent, x.attrs['aria-label']], ['vmk-pub-who is-swap', 'vdPubSwitch', 'vdPubSwitch'], 'بلا اسم: «غيّر الحساب» نصًّا');
   assert.equal(whoEl(label('tiktok')), undefined, 'موصول عند الوسيط (لا يربطه التطبيق) ولا اسم: لا عنصر');
-  // الضغط: يمنع تبديل الخانة (العنصر داخل label) ويفتح صفحة ربط المنصّة نفسها
+  // الضغط: يمنع تبديل الخانة (العنصر داخل label)، ويفتح تبويبًا جديدًا في الضغطة نفسها (قبل ردّ الخادم — وإلّا حجبه المتصفّح) ثمّ صفحة ربط المنصّة فيه
   const box = label('youtube').children[0], before = box.checked;
   const ev = { prevented: 0, stopped: 0, preventDefault() { this.prevented++; }, stopPropagation() { this.stopped++; } };
-  yt.onclick(ev); await flush(); await flush();
-  assert.deepEqual([ev.prevented, ev.stopped, box.checked], [1, 1, before]);
-  assert.deepEqual(p.api.filter((a) => a.op === 'net-connect').map((a) => a.body.platform), ['youtube']);
-  assert.equal(p.ctx.location.href, 'https://accounts.google.com/o/oauth2/v2/auth?p=youtube');
+  yt.onclick(ev);
+  assert.deepEqual([p.ctx.opened.length, p.ctx.opened[0].url, p.ctx.opened[0].target, p.ctx.opened[0].opener], [1, 'about:blank', '_blank', null], 'التبويب في الضغطة نفسها، بلا رابط للأصل');
+  yt.onclick(ev); // ضغطة ثانية والرابط في الطريق
+  await flush(); await flush();
+  assert.deepEqual([ev.prevented, ev.stopped, box.checked], [2, 2, before]);
+  assert.deepEqual([p.ctx.opened.length, p.api.filter((a) => a.op === 'net-connect').map((a) => a.body.platform)], [1, ['youtube']], 'لا تبويب ثانٍ ولا سؤال ثانٍ');
+  assert.deepEqual([p.ctx.opened[0].location.href, p.ctx.location.href], ['https://accounts.google.com/o/oauth2/v2/auth?p=youtube', ''], 'تبويب المخرج باقٍ بفيديوه ونصّه ومتابعته');
   // لوحة المفاتيح: Enter ومسافة، وغيرهما لا
-  p.ctx.location.href = '';
   const k = (key) => ({ key, preventDefault() {}, stopPropagation() {} });
   x.onkeydown(k('Tab')); await flush();
   assert.equal(p.api.filter((a) => a.op === 'net-connect').length, 1, 'Tab لا يفتح');
   x.onkeydown(k('Enter')); await flush(); await flush();
   x.onkeydown(k(' ')); await flush(); await flush();
   assert.deepEqual(p.api.filter((a) => a.op === 'net-connect').map((a) => a.body.platform), ['youtube', 'x', 'x']);
-  // أثناء نشر جارٍ: لا يُترك الرفع في منتصفه
-  p.ctx.PB.busy = true;
-  yt.onclick(ev); await flush();
-  assert.equal(p.api.filter((a) => a.op === 'net-connect').length, 3, 'لا ربط أثناء النشر');
+  // أثناء نشر ومتابعته: يُفتح أيضًا (تبويب آخر) ولا يُلمس شيء من حالة النشر هنا
+  p.ctx.PB.busy = true; p.ctx.PB.reqs = { 'sd-1': { plats: ['linkedin'], n: 1 } };
+  yt.onclick(ev); await flush(); await flush();
+  assert.deepEqual([p.ctx.opened.length, Object.keys(p.ctx.PB.reqs), p.ctx.location.href], [4, ['sd-1'], '']);
   p.ctx.PB.busy = false;
+  // المتصفّح حجب التبويب: يُقال، ولا سؤال ولا انتقال
+  p.ctx.blockPopup = true;
+  yt.onclick(ev); await flush();
+  assert.deepEqual([p.api.filter((a) => a.op === 'net-connect').length, p.els.vdPubMsg.textContent, p.ctx.location.href], [4, 'vdPubFail (popup)', '']);
+  p.ctx.blockPopup = false;
+  // رفض الخادم: التبويب الفارغ يُغلق والسبب يُقال
+  p.replies['net-connect'] = { ok: false, error: 'bad_platform' };
+  yt.onclick(ev); await flush(); await flush();
+  assert.equal(p.ctx.opened[4].closed, true, 'لا تبويب فارغ معلَّق');
+  p.replies['net-connect'] = (b) => ({ ok: true, url: 'https://accounts.google.com/o/oauth2/v2/auth?p=' + b.platform, host: 'accounts.google.com' });
+  // نتيجة الربط من التبويب الآخر: الحسابات من جديد، والفشل يُقال ولو فوق نتيجة نشر (ردّ على ضغطة المالك نفسه)
+  yt.onclick(ev); await flush(); await flush();
+  p.ctx.PB.rows = { linkedin: { state: 'ok' } }; p.els.vdPubMsg.textContent = 'vdPubDone';
+  const acc = () => p.api.filter((a) => a.op === 'accounts').length, n0 = acc();
+  p.ctx.listeners.storage({ key: 'other', newValue: 'youtube-fail-nochannel|1' });
+  p.ctx.listeners.storage({ key: 'aiapp_socpub_back', newValue: '<img src=x>|1' });
+  assert.equal(acc(), n0, 'مفتاح آخر أو قيمة بغير شكل ?socpub: لا شيء');
+  p.ctx.listeners.storage({ key: 'aiapp_socpub_back', newValue: 'youtube-fail-nochannel|' + 1 });
+  await flush(); await flush();
+  assert.deepEqual([acc(), p.els.vdPubMsg.textContent], [n0 + 1, 'vdPubReauth {"p":"YouTube"} (fail-nochannel)']);
+  p.ctx.listeners.storage({ key: 'aiapp_socpub_back', newValue: 'youtube-ok|2' });
+  p.ctx.listeners.focus();
+  await flush();
+  assert.equal(acc(), n0 + 1, 'بعد النتيجة: لا ربط مفتوح فلا سؤال');
+  // X بعد ربط: اسمه لا «Instagram / Facebook»؛ والعودة للتبويب أثناء الربط تحدّث الحسابات
+  x.onkeydown(k('Enter')); await flush(); await flush();
+  p.ctx.listeners.focus(); await flush(); await flush();
+  assert.equal(acc(), n0 + 2, 'العودة أثناء الربط: الحسابات من جديد');
+  p.ctx.listeners.storage({ key: 'aiapp_socpub_back', newValue: 'x-fail-token-e400|3' }); await flush(); await flush();
+  assert.equal(p.els.vdPubMsg.textContent, 'vdPubReauth {"p":"X"} (fail-token-e400)');
+  // النتيجة والسؤال في الطريق: سؤال بعده بالحساب الجديد
+  yt.onclick(ev); await flush(); await flush();
+  let hold; p.replies.accounts = () => new Promise((r) => { hold = r; });
+  p.ctx.listeners.focus(); await flush();
+  p.ctx.listeners.storage({ key: 'aiapp_socpub_back', newValue: 'youtube-ok|4' });
+  const t0 = p.timers.length;
+  hold({ ok: true, on: ['youtube'], reauth: [], connect: [], who: { youtube: 'OM' }, relink: ['youtube'] }); await flush(); await flush();
+  assert.equal(p.timers.length, t0 + 1, 'سؤال واحد بعده');
+  p.replies.accounts = { ok: true, on: ['youtube', 'x'], reauth: [], connect: [], why: '', whyBy: {}, who: { youtube: 'OM' }, relink: ['youtube', 'x'] };
+  p.timers.pop()(); await flush(); await flush();
+  assert.equal(whoEl(label('youtube')).textContent, 'OM', 'الاسم الجديد بلا إعادة تحميل');
+  // الجوّال كما كان: الصفحة نفسها، بلا تبويب
+  const pm = panel();
+  pm.ctx.location = { href: '', search: '' };
+  pm.ctx.document.documentElement = { classList: { contains: (c) => c === 'mobile-ui' } };
+  pm.replies['net-connect'] = p.replies['net-connect'];
+  pm.ctx.pbConnect('youtube'); await flush(); await flush();
+  assert.deepEqual([pm.ctx.opened.length, pm.ctx.location.href], [0, 'https://accounts.google.com/o/oauth2/v2/auth?p=youtube']);
+  // صفحة الرجوع (التبويب الجديد): تمحو ?socpub من العنوان وتكتب النتيجة لتبويب المخرج
+  const back = (search) => {
+    const c = { location: { search, pathname: '/', hash: '' }, history: { replaceState: (a1, a2, u) => { c.url = u; } }, stored: {}, __swallow() {} };
+    c.localStorage = { setItem: (k2, v2) => { c.stored[k2] = v2; } };
+    clientSlice('js/video.js', "  var PB_BACK='';", '  var PB={busy:false', c);
+    return c;
+  };
+  let cb = back('?socpub=youtube-fail-nochannel');
+  assert.deepEqual([cb.PB_BACK, cb.url, /^youtube-fail-nochannel\|\d+$/.test(cb.stored.aiapp_socpub_back)], ['youtube-fail-nochannel', '/', true]);
+  cb = back('?q=1');
+  assert.deepEqual([cb.PB_BACK, cb.stored], ['', {}], 'بلا رجوع: لا كتابة');
   // ردّ بلا relink (خادم أقدم): كما كان — الاسم وحده بلا ضغط
   p.replies.accounts = { ok: true, on: ['youtube', 'x'], reauth: [], connect: [], why: '', whyBy: {}, who: { youtube: 'Omran Personal' } };
   p.ctx.pbLoad(); await flush(); await flush();

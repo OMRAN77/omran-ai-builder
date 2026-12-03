@@ -335,7 +335,7 @@ test('٨. اللوحة: «يحتاج إعادة ربط» لكلّ منصّة م�
   assert.ok(i > 0 && e > i);
   const go = async (p, url, host) => {
     const seen = [];
-    const ctx = { location: { href: '' }, msgs: [], String, L: (k) => k, pbErr: () => 'err', pbWhy: () => 'why' };
+    const ctx = { location: { href: '' }, msgs: [], String, L: (k) => k, pbErr: () => 'err', pbWhy: () => 'why', PB: {} }; // بلا window: طريق الصفحة نفسها (الجوّال) — التبويب الجديد في director-publish ٢٧
     ctx.pbMsg = (t) => ctx.msgs.push(t);
     ctx.pbApi = (op, body) => { seen.push([op, body]); return Promise.resolve({ ok: true, url, host: host || new URL(url).host }); };
     require('node:vm').createContext(ctx);
