@@ -63,26 +63,31 @@ test('النوتبوك: كرتان وإنترنت، المكتبات بالنس�
 });
 
 test('المخرج والرسّام: الأسماء والإعدادات الرسميّة، والصفحة لا تسمّي نموذجًا ولا مزوّدًا', () => {
-  assert.match(studio, /PAINTER = 'black-forest-labs\/flux-3-image-klein'/);
+  // ٣ ديسمبر: «الي اريد الصوره تطلع بي ثواني وليس دقائق» ثمّ «نموذج أخف مجاني» ثمّ «ابدأ»: الرسّام الأخفّ، مفتوح بلا زرّ رخصة
+  assert.match(studio, /PAINTER = 'black-forest-labs\/FLUX\.2-klein-4B'/);
   assert.match(studio, /WRITER = 'black-forest-labs\/flux-3-image-klein-pup'/);
-  assert.match(studio, /STEPS = 16\b/, 'إعداد الرسّام المقطَّر');
+  assert.match(studio, /STEPS = 4\b/, 'إعداد الرسّام المقطَّر');
+  assert.match(studio, /WRITER_TOKENS = 480\b/, 'المشهد لا يطول عمّا يقرؤه قارئ الرسّام (٥١٢)، فلا وقت يضيع على كلام لا يُقرأ');
   assert.match(studio, /GOAL = 30\b/);
   assert.match(fn('load_writer'), /load_in_4bit=True[\s\S]*device_map=\{'': f'cuda:\{device\}'\}/, 'المخرج بأربع بتات على كرته وحده، والكرت باسمه: رقم مجرّد يكسر خطوة النوى في المكتبة');
   assert.doesNotMatch(fn('load_writer'), /device_map='auto'|max_memory/, 'لا انسكاب إلى ذاكرة الجهاز: الرسّام يحتاجها');
   assert.match(fn('write_scene'), /from diffusers\.modular_pipelines\.flux3\.prompt_upsampler import prepare_references, upsample_prompt/,
     'دالّة صانعيه نفسها: تعليماتها وطريقة قراءتها للصور');
-  assert.match(fn('assemble'), /sub_blocks\.pop\('prompt_upsampler'\)/, 'المشهد يُكتب مرّة على الكرت الآخر، لا داخل الرسّام');
-  assert.match(fn('assemble'), /sub_blocks\.pop\('text_encoder'\)/, 'قارئ النصّ خارج الخطّ: على كرت المخرج');
-  assert.match(fn('assemble'), /for part in \(transformer, vae\):[\s\S]*cpu_offload_with_hook/, 'شبكة الصورة والمفكّك يتناوبان على كرت ١٦ جيجا');
+  assert.match(fn('assemble'), /Flux2KleinPipeline\.from_pretrained\(PAINTER, text_encoder=None/, 'قارئ النصّ خارج الخطّ: على كرت المخرج');
+  assert.match(fn('assemble'), /transformer\.to\(f'cuda:\{device\}'\)\s+vae\.to\(f'cuda:\{device\}'\)/, 'شبكة الصورة والمفكّك ثابتان على كرتهما');
+  assert.doesNotMatch(studio, /cpu_offload/, 'لا نقل بين الكرت وذاكرة الجهاز في كلّ صورة: كان نصف وقت الصورة');
+  assert.match(fn('draw'), /output_type='latent'[\s\S]*vae\.decode\(latents\.to\(vae\.device, vae\.dtype\)/, 'المفكّك بدقّة كاملة يكمل من الكامن');
+  assert.match(fn('draw'), /guidance_scale=GUIDANCE/);
   // Kaggle ٢ ديسمبر: الجهاز (٣١ جيجا) قُتل لحظة بدأ تحميل الرسّام في ذاكرته (قارئ ٩ جيجا + شبكة ١١ جيجا ومحمّلات المكتبات)
   assert.match(fn('load_reader'), /load_in_4bit=True[\s\S]*device_map=\{'': f'cuda:\{device\}'\}/, 'قارئ النصّ بأربع بتات على كرت المخرج، لا في ذاكرة الجهاز');
-  assert.match(fn('load_painter'), /load_reader\(reader_device\)[\s\S]*lean_load\(Flux3Transformer2DModel/, 'القارئ إلى الكرت أوّلًا، ثمّ الشبكة قطعة قطعة');
+  assert.match(fn('load_painter'), /load_reader\(reader_device\)[\s\S]*lean_load\(Flux2Transformer2DModel/, 'القارئ إلى الكرت أوّلًا، ثمّ الشبكة قطعة قطعة');
   // Kaggle ٢ ديسمبر: «empty frame from text» بنصف الدقّة — أرقام القارئ تجاوزت حدّها فصار الإطار أسود
   assert.match(fn('load_reader'), /bnb_4bit_compute_dtype=torch\.float32[\s\S]*dtype=torch\.float32/, 'القارئ يحسب بدقّة كاملة أيًّا كانت دقّة الرسّام');
   assert.match(fn('read_scene'), /isfinite[\s\S]*clamp\(-65504, 65504\)/, 'القراءة تُفحص، وتُقصّ عند حدّ نصف الدقّة بدل أن تصير لا نهاية');
   assert.match(fn('self_test'), /empty frame from text \(the reader: \{read_note\(\)\}\)/, 'الإطار الفارغ يقول ما قرأه القارئ: يُعرف الجزء المذنب');
   assert.match(fn('self_test'), /first = draw\(pipe, scene, \*SIZES\['مربّع'\], 1\)/, 'تجربة التحميل بمقاس الصفحة الكامل: ٥١٢ مرّت ثمّ نفدت ذاكرة الكرت في أوّل صورة للمالك');
-  assert.doesNotMatch(fn('load_painter'), /Flux3Transformer2DModel\.from_pretrained|Qwen3VLForConditionalGeneration\.from_pretrained\(PAINTER, subfolder='text_encoder', dtype=dtype\)/,
+  assert.match(fn('read_scene'), /Flux2KleinPipeline\._get_qwen3_prompt_embeds\([\s\S]*max_sequence_length=READER_TOKENS, hidden_states_layers=READER_LAYERS/, 'قراءة صانعيه نفسها');
+  assert.doesNotMatch(fn('load_painter'), /Flux2Transformer2DModel\.from_pretrained|Qwen3ForCausalLM\.from_pretrained\(PAINTER, subfolder='text_encoder', dtype=dtype\)/,
     'لا محمّل المكتبة للشبكة، ولا القارئ كاملًا في الذاكرة');
   assert.doesNotMatch(fn('read_tensors'), /safe_open|mmap|load_file/, 'قراءة عاديّة: لا ربط للملفّ كلّه');
   assert.match(fn('lean_load'), /set_module_tensor_to_device\(model, name, 'cpu', value=tensor, dtype=want\)/, 'الدقّة تُعطى: بدونها تحويل أوّل إلى float32 بضعف الحجم');
@@ -116,7 +121,8 @@ test('الترتيب: الصلاحية أوّلًا، ثمّ المخرج بأو
   const launch = fn('launch');
   assert.ok(launch.indexOf('load()') > 0 && launch.indexOf('load()') < launch.indexOf('demo.launch('), 'التحميل والتجربة قبل الرابط');
   assert.match(launch, /while block:\s+time\.sleep\(600\)/, 'الخليّة تبقى شغّالة فلا تُغلق الجلسة المجّانيّة');
-  assert.match(fn('pick_cache'), /OLD_MODEL_CACHE/, 'ملفّات النسخة الأولى (١٦ جيجا) تُزال من جلسة شغّلتها');
+  assert.match(fn('pick_cache'), /OLD_MODEL_CACHE/, 'ملفّات الرسّام القديم (٢٠ جيجا) تُزال من جلسة شغّلته');
+  assert.match(studio, /OLD_MODEL_CACHE = 'models--black-forest-labs--flux-3-image-klein'   #/, 'اسمه بالضبط: ملفّات المخرج (-pup) تبقى');
 });
 
 test('منطق الاستوديو بالبديل المرسوم: المشهد، المقاسات، المراجع، العدّاد، الملفّ المجمَّع، وفحص المشهد والإطار', (t) => {
@@ -437,4 +443,21 @@ test('الاستوديو يختار (٣ ديسمبر: «تخلي الذكاء ا
   assert.ok(got.scene_room, 'المشهد يُطلب منه المكان قبل ما ينكتب الكلام');
   assert.deepStrictEqual(got.painted, [true, 'غزل', true], 'الكلام اللي انكتب وقت الرسم ينكتب على الصورة');
   assert.deepStrictEqual(got.missed, ['المحرّر ما كتب', '', true], 'المحرّر فشل: الصورة تبقى بلا كلام، والسبب على الصفحة');
+});
+
+test('الرسّام الأخفّ (٣ ديسمبر: «الي اريد الصوره تطلع بي ثواني وليس دقائق»): نسخة صغيرة عشوائيّة منه ترسم بكود الاستوديو نفسه، من نصّ ومن صور، بدقّة كاملة ونصفها (إن وُجد Python مع torch وdiffusers)', (t) => {
+  const py = python(['torch', 'diffusers', 'transformers', 'tokenizers', 'accelerate']);
+  if (!py) { t.skip('يحتاج Python مع torch وdiffusers وtransformers وaccelerate'); return; }
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'om-painter-'));
+  const r = spawnSync(py, ['-X', 'utf8', path.join(__dirname, 'om-images-painter.py'), DIR, path.join(out, 'painter')], { encoding: 'utf8', env: { ...process.env, OM_IMAGES_FAKE: '1', OM_IMAGES_OUT: out, PYTHONIOENCODING: 'utf-8' } });
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  const got = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.ok(got.reader_outside, 'قارئ النصّ خارج الخطّ، عند الاستوديو');
+  assert.deepStrictEqual(got.read, [1, 64, 48], 'ثلاث طبقات القارئ (٩، ١٨، ٢٧) متجاورة كما يقرؤها صانعوه');
+  assert.deepStrictEqual(got.text, [[128, 96], 'RGB', true], 'صورة من نصّ بالمقاس المطلوب، والبذرة نفسها تعطي الصورة نفسها');
+  assert.deepStrictEqual(got.refs, [[128, 128], [128, 128]], 'صورة مرجعيّة وصورتان');
+  assert.deepStrictEqual(got.half[0], [128, 96]);
+  assert.ok(got.half[1].includes('torch.float16'), 'التحميل قطعة قطعة بنصف الدقّة مع الحارس');
+  assert.deepStrictEqual(got.bf16, [128, 96], 'bfloat16 عبر الانتباه الخفيف');
+  assert.strictEqual(got.hooks, 0, 'لا تناوب على الكرت');
 });

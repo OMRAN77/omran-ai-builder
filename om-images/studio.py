@@ -4,13 +4,15 @@ The owner (2 Dec 2026): «تبنيلي موضوع الصور خاصه لي ان�
 the first version (a 4B painter fed his words as typed): «لا تستوي ضعيف الي اريده شي قوي هذا شغل عشؤائي». His
 short Arabic idea had come out as a random picture, and he does not want to write long English descriptions.
 
-So two models, as their makers run them together:
+So two models:
   the writer   FLUX 3 Image Klein prompt upsampler (a 9B fine-tune, Apache-2.0): reads the short idea in any
                language, and the reference images if there are any, and writes the full scene in English;
-  the painter  FLUX 3 Image Klein (5.6B, 16 steps): draws that scene, with up to four reference images.
-No provider is called: the weights are downloaded once and run on the machine this file runs on. Today that is
-the free Kaggle pair of T4 cards: the writer in 4-bit on the second card, the painter's parts taking turns on
-the first. The same file runs on one bigger card at home.
+  the painter  FLUX.2 klein 4B (Apache-2.0, 4 steps): draws that scene, with up to four reference images.
+On 3 Dec he wanted pictures in seconds («الي اريد الصوره تطلع بي ثواني وليس دقائق») and chose the lighter painter
+over a paid card: the 5.6B one (16 steps) took about 80 s a picture on the free card, half of it moving its 11 GB
+in and out of the card. No provider is called: the weights are downloaded once and run on the machine this file
+runs on. Today that is the free Kaggle pair of T4 cards: the writer and the painter's text reader in 4-bit on the
+second card, the painter's image network and decoder staying on the first. The same file runs on one bigger card.
 
   python studio.py            the page, with a private link
   OM_IMAGES_FAKE=1 ...        the page with drawn stand-ins instead of the models (tests, no GPU)
@@ -32,10 +34,12 @@ from pathlib import Path
 # the card, which comes later, inside load()).
 os.environ.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True')
 
-PAINTER = 'black-forest-labs/flux-3-image-klein'      # gated: one "Agree" click on its page, then HF_TOKEN
+PAINTER = 'black-forest-labs/FLUX.2-klein-4B'          # open (no licence click), Apache-2.0
 WRITER = 'black-forest-labs/flux-3-image-klein-pup'
-STEPS = 16                          # the distilled painter's own setting
-WRITER_TOKENS = 1024                # as the makers' demo: a scene is 100 to 350 words
+STEPS = 4                           # the distilled painter's own setting
+GUIDANCE = 1.0                      # a step-distilled painter takes no guidance
+READER_TOKENS = 512                 # what the painter's text reader reads of a scene
+WRITER_TOKENS = 480                 # a scene is 100 to 350 words; past the reader's 512 tokens nothing is read
 WRITER_REPEAT = 1.1                 # greedy 4-bit decoding looped on 3 Dec («اللّه آلّه آلّه…» up to the limit)
 GOAL = 30                           # the owner's trial: 30 images before anything is merged into the app
 OUT = Path(os.environ.get('OM_IMAGES_OUT', '/kaggle/working/om-images' if Path('/kaggle/working').exists() else 'om-images-out'))
@@ -71,9 +75,8 @@ _mode = ''
 _writer = None      # (model, processor)
 _reader = None      # the painter's text reader (model, processor), on the writer's card
 _last_read = None   # (all numbers finite, the largest) of the reader's last reading, for the self-test's report
-_hooks = []         # the image network and the decoder take turns on one card; these put a part back in main memory
-READER_LAYERS = (4, 8, 12, 16, 20, 24, 28, 32)   # the makers' defaults for the distilled painter
-READER_PAD = 80
+_hooks = []         # parts that take turns on a card (none with the light painter: it stays on its card)
+READER_LAYERS = (9, 18, 27)   # the makers' defaults for this painter
 _scene = ''         # the last scene the writer wrote, for the page
 
 
@@ -106,7 +109,7 @@ def precisions():
     return ('bfloat16', 'float16') if native else ('float16', 'bfloat16')
 
 
-OLD_MODEL_CACHE = 'models--black-forest-labs--FLUX.2-klein-4B'   # the first version's 16 GB, unused now
+OLD_MODEL_CACHE = 'models--black-forest-labs--flux-3-image-klein'   # the 5.6B painter's 20 GB, unused since 3 Dec
 
 
 def pick_cache(need_gb=45):
@@ -114,9 +117,9 @@ def pick_cache(need_gb=45):
     is imported, which is when it reads HF_HOME."""
     if not Path('/kaggle').exists():
         return
-    for old in Path.home().glob(f'.cache/huggingface/hub/{OLD_MODEL_CACHE}'):  # a session that ran the first version
+    for old in Path.home().glob(f'.cache/huggingface/hub/{OLD_MODEL_CACHE}'):  # a session that ran the 5.6B painter
         shutil.rmtree(old, ignore_errors=True)
-        print('removed the first version\'s model files (16 GB) to make room', flush=True)
+        print('removed the old painter\'s model files (20 GB) to make room', flush=True)
     if os.environ.get('HF_HOME'):
         return
     places = [p for p in ('/kaggle/temp', '/tmp', str(Path.home() / '.cache')) if Path(p).exists()]
@@ -265,30 +268,24 @@ def tidy_scene(scene):
     return re.sub(r'\s+([,.;:])', r'\1', scene).strip()
 
 
-def assemble(text_encoder, processor, vae, transformer, device=None):
-    """The painter from its four parts, as the makers' demo builds it, except the text reader: it stays where it was
-    loaded (the writer's card) and read_scene() hands its reading to the pipeline. On a card (`device`) the image
-    network and the decoder take turns, each put back in main memory by the next."""
+def assemble(text_encoder, tokenizer, vae, transformer, device=None):
+    """The painter from its parts, as the makers' pipeline builds it, without its text reader: that stays where it
+    was loaded (the writer's card) and read_scene() hands its reading to the pipeline. On a card (`device`) the
+    image network (8 GB in half precision) and the decoder both stay there: nothing moves between pictures (the
+    5.6B painter moved 11 GB in and out of main memory for each one, about half of its 80 s)."""
     global _reader
     import torch
-    from diffusers.modular_pipelines import Flux3DistilledAutoBlocks
+    from diffusers import Flux2KleinPipeline
     keep = tuple(getattr(transformer, '_keep_in_fp32_modules', None) or ())
     for name, module in transformer.named_modules():
         if name.split('.')[-1] in keep:
             module.to(torch.float32)
-    blocks = Flux3DistilledAutoBlocks()
-    blocks.sub_blocks.pop('prompt_upsampler')  # the scene is written once per request by write_scene(), on the other card
-    blocks.sub_blocks.pop('text_encoder')      # read by read_scene() on the reader's own card
-    pipe = blocks.init_pipeline()
-    pipe.update_components(vae=vae, transformer=transformer)
-    _reader = (text_encoder.eval(), processor)
-    del _hooks[:]
     if device is not None:
-        from accelerate import cpu_offload_with_hook
-        hook = None
-        for part in (transformer, vae):
-            _, hook = cpu_offload_with_hook(part, f'cuda:{device}', prev_module_hook=hook)
-            _hooks.append(hook)
+        transformer.to(f'cuda:{device}')
+        vae.to(f'cuda:{device}')
+    pipe = Flux2KleinPipeline.from_pretrained(PAINTER, text_encoder=None, tokenizer=tokenizer, vae=vae, transformer=transformer)
+    _reader = (text_encoder.eval(), tokenizer)
+    del _hooks[:]
     return pipe
 
 
@@ -298,11 +295,11 @@ def read_scene(scene, device, dtype):
     which the image network turns into a black frame (Kaggle, 2 Dec: "empty frame from text" in float16)."""
     global _last_read
     import torch
-    from diffusers.modular_pipelines.flux3.encoders import Flux3DistilledTextEncoderStep
-    model, processor = _reader
-    embeds = Flux3DistilledTextEncoderStep._get_qwen3_vl_prompt_embeds(
-        text_encoder=model, tokenizer=processor, prompt=scene, device=model.device,
-        pad_multiple=READER_PAD, hidden_states_layers=READER_LAYERS)
+    from diffusers import Flux2KleinPipeline
+    model, tokenizer = _reader
+    embeds = Flux2KleinPipeline._get_qwen3_prompt_embeds(
+        text_encoder=model, tokenizer=tokenizer, prompt=scene, dtype=torch.float32, device=model.device,
+        max_sequence_length=READER_TOKENS, hidden_states_layers=READER_LAYERS)
     finite = torch.isfinite(embeds)
     _last_read = (bool(finite.all()), float(embeds[finite].abs().max()) if finite.any() else 0.0)
     if not _last_read[0]:
@@ -367,8 +364,8 @@ BIG_BLOCK = 1 << 20        # 1 MB
 
 
 def blocks_straight_back():
-    """Every block of 1 MB or more taken from the machine directly and given back the moment it is freed. Each
-    image moves the 11 GB image network to the card and back to main memory; Linux by default serves blocks up to
+    """Every block of 1 MB or more taken from the machine directly and given back the moment it is freed. With the
+    5.6B painter each image moved the 11 GB image network to the card and back; Linux by default serves blocks up to
     32 MB from the process's own pool and keeps them there, so the pool grew by image until the machine ran out
     (Kaggle, 3 Dec: "tried to allocate more memory than is available. It has restarted." after the second image)."""
     import ctypes
@@ -438,18 +435,17 @@ def lean_load(cls, folder, dtype):
 
 
 def load_reader(device):
-    """The painter's text reader in 4-bit on the writer's card: in main memory it was 9 GB more beside the 11 GB
-    image network, on a machine that died loading them. 4-bit is how the makers' own guide fits this family's text
-    reader on home cards; its weights load straight onto the card, as the writer's did. It computes in full
-    precision whatever the painter uses: in half precision its numbers overflowed into a black frame, and the
-    T4 only imitates bfloat16, slowly. About 4 GB on that card this way (2.3 in half precision)."""
+    """The painter's text reader (a 4B language model) in 4-bit on the writer's card, so the painter's own card keeps
+    room for its image network and decoder together; its weights load straight onto the card, as the writer's do.
+    It computes in full precision whatever the painter uses: in half precision the 5.6B painter's reader overflowed
+    into a black frame (2 Dec), and the T4 only imitates bfloat16, slowly."""
     import torch
-    from transformers import AutoProcessor, BitsAndBytesConfig, Qwen3VLForConditionalGeneration
+    from transformers import AutoTokenizer, BitsAndBytesConfig, Qwen3ForCausalLM
     quant = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type='nf4', bnb_4bit_use_double_quant=True,
                                bnb_4bit_compute_dtype=torch.float32)
-    model = Qwen3VLForConditionalGeneration.from_pretrained(PAINTER, subfolder='text_encoder', quantization_config=quant,
-                                                            dtype=torch.float32, device_map={'': f'cuda:{device}'})
-    return model.eval(), AutoProcessor.from_pretrained(PAINTER, subfolder='text_encoder')
+    model = Qwen3ForCausalLM.from_pretrained(PAINTER, subfolder='text_encoder', quantization_config=quant,
+                                             dtype=torch.float32, device_map={'': f'cuda:{device}'})
+    return model.eval(), AutoTokenizer.from_pretrained(PAINTER, subfolder='tokenizer')
 
 
 def guard_half(transformer):
@@ -502,18 +498,20 @@ def first_overflow(pipe, scene):
 
 def load_painter(mode, device=0, reader_device=1):
     import torch
-    from diffusers import AutoencoderKLFlux2, Flux3Transformer2DModel
+    from diffusers import AutoencoderKLFlux2, Flux2Transformer2DModel
     from huggingface_hub import snapshot_download
     dtype = getattr(torch, mode)
-    text_encoder, processor = load_reader(reader_device)
+    text_encoder, tokenizer = load_reader(reader_device)
     say(f'  text reader on card {reader_device} | {usage()}')
     root = Path(snapshot_download(PAINTER, allow_patterns=['transformer/*']))
-    transformer = lean_load(Flux3Transformer2DModel, root / 'transformer', dtype)
+    transformer = lean_load(Flux2Transformer2DModel, root / 'transformer', dtype)
     if dtype == torch.float16:
         guard_half(transformer)
     say(f'  image network in main memory | {usage()}')
     vae = AutoencoderKLFlux2.from_pretrained(PAINTER, subfolder='vae', torch_dtype=torch.float32)
-    return assemble(text_encoder, processor, vae.eval(), transformer, device)
+    pipe = assemble(text_encoder, tokenizer, vae.eval(), transformer, device)
+    say(f'  image network and decoder on card {device} | {usage()}')
+    return pipe
 
 
 def rest():
@@ -536,18 +534,22 @@ def shrink(image, budget):
 
 
 def draw(pipe, scene, width, height, seed, refs=None, steps=None):
-    """One image from a written scene."""
+    """One image from a written scene. The pipeline stops at the latents and the full-precision decoder finishes
+    (a half-precision decoder overflows into a black frame; the pipeline would hand it half-precision latents)."""
     import torch
     kinds = {p.dtype for p in pipe.components['transformer'].parameters()} - {torch.float32}
     with torch.no_grad():
         embeds = read_scene(scene, pipe._execution_device, kinds.pop() if kinds else torch.float32)
     kwargs = dict(prompt_embeds=embeds, height=height, width=width, num_inference_steps=steps or STEPS,
-                  generator=torch.Generator().manual_seed(seed), output='images')
+                  guidance_scale=GUIDANCE, generator=torch.Generator().manual_seed(seed), output_type='latent')
     if refs:
         kwargs['image'] = [shrink(r, REF_PIXELS[min(len(refs), MAX_REFS)]) for r in refs]
     try:
         with torch.no_grad():
-            return pipe(**kwargs)[0]
+            latents = pipe(**kwargs).images
+            vae = pipe.components['vae']
+            image = vae.decode(latents.to(vae.device, vae.dtype), return_dict=False)[0]
+        return pipe.image_processor.postprocess(image, output_type='pil')[0]
     except Exception:
         rest()
         raise
@@ -698,13 +700,14 @@ def load():
         raise RuntimeError('the scene writer could not write a scene on this card')
     say(f'SCENE WRITER READY: {len(scene.split())} words in {round(time.time() - t)} s from an Arabic idea:\n  {scene[:260]}...')
 
-    with watch('downloading the painter (20 GB)'):
-        snapshot_download(PAINTER, allow_patterns=['*.json', '*.txt', '*.jinja', 'text_encoder/*', 'transformer/*', 'vae/*'])
+    with watch('downloading the painter (16 GB)'):
+        snapshot_download(PAINTER, allow_patterns=['*.json', '*.txt', '*.jinja', 'scheduler/*', 'tokenizer/*', 'text_encoder/*',
+                                                   'transformer/*', 'vae/*'])
     last = None
     for mode in precisions():
         pipe = None
         try:
-            with watch(f'loading the painter ({mode}): its text reader onto card {cards - 1}, its image network into main memory'):
+            with watch(f'loading the painter ({mode}): its text reader onto card {cards - 1}, its image network onto card 0'):
                 pipe = load_painter(mode, 0, cards - 1)
             with watch('drawing two test images (full size from text, 512 px with a reference)'):
                 a, b = self_test(pipe, scene)
@@ -1239,7 +1242,10 @@ def plan(prompt, refs, size, count, words='', place='فوق', style=DEFAULT_FONT
         images.append(path if hasattr(path, 'size') else Image.open(path).convert('RGB'))
     load()
     idea = f'{prompt}\n\n{NO_WRITING}' + (f' {room(place, words, pending)}' if words or pending else '')
+    t = time.time()
     _scene = f'{write_scene(idea, images, (width, height)).rstrip()} {NO_WRITING_SCENE}'
+    if not FAKE:
+        say(f'scene: {len(_scene.split())} words in {time.time() - t:.0f} s')   # where a picture's time goes
     return dict(scene=_scene, images=images, width=width, height=height, count=count, words=words, place=place, style=style)
 
 
