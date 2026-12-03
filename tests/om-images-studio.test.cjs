@@ -465,6 +465,7 @@ test('الرسّام الأخفّ (٣ ديسمبر: «الي اريد الصور
   assert.ok(got.half[1].includes('torch.float16'), 'التحميل قطعة قطعة بنصف الدقّة مع الحارس');
   assert.deepStrictEqual(got.bf16, [128, 96], 'bfloat16 عبر الانتباه الخفيف');
   assert.strictEqual(got.hooks, 0, 'لا تناوب على الكرت');
+  assert.deepStrictEqual(got.face_pass, [[['Replace only the face of', 64, 64, 2]], true], 'مرور الوجه يرسم بالرسّام نفسه: المربّع ولقطة صاحبه، ولا يُبقي الأبعد');
 });
 
 test('مربّع واحد (٣ ديسمبر: «الطلب من مكان واحد… مش من 10 اماكن»، «الخط واحد رئيسي الي هو خط الرقعه»، «الخط صغير ومرتب مش فوق الصوره ويغطي») (إن وُجد Python)', (t) => {
@@ -559,4 +560,14 @@ test('الملامح (٣ ديسمبر: «الشكل تغير الملامح»): 
   assert.strictEqual(got.one_line, 'يا قمر الليل\nأنت نور عيني وسكني\nوفي قربك يطيب العمر ويحلو المساء', 'سطر طويل: ينقسم عند الفواصل');
   assert.strictEqual(got.no_marks, 'يا قمر الليل أنت نور عيني\nوسكني وفي قربك يطيب العمر ويحلو\nالمساء والسهر', 'وبلا فواصل: كلّ ستّ كلمات');
   assert.strictEqual(got.short, 'ليلة قمرية', 'سطر قصير يبقى');
+  // ٣ ديسمبر: «اذا صورتين يغير ملامح الوجه» — كلّ وجه مرسوم مع صاحبه، يُعاد رسمه وحده، ويبقى فقط إن صار أقرب
+  assert.deepStrictEqual(got.pass.slice(0, 4), [[0, 0, 255], [255, 0, 0], [[255, 0, 0], [0, 0, 255]], [[512, 512], [512, 512]]], 'الوجه الأزرقيّ لصاحب الصورة ٢ والأحمريّ لصاحب ١، كلّ واحد بمربّع ٥١٢');
+  assert.deepStrictEqual(got.pass[4], ['face pass: photo 1: likeness 0.59 -> 1.00, kept (0 s)', 'face pass: photo 2: likeness 0.54 -> 1.00, kept (0 s)'], 'القرب قبل وبعد في السجلّ');
+  assert.deepStrictEqual(got.pass.slice(5), [true, true, true], 'ما خارج الوجه، والوجه البعيد الصغير، كما رُسم');
+  assert.deepStrictEqual(got.worse, [true, ['face pass: photo 1: likeness 0.59 -> 0.33, dropped (0 s)']], 'أبعد من الصورة: يبقى الرسم الأوّل');
+  assert.deepStrictEqual(got.enough, [true, ['face pass: photo 1: likeness 0.98, already like the photo']], 'شبيه بصورته أصلًا: لا يُعاد رسمه (أسرع)');
+  assert.deepStrictEqual(got.pairs, [[[0, 1], [1, 0]], [[0, 1]], [[1, 0]], []], 'أعلى مجموع قرب: شخص لكلّ وجه');
+  assert.deepStrictEqual(got.none, [true, ['face pass: no face big enough in the picture'], true], 'بلا وجه أو بلا صور: الصورة كما هي');
+  assert.match(fn('paint'), /image = fix_faces\(image, job\.get\('people', \[\]\), seed\)/, 'كلّ صورة بصور أشخاص تمرّ على الوجوه');
+  assert.match(studio, /^FACE_PRINTS = \('opencv\/face_recognition_sface', 'face_recognition_sface_2021dec\.onnx', '[0-9a-f]{40}'\)$/m, 'مطابق OpenCV الرسميّ بنسخة مثبّتة');
 });

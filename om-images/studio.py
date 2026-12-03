@@ -549,9 +549,14 @@ FACE_SURE = 0.8            # the finder's confidence for a face
 FACE_LEAST = 0.03          # smaller than this share of the photo's shorter side: a face in the background
 
 
-def find_face(image):
-    """The one clear face in a photo -> (left, top, side) of a square around it in its pixels, or None: no face, or
-    two of like size (a group's faces would mix into one)."""
+def bgr(image):
+    import numpy as np
+    return np.ascontiguousarray(np.asarray(image.convert('RGB'))[:, :, ::-1])   # OpenCV reads blue first
+
+
+def detect_faces(image):
+    """Every face in a picture, biggest first, background faces left out -> the finder's rows in the picture's own
+    pixels: x, y, w, h, five points (eyes, nose, mouth corners), confidence."""
     import cv2
     import numpy as np
     from huggingface_hub import hf_hub_download
@@ -561,15 +566,31 @@ def find_face(image):
     if scale < 1:
         small = small.resize((max(1, round(small.width * scale)), max(1, round(small.height * scale))))
     finder = cv2.FaceDetectorYN.create(hf_hub_download(repo, name, revision=revision), '', small.size, FACE_SURE, 0.3, 50)
-    _, found = finder.detect(np.ascontiguousarray(np.asarray(small)[:, :, ::-1]))   # it reads BGR
-    least = min(small.size) * FACE_LEAST
-    faces = sorted(((max(float(f[2]), float(f[3])), float(f[0]) + float(f[2]) / 2, float(f[1]) + float(f[3]) / 2)
-                    for f in (found if found is not None else ())), reverse=True)
-    faces = [f for f in faces if f[0] >= least]
-    if not faces or (len(faces) > 1 and faces[1][0] >= faces[0][0] * 0.5):
+    _, found = finder.detect(bgr(small))
+    rows = [np.concatenate([np.asarray(f[:14], np.float32) / scale, np.asarray(f[14:15], np.float32)])
+            for f in (found if found is not None else ())]
+    rows = [r for r in rows if max(r[2], r[3]) >= min(image.size) * FACE_LEAST]
+    return sorted(rows, key=lambda r: -max(r[2], r[3]))
+
+
+def one_face(rows):
+    """The one clear face among `rows`, or None: none, or two of like size (a group's faces would mix into one)."""
+    if not rows or (len(rows) > 1 and max(rows[1][2], rows[1][3]) >= max(rows[0][2], rows[0][3]) * 0.5):
         return None
-    side, cx, cy = (v / scale for v in faces[0])
+    return rows[0]
+
+
+def square(row):
+    """A finder's row -> (left, top, side) of a square around the face."""
+    side = max(float(row[2]), float(row[3]))
+    cx, cy = float(row[0]) + float(row[2]) / 2, float(row[1]) + float(row[3]) / 2
     return round(cx - side / 2), round(cy - side / 2), round(side)
+
+
+def find_face(image):
+    """The one clear face in a photo -> (left, top, side) of a square around it in its pixels, or None."""
+    row = one_face(detect_faces(image))
+    return None if row is None else square(row)
 
 
 def close_up(image, face):
@@ -605,6 +626,113 @@ def face_line(faces, count):
                     'image, not another person and not a picture to show: in the new image that person has exactly this '
                     'face, with the same face shape, eyes, eyebrows, nose, lips, skin tone and age.'
                     for i, (_, n) in enumerate(faces))
+
+
+# 3 Dec, the owner after a picture of two people drawn from two photos (each face a stranger's, though one photo alone had
+# kept its face): «اذا صورتين يغير ملامح الوجه». The painter holds one face well, two at once badly. So after the drawing
+# each face is drawn again alone: the studio finds the faces in the picture, tells whose each is with OpenCV's face
+# matcher (SFace, Apache-2.0, pinned; it runs here, nothing is sent), redraws that face from its owner's close-up at
+# 512 px, and keeps the new face only when the matcher finds it nearer to the photo. Both numbers go to the log.
+FACE_PRINTS = ('opencv/face_recognition_sface', 'face_recognition_sface_2021dec.onnx', '3d7082438a6e4551e840c9b2bb60b71e8da4b524')
+FIX_PIXELS = 512           # the face pass draws a square this big
+FIX_LEAST = 48             # a drawn face smaller than this (in pixels) is left as drawn
+FIX_ENOUGH = 0.6           # a drawn face this like its photo is left too (one person's photos scored 0.54 to 0.67)
+FIX_SCENE = ('Replace only the face of the person in the first image with the face of the person in the second image: '
+             'exactly the same face shape, eyes, eyebrows, nose, lips, skin tone and age. Keep the head pose, the expression, '
+             'the hair, the headwear, the clothes, the light and everything else in the first image exactly as they are. '
+             'The image itself contains no text, no letters, no calligraphy and no writing of any kind.')
+_face_tools = {}
+
+
+def face_print(image, row):
+    """The matcher's print of the face at `row` in `image` (it lines the face up by its five points first)."""
+    import cv2
+    import numpy as np
+    from huggingface_hub import hf_hub_download
+    if 'prints' not in _face_tools:
+        repo, name, revision = FACE_PRINTS
+        _face_tools['prints'] = cv2.FaceRecognizerSF.create(hf_hub_download(repo, name, revision=revision), '')
+    matcher = _face_tools['prints']
+    return matcher.feature(matcher.alignCrop(bgr(image), np.asarray(row, np.float32))).copy()
+
+
+def likeness(a, b):
+    """How alike two prints are: the matcher's cosine, about 0.36 and above for one person in its makers' tests."""
+    import cv2
+    return float(_face_tools['prints'].match(a, b, cv2.FaceRecognizerSF_FR_COSINE))
+
+
+def find_people(images):
+    """The owner's photos with one clear face each -> [{'n': photo number, 'close': its face close-up, 'print'}]."""
+    people = []
+    for n, image in enumerate(images, 1):
+        try:
+            row = one_face(detect_faces(image))
+            if row is not None:
+                people.append({'n': n, 'close': close_up(image, square(row)), 'print': face_print(image, row)})
+        except Exception as e:  # no finder or matcher on this machine: the picture as drawn, and the log says why
+            say(f'face pass skipped: {type(e).__name__}: {str(e)[:120]}')
+            return []
+    return people
+
+
+def best_pairs(scores):
+    """people x drawn faces -> the one-to-one pairs (person, face) with the highest total likeness (a few each at most)."""
+    from itertools import permutations
+    people, faces = len(scores), len(scores[0]) if scores else 0
+    if not people or not faces:
+        return []
+    if people <= faces:
+        options = ([(i, j) for i, j in enumerate(p)] for p in permutations(range(faces), people))
+    else:
+        options = ([(i, j) for j, i in enumerate(p)] for p in permutations(range(people), faces))
+    return max(options, key=lambda pairs: sum(scores[i][j] for i, j in pairs))
+
+
+def face_mask(size, face):
+    """An oval over the face inside a square of `size`, soft at its edge, so the new face meets the old picture unseen."""
+    from PIL import Image, ImageDraw, ImageFilter
+    x, y, w, h = face
+    mask = Image.new('L', (size, size), 0)
+    ImageDraw.Draw(mask).ellipse([x - w * 0.12, y - h * 0.22, x + w * 1.12, y + h * 1.12], fill=255)
+    return mask.filter(ImageFilter.GaussianBlur(max(2, w * 0.1)))
+
+
+def fix_faces(image, people, seed, redraw=None):
+    """Each drawn face that is one of `people`, drawn again alone from that person's close-up (`redraw`: crop, close-up,
+    seed -> a FIX_PIXELS square; the painter by default) and kept only when nearer to the photo."""
+    from PIL import Image
+    if not people:
+        return image
+    redraw = redraw or (lambda crop, close, s: draw(_pipe, FIX_SCENE, FIX_PIXELS, FIX_PIXELS, s, refs=[crop, close]))
+    rows = [r for r in detect_faces(image) if max(r[2], r[3]) >= FIX_LEAST]
+    if not rows:
+        say('face pass: no face big enough in the picture')
+        return image
+    prints = [face_print(image, r) for r in rows]
+    for i, j in best_pairs([[likeness(p['print'], f) for f in prints] for p in people]):
+        t, person, row = time.time(), people[i], rows[j]
+        before = likeness(person['print'], prints[j])
+        if before >= FIX_ENOUGH:
+            say(f'face pass: photo {person["n"]}: likeness {before:.2f}, already like the photo')
+            continue
+        side = min(int(square(row)[2] * FACE_ROOM), image.width, image.height)
+        fx, fy = float(row[0]) + float(row[2]) / 2, float(row[1]) + float(row[3]) / 2
+        left = int(min(max(fx - side / 2, 0), image.width - side))
+        top = int(min(max(fy + float(row[3]) * 0.1 - side / 2, 0), image.height - side))   # a little low, as close_up()
+        crop = image.crop((left, top, left + side, top + side))
+        new = redraw(crop.resize((FIX_PIXELS, FIX_PIXELS)), person['close'], seed + 1 + i).convert('RGB').resize(crop.size)
+        face = (float(row[0]) - left, float(row[1]) - top, float(row[2]), float(row[3]))
+        tried = image.copy()
+        tried.paste(Image.composite(new, crop, face_mask(side, face)), (left, top))
+        near = [r for r in detect_faces(tried) if abs(r[0] + r[2] / 2 - fx) < row[2] / 2 and abs(r[1] + r[3] / 2 - fy) < row[3] / 2]
+        after = likeness(person['print'], face_print(tried, near[0])) if near else -1.0
+        kept = after > before
+        say(f'face pass: photo {person["n"]}: likeness {before:.2f} -> {after:.2f}, {"kept" if kept else "dropped"} '
+            f'({time.time() - t:.0f} s)')
+        if kept:
+            image = tried
+    return image
 
 
 def draw(pipe, scene, width, height, seed, refs=None, steps=None, faces=()):
@@ -1493,14 +1621,16 @@ def plan(prompt, refs, size, count, words='', place='فوق', style=DEFAULT_FONT
     load()
     idea = f'{prompt}\n\n{NO_WRITING}' + (f' {room(place, words, pending)}' if words or pending else '')
     faces = face_refs(images)
+    people = find_people(images) if images else []
     t = time.time()
     _scene = ' '.join(filter(None, (face_line(faces, len(images)), write_scene(idea, images, (width, height)).strip(),
                                     NO_WRITING_SCENE)))
     if not FAKE:
         say(f'scene: {len(_scene.split())} words in {time.time() - t:.0f} s | face close-ups: '
-            + (', '.join(f'{c.width}x{c.height} from photo {n}' for c, n in faces) or 'none'))
-    return dict(scene=_scene, images=images, faces=[c for c, _ in faces], width=width, height=height, count=count,
-                words=words, place=place, style=style)
+            + (', '.join(f'{c.width}x{c.height} from photo {n}' for c, n in faces) or 'none')
+            + f' | faces to keep: {", ".join(str(p["n"]) for p in people) or "none"}')
+    return dict(scene=_scene, images=images, faces=[c for c, _ in faces], people=people, width=width, height=height,
+                count=count, words=words, place=place, style=style)
 
 
 def paint(job):
@@ -1512,6 +1642,10 @@ def paint(job):
         t = time.time()
         image = draw(_pipe, job['scene'], job['width'], job['height'], seed, job['images'], faces=job.get('faces', ()))
         say(f'image {len(drawn()) + 1}: {time.time() - t:.0f} s | {usage()}')   # main memory must not climb image by image
+        try:
+            image = fix_faces(image, job.get('people', []), seed)
+        except Exception as e:  # the picture as drawn is still a picture; the log says why its faces were not redrawn
+            say(f'face pass failed: {type(e).__name__}: {str(e)[:160]}')
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f'om-{len(made()) + 1:03d}-{seed}.png'
     clean_copy(path).parent.mkdir(parents=True, exist_ok=True)

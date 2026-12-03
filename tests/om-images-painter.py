@@ -50,6 +50,22 @@ r['refs'] = [list(studio.draw(pipe, scene, 128, 128, 2, refs=[ref]).size),
              # a face close-up after the photo, at its own size (3 Dec, «الشكل تغير الملامح»)
              list(studio.draw(pipe, scene, 128, 128, 4, refs=[ref], faces=[studio.close_up(ref, (120, 40, 40))]).size)]
 
+# the face pass draws through the painter itself (3 Dec, «اذا صورتين يغير ملامح الوجه»): the face's square and its
+# owner's close-up in, a FIX_PIXELS square out, pasted back
+import numpy as np
+calls, real_draw = [], studio.draw
+def spy(*a, **k):
+    calls.append([a[1][:24], a[2], a[3], len(k.get('refs') or [])])
+    return real_draw(*a, **k)
+studio.draw, studio._pipe, studio.FIX_PIXELS = spy, pipe, 64
+face = np.array([30, 20, 60, 60] + [0] * 10 + [0.9], np.float32)   # above FIX_LEAST
+studio.detect_faces, studio.face_print = (lambda image: [face]), (lambda image, row: (1,))
+studio.likeness = lambda a, b: 0.0                     # never nearer: redrawn, and the picture kept as drawn
+picture = real_draw(pipe, scene, 128, 128, 5)
+kept = studio.fix_faces(picture, [{'n': 1, 'close': ref, 'print': (1,)}], 5)
+r['face_pass'] = [calls, list(kept.getdata()) == list(picture.getdata())]
+studio.draw = real_draw
+
 half = studio.lean_load(Flux2Transformer2DModel, out / 'transformer', torch.float16)
 studio.guard_half(half)
 decoder = AutoencoderKLFlux2.from_pretrained(out / 'vae', torch_dtype=torch.float32).eval()

@@ -80,4 +80,39 @@ r['exif'] = list(studio.plan('صورة', [buf], 'مربّع', 1)['images'][0].si
 r['one_line'] = studio.tidy_words('يا قمر الليل، أنت نور عيني وسكني، وفي قربك يطيب العمر ويحلو المساء')
 r['no_marks'] = studio.tidy_words('يا قمر الليل أنت نور عيني وسكني وفي قربك يطيب العمر ويحلو المساء والسهر')
 r['short'] = studio.tidy_words('ليلة قمرية')
+# the face pass (3 Dec, «اذا صورتين يغير ملامح الوجه»): each drawn face paired with its owner, redrawn alone, kept only when nearer
+from PIL import ImageDraw
+def colour(image, row):
+    return image.convert("RGB").getpixel((int(row[0] + row[2] / 2), int(row[1] + row[3] / 2)))
+FACES = [np.array([200, 400, 120, 140] + [0] * 10 + [0.9], np.float32),   # left
+         np.array([700, 380, 110, 130] + [0] * 10 + [0.9], np.float32),   # right
+         np.array([480, 100, 30, 30] + [0] * 10 + [0.9], np.float32)]     # far away: too small to redraw
+studio.detect_faces = lambda image: [r for r in FACES]
+studio.face_print = colour
+studio.likeness = lambda a, b: 1 - sum(abs(x - y) for x, y in zip(a, b)) / 765
+picture = Image.new("RGB", (1024, 1024), (128, 128, 128))
+d = ImageDraw.Draw(picture)
+d.rectangle([200, 400, 320, 540], fill=(130, 110, 140))   # the left face drawn a little bluish
+d.rectangle([700, 380, 810, 510], fill=(150, 100, 110))   # the right face drawn a little reddish
+red = {"n": 1, "close": Image.new("RGB", (300, 300), (255, 0, 0)), "print": (255, 0, 0)}
+blue = {"n": 2, "close": Image.new("RGB", (300, 300), (0, 0, 255)), "print": (0, 0, 255)}
+asked, said[:] = [], []
+def painter(crop, close, seed):
+    asked.append([crop.size, close.getpixel((0, 0)), seed])
+    return close.resize(crop.size)
+fixed = studio.fix_faces(picture, [red, blue], 10, redraw=painter)
+r["pass"] = [colour(fixed, FACES[0]), colour(fixed, FACES[1]), [a[1] for a in asked], [a[0] for a in asked], said[:],
+             fixed.getpixel((5, 5)) == picture.getpixel((5, 5)), fixed.getpixel((1000, 1000)) == picture.getpixel((1000, 1000)),
+             colour(fixed, FACES[2]) == colour(picture, FACES[2])]
+said[:] = []
+worse = studio.fix_faces(picture, [red], 10, redraw=lambda crop, close, seed: Image.new("RGB", crop.size, (0, 255, 0)))
+r["worse"] = [list(worse.getdata()) == list(picture.getdata()), said[:]]
+said[:] = []
+like = picture.copy()
+ImageDraw.Draw(like).rectangle([700, 380, 810, 510], fill=(250, 5, 5))   # drawn already like the photo
+r["enough"] = [list(studio.fix_faces(like, [red], 10, redraw=painter).getdata()) == list(like.getdata()), said[:]]
+r["pairs"] = [studio.best_pairs([[0.1, 0.9], [0.8, 0.2]]), studio.best_pairs([[0.3, 0.5, 0.1]]), studio.best_pairs([[0.2], [0.7]]), studio.best_pairs([])]
+said[:] = []
+studio.detect_faces = lambda image: []
+r["none"] = [studio.fix_faces(picture, [red], 1, redraw=painter) is picture, said[:], studio.fix_faces(picture, [], 1) is picture]
 print(json.dumps(r, ensure_ascii=False))
