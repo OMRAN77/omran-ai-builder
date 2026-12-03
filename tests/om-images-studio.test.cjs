@@ -380,7 +380,7 @@ test('الكلام نفسه (٣ ديسمبر: «انا اطلب دعاء مش ك
     const verses = plain(refs.split(' ').map((r) => quran[r]).join(' '));
     assert.ok(verses.includes(plain(text)), `«${text}» ليس حرفًا بحرف من ${refs}`);
   }
-  assert.match(fn('compose'), /if kind == KINDS\[0\]:\s+return pick_dua\(topic\)/, 'دعاء القرآن من القائمة، لا من المحرّر');
+  assert.match(fn('compose'), /if kind == KINDS\[0\]:\s+return pick_dua\(topic, idea\)/, 'دعاء القرآن من القائمة، لا من المحرّر');
   assert.match(studio, /'دعاء عام': '[^']*لا تقتبس آيات ولا أحاديث، ولا تنسب/, 'الدعاء العامّ لا يقتبس ولا ينسب');
   const py = python(['json']);
   if (!py) { t.skip('يحتاج Python'); return; }
@@ -407,4 +407,34 @@ test('الكلام نفسه (٣ ديسمبر: «انا اطلب دعاء مش ك
   assert.strictEqual(got.fake, 'غزل لزوجتي');
   assert.strictEqual(got.fonts, 16, 'الخطوط الستّة عشر كلّها في الصفحة');
   assert.match(got.bad_kind, /اختر نوع الكلام/);
+});
+
+test('الاستوديو يختار (٣ ديسمبر: «تخلي الذكاء الاصطناعي الي يختار»، «يكون اسرع ويختار المكان المناسب الي الكتابة»): نوع الكلام، ومكانه في الجزء الهادئ، والكلام ينكتب وقت الرسم (إن وُجد Python مع numpy)', (t) => {
+  assert.match(fn('build'), /gr\.Dropdown\(\[AUTO, \*KINDS\]/, '«خلّه يختار» أوّل خيار في نوع الكلام');
+  assert.match(fn('build'), /gr\.Radio\(list\(PLACES\), value=AUTO/, 'والمكان يختاره الاستوديو من غير ما يُطلب');
+  assert.match(studio, /^AUTO = 'خلّه يختار'\nPLACES = \(AUTO, 'فوق', 'تحت'\)/m);
+  assert.match(fn('build'), /job = plan\([^\n]*pending\)\n\s+if pending:\n\s+job\['words'\] = _helper\.submit\(words_for, kind, topic, prompt\)/,
+    'المشهد أوّلًا، ثمّ الكلام على كرت المخرج والرسّام يرسم على الثاني (لا قفل يؤخّر المشهد)');
+  assert.match(fn('paint'), /image\.save\(clean_copy\(path\)\)\n\s+words = job\.get\('words'\)\n\s+if isinstance\(words, Future\):/, 'الكلام يُنتظر بعد الرسم لا قبله');
+  const py = python(['PIL', 'numpy', 'uharfbuzz', 'freetype', 'fontTools']);
+  if (!py) { t.skip('يحتاج Python مع Pillow وnumpy وuharfbuzz وfreetype-py وfonttools'); return; }
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'om-auto-'));
+  const r = spawnSync(py, ['-X', 'utf8', path.join(__dirname, 'om-images-auto.py'), DIR], { encoding: 'utf8', env: { ...process.env, OM_IMAGES_FAKE: '1', OM_IMAGES_OUT: out, OM_IMAGES_FONTS: path.join(os.tmpdir(), 'om-fonts'), PYTHONIOENCODING: 'utf-8' } });
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  const got = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.deepStrictEqual(got.kinds, ['دعاء من القرآن', 'تهنئة', 'غزل', 'شعر', 'كلام طيب'], 'النوع من كلام الفكرة إذا ما سمّاه المحرّر');
+  assert.match(got.no_idea, /اكتب فكرة الصورة أول/);
+  assert.strictEqual(got.auto_dua[0], 'دعاء', 'العنوان من «عن شنو؟» وحده، لا من فكرة الصورة');
+  assert.match(got.auto_dua[1], /^(البقرة|إبراهيم|التحريم)  /, 'فكرة فيها الجمعة: دعاء من آياتها، ومصدره آخر سطر');
+  assert.strictEqual(got.auto_ghazal, 'غزل لزوجتي');
+  assert.ok(got.room, 'الرسّام يترك النصف العلوي هادئًا لكلام لم يُكتب بعد');
+  assert.deepStrictEqual(got.places.map((p) => p[0]), ['فوق', 'تحت'], 'سماء هادئة فوق: فوق؛ وهادئ تحت: تحت');
+  assert.ok(got.places[0][1] > 0.45 && got.places[0][1] < 0.6, 'الهدوء فوق يصل إلى حدّ المشهد: ' + got.places[0][1]);
+  assert.ok(got.busy, 'صورة مزدحمة كلّها: ما في جزء هادئ يكفي');
+  if (got.offline) { t.skip('بلا شبكة لتنزيل الخطّ: ' + got.offline); return; }
+  assert.deepStrictEqual(got.shrunk, [true, true], 'ستّة أسطر: «فوق» تنزل لتحت ٦٠٪، والاختيار يصغّرها لتبقى في السماء');
+  assert.ok(got.bottom, 'والهادئ تحت: الكلام تحت');
+  assert.ok(got.scene_room, 'المشهد يُطلب منه المكان قبل ما ينكتب الكلام');
+  assert.deepStrictEqual(got.painted, [true, 'غزل', true], 'الكلام اللي انكتب وقت الرسم ينكتب على الصورة');
+  assert.deepStrictEqual(got.missed, ['المحرّر ما كتب', '', true], 'المحرّر فشل: الصورة تبقى بلا كلام، والسبب على الصفحة');
 });

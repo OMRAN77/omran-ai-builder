@@ -25,6 +25,7 @@ import shutil
 import threading
 import time
 import zipfile
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
 # Card memory in pieces that can grow, so a freed block can be reused for a bigger one (set before the first use of
@@ -764,7 +765,10 @@ FONTS = {   # name on the page -> (file under FONT_HOME, weight taken from a var
 }
 DEFAULT_FONT = '1 رقعة'
 FALLBACK_FONT = '4 نسخ قديم'   # has every vowel and Quran mark: a line another face cannot draw whole is set in it
-PLACES = ('فوق', 'تحت')
+# 3 Dec, the owner: «تخلي الذكاء الاصطناعي الي يختار مش انا اكتب»، ثمّ «ويختار المكان المناسب الي الكتابة»: the kind of words
+# and their place are the studio's choice unless he picks one.
+AUTO = 'خلّه يختار'
+PLACES = (AUTO, 'فوق', 'تحت')
 NO_WRITING = 'مهم: بدون أي كتابة أو حروف أو خطّ في الصورة نفسها.'
 NO_WRITING_SCENE = 'The image itself contains no text, no letters, no calligraphy and no writing of any kind.'
 ROOM = {'فوق': 'واترك أعلى الصورة هادئًا وبسيطًا لعنوان يُضاف بعدين.',
@@ -778,9 +782,10 @@ CREAM = ((0.0, (255, 255, 248)), (1.0, (246, 232, 200)))
 EDGE = 0.06                  # the dark edge, as a share of the letters' size
 
 
-def room(place, words):
-    """What the painter is told to leave calm for the words: a title's strip, or half the picture for many lines."""
-    many = len([line for line in (words or '').splitlines() if line.strip()]) > 2
+def room(place, words, many=False):
+    """What the painter is told to leave calm for the words: a title's strip, or half the picture for many lines
+    (`many`: words still being written, always several lines). Left to the studio, the top: a sky, mostly."""
+    many = many or len([line for line in (words or '').splitlines() if line.strip()]) > 2
     return (ROOM_MANY if many else ROOM).get(place, (ROOM_MANY if many else ROOM)['فوق'])
 
 
@@ -947,10 +952,55 @@ def gold_line(picture, text, path, size, top, title):
     return ink.height
 
 
+CALM = 7.0          # an edge strength (0-255 grey, the picture seen 160 px wide) below which a row is calm
+MARGIN = 0.05       # the words' distance from the picture's edge, as a share of its height
+MIN_SHARE = 0.3     # the least height the words are squeezed into: below it six lines stop reading on a phone
+
+
+def busy_rows(image):
+    """How busy each row of the picture is across the middle, where the words go: its edges, seen small and softened,
+    so a sail, a face or a skyline counts and the grain of a sky does not. A narrow subject still shows (the strong
+    end of the row is read, not its average)."""
+    import numpy as np
+    from PIL import ImageFilter
+    w = 160
+    small = image.convert('L').resize((w, max(16, round(w * image.height / image.width))))
+    grey = np.asarray(small.filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float32)
+    dy, dx = np.gradient(grey)
+    side = int(w * 0.06)
+    return np.percentile(np.hypot(dx, dy)[:, side:w - side], 96, axis=1)
+
+
+def calm_reach(rows):
+    """How far the calm stretch from the top edge reaches, as a share of the height. A bird or a cloud's edge (a few
+    rows) does not end it; the subject does."""
+    import numpy as np
+    n = len(rows)
+    window = max(3, n // 25)
+    for i in range(n):
+        if np.median(rows[i:i + window]) > CALM:
+            return i / n
+    return 1.0
+
+
+def pick_place(image):
+    """Where the words go when the studio picks: the edge, top or bottom, whose calm stretch reaches further (the
+    top on a near tie: a title reads there first), and how far it reaches, as a share of the height. Neither long
+    enough (a busy picture all over): the quieter of the two strips the words would take at their least."""
+    rows = busy_rows(image)
+    top, bottom = calm_reach(rows), calm_reach(rows[::-1])
+    if max(top, bottom) < MIN_SHARE:
+        k = max(1, int(len(rows) * MIN_SHARE))
+        return ('فوق', top) if rows[:k].mean() <= rows[-k:].mean() * 1.1 else ('تحت', bottom)
+    return ('فوق', top) if top >= bottom * 0.8 else ('تحت', bottom)
+
+
 def write_words(image, words, place='فوق', style=DEFAULT_FONT):
     """The owner's words on the picture: the first line as the title in gold, the others smaller in cream, each wrapped
     to the width, all shrunk together to fit a third of the height (more than two lines: three fifths), over a light
-    shade from the edge. A line the chosen typeface cannot draw whole (a Quran mark, say) is set in the fallback face."""
+    shade from the edge. A line the chosen typeface cannot draw whole (a Quran mark, say) is set in the fallback face.
+    Left to the studio (AUTO), they go to the calmer edge and are shrunk to its calm stretch, so they do not cover the
+    subject: on 3 Dec six lines at the top covered a boat's sail (the owner: «يختار المكان المناسب الي الكتابة»)."""
     from PIL import Image
     lines = [line.strip() for line in (words or '').splitlines() if line.strip()]
     if not lines:
@@ -960,6 +1010,9 @@ def write_words(image, words, place='فوق', style=DEFAULT_FONT):
     chosen = font_file(style)
     faces = [chosen if covers(line, chosen) else font_file(FALLBACK_FONT) for line in lines]
     share = 0.34 if len(lines) <= 2 else 0.6
+    if place not in PLACES[1:]:
+        place, reach = pick_place(picture)
+        share = min(share, max(MIN_SHARE, reach - MARGIN * 1.6))
 
     def lay_out(scale):
         rows = []
@@ -979,7 +1032,7 @@ def write_words(image, words, place='فوق', style=DEFAULT_FONT):
     while block > height * share and scale > 0.3:
         scale *= 0.9
         rows, block = lay_out(scale)
-    margin = int(height * 0.05)
+    margin = int(height * MARGIN)
     band = int(block + margin * 2.6)
     shade = Image.new('L', (1, band))
     for y in range(band):
@@ -1054,12 +1107,13 @@ _writer_lock = threading.Lock()   # the scene and the words share one writer on 
 _dua_turn = 0
 
 
-def pick_dua(topic=''):
-    """A verse supplication for the topic (its words matched loosely), the next one each time -> title, lines, where."""
+def pick_dua(topic='', idea=''):
+    """A verse supplication for the topic, or else the picture's idea (their words matched loosely), the next one each
+    time -> title, lines, where. Only the topic names the title."""
     import re
     global _dua_turn
     topic = (topic or '').strip()
-    said = [w for w in re.findall(r'[ء-ي]+', topic) if len(w) > 2]
+    said = [w for w in re.findall(r'[ء-ي]+', topic or idea or '') if len(w) > 2]
 
     def hits(entry):
         return sum(1 for key in entry[3].split() if any(key in w or w in key for w in said))
@@ -1091,7 +1145,7 @@ def usable(text, kind):
     return not (kind == 'دعاء عام' and any(mark in text for mark in QUOTING))
 
 
-def writer_says(ask):
+def writer_says(ask, tokens=WRITER_WORDS):
     """The writer's own words (not a scene): a short answer, sampled, on its card."""
     import torch
     model, processor = _writer
@@ -1100,22 +1154,65 @@ def writer_says(ask):
     inputs = processor.apply_chat_template(messages, add_generation_prompt=True, tokenize=True, return_dict=True,
                                            return_tensors='pt', enable_thinking=False).to(model.device)
     with _writer_lock, torch.no_grad():
-        out = model.generate(**inputs, max_new_tokens=WRITER_WORDS, do_sample=True, temperature=0.8, top_p=0.9,
+        out = model.generate(**inputs, max_new_tokens=tokens, do_sample=True, temperature=0.8, top_p=0.9,
                              repetition_penalty=WRITER_REPEAT)
     return processor.decode(out[0, inputs['input_ids'].shape[1]:], skip_special_tokens=True)
 
 
-def compose(kind, topic=''):
-    """The words for the picture, first line the title: a verse for «دعاء من القرآن», the writer's for the rest."""
+KIND_HINTS = (   # the idea's words, when the writer names no kind (and in the drawn stand-in, which has no writer)
+    ('دعاء من القرآن', 'جمعة جمعه مسجد صلاة صلاه رمضان قرآن قران حج عمرة عمره كعبة كعبه دعاء'),
+    ('تهنئة', 'عيد زواج عرس تخرج مولود مبروك ميلاد نجاح'),
+    ('غزل', 'حبيب حبيبتي زوجتي عشق غرام ورد وردة ورده ورود'),
+    ('شعر', 'صحراء خيل صقر قمر نخل بادية بحر غروب'),
+    ('حكمة', 'طريق صبر كتاب شيخ جبل'),
+)
+CHOOSE_ASK = ('هذه فكرة صورة: «{idea}». أيّ نوع من الكلام يناسب أن يُكتب عليها؟ اختر واحدًا فقط من هذه، '
+              'واكتب اسمه كما هو بلا أيّ كلام آخر: ' + '، '.join(KINDS) + '.')
+
+
+def hinted_kind(text):
+    """The kind the idea's own words point to (whole words, a leading «ال» «وال» or «ل» aside), or «كلام طيب»."""
+    import re
+    words = re.findall(r'[ء-ي]+', text or '')
+    said = set(words) | {re.sub(r'^(?:و|ف)?(?:بال|لل|كال|ال|ل)', '', w) for w in words}
+    for kind, keys in KIND_HINTS:
+        if said & set(keys.split()):
+            return kind
+    return 'كلام طيب'
+
+
+def choose_kind(idea, topic=''):
+    """The kind of words that suits the picture, the writer's choice among KINDS (the idea's words if it names none)."""
+    about = ' '.join(f'{topic or ""} {idea or ""}'.split())[:300]
+    if not about:
+        raise ValueError('اكتب فكرة الصورة أول، عشان أختار الكلام اللي يناسبها.')
+    if FAKE:
+        return hinted_kind(about)
+    load()
+    answer = writer_says(CHOOSE_ASK.format(idea=about), 24)
+    named = sorted((answer.find(kind), kind) for kind in KINDS if kind in answer)
+    return named[0][1] if named else hinted_kind(about)
+
+
+def words_for(kind, topic='', idea=''):
+    """The words for the page's choice: AUTO picks the kind from the idea first."""
+    return compose(choose_kind(idea, topic) if kind == AUTO else kind, topic, idea)
+
+
+def compose(kind, topic='', idea=''):
+    """The words for the picture, first line the title: a verse for «دعاء من القرآن», the writer's for the rest.
+    `idea` (the picture's own idea) makes them suit the picture when no topic is given."""
     topic = (topic or '').strip()
+    idea = ' '.join((idea or '').split())[:200]
     if kind not in KINDS:
         raise ValueError('اختر نوع الكلام أول.')
     if kind == KINDS[0]:
-        return pick_dua(topic)
+        return pick_dua(topic, idea)
     if FAKE:
         return f'{kind}{" " + topic if topic else ""}\nسطر أول من الكلام\nوسطر ثاني بعده'
     load()
-    ask = ' '.join(WRITE_ASK[kind].format(about=f'عن: {topic}' if topic else '').split()) + ' ' + WRITE_FORM
+    about = f'عن: {topic}' if topic else (f'يناسب صورة فيها: {idea}' if idea else '')
+    ask = ' '.join(WRITE_ASK[kind].format(about=about).split()) + ' ' + WRITE_FORM
     for _ in range(2):
         text = tidy_words(writer_says(ask))
         if usable(text, kind):
@@ -1123,9 +1220,10 @@ def compose(kind, topic=''):
     raise ValueError('المحرّر ما كتب كلام عربي مضبوط هالمرّة: اضغط «اكتب الكلام» مرّة ثانية، أو اكتب الكلام بنفسك.')
 
 
-def plan(prompt, refs, size, count, words='', place='فوق', style=DEFAULT_FONT):
+def plan(prompt, refs, size, count, words='', place='فوق', style=DEFAULT_FONT, pending=False):
     """One request from the page, checked, with its scene written: everything paint() needs. The painter is always
-    told to leave writing out (it reverses Arabic letters); the owner's words, if any, go on afterwards."""
+    told to leave writing out (it reverses Arabic letters); the owner's words, if any, go on afterwards. `pending`:
+    words the writer will write while the painter draws (the caller puts their Future in the job's 'words')."""
     global _scene
     prompt = (prompt or '').strip()
     words = (words or '').strip()
@@ -1139,7 +1237,7 @@ def plan(prompt, refs, size, count, words='', place='فوق', style=DEFAULT_FONT
         path = item[0] if isinstance(item, (list, tuple)) else item
         images.append(path if hasattr(path, 'size') else Image.open(path).convert('RGB'))
     load()
-    idea = f'{prompt}\n\n{NO_WRITING}' + (f' {room(place, words)}' if words else '')
+    idea = f'{prompt}\n\n{NO_WRITING}' + (f' {room(place, words, pending)}' if words or pending else '')
     _scene = f'{write_scene(idea, images, (width, height)).rstrip()} {NO_WRITING_SCENE}'
     return dict(scene=_scene, images=images, width=width, height=height, count=count, words=words, place=place, style=style)
 
@@ -1157,8 +1255,17 @@ def paint(job):
     path = OUT / f'om-{len(made()) + 1:03d}-{seed}.png'
     clean_copy(path).parent.mkdir(parents=True, exist_ok=True)
     image.save(clean_copy(path))
-    if job.get('words'):
-        image = write_words(image, job['words'], job.get('place', 'فوق'), job.get('style', DEFAULT_FONT))
+    words = job.get('words')
+    if isinstance(words, Future):   # written on the writer's card while this was drawn on the other
+        try:
+            words = words.result()
+        except ValueError as e:      # nothing usable: the picture without words, and the reason on the page
+            job['missed'], words = str(e), ''
+        except Exception as e:  # shown on the page: the picture is kept without words
+            job['missed'], words = f'ما انكتب الكلام: {type(e).__name__}: {str(e)[:160]}', ''
+        job['words'] = words
+    if words:
+        image = write_words(image, words, job.get('place', 'فوق'), job.get('style', DEFAULT_FONT))
     image.save(path)
     return str(path)
 
@@ -1177,6 +1284,9 @@ def reword(words, place='فوق', style=DEFAULT_FONT):
     path = OUT / f'om-{len(made()) + 1:03d}-{latest.stem.split("-")[1]}-w.png'   # after every earlier one
     image.save(path)
     return str(path)
+
+
+_helper = ThreadPoolExecutor(1)   # the writer's second job, the words, while the painter draws on the other card
 
 
 def generate(prompt, refs, size, count, words='', place='فوق', style=DEFAULT_FONT):
@@ -1216,29 +1326,35 @@ def build():
     def gallery_now():
         return [str(p) for p in reversed(made())]
 
-    def on_compose(kind, topic):
+    def on_compose(kind, topic, prompt):
         try:
-            return compose(kind, topic), 'كتبت الكلام تحت: عدّله إذا تبي، وبعدين ولّد أو اكتبه على آخر صورة.'
+            chosen = choose_kind(prompt, topic) if kind == AUTO else kind
+            said = f'اخترت «{chosen}» و' if kind == AUTO else ''
+            return compose(chosen, topic, prompt), f'{said}كتبت الكلام تحت: عدّله إذا تبي، وبعدين ولّد أو اكتبه على آخر صورة.'
         except ValueError as e:
             return gr.update(), str(e)
         except Exception as e:  # shown on the page
             return gr.update(), f'ما انكتب الكلام: {type(e).__name__}: {str(e)[:200]}'
 
     def on_go(prompt, words, place, style, refs, size, count, kind, topic):
-        """Said step by step: an image takes minutes, and a silent page looks broken."""
+        """Said step by step: an image takes minutes, and a silent page looks broken. A kind chosen and no words yet:
+        the scene first, then the writer writes the words on its card while the painter draws on the other (on 3 Dec
+        the words were written before the scene, and the owner waited for both: «الي اريده يكون اسرع»)."""
         t = time.time()
         try:
-            if kind and not (words or '').strip():   # a kind chosen and no words yet: write them first, and show them
-                yield gr.update(), counter(), 'المحرّر يكتب الكلام...', gr.update(), gr.update()
-                words = compose(kind, topic)
-            yield gr.update(), counter(), 'المخرج يكتب المشهد...', gr.update(), words
-            job = plan(prompt, refs, size, count, words, place, style)
+            pending = bool(kind) and not (words or '').strip()
+            yield gr.update(), counter(), 'المخرج يكتب المشهد...', gr.update(), gr.update()
+            job = plan(prompt, refs, size, count, words, place, style, pending)
+            if pending:
+                job['words'] = _helper.submit(words_for, kind, topic, prompt)
             n = job['count']
             for i in range(n):
-                yield gr.update(), counter(), f'الرسام يرسم {i + 1} من {n}... (كم دقيقة للصورة)', job['scene'], words
+                also = ' والمحرّر يكتب الكلام معه' if isinstance(job['words'], Future) else ''
+                yield gr.update(), counter(), f'الرسام يرسم {i + 1} من {n}{also}... (دقيقة ونص للصورة)', job['scene'], gr.update()
                 paint(job)
-                yield gallery_now(), counter(), f'طلعت {i + 1} من {n}.', job['scene'], words
-            yield gallery_now(), counter(), f'طلعت {n} في {round(time.time() - t)} ثانية.', job['scene'], words
+                yield gallery_now(), counter(), f'طلعت {i + 1} من {n}.', job['scene'], job['words']
+            missed = f' {job["missed"]}' if job.get('missed') else ''
+            yield gallery_now(), counter(), f'طلعت {n} في {round(time.time() - t)} ثانية.{missed}', job['scene'], job['words']
         except ValueError as e:
             yield gr.update(), counter(), str(e), gr.update(), gr.update()
         except Exception as e:  # shown on the page: the person at the page has no log to read
@@ -1262,7 +1378,7 @@ def build():
         prompt = gr.Textbox(label='فكرة الصورة', lines=3, rtl=True, elem_id='om-prompt',
                             placeholder='مثال: صورة بين الماضي والحاضر لاتحاد الإمارات')
         with gr.Row():
-            kind = gr.Dropdown(list(KINDS), value=None, label='اكتب لي كلام (اختياري)', elem_id='om-kind', scale=2)
+            kind = gr.Dropdown([AUTO, *KINDS], value=None, label='اكتب لي كلام (اختياري)', elem_id='om-kind', scale=2)
             topic = gr.Textbox(label='عن شنو؟', rtl=True, elem_id='om-topic', scale=3,
                                placeholder='مثال: يوم الجمعة، لزوجتي، لأمي، للعيد')
             compose_btn = gr.Button('اكتب الكلام', elem_id='om-compose', scale=1)
@@ -1270,7 +1386,7 @@ def build():
                                  'ينكتب بخطّ عربي صحيح بعد الرسم، والرسام ما يكتب شي',
                            lines=4, rtl=True, elem_id='om-words', placeholder='مثال:\nدعاء يوم الجمعة\nاللهم اغفر لنا...')
         with gr.Row():
-            place = gr.Radio(list(PLACES), value='فوق', label='مكان الكتابة', elem_id='om-place')
+            place = gr.Radio(list(PLACES), value=AUTO, label='مكان الكتابة', elem_id='om-place')
             style = gr.Dropdown(list(FONTS), value=DEFAULT_FONT, label='نوع الخطّ (الأرقام نفس ورقة الخطوط)', elem_id='om-style')
         refs = gr.Gallery(label='صور شخصياتك (اختياري، لين ٤): عشان تبقى الشخصية نفسها في المشهد الجديد', type='filepath',
                           interactive=True, columns=4, height=180, elem_id='om-refs')
@@ -1288,7 +1404,7 @@ def build():
         with gr.Row():
             zip_btn = gr.Button('جهّز ملف فيه كل الصور', elem_id='om-zip')
             zip_file = gr.File(label='نزّل كل الصور', elem_id='om-zipfile')
-        compose_btn.click(on_compose, [kind, topic], [words, note])
+        compose_btn.click(on_compose, [kind, topic, prompt], [words, note])
         go.click(on_go, [prompt, words, place, style, refs, size, count, kind, topic], [gallery, count_md, note, scene, words])
         reword_btn.click(on_reword, [words, place, style], [gallery, count_md, note])
         zip_btn.click(on_zip, None, zip_file)
