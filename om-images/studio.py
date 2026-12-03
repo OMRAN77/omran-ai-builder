@@ -1359,7 +1359,14 @@ SIZE_SAID = (('طولي (جوال)', 'طولي|طوليه|طولية|عمودي|
 COUNT_SAID = ((2, 'صورتين|ثنتين|2 صور|٢ صور'), (3, 'ثلاث صور|3 صور|٣ صور'), (4, 'أربع صور|اربع صور|4 صور|٤ صور'))
 LAST_SAID = 'آخر صورة|اخر صورة|آخر صوره|اخر صوره|الصورة الأخيرة|الصورة الاخيرة|الصوره الاخيره|الصوره الأخيره'
 TOPIC_STOPS = {'بخط', 'خط', 'بالخط', 'الخط', 'مقاس', 'بمقاس', 'حجم', 'صورة', 'صوره', 'صور', 'صورتين', 'على', 'عليها',
-               'عليه', 'فوق', 'تحت'}
+               'عليه', 'فوق', 'تحت', 'مع'}   # «غزل مع تنظيف الصوره»: after «مع» the picture again, not what the words are about
+# 3 Dec: «اكتب كلام غزل مع تنظيف الصوره» reached the scene writer as «اكتب كلام» («write words»), and the painter drew
+# made-up letters under the owner's words. The words that ask for writing never go to the writer: they are taken off
+# either side of the picture's idea, and an idea that was nothing else becomes the photo as it is, or a quiet picture.
+ASK_WORDS = {'مع', 'اكتب', 'أكتب', 'اكتبلي', 'حط', 'ضيف', 'اضف', 'أضف', 'لي', 'عليها', 'عليه', 'فيها', 'مكتوب', 'كلام',
+             'كلمات', 'كتابة', 'كتابه', 'عبارة', 'عباره'}
+SAME_PHOTO = 'الصورة نفسها كما هي، بالشخص نفسه ووجهه ولبسه ومكانه'
+QUIET_PICTURE = 'صورة جميلة هادئة تناسب {}'
 QUOTED = r'«([^»]+)»|"([^"]+)"|“([^”]+)”'
 
 
@@ -1367,6 +1374,18 @@ def said(pattern, text):
     """Where the request says one of `pattern`'s words as a word of its own (a leading و ف ب ل or «ال» aside)."""
     import re
     return re.search(rf'(?<![{ARABIC}])(?:[وفبل]?(?:ال)?)(?:{pattern})(?![{ARABIC}])', text or '')
+
+
+def drop_asking(text, at_end):
+    """`text` without the words that ask for writing at its end (`at_end`) or at its start: «…مع كلام»، «اكتب عليها…»."""
+    words = text.split()
+
+    def asking(word):
+        word = word.strip('،,.')
+        return word in ASK_WORDS or (word[:1] in 'وف' and word[1:] in ASK_WORDS)
+    while words and asking(words[-1 if at_end else 0]):
+        words.pop(-1 if at_end else 0)
+    return ' '.join(words)
 
 
 def topic_after(text):
@@ -1431,16 +1450,27 @@ def understand(request):
                 kind, (topic, end) = name, topic_after(request[hit.end():])
                 if name == AUTO:   # «عليها كلام عن الصبر»: what follows stays in the idea, which the writer reads
                     topic, end = '', 0
-                before = re.sub(ASKED_ON, '', request[:hit.start()])
+                before = drop_asking(re.sub(ASKED_ON, '', request[:hit.start()]), at_end=True)
                 idea = f'{before} {request[hit.end() + end:]}'
                 break
     style, note = pick_font(request)
     size = next((s for s, p in SIZE_SAID if said(p, request)), 'مربّع')
     count = next((n for n, p in COUNT_SAID if said(p, request)), 1)
     idea = re.sub(r'^[\s،,.]+|(?:\s+و)?[\s،,.]*$', '', ' '.join(re.sub(FONT_PHRASE, ' ', idea).split()))
-    idea = idea or ' '.join(request.split())   # «غزل لزوجتي» and nothing else: the writer draws what suits the words
+    idea = re.sub(r'^[\s،,.و]+$', '', drop_asking(drop_asking(idea, at_end=True), at_end=False))
+    # nothing but the asking («غزل لزوجتي»، «اكتب كلام غزل»): left empty, picture_idea() decides with the photos in hand
     return dict(idea=idea, kind=kind, topic=topic, words=words, style=style, note=note, size=size, count=count,
                 last=bool(said(LAST_SAID, request)))
+
+
+def picture_idea(ask, refs):
+    """What the scene writer is asked to draw: the request's own picture, or, when it asked only for words, the photo
+    as it is (with photos) or a quiet picture that suits the words; nothing when nothing was asked."""
+    if ask['idea'] or not (ask['kind'] or ask['words']):
+        return ask['idea']
+    if refs:
+        return SAME_PHOTO
+    return QUIET_PICTURE.format(' '.join(filter(None, (ask['kind'] if ask['kind'] != AUTO else '', ask['topic']))) or 'الكلام')
 
 
 def plan(prompt, refs, size, count, words='', place='فوق', style=DEFAULT_FONT, pending=False):
@@ -1589,7 +1619,7 @@ def build():
                 return
             pending = ask['kind'] is not None
             yield gr.update(), counter(), 'المخرج يكتب المشهد...', gr.update()
-            job = plan(ask['idea'], refs, ask['size'], ask['count'], ask['words'], AUTO, ask['style'], pending)
+            job = plan(picture_idea(ask, refs), refs, ask['size'], ask['count'], ask['words'], AUTO, ask['style'], pending)
             if pending:
                 job['again'] = (ask['kind'], ask['topic'], ask['idea'])
                 job['words'] = _helper.submit(words_for, *job['again'])

@@ -416,7 +416,7 @@ test('الكلام نفسه (٣ ديسمبر: «انا اطلب دعاء مش ك
 });
 
 test('الاستوديو يختار (٣ ديسمبر: «تخلي الذكاء الاصطناعي الي يختار»، «يكون اسرع ويختار المكان المناسب الي الكتابة»): نوع الكلام، ومكانه في الجزء الهادئ، والكلام ينكتب وقت الرسم (إن وُجد Python مع numpy)', (t) => {
-  assert.match(fn('build'), /plan\(ask\['idea'\], refs, ask\['size'\], ask\['count'\], ask\['words'\], AUTO, ask\['style'\], pending\)/,
+  assert.match(fn('build'), /plan\(picture_idea\(ask, refs\), refs, ask\['size'\], ask\['count'\], ask\['words'\], AUTO, ask\['style'\], pending\)/,
     'المكان يختاره الاستوديو دائمًا');
   assert.match(studio, /^AUTO = 'خلّه يختار'\nPLACES = \(AUTO, 'فوق', 'تحت'\)/m);
   assert.match(fn('build'), /job = plan\([^\n]*pending\)\n\s+if pending:\n\s+job\['again'\] = \(ask\['kind'\], ask\['topic'\], ask\['idea'\]\)\n\s+job\['words'\] = _helper\.submit\(words_for, \*job\['again'\]\)/,
@@ -489,9 +489,14 @@ test('مربّع واحد (٣ ديسمبر: «الطلب من مكان واحد�
     'صورة قارب وقت الغروب ومكتوب عليها: يا بحر\nخذني معك',
     'مسجد الشيخ زايد وعليها دعاء للوالدين وخط رقم ١٥',
     'غزل لزوجتي',
+    'اكتب كلام غزل مع تنظيف الصوره',
+    'سولي صوره ليله قمريه مع كلام غزل لي زوجتي',
+    'اكتب لي كلام',
   ];
   const code = ['import json, sys', 'sys.path.insert(0, sys.argv[1])', 'import studio',
     'r = [studio.understand(c) for c in json.loads(sys.argv[2])]',
+    "r.append([studio.picture_idea(a, refs) for a in (r[10], r[11], r[13], r[3]) for refs in (['photo'], [])])",
+    "r.append(studio.picture_idea(studio.understand(''), []))",
     "r.append(studio.tidy_words(chr(10).join('سطر ' + str(i) for i in 'ابجدهوز')).count(chr(10)) + 1)",
     'print(json.dumps(r, ensure_ascii=False))'].join('\n');
   const r = spawnSync(py, ['-X', 'utf8', '-c', code, DIR, JSON.stringify(cases)], { encoding: 'utf8', env: { ...process.env, OM_IMAGES_FAKE: '1', PYTHONIOENCODING: 'utf-8' } });
@@ -509,8 +514,18 @@ test('مربّع واحد (٣ ديسمبر: «الطلب من مكان واحد�
   assert.deepStrictEqual(pick(got[7]).slice(4, 6), ['9 ملصق', 'عرضي'], 'الخطّ برقمه في الورقة');
   assert.deepStrictEqual(pick(got[8]).slice(0, 4), ['صورة قارب وقت الغروب', null, '', 'يا بحر\nخذني معك'], 'بعد «مكتوب عليها:» كلامه');
   assert.deepStrictEqual(pick(got[9]).slice(1, 5), ['دعاء من القرآن', 'للوالدين', '', '15 أنيق'], 'رقم بالهنديّ');
-  assert.deepStrictEqual(pick(got[10]).slice(0, 3), ['غزل لزوجتي', 'غزل', 'لزوجتي'], 'كلام بلا صورة: المخرج يرسم ما يناسبه');
-  assert.strictEqual(got[11], 5, 'المحرّر لا يكتب أكثر من عنوان وأربعة أسطر');
+  assert.deepStrictEqual(pick(got[10]).slice(0, 3), ['', 'غزل', 'لزوجتي'], 'كلام بلا صورة: لا فكرة رسم من كلمات الطلب');
+  // ٣ ديسمبر: «اكتب كلام غزل مع تنظيف الصوره» وصل المخرج «اكتب كلام» فرسم الرسّام حروفًا مخترعة تحت كلامه
+  assert.deepStrictEqual(pick(got[11]).slice(0, 3), ['تنظيف الصوره', 'غزل', ''], 'كلمات طلب الكتابة لا توصل المخرج، و«مع…» صورة لا موضوع');
+  assert.deepStrictEqual(pick(got[12]).slice(0, 3), ['سولي صوره ليله قمريه', 'غزل', 'لي زوجتي'], 'ولا «مع كلام» في آخر الفكرة');
+  assert.deepStrictEqual(pick(got[13]).slice(0, 2), ['', 'خلّه يختار']);
+  const S = 'الصورة نفسها كما هي، بالشخص نفسه ووجهه ولبسه ومكانه';
+  assert.deepStrictEqual(got[14], [S, 'صورة جميلة هادئة تناسب غزل لزوجتي', 'تنظيف الصوره', 'تنظيف الصوره', S, 'صورة جميلة هادئة تناسب الكلام', 'صورة مجلس عربي', 'صورة مجلس عربي'],
+    'طلب كلام وحده: صورته كما هي، أو صورة هادئة تناسب الكلام؛ وفكرته إن قالها');
+  assert.strictEqual(got[15], '', 'طلب فاضي يبقى فاضي: «اكتب فكرة الصورة أول»');
+  assert.match(fn('build'), /plan\(picture_idea\(ask, refs\), refs,/, 'الزرّ يرسم ما تقرّره picture_idea');
+  for (const w of ['اكتب', 'كلام', 'مع', 'عليها']) assert.ok(!got.slice(0, 14).some((a) => a.idea.split(' ').includes(w)), `لا «${w}» على حافّة أيّ فكرة`);
+  assert.strictEqual(got[16], 5, 'المحرّر لا يكتب أكثر من عنوان وأربعة أسطر');
 });
 
 test('الملامح (٣ ديسمبر: «الشكل تغير الملامح»): صورة الشخص توصل الرسّام ومعها لقطة مكبّرة لوجهه، والمشهد يسمّيها أوّلًا؛ والكلام في سطر واحد طويل ينقسم أسطرًا (إن وُجد Python مع Pillow وnumpy)', (t) => {
