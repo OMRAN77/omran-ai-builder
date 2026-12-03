@@ -903,9 +903,10 @@ html[data-mode="light"]:not(.mobile-ui) #videoMakerModal .vmk-pub-plats input[ty
 #videoMakerModal .vmk-pub-res li.is-ok span{color:#7bd88f}
 #videoMakerModal .vmk-pub-res li.is-fail span{color:#ff8a80}
 #videoMakerModal .vmk-pub-res a{color:var(--accent-light,#f0be7a)}
+#videoMakerModal .vmk-pub-res small{flex-basis:100%;color:var(--muted,#9a9a9e)}
 /* v-meta-publish-reason (لقطة المالك ٣ ديسمبر): سبب «ما نزل» كان سطرًا كاملًا بـflex-basis:100% بنصّ لاتينيّ يلتصق باليسار على الحاسوب — بعيد ١٣٠٠px عن الحالة ومقصوص من اللقطة.
-   الآن بجنب الحالة في الصفّ نفسه (ينزل لسطر جديد عند ضيق الصفّ فقط ويبقى عند بدايته)؛ اتجاه النصّ من dir=auto في العنصر نفسه. */
-#videoMakerModal .vmk-pub-res small{flex:0 1 auto;max-width:100%;overflow-wrap:anywhere;color:var(--muted,#9a9a9e);font-size:12px;unicode-bidi:isolate}
+   الآن بجنب الحالة في الصفّ نفسه على الحاسوب وحده (الجوّال كما كان: سطر كامل)؛ ينزل لسطر جديد عند ضيق الصفّ ويبقى عند بدايته، واتجاهه من dir=auto. */
+html:not(.mobile-ui) #videoMakerModal .vmk-pub-res small{flex:0 1 auto;max-width:100%;overflow-wrap:anywhere;color:var(--muted,#9a9a9e);font-size:12px;unicode-bidi:isolate}
 html[data-mode="light"] #videoMakerModal button.vmk-dir-dl,html[data-mode="light"] #videoMakerModal #vdTlAdd{color:#8a5a12;background:#fff}
 html[data-mode="light"] #videoMakerModal .vmk-pub{background:#fff;border-color:rgba(0,0,0,.12)}
 html[data-mode="light"] #videoMakerModal .vmk-pub-msg.err,html[data-mode="light"] #videoMakerModal .vmk-pub-res li.is-fail span{color:#b42318}

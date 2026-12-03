@@ -1318,11 +1318,13 @@ test('٢٥. v-meta-publish-reason: بعد نشر فيه «ما نزل» تُسأ
   ]);
   assert.deepEqual(p.api.map((a) => a.op), ['status'], 'نزل كلّه ← لا نداء حسابات');
   assert.equal(p.els.vdPubMsg.textContent, 'vdPubDone {"ok":3,"n":3}');
-  // الستايل: السبب في الصفّ نفسه، لا سطرًا كاملًا
+  // الستايل: السبب في الصفّ نفسه على الحاسوب وحده، والجوّال كما كان (سطر كامل) — لا تُلمس تخطيطات الجوّال بلا طلب
   const css = fs.readFileSync(path.join(root, 'css/modules.css'), 'utf8');
-  const rule = /#videoMakerModal \.vmk-pub-res small\{([^}]*)\}/.exec(css);
-  assert.ok(rule, 'قاعدة السبب موجودة');
+  const rule = /(?:^|\n)html:not\(\.mobile-ui\) #videoMakerModal \.vmk-pub-res small\{([^}]*)\}/.exec(css);
+  assert.ok(rule, 'قاعدة الحاسوب موجودة وبحصر html:not(.mobile-ui)');
   assert.doesNotMatch(rule[1], /flex-basis\s*:\s*100%/, 'لا سطر كامل يلصق النصّ اللاتينيّ باليسار بعيدًا عن الحالة');
   assert.match(rule[1], /flex\s*:\s*0 1 auto/);
   assert.match(rule[1], /unicode-bidi\s*:\s*isolate/);
+  const base = /(?:^|\n)#videoMakerModal \.vmk-pub-res small\{([^}]*)\}/.exec(css);
+  assert.ok(base && /flex-basis\s*:\s*100%/.test(base[1]), 'القاعدة العامّة (الجوّال) كما كانت: سطر كامل');
 });

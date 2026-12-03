@@ -387,15 +387,18 @@ test('٩. v-socpub-trace: كلّ ردّ للوحة سطر في سجلّ الخا
 const ALL_SCOPES = ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'business_management', 'instagram_basic', 'instagram_content_publish'];
 const perms = (list, declined) => ({ status: 200, body: { data: list.map((p) => ({ permission: p, status: (declined || []).includes(p) ? 'declined' : 'granted' })) } });
 const pageWith = (ig) => ({ status: 200, body: { data: [Object.assign({ id: 'P1', name: 'OM Ai', access_token: PAGE_TOKEN }, ig ? { instagram_business_account: { id: 'IG1', username: 'om.ai' } } : {})] } });
-async function relink(permsRoute, pages) {
+async function relink(permsRoute, pages, cfg) {
   metaOn(); delete process.env.META_CONFIG_ID; delete process.env.UPLOAD_POST_API_KEY;
+  if (cfg) process.env.META_CONFIG_ID = cfg; // تهيئة «الأعمال»: الأذونات منها لا من scope
   routes = {
     [G + '/oauth/access_token']: (u) => ({ status: 200, body: { access_token: /fb_exchange_token/.test(u) ? 'LONG-user' : 'SHORT-user' } }),
     [G + '/me/accounts']: pages || pageWith(true),
     [G + '/me/permissions']: permsRoute,
   };
   const st = new URL((await call('meta-connect', owner())).body.url).searchParams.get('state');
-  return (await call('meta-cb', {}, 'GET', { state: st, code: 'CX' })).headers.Location.replace('https://omran-ai-builder.vercel.app/?socpub=', '');
+  const out = (await call('meta-cb', {}, 'GET', { state: st, code: 'CX' })).headers.Location.replace('https://omran-ai-builder.vercel.app/?socpub=', '');
+  delete process.env.META_CONFIG_ID;
+  return out;
 }
 
 test('٣-ج. الربط يعيد سؤال الأذونات المرفوضة ويتحقّق من الممنوح: إذن النشر الناقص يُقال باسمه ولا يُخزَّن توكنه، وما لا نعرفه لا يمنع', async () => {
@@ -428,11 +431,16 @@ test('٣-ج. الربط يعيد سؤال الأذونات المرفوضة وي
   kv.delete('socdir:meta');
   assert.equal(await relink(perms(ALL_SCOPES)), 'ok');
   assert.equal(kv.has('socdir:meta'), true);
+  // مع config_id الأذونات من تهيئة «الأعمال» لا من scope: لا سؤال أذونات، ولا يُرفض الربط بإذن لم نطلبه
+  kv.delete('socdir:meta'); calls.length = 0;
+  assert.equal(await relink(perms(ALL_SCOPES, ['pages_manage_posts']), undefined, '987654321'), 'ok');
+  assert.equal(calls.some((c) => c.url.includes('/me/permissions')), false, 'مع config_id لا فحص scope');
+  assert.equal(kv.has('socdir:meta'), true, 'ويُخزَّن');
   assert.ok(!con.join('\n').includes(PAGE_TOKEN), 'لا توكن في السجلّ');
   kv.set('socdir:meta', saved || kv.get('socdir:meta'));
 });
 
-test('٧-ج. رفض صلاحيّة (١٠ و١٠٢ و٢٠٠–٢٩٩) لمنصّة واحدة يعلّمها وحدها «يحتاج إعادة ربط» برمزه، والأخرى تنشر؛ والخطأ ١٠٠ (معامل) لا يعلّم؛ وإعادة الربط تمسح العلامات؛ والرسالة في السجلّ لا في ردّ اللوحة', async () => {
+test('٧-ج. رفض صلاحيّة (١٠ و٢٠٠–٢٩٩) لمنصّة واحدة يعلّمها وحدها «يحتاج إعادة ربط» برمزه، والأخرى تنشر؛ والخطأ ١٠٠ (معامل) لا يعلّم؛ وإعادة الربط تمسح العلامات؛ والرسالة في السجلّ لا في ردّ اللوحة', async () => {
   assert.equal(await relink(perms(ALL_SCOPES)), 'ok');
   const V3 = 'd'.repeat(24), V4 = 'e'.repeat(24);
   for (const v of [V3, V4]) kv.set('socpub:file:' + v, 'https://v3.fal.media/files/om-' + v.slice(0, 2) + '.mp4');
@@ -454,7 +462,8 @@ test('٧-ج. رفض صلاحيّة (١٠ و١٠٢ و٢٠٠–٢٩٩) لمنصّ�
   leaks(a.body);
   // السجلّ: الرمز والنوع والرسالة ومعرّف التتبّع — بلا توكن ولا رابط
   const line = con.find((x) => x.includes('[social-direct] graph facebook:')) || '';
-  assert.match(line, /e200 OAuthException \(#200\) Requires pages_manage_posts permission to manage the object trace=TRACE9/);
+  assert.match(line, /e200 trace=TRACE9 OAuthException \(#200\) Requires pages_manage_posts permission to manage the object/);
+  assert.equal(ttl.get('socdir:meta:bad:facebook'), 86400, 'العلامة تموت بعد يوم فلا تعلق للأبد');
   assert.doesNotMatch(con.join('\n'), /page-token-secret|EAAG|app-secret-x|https?:\/\//);
   assert.doesNotMatch(JSON.stringify([s.body, a.body]), /Requires pages_manage_posts|TRACE9/, 'الرسالة للسجلّ لا للوحة');
   // الخطأ ١٠٠ (معامل خاطئ) لا يعلّم المنصّة: قد يكون الفيديو لا الاتصال
@@ -476,7 +485,17 @@ test('٧-ج. رفض صلاحيّة (١٠ و١٠٢ و٢٠٠–٢٩٩) لمنصّ�
   assert.deepEqual(s3.body.results.map((x) => [x.platform, x.error]), [['instagram', 'e10']]);
   a = await call('accounts', owner());
   assert.deepEqual([a.body.on, a.body.connect, a.body.whyBy], [['facebook'], ['instagram'], { instagram: 'e10' }]);
+  // رسالة Graph قد تردّد التوكن نفسه: يُحجب في السجلّ (والمعرّف يسبق الرسالة فيبقى ولو قُطع السطر)
+  assert.equal(await relink(perms(ALL_SCOPES)), 'ok');
+  con.length = 0;
+  routes[GV + '/P1/videos'] = { status: 400, body: { error: { code: 200, type: 'OAuthException', message: 'Invalid token EAAGsecretTOKEN123456 for page', fbtrace_id: 'TRACE7' } } };
+  const V7 = '8'.repeat(24); kv.set('socpub:file:' + V7, 'https://v3.fal.media/files/om-8.mp4');
+  await call('publish', Object.assign(owner(), { id: V7, caption: 'نصّ', platforms: ['facebook'] }));
+  const tl = con.find((x) => x.includes('[social-direct] graph facebook:')) || '';
+  assert.match(tl, /e200 trace=TRACE7 OAuthException Invalid token <token> for page/);
+  assert.doesNotMatch(con.join('\n'), /EAAG|secretTOKEN/);
   // ١٩٠ يبقى للاثنتين معًا (توكن ميّت) كما كان
+  assert.equal(await relink(perms(ALL_SCOPES)), 'ok');
   routes[GV + '/P1/videos'] = { status: 400, body: { error: { code: 190, message: 'Error validating access token' } } };
   const V6 = '9'.repeat(24); kv.set('socpub:file:' + V6, 'https://v3.fal.media/files/om-9b.mp4');
   await call('publish', Object.assign(owner(), { id: V6, caption: 'نصّ', platforms: ['facebook'] }));
@@ -484,7 +503,7 @@ test('٧-ج. رفض صلاحيّة (١٠ و١٠٢ و٢٠٠–٢٩٩) لمنصّ�
   assert.deepEqual([a.body.on, a.body.connect], [[], ['instagram', 'facebook']], '١٩٠ = توكن ميّت للاثنتين');
 });
 
-test('٧-د. حدود الأكواد: ١٠ و١٠٢ و٢٠٠–٢٩٩ تعلّم المنصّة «يحتاج ربط»، وما حولها (٩، ١١، ١٠٠، ١٩٩، ٣٠٠، ٣٦٨) لا — فشل الفيديو ليس فشل الاتصال', async () => {
+test('٧-د. حدود الأكواد: ١٠ و٢٠٠–٢٩٩ تعلّم المنصّة وحدها «يحتاج ربط»، و١٠٢ (جلسة منتهية) تقلب الاثنتين، وما حولها (٩، ١١، ١٠٠، ١٠١، ١٩٩، ٣٠٠، ٣٦٨) لا — فشل الفيديو ليس فشل الاتصال', async () => {
   const table = [[10, true], [102, true], [200, true], [250, true], [299, true], [9, false], [11, false], [100, false], [101, false], [103, false], [199, false], [300, false], [368, false]];
   let n = 0;
   for (const [code, flagged] of table) {
@@ -498,5 +517,34 @@ test('٧-د. حدود الأكواد: ١٠ و١٠٢ و٢٠٠–٢٩٩ تعلّم
     const a = await call('accounts', owner());
     assert.equal(a.body.on.includes('facebook'), !flagged, 'الرمز ' + code + (flagged ? ' يعلّم' : ' لا يعلّم'));
     assert.equal(a.body.connect.includes('facebook'), flagged);
+    // ١٠٢ التوكن مشترك: علامة عامّة للاثنتين لا علامة المنصّة وحدها؛ وغيره بالعكس
+    assert.equal(kv.has('socdir:meta:reauth'), code === 102, 'الرمز ' + code + ': العلامة العامّة');
+    assert.equal(kv.has('socdir:meta:bad:facebook'), flagged && code !== 102, 'الرمز ' + code + ': علامة المنصّة');
+    if (code === 102) assert.deepEqual(a.body.connect, ['instagram', 'facebook'], '١٠٢ يوقف إنستغرام أيضًا');
   }
+});
+
+test('٧-هـ. رفض الربط بإذن ناقص لا يمسح المخزَّن ولا علامة الفشل (والسبب الأحدث جنب المنصّة)، والمنصّة المعلَّمة لا تسقط إلى الوسيط الموقوف ولا تُرسَل مع غيرها', async () => {
+  assert.equal(await relink(perms(ALL_SCOPES)), 'ok');
+  const before = kv.get('socdir:meta');
+  kv.set('socdir:meta:bad:facebook', 'e200');
+  assert.equal(await relink(perms(ALL_SCOPES, ['pages_manage_posts'])), 'fail-scope-pages_manage_posts');
+  assert.equal(kv.get('socdir:meta'), before, 'المرفوض لا يستبدل المخزَّن');
+  assert.equal(kv.get('socdir:meta:bad:facebook'), 'e200', 'ولا يمسح علامة الفشل');
+  const a = await call('accounts', owner());
+  assert.deepEqual([a.body.on, a.body.connect, a.body.whyBy], [['instagram'], ['facebook'], { facebook: 'fail-scope-pages_manage_posts' }], 'سبب الربط الأحدث لا رمز النشر القديم');
+  leaks(a.body);
+  // مفتاح الوسيط موجود (موقوف): المعلَّمة تُرفض بـreauth ولا تذهب إليه، وما معها لا يُرسل ولا يُحجز
+  process.env.UPLOAD_POST_API_KEY = 'up-k';
+  const V8 = '6' + '0'.repeat(23); kv.set('socpub:file:' + V8, 'https://v3.fal.media/files/om-6.mp4');
+  routes['/api/upload'] = { status: 200, body: { success: true, request_id: 'upreq-stale' } };
+  calls.length = 0;
+  for (const plats of [['facebook'], ['instagram', 'facebook']]) {
+    const r = await call('publish', Object.assign(owner(), { id: V8, caption: 'نصّ', platforms: plats }));
+    assert.deepEqual([r.status, r.body.ok, r.body.error, r.body.platforms], [409, false, 'reauth', ['facebook']], plats.join('+'));
+    assert.equal(calls.length, 0, 'لا وسيط ولا Meta');
+    assert.equal(kv.has('socdir:sent:' + V8 + ':instagram'), false, 'لا حجز لما لم يُرسل');
+  }
+  delete process.env.UPLOAD_POST_API_KEY;
+  assert.equal(await relink(perms(ALL_SCOPES)), 'ok');
 });
