@@ -63,7 +63,14 @@ const upKey = (r, p) => 'socnet:up:' + r + ':' + p;
    من ردّ الرفع (youtube.upload لا يقرأ القناة)، وX بلا (سؤال هويّته مدفوع بالاستخدام). يُحفظ حتّى إعادة الربط؛ الفشل يُذكر يومًا فلا يُسأل كلّ فتح. */
 const whoKey = (p) => 'socnet:who:' + p;
 const WHO_MISS = '-';
-const whoText = (s) => String(s || '').replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 40);
+// بلا محارف تحكّم (C0 وC1) ولا علامات اتجاه أو فواصل أسطر خفيّة، ويُقصّ بالحرف لا بنصف رمز تعبيريّ (ZWJ/ZWNJ تبقى: الرموز المركّبة والكتابة تحتاجها)
+const whoText = (s) => Array.from(String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, '').trim()).slice(0, 40).join('').trim();
+/** يحفظ الاسم ما دام الربط نفسه (cred.at) — رفع أو سؤال بدأ قبل إعادة ربط لا يكتب اسم الحساب القديم فوق الجديد. لا يرمي. */
+async function saveWho(p, c, name, ttlSec) {
+  const now = await getCred(p).catch(() => null);
+  if (!now || !c || String(now.at || '') !== String(c.at || '')) return;
+  await kvSetRaw(whoKey(p), name, ttlSec).catch((e) => logErr('who ' + p, e));
+}
 
 const env = (k) => String(process.env[k] || '').trim();
 /** مفتاحا المنصّة: زوجها الخاصّ إن اكتمل، وإلّا البديل المكتمل (`alt`) — لا خلط بين زوجين */
@@ -147,19 +154,20 @@ async function state(opts) {
   return { on, need, whyBy, who };
 }
 
-/** اسم الحساب المربوط: المحفوظ، وإلّا سؤال واحد مجّانيّ (LinkedIn وتيك توك) والتوكن حيّ — يُحفظ حتّى إعادة الربط، والفشل يومًا. */
+/** اسم الحساب المربوط: المحفوظ، وإلّا سؤال واحد مجّانيّ (LinkedIn وتيك توك) بتوكن ما زال صالحًا — لا تجديد من هنا (فتح اللوحة لا يغيّر
+   حالة الربط)، والمنتهي ينتظر تجديد النشر. يُحفظ حتّى إعادة الربط، والفشل يومًا. */
 async function whoOf(p, live) {
   const v = await kvGetRaw(whoKey(p)).catch(() => null);
   if (v) return v === WHO_MISS ? '' : whoText(v);
   if (!live || (p !== 'linkedin' && p !== 'tiktok')) return '';
-  const c = await token(p).catch(() => null);
-  if (!c) return '';
+  const c = await getCred(p).catch(() => null);
+  if (!c || !c.access || (Number(c.exp) > 0 && Date.now() >= Number(c.exp) - 60000)) return '';
   const r = await call('GET', p === 'linkedin' ? 'https://api.linkedin.com/v2/userinfo' : 'https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name',
     { headers: { Authorization: 'Bearer ' + c.access } }).catch((e) => { logErr('who ' + p, e); return null; });
   const j = (r && r.j) || {};
   const w = whoText(p === 'linkedin' ? (j.name || [j.given_name, j.family_name].filter(Boolean).join(' ')) : (j.data && j.data.user && j.data.user.display_name));
-  if (!(r && r.ok && w)) { if (r) logErr('who ' + p, codeOf(r)); await kvSetRaw(whoKey(p), WHO_MISS, 86400).catch(() => null); return ''; }
-  await kvSetRaw(whoKey(p), w).catch(() => null);
+  if (!(r && r.ok && w)) { if (r) logErr('who ' + p, codeOf(r)); await saveWho(p, c, WHO_MISS, 86400); return ''; }
+  await saveWho(p, c, w);
   return w;
 }
 
@@ -208,7 +216,8 @@ async function callback(req, res) {
     const who = cred.who || ''; delete cred.who;
     await putCred(p, cred);
     await kvDel(badKey(p));
-    if (who) await kvSetRaw(whoKey(p), who); else await kvDel(whoKey(p)); // ربط جديد قد يكون حسابًا آخر: الاسم القديم لا يبقى
+    // ربط جديد قد يكون حسابًا آخر: الاسم القديم لا يبقى؛ والاسم تكميليّ — فشل حفظه لا يقلب ربطًا ناجحًا «فشل»
+    if (who) await kvSetRaw(whoKey(p), who).catch((e) => { logErr('who ' + p, e); return kvDel(whoKey(p)).catch(() => null); }); else await kvDel(whoKey(p)).catch((e) => logErr('who ' + p, e));
     return back(p, 'ok');
   } catch (e) {
     logErr('callback ' + p, e);
@@ -246,7 +255,7 @@ async function upload(p, j, c, file, cap, ctx) {
     const put = await call('PUT', loc, { headers: { 'Content-Type': 'video/mp4' }, body: buf });
     if (!put.ok || !put.j.id) return { state: 'fail', error: 'up-' + codeOf(put) };
     const ch = whoText(put.j.snippet && put.j.snippet.channelTitle); // v-socpub-who: القناة التي نزل فيها فعلًا
-    if (ch) await kvSetRaw(whoKey('youtube'), ch).catch((e) => logErr('who youtube', e));
+    if (ch) await saveWho('youtube', c, ch);
     const priv = put.j.status && put.j.status.privacyStatus;
     return { state: 'ok', url: 'https://youtu.be/' + encodeURIComponent(put.j.id), error: priv && priv !== 'public' ? priv : '' }; // غير مدقّق ← private
   }
@@ -271,7 +280,7 @@ async function upload(p, j, c, file, cap, ctx) {
         let lvl = opts.includes('PUBLIC_TO_EVERYONE') ? 'PUBLIC_TO_EVERYONE' : (opts.includes('SELF_ONLY') ? 'SELF_ONLY' : String(opts[0] || 'SELF_ONLY'));
         init = await post(lvl);
         if (!init.ok && lvl !== 'SELF_ONLY' && /unaudited|private/.test(codeOf(init))) { lvl = 'SELF_ONLY'; init = await post(lvl); }
-        if (init.ok) { mode = 'direct'; priv = lvl === 'PUBLIC_TO_EVERYONE' ? '' : 'private'; if (user) await kvSetRaw(whoKey('tiktok'), '@' + user).catch((e) => logErr('who tiktok', e)); }
+        if (init.ok) { mode = 'direct'; priv = lvl === 'PUBLIC_TO_EVERYONE' ? '' : 'private'; if (user) await saveWho('tiktok', c, '@' + user); }
         else logErr('direct tiktok', codeOf(init) + ' ' + msgOf(init) + ' lvl=' + lvl);
       } else logErr('creator tiktok', codeOf(ci) + ' ' + msgOf(ci));
     }

@@ -1337,13 +1337,32 @@ test('٢٦. v-socpub-who: اسم الحساب المربوط جنب كلّ من�
   const whoEl = (el) => el.children.find((c) => c.className === 'vmk-pub-who');
   const label = (v) => kids.find((c) => c.tagName === 'label' && c.children[0].value === v);
   assert.equal(whoEl(label('youtube')).textContent, 'قناة عمران', 'اسم القناة جنب يوتيوب');
-  assert.equal(whoEl(label('youtube')).dir, 'auto', 'اتجاه الاسم من نصّه');
+  assert.ok(!whoEl(label('youtube')).dir, 'لا dir=auto: يقلب «البداية» للاسم اللاتينيّ فتنتقل المسافة للجهة الخطأ — اتجاه النصّ من unicode-bidi:plaintext');
+  assert.equal(label('youtube').textContent, 'YouTubeقناة عمران', 'اسم المنصّة ثمّ الحساب، بلا نصّ زائد');
+  assert.equal(label('x').textContent, 'X', 'بلا اسم: المنصّة وحدها');
   assert.equal(whoEl(label('x')), undefined, 'بلا اسم: لا عنصر فارغ');
   const off = kids.find((c) => c.className === 'off');
   assert.equal(whoEl(off).textContent, '@om.ai', 'المربوط القديم يُسمّى أيضًا جنب «يحتاج إعادة ربط»');
   assert.equal(off.textContent, 'vdPubReauth {"p":"Instagram"} (e200)@om.ai', 'السبب ثمّ الاسم');
+  // أخذ الفيديو (is-sent): الحالة ثمّ الاسم
+  p.ctx.PB.sent = { youtube: 'ok' }; p.ctx.pbPlats();
+  const sent = p.els.vdPubPlats.children.find((c) => c.tagName === 'label' && c.children[0].value === 'youtube');
+  assert.deepEqual([sent.className, sent.textContent], ['is-sent', 'YouTube · vdPubOkقناة عمران']);
+  p.ctx.PB.sent = {};
+  // كلّ ردّ حسابات يستبدل الأسماء: ربط حُذف أو تغيّر لا يبقى اسمه القديم
+  p.replies.accounts = { ok: true, on: ['youtube', 'x'], reauth: [], connect: [], why: '', whyBy: {}, who: { x: '@omran' } };
+  p.ctx.pbLoad(); await flush(); await flush();
+  const lab2 = (v) => p.els.vdPubPlats.children.find((c) => c.tagName === 'label' && c.children[0].value === v);
+  assert.deepEqual([whoEl(lab2('youtube')), lab2('x').textContent], [undefined, 'X@omran'], 'الردّ الثاني بلا يوتيوب ← لا اسم قديم');
+  p.replies.accounts = { ok: true, on: ['youtube', 'x'], reauth: [], connect: [], why: '', whyBy: {} };
+  p.ctx.pbLoad(); await flush(); await flush();
+  assert.deepEqual(p.els.vdPubPlats.children.filter((c) => c.tagName === 'label').map((l) => whoEl(l)), [undefined, undefined], 'ردّ بلا who (خادم أقدم) ← لا أسماء');
   const css = fs.readFileSync(path.join(root, 'css/modules.css'), 'utf8');
-  assert.match(css, /(?:^|\n)html:not\(\.mobile-ui\) #videoMakerModal \.vmk-pub-who\{[^}]*display:inline-block[^}]*unicode-bidi:isolate/, 'الحاسوب: بجنب المنصّة ومعزول الاتجاه');
+  const rule = /(?:^|\n)html:not\(\.mobile-ui\) #videoMakerModal \.vmk-pub-who\{([^}]*)\}/.exec(css);
+  assert.ok(rule, 'الحاسوب وحده: بحصر html:not(.mobile-ui)');
+  assert.match(rule[1], /display:inline-block/, 'بجنب المنصّة');
+  assert.match(rule[1], /unicode-bidi:plaintext/, 'اتجاه الاسم من نصّه ومعزول عمّا حوله (بديل dir=auto)');
+  assert.match(rule[1], /margin-inline-start:6px/, 'المسافة على جهة ما قبله باتجاه الواجهة');
+  assert.doesNotMatch(rule[1], /margin-inline:/, 'لا مسافة على الجهتين');
   assert.match(css, /(?:^|\n)html\.mobile-ui #videoMakerModal \.vmk-pub-who\{display:none\}/, 'الجوّال كما كان');
-  assert.match(css, /\.vmk-pub-who\{[^}]*margin-inline:6px[;}]/, 'المسافة على الجهتين: dir=auto يقلب «البداية» للاسم اللاتينيّ فيلتصق بالقوس');
 });

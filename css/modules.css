@@ -908,7 +908,7 @@ html[data-mode="light"]:not(.mobile-ui) #videoMakerModal .vmk-pub-plats input[ty
    الآن بجنب الحالة في الصفّ نفسه على الحاسوب وحده (الجوّال كما كان: سطر كامل)؛ ينزل لسطر جديد عند ضيق الصفّ ويبقى عند بدايته، واتجاهه من dir=auto. */
 html:not(.mobile-ui) #videoMakerModal .vmk-pub-res small{flex:0 1 auto;max-width:100%;overflow-wrap:anywhere;color:var(--muted,#9a9a9e);font-size:12px;unicode-bidi:isolate}
 /* v-socpub-who: اسم الحساب المربوط جنب المنصّة على الحاسوب (inline-block فلا يرث خطّ «يحتاج إعادة ربط»؛ المسافة على الجهتين لأنّ dir=auto يقلب «البداية» للاسم اللاتينيّ)؛ الجوّال كما كان بلا تغيير */
-html:not(.mobile-ui) #videoMakerModal .vmk-pub-who{display:inline-block;margin-inline:6px;color:var(--muted,#9a9a9e);font-size:12px;font-weight:400;text-decoration:none;unicode-bidi:isolate}
+html:not(.mobile-ui) #videoMakerModal .vmk-pub-who{display:inline-block;margin-inline-start:6px;color:var(--muted,#9a9a9e);font-size:12px;font-weight:400;text-decoration:none;unicode-bidi:plaintext}
 html.mobile-ui #videoMakerModal .vmk-pub-who{display:none}
 html[data-mode="light"] #videoMakerModal button.vmk-dir-dl,html[data-mode="light"] #videoMakerModal #vdTlAdd{color:#8a5a12;background:#fff}
 html[data-mode="light"] #videoMakerModal .vmk-pub{background:#fff;border-color:rgba(0,0,0,.12)}

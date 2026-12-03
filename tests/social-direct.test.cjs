@@ -581,5 +581,10 @@ test('٧-و. v-socpub-who: إنستغرام وفيسبوك باسم الحساب
   kv.delete('socdir:meta');
   a = await call('accounts', owner());
   assert.deepEqual(a.body.who, {}, 'بلا ربط محفوظ: لا اسم');
+  // ربط بلا اسم (صفحة بلا name، وإنستغرام بلا username أو بمحارف خفيّة فقط): لا «@» وحدها ولا اسم فارغ
+  const noNames = { status: 200, body: { data: [{ id: 'P1', name: '', access_token: PAGE_TOKEN, instagram_business_account: { id: 'IG1', username: '\u200f' } }] } };
+  assert.equal(await relink(perms(ALL_SCOPES), noNames), 'ok');
+  a = await call('accounts', owner());
+  assert.deepEqual([a.body.on, a.body.who], [['instagram', 'facebook'], {}]);
   assert.equal(await relink(perms(ALL_SCOPES)), 'ok');
 });

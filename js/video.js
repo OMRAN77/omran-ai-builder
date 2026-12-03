@@ -663,7 +663,7 @@
     }).catch(function(e){ PB.loading=false; if(!pbKeep()) pbMsg(L('vdPubFail'),true,String((e&&e.message)||e)); pbPlats(); syncDirector(); });
   }
   /* v-socpub-who (المالك ٣ ديسمبر: «شوف اي حساب مربوط في هذيل كلهم»): اسم الحساب المربوط (القناة، اليوزر، الصفحة) جنب المنصّة — بيانات لا نصّ واجهة */
-  function pbWho(el,p){ var w=String((PB.who||{})[p]||''); if(!w) return; var sm=document.createElement('small'); sm.className='vmk-pub-who'; sm.dir='auto'; sm.textContent=w; el.appendChild(sm); }
+  function pbWho(el,p){ var w=String((PB.who||{})[p]||''); if(!w) return; var sm=document.createElement('small'); sm.className='vmk-pub-who'; sm.textContent=w; el.appendChild(sm); }
   function pbKeep(){ return PB.busy||Object.keys(PB.reqs).length>0||Object.keys(PB.rows).length>0; }
   function pbPlats(){
     var box=id('vdPubPlats'); if(!box) return;

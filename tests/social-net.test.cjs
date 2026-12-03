@@ -18,9 +18,10 @@ const con = [];
 for (const m of ['log', 'warn', 'error']) console[m] = (...a) => { con.push(a.map(String).join(' ')); };
 
 const kv = new Map(), ttl = new Map();
+let failSet = null; // اختبار ١٢: كتابة مفتاح بعينه تفشل (Redis متعثّر)
 require.cache[rp('api/_lib/kv.js')] = { id: rp('api/_lib/kv.js'), filename: rp('api/_lib/kv.js'), loaded: true, exports: {
   kvGetRaw: async (k) => (kv.has(k) ? kv.get(k) : null),
-  kvSetRaw: async (k, v, t) => { kv.set(k, String(v)); ttl.set(k, t); },
+  kvSetRaw: async (k, v, t) => { if (failSet && failSet(k)) throw new Error('kv down'); kv.set(k, String(v)); ttl.set(k, t); },
   kvSetIfAbsent: async (k, v, t) => { if (kv.has(k)) return false; kv.set(k, String(v)); ttl.set(k, t); return true; },
   kvDel: async (k) => { kv.delete(k); ttl.delete(k); },
 } };
@@ -489,4 +490,112 @@ test('١١. v-socpub-who: اسم الحساب المربوط لكلّ منصّة
   assert.doesNotMatch(require('node:fs').readFileSync(path.join(root, 'api/_lib/social-net.js'), 'utf8'), /users\/me/, 'لا نداء هويّة مدفوع لـX');
   assert.ok(!con.join('\n').match(SECRETS), 'لا توكن في السجلّ');
   kv.delete('socnet:bad:linkedin');
+});
+
+test('١٢. v-socpub-who (المراجعة): الاسم لا يُنسب لحساب الوسيط، ولا يكتبه رفع أو سؤال بدأ قبل إعادة ربط، وفشل حفظه لا يُفشل الربط، ولا تجديد توكن من فتح اللوحة، والقصّ بالحرف', async () => {
+  keysOn();
+  routes = tokenRoutes();
+  for (const p of ['linkedin', 'youtube', 'tiktok']) { kv.delete('socnet:who:' + p); kv.delete('socnet:bad:' + p); }
+  for (const p of ['linkedin', 'youtube', 'tiktok']) await link(p);
+  const enc = require(rp('api/_lib/_emailCrypto.js'));
+  const cred = (p) => JSON.parse(enc.decrypt(kv.get('socnet:cred:' + p)));
+  const setCred = (p, c) => kv.set('socnet:cred:' + p, enc.encrypt(JSON.stringify(c)));
+  const relinked = (p) => () => { const c = cred(p); setCred(p, Object.assign(c, { at: Number(c.at) + 1 })); }; // ربط جديد وقع أثناء النداء
+  const uiCalls = () => calls.filter((c) => c.url.includes('/v2/user/info/')).length;
+  const { whoText } = require(rp('api/_lib/social-net.js'));
+  // القصّ بالحرف: لا نصف رمز تعبيريّ، ومحارف التحكّم وعلامات الاتجاه وفواصل الأسطر الخفيّة تُمسح، وZWJ يبقى
+  assert.equal(whoText('ا'.repeat(39) + '🎬xyz'), 'ا'.repeat(39) + '🎬');
+  assert.equal(Array.from(whoText('n'.repeat(60))).length, 40);
+  assert.equal(whoText('a\u0085b\u061cc\u2028d\u2029e\u202ef\u2067g\u009f'), 'abcdefg');
+  assert.equal(whoText('👨\u200d👩\u200d👧 Om'), '👨\u200d👩\u200d👧 Om');
+  // LinkedIn بلا اسم محفوظ (ربط أقدم من الميزة): سؤال واحد بتوكنه، والاسم الأوّل والأخير حين لا name
+  kv.delete('socnet:who:linkedin');
+  routes['api.linkedin.com/v2/userinfo'] = { status: 200, body: { sub: 'abc123', given_name: 'Om', family_name: 'Ran' } };
+  routes['open.tiktokapis.com/v2/user/info/'] = { status: 200, body: { data: { user: { display_name: 'Om Tik' } }, error: { code: 'ok' } } };
+  calls.length = 0;
+  let r = await call('accounts', owner());
+  const li = calls.filter((c) => c.url.includes('api.linkedin.com/v2/userinfo'));
+  assert.deepEqual([r.body.who.linkedin, li.length, li[0].headers.Authorization, kv.get('socnet:who:linkedin'), ttl.get('socnet:who:linkedin')], ['Om Ran', 1, 'Bearer LI-ACCESS', 'Om Ran', undefined]);
+  kv.delete('socnet:who:linkedin'); await link('linkedin');
+  assert.equal(kv.get('socnet:who:linkedin'), 'Om Ran', 'الربط نفسه: الاسم الأوّل والأخير');
+  // فشل حفظ الاسم لا يقلب ربطًا ناجحًا «فشل»، والاسم القديم لا يبقى
+  routes['api.linkedin.com/v2/userinfo'] = { status: 200, body: { sub: 'abc123', name: 'New Name' } };
+  failSet = (k) => k === 'socnet:who:linkedin';
+  let cb;
+  try { cb = await link('linkedin'); } finally { failSet = null; }
+  assert.equal(cb.headers.Location, SITE + '/?socpub=linkedin-ok');
+  assert.deepEqual([cred('linkedin').access, kv.has('socnet:who:linkedin')], ['LI-ACCESS', false]);
+  assert.ok(con.some((l) => /who linkedin/.test(l)), 'الفشل في سجلّ الخادم');
+  // فتح اللوحة لا يجدّد توكنًا منتهيًا ولا يسأل به، ولا يذكره فشلًا (ينتظر تجديد النشر)
+  kv.delete('socnet:who:tiktok');
+  setCred('tiktok', Object.assign(cred('tiktok'), { exp: Date.now() - 1000 }));
+  calls.length = 0;
+  r = await call('accounts', owner());
+  assert.deepEqual([calls.filter((c) => c.url.includes('tiktokapis')).length, r.body.on.includes('tiktok'), r.body.who.tiktok, kv.has('socnet:who:tiktok'), kv.has('socnet:bad:tiktok')], [0, true, undefined, false, false]);
+  assert.equal(cred('tiktok').access, 'TT-ACCESS', 'لا تجديد');
+  setCred('tiktok', Object.assign(cred('tiktok'), { exp: Date.now() + 3600e3 }));
+  // ربط ميّت: لا سؤال بتوكنه؛ واسم فارغ = فشل يومًا
+  kv.set('socnet:bad:tiktok', '1'); calls.length = 0;
+  r = await call('accounts', owner());
+  assert.deepEqual([uiCalls(), r.body.who.tiktok, r.body.connect.includes('tiktok')], [0, undefined, true]);
+  kv.delete('socnet:bad:tiktok');
+  routes['open.tiktokapis.com/v2/user/info/'] = { status: 200, body: { data: { user: { display_name: '\u202e' } }, error: { code: 'ok' } } };
+  r = await call('accounts', owner());
+  assert.deepEqual([r.body.who.tiktok, kv.get('socnet:who:tiktok'), ttl.get('socnet:who:tiktok')], [undefined, '-', 86400]);
+  // سؤال بدأ قبل إعادة ربط: لا يكتب اسم الحساب القديم ولا فشله فوق الربط الجديد
+  kv.delete('socnet:who:tiktok');
+  const mark = relinked('tiktok');
+  routes['open.tiktokapis.com/v2/user/info/'] = () => { mark(); return { status: 200, body: { data: { user: { display_name: 'Old Acc' } }, error: { code: 'ok' } } }; };
+  await call('accounts', owner());
+  assert.equal(kv.has('socnet:who:tiktok'), false, 'نجاح قديم لا يُكتب');
+  routes['open.tiktokapis.com/v2/user/info/'] = () => { mark(); return { status: 401, body: { data: {}, error: { code: 'access_token_invalid' } } }; };
+  await call('accounts', owner());
+  assert.equal(kv.has('socnet:who:tiktok'), false, 'فشل قديم لا يُكتب');
+  // يوتيوب: رفع بدأ قبل إعادة ربط لا يكتب قناته
+  const V = 'f'.repeat(24);
+  kv.set('socpub:file:' + V, FILE);
+  const ytMark = relinked('youtube');
+  Object.assign(routes, {
+    'v3.fal.media/files/om-net.mp4': { status: 200, bytes: BYTES },
+    'www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable': { status: 200, headers: { location: 'https://upload.yt.example/session3' } },
+    'upload.yt.example/session3': () => { ytMark(); return { status: 200, body: { id: 'YTID3', snippet: { channelTitle: 'قناة قديمة' }, status: { uploadStatus: 'uploaded', privacyStatus: 'public' } } }; },
+  });
+  const pub = await call('publish', Object.assign(owner(), { id: V, caption: 'نصّ', platforms: ['youtube'] }));
+  const s = await call('status', Object.assign(owner(), { request: pub.body.request }));
+  assert.equal(s.body.results[0].state, 'ok');
+  assert.equal(kv.has('socnet:who:youtube'), false);
+  // تيك توك المباشر: يوزر الحساب الذي نزل فيه يحلّ محلّ الاسم، ويوزر بلا محارف صالحة لا يكتب «@» وحدها، ونشر بدأ قبل إعادة ربط لا يكتب
+  const ttGo = async (id, username, during) => {
+    kv.set('socpub:file:' + id, 'https://v3.fal.media/files/' + id + '.mp4');
+    Object.assign(routes, {
+      ['v3.fal.media/files/' + id + '.mp4']: { status: 200, bytes: Buffer.alloc(1024 * 1024, 5) },
+      'open.tiktokapis.com/v2/post/publish/creator_info/query/': { status: 200, body: { data: { creator_username: username, privacy_level_options: ['PUBLIC_TO_EVERYONE'] }, error: { code: 'ok' } } },
+      'open.tiktokapis.com/v2/post/publish/video/init/': () => { if (during) during(); return { status: 200, body: { data: { publish_id: 'PD9', upload_url: 'https://upload.tt.example/d9' }, error: { code: 'ok' } } }; },
+      'upload.tt.example/d9': { status: 201 },
+      'open.tiktokapis.com/v2/post/publish/status/fetch/': { status: 200, raw: '{"data":{"status":"PUBLISH_COMPLETE","publicaly_available_post_id":[7300000000000000009]},"error":{"code":"ok"}}' },
+    });
+    const pb = await call('publish', Object.assign(owner(), { id, caption: 'x', platforms: ['tiktok'] }));
+    await call('status', Object.assign(owner(), { request: pb.body.request }));
+    return (await call('status', Object.assign(owner(), { request: pb.body.request }))).body.results[0];
+  };
+  kv.set('socnet:who:tiktok', 'Om Tik');
+  assert.equal((await ttGo('a'.repeat(24), 'omran.ai')).state, 'ok');
+  assert.deepEqual([kv.get('socnet:who:tiktok'), ttl.get('socnet:who:tiktok')], ['@omran.ai', undefined]);
+  assert.equal((await ttGo('b'.repeat(24), '!!!')).state, 'ok');
+  assert.equal(kv.get('socnet:who:tiktok'), '@omran.ai', 'لا «@» وحدها');
+  assert.equal((await ttGo('c'.repeat(24), 'old.acc', relinked('tiktok'))).state, 'ok');
+  assert.equal(kv.get('socnet:who:tiktok'), '@omran.ai', 'نشر بدأ قبل إعادة ربط لا يكتب يوزره');
+  routes['open.tiktokapis.com/v2/post/publish/creator_info/query/'] = tokenRoutes()['open.tiktokapis.com/v2/post/publish/creator_info/query/'];
+  // الوسيط ينشر تيك توك لحسابه هو، والربط المباشر ميّت: لا يُنسب للمنصّة اسم الربط المباشر
+  process.env.UPLOAD_POST_API_KEY = 'up-k';
+  try {
+    routes['/uploadposts/users'] = { status: 200, body: { profiles: [{ username: 'omranaibuilder', social_accounts: { tiktok: { u: 1 } } }] } };
+    kv.set('socnet:bad:tiktok', '1');
+    r = await call('accounts', owner());
+    assert.deepEqual([r.body.on.includes('tiktok'), r.body.connect.includes('tiktok'), r.body.who.tiktok, r.body.who.linkedin], [true, false, undefined, 'New Name']);
+    kv.delete('socnet:bad:tiktok');
+    r = await call('accounts', owner());
+    assert.equal(r.body.who.tiktok, '@omran.ai', 'الربط المباشر حيّ وهو طريق النشر ← اسمه');
+  } finally { delete process.env.UPLOAD_POST_API_KEY; kv.delete('socnet:bad:tiktok'); }
+  leaks(r.body);
 });

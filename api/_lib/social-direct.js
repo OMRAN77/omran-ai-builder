@@ -195,7 +195,9 @@ async function accounts(res, upAccounts) {
   for (const p of connect) { const w = DIRECT.includes(p) ? (/^fail-scope/.test(why) ? why : (pf[p] || why)) : (n.whyBy[p] || ''); if (w) whyBy[p] = w; }
   if (u && u.paused) for (const p of connect) if (!whyBy[p]) whyBy[p] = 'paused-402'; // v-socpub-paused: الوسيط موقوف — الربط المباشر مدخلها
   /* v-socpub-who: أيّ حساب مربوط بكلّ منصّة — Meta من الربط المحفوظ ولو ميّتًا (اسم الصفحة ويوزر إنستغرام، بلا توكن)، والباقي من social-net */
-  const who = Object.assign({}, n.who || {});
+  const who = {};
+  // اسم الربط المباشر لمنصّته حين يكون هو طريق النشر (موصول مباشرة) أو مدخل ربطها — لا على منصّة يعرضها الوسيط وينشر لحسابه هو
+  for (const [p, w] of Object.entries(n.who || {})) if (n.on.includes(p) || connect.includes(p)) who[p] = w;
   const c = m.rec || null;
   if (c && c.ig && net.whoText(c.igName)) who.instagram = '@' + net.whoText(c.igName);
   if (c && c.page && net.whoText(c.pageName)) who.facebook = net.whoText(c.pageName);
