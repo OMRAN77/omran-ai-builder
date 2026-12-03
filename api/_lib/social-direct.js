@@ -148,12 +148,15 @@ async function callback(req, res) {
     const pick = pages.find((x) => igOf(x) && om(x)) || pages.find(igOf) || pages.find(om) || pages[0];
     if (!pick) return await back('no_page');
     const rec = { page: pick.id, pageName: pick.name || '', token: pick.access_token, ig: igOf(pick) || '', igName: (pick.instagram_business_account && pick.instagram_business_account.username) || '', at: Date.now() };
-    /* v-meta-publish-reason: ربط «ناجح» ينقصه إذن النشر يبقى ✓ ثمّ يفشل كلّ نشر — يُرفض هنا باسم الإذن الناقص (لا يُعرف = لا يُمنع) */
-    const miss = env('META_CONFIG_ID') ? '' : await missingScope(user, rec); // مع config_id الأذونات من التهيئة لا من scope — لا يُفحص بما لم نطلبه
-    if (miss) { logErr('callback', 'scope ' + miss); return await back('fail-scope-' + miss); }
+    /* v-meta-publish-reason: ربط «ناجح» ينقصه إذن النشر يبقى ✓ ثمّ يفشل كلّ نشر — يُرفض هنا باسم الإذن الناقص (لا يُعرف = لا يُمنع).
+       v-meta-ig-scope-split: إذن إنستغرام وحده الناقص لا يُسقط فيسبوك — يُخزَّن الربط وتُعلَّم إنستغرام «يحتاج ربط» باسم الإذن (بلا انتهاء حتّى إعادة الربط) */
+    const miss = env('META_CONFIG_ID') ? [] : await missingScopes(user, rec); // مع config_id الأذونات من التهيئة لا من scope — لا يُفحص بما لم نطلبه
+    const fbMiss = miss.find((x) => NEED_SCOPES.includes(x));
+    if (fbMiss) { logErr('callback', 'scope ' + fbMiss); return await back('fail-scope-' + fbMiss); }
     await kvSetRaw(CRED, require('./_emailCrypto.js').encrypt(JSON.stringify(rec)));
     await kvDel(BAD); await kvDel(CHECK);
     for (const p of DIRECT) await kvDel(badKey(p));
+    if (miss.length) { logErr('callback', 'scope ' + miss[0]); await kvSetRaw(badKey('instagram'), 'fail-scope-' + miss[0]); return await back('fail-scope-' + miss[0]); }
     return await back(rec.ig ? 'ok' : 'no_ig');
   } catch (e) {
     logErr('callback', e);
@@ -161,13 +164,13 @@ async function callback(req, res) {
   }
 }
 
-/** الإذن الناقص للنشر من أذونات التوكن الممنوحة؛ «» إن اكتملت أو لم نعرف (فشل السؤال أو قائمة فارغة لا يمنعان الربط). */
-async function missingScope(user, rec) {
+/** أذونات النشر الناقصة من أذونات التوكن الممنوحة (فيسبوك أوّلًا ثمّ إنستغرام)؛ [] إن اكتملت أو لم نعرف (فشل السؤال أو قائمة فارغة لا يمنعان الربط). */
+async function missingScopes(user, rec) {
   const r = await graph('GET', G() + '/me/permissions', { access_token: user }).catch(() => null);
   const list = r && r.ok && r.j && Array.isArray(r.j.data) ? r.j.data : null;
-  if (!list || !list.length) return '';
+  if (!list || !list.length) return [];
   const got = new Set(list.filter((x) => x && x.status === 'granted').map((x) => String(x.permission)));
-  return NEED_SCOPES.concat(rec.ig ? NEED_SCOPES_IG : []).find((s) => !got.has(s)) || '';
+  return NEED_SCOPES.concat(rec.ig ? NEED_SCOPES_IG : []).filter((x) => !got.has(x));
 }
 
 /** الحسابات: المباشر أوّلًا، ثمّ ما عند الوسيط لغير منصّاته (إن وُجد مفتاحه ونجح سؤاله). */
@@ -187,7 +190,7 @@ async function accounts(res, upAccounts) {
   const connect = reauth.filter((p) => mine.includes(p));
   const why = connect.some((p) => DIRECT.includes(p)) ? await metaWhy() : '';
   const pf = {}; // v-meta-publish-reason: رمز رفض Meta لمنصّة بعينها (e200…) أدقّ من السبب العامّ
-  if (configured()) for (const p of DIRECT) { const v = await kvGetRaw(badKey(p)); if (v) pf[p] = String(v).slice(0, 30); }
+  if (configured()) for (const p of DIRECT) { const v = await kvGetRaw(badKey(p)); if (v) pf[p] = String(v).slice(0, 48); }
   const whyBy = {};
   for (const p of connect) { const w = DIRECT.includes(p) ? (/^fail-scope/.test(why) ? why : (pf[p] || why)) : (n.whyBy[p] || ''); if (w) whyBy[p] = w; }
   if (u && u.paused) for (const p of connect) if (!whyBy[p]) whyBy[p] = 'paused-402'; // v-socpub-paused: الوسيط موقوف — الربط المباشر مدخلها

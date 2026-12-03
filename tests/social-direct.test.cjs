@@ -416,9 +416,26 @@ test('٣-ج. الربط يعيد سؤال الأذونات المرفوضة وي
   assert.equal(await relink(perms(ALL_SCOPES, ['pages_manage_posts'])), 'fail-scope-pages_manage_posts');
   assert.equal(kv.has('socdir:meta'), false, 'ما ينقصه إذن النشر لا يُخزَّن فيبقى ✓');
   assert.equal(JSON.parse(kv.get('socdir:meta:last')).why, 'fail-scope-pages_manage_posts', 'السبب يبقى للوحة');
-  // إذن إنستغرام ناقص (غير مذكور أصلًا) والصفحة مربوطة بإنستغرام
+  // v-meta-ig-scope-split: إذن إنستغرام ناقص (غير مذكور أصلًا) والصفحة مربوطة بإنستغرام: فيسبوك يُربط، وإنستغرام وحده «يحتاج ربط» باسم الإذن
+  kv.delete('socdir:meta:last');
   assert.equal(await relink(perms(ALL_SCOPES.filter((s) => s !== 'instagram_content_publish'))), 'fail-scope-instagram_content_publish');
-  assert.equal(kv.has('socdir:meta'), false);
+  assert.equal(kv.has('socdir:meta'), true, 'نقص إذن إنستغرام لا يُسقط ربط فيسبوك');
+  assert.equal(kv.get('socdir:meta:bad:instagram'), 'fail-scope-instagram_content_publish');
+  assert.equal(ttl.get('socdir:meta:bad:instagram'), undefined, 'علامة الإذن الناقص لا تنتهي قبل إعادة الربط');
+  const part = await call('accounts', owner());
+  assert.deepEqual([part.body.on, part.body.connect, part.body.whyBy], [['facebook'], ['instagram'], { instagram: 'fail-scope-instagram_content_publish' }], 'إنستغرام وحده بزرّ الربط واسم الإذن جنبه');
+  leaks(part.body);
+  kv.delete('socdir:meta:last'); // بعد أسبوع تنتهي «آخر نتيجة»: السبب من علامة المنصّة نفسها كاملًا لا مقطوعًا
+  assert.deepEqual((await call('accounts', owner())).body.whyBy, { instagram: 'fail-scope-instagram_content_publish' });
+  // نقص إذن فيسبوك (ومعه إنستغرام) يرفض الربط كلّه ويُبقي القديم كما هو
+  const keptRec = kv.get('socdir:meta');
+  assert.equal(await relink(perms(ALL_SCOPES.filter((s) => s !== 'pages_manage_posts' && s !== 'instagram_content_publish'))), 'fail-scope-pages_manage_posts');
+  assert.equal(kv.get('socdir:meta'), keptRec, 'نقص إذن فيسبوك يرفض الربط ولا يستبدل المخزَّن');
+  // اكتمال الأذونات بعدها يمسح علامة إنستغرام
+  assert.equal(await relink(perms(ALL_SCOPES)), 'ok');
+  assert.equal(kv.has('socdir:meta:bad:instagram'), false, 'الربط الكامل يمسح علامة الإذن الناقص');
+  assert.deepEqual((await call('accounts', owner())).body.on, ['instagram', 'facebook']);
+  kv.delete('socdir:meta');
   // صفحة بلا إنستغرام: أذونات إنستغرام لا تُطلب
   routes = null;
   assert.equal(await relink(perms(['pages_show_list', 'pages_read_engagement', 'pages_manage_posts']), pageWith(false)), 'no_ig');
