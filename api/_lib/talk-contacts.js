@@ -6,7 +6,8 @@
    كتبه المضيف هو ما يُعرض). الإضافة محدودة في اليوم (منع مسح الأرقام لمعرفة من على التطبيق).
 
    عبر act في talk-room.js (POST /api/system?action=room) — كلّها تحتاج جلسة (who):
-     contacts     {}                        -> { me: { phone: '+971•••••12' | null, name }, list: [{ phone, name, onApp }] }   (name: اسمه في الحساب ليكون اسمه في الغرفة)
+     contacts     { lang? }                 -> { me: { phone: '+971•••••12' | null, name }, list: [{ phone, name, onApp }] }   (name: اسمه في الحساب ليكون اسمه في الغرفة)
+                                               (lang: لغة الصفحة — تُحفظ لإشعار المكالمة بلغته، v-room-ml-fit)
                                                (no number: me.linkVia = the channels the room can link it through — v-talk-room-phone)
      contact-add  { phone, name }           -> { ok, contact }       | bad-phone | self | full | slow-down
      contact-del  { phone }                 -> { ok }
@@ -15,9 +16,30 @@
                                                                      الرمز مربوط بالمتّصل، وصاحب الرقم يُعاد فحصه — وإلّا not-on-app
      rings        {}                        -> { ring: { code, from } | null }   مكالمة واردة لهذا الحساب (تُقرأ والصفحة مفتوحة)
      ring-end     { code }                  -> { ok }                رفض/انتهى: تُمحى المكالمة الواردة */
-const MAX_CONTACTS = 200, ADDS_PER_DAY = 40, RING_TTL = 60;
+const MAX_CONTACTS = 200, ADDS_PER_DAY = 40, RING_TTL = 60, LANG_TTL = 180 * 86400;
 const listKey = (u) => 'talk/contacts/' + encodeURIComponent(u);
 const ringKey = (u) => 'talk/ring/' + encodeURIComponent(u);
+/* v-room-ml-fit: نصّ إشعار المكالمة كان عربيًّا لكلّ اللغات. الآن بلغة المتّصَل به: لغة صفحة الغرفة حين فتحها بحسابه آخر مرّة
+   (تصل مع «contacts» وتُحفظ ١٨٠ يومًا في talk/lang/<حسابه>، وتُمحى مع الحساب)؛ لغة لا نعرفها = العربيّة كما كانت. العنوان «📞 اسمه» كما هو.
+   كلّ نصّ بكلمات صفحة الغرفة في لغته (اسم الغرفة، و«اضغط/المس» كما في أزرارها). */
+const langKey = (u) => 'talk/lang/' + encodeURIComponent(u);
+const RING_BODY = {
+  ar: 'يتّصل فيك في غرفة الربع — اضغط للردّ',
+  en: 'Calling you in the Friends room — tap to answer',
+  fr: "T'appelle dans le Salon entre amis — touche pour répondre",
+  es: 'Te está llamando en la Sala de amigos — toca para contestar',
+  tr: 'Arkadaş odasında seni arıyor — yanıtlamak için dokun',
+  ru: 'Звонит вам в «Комнате друзей» — нажмите, чтобы ответить',
+  zh: '正在好友房间呼叫你 — 点一下接听',
+  hi: 'दोस्तों के रूम में आपको कॉल कर रहे हैं — उठाने के लिए टैप करें',
+  ur: 'دوستوں کے کمرے میں آپ کو کال کر رہے ہیں — جواب دینے کے لیے ٹیپ کریں',
+  bn: 'বন্ধুদের রুমে তোমাকে কল করছে — ধরতে ট্যাপ করো',
+  ne: 'साथीहरूको कोठामा कल आउँदैछ — उठाउन ट्याप गर्नुहोस्',
+  ml: 'ഫ്രണ്ട്സ് റൂമിൽ നിങ്ങളെ വിളിക്കുന്നു — എടുക്കാൻ ടാപ്പ് ചെയ്യൂ',
+  id: 'Meneleponmu di Ruang teman — ketuk untuk menjawab',
+  fil: 'Tumatawag sa iyo sa Kwarto ng Barkada — i-tap para sagutin',
+};
+const ringLang = (v) => (typeof v === 'string' && Object.prototype.hasOwnProperty.call(RING_BODY, v) ? v : '');
 const cleanLabel = (v) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>&"'`]/g, '').trim().slice(0, 30);
 
 function deps(o) {
@@ -61,6 +83,8 @@ async function contactsAct(b, ip, K, who, opts) {
   const d = deps(opts);
 
   if (op === 'contacts') {
+    const lang = ringLang(b.lang);      // v-room-ml-fit: لغة صفحته، ليصله إشعار المكالمة بها (عطل الحفظ لا يمنع القائمة)
+    if (lang) { try { await K.kvSetRaw(langKey(me), lang, LANG_TTL); } catch (e) { require('./_swallow.js').swallow(e, 'talk-contacts:lang'); } }
     const list = await readList(K, me);
     let myPhone = null, myName = me;
     let heal = null, uRec = null;
@@ -123,7 +147,9 @@ async function contactsAct(b, ip, K, who, opts) {
     let from = me;
     try { const u = await d.auth.getUser(me); from = cleanLabel((u && (u.displayName || u.name)) || me) || me; } catch (e) { from = me; }
     await K.kvSetRaw(ringKey(callee), JSON.stringify({ code: String(b.code), from, by: me, at: Date.now() }), RING_TTL);
-    const pushed = await d.push(K, callee, { title: '📞 ' + from, body: 'يتّصل فيك في غرفة الربع — اضغط للردّ', url: '/room?c=' + b.code + '&ring=1', tag: 'talk-ring' });
+    let lang = '';
+    try { lang = ringLang(await K.kvGetRaw(langKey(callee))); } catch (e) { lang = ''; /* لغته غير معروفة: العربيّة كما كانت */ }
+    const pushed = await d.push(K, callee, { title: '📞 ' + from, body: RING_BODY[lang || 'ar'], url: '/room?c=' + b.code + '&ring=1', tag: 'talk-ring' });
     return { status: 200, json: { ok: true, pushed: !!pushed } };
   }
   if (op === 'rings') {
@@ -142,4 +168,4 @@ async function invited(K, who, code) {
   try { const r = JSON.parse((await K.kvGetRaw(ringKey(String(who).trim().toLowerCase()))) || 'null'); return !!(r && String(r.code) === String(code)); } catch (e) { return false; }
 }
 
-module.exports = { contactsAct, invited, MAX_CONTACTS, ADDS_PER_DAY, RING_TTL };
+module.exports = { contactsAct, invited, MAX_CONTACTS, ADDS_PER_DAY, RING_TTL, RING_BODY };

@@ -41,6 +41,7 @@ function singleKeys(key) {
     // v-talk-contacts-sync (ثغرة وجدتها المراجعة): جهات «غرفة الربع» (أرقام ناس آخرين) ومكالمته الواردة — بمفتاح talk-contacts.js نفسه
     'talk/contacts/' + k, 'talk/ring/' + k,
     'talk/sub/' + k, // v-talk-room-plan: اشتراك الغرفة (بمفتاح talk-plan.js نفسه)
+    'talk/lang/' + k, // v-room-ml-fit: لغة صفحة الغرفة لإشعار المكالمة (بمفتاح talk-contacts.js نفسه)
   ];
 }
 /** بادئات مفاتيح متعدّدة باسمه (فيديوهات الباقة لكلّ فترة، مسوّدات البريد لكلّ رسالة، ثواني الغرفة المجّانيّة لكلّ يوم). */
