@@ -23,8 +23,11 @@ const PROV = {
     alt: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'], // v-socpub-paused: بلا مفتاحَي يوتيوب يُستعمل عميل «الدخول بحساب Google» القائم — لا عميل جديد ولا سرّ يُنسخ
 
     auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token',
-    scope: 'https://www.googleapis.com/auth/youtube.upload', host: 'accounts.google.com',
-    extra: { access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' },
+    // youtube.readonly لسؤال واحد عند الربط: أيّ قناة رُبطت (channels.list لا يقبل youtube.upload) — يظهر اسمها قبل أيّ نشر (v-socpub-switch)
+    scope: 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly', host: 'accounts.google.com',
+    /* v-socpub-switch (المالك ٣ ديسمبر: «اليوتيوب… حسابي الشخصي مش حساب OM»): consent وحده يعيد الموافقة للحساب الذي اختاره Google ويتخطّى
+       منتقي الحساب ومعه منتقي القناة (قنوات الحساب التجاريّ) فينزل الرفع في القناة الشخصيّة — select_account يعرضهما في كلّ ربط */
+    extra: { access_type: 'offline', prompt: 'select_account consent', include_granted_scopes: 'true' },
   },
   tiktok: {
     id: 'TIKTOK_CLIENT_KEY', secret: 'TIKTOK_CLIENT_SECRET', idParam: 'client_key',
@@ -40,6 +43,7 @@ const PROV = {
   },
 };
 const PLATS = Object.keys(PROV);
+const YT_UPLOAD = 'https://www.googleapis.com/auth/youtube.upload';
 const MAX = 256 * 1024 * 1024;
 const UP_LOCK = 300;
 const MB = 1024 * 1024;
@@ -58,6 +62,19 @@ const credKey = (p) => 'socnet:cred:' + p;
 const badKey = (p) => 'socnet:bad:' + p;
 const lastKey = (p) => 'socnet:last:' + p;
 const upKey = (r, p) => 'socnet:up:' + r + ':' + p;
+/* v-socpub-who (المالك ٣ ديسمبر: «شوف اي حساب مربوط في هذيل كلهم»): اسم الحساب المربوط جنب كلّ منصّة في اللوحة — من ردود المنصّة بلا صلاحيّة
+   إضافيّة ولا كلفة: LinkedIn من userinfo (الربط يسأله أصلًا)، وتيك توك من user/info (user.info.basic) أو يوزره من النشر المباشر، ويوتيوب اسم القناة
+   من ردّ الرفع (youtube.upload لا يقرأ القناة)، وX بلا (سؤال هويّته مدفوع بالاستخدام). يُحفظ حتّى إعادة الربط؛ الفشل يُذكر يومًا فلا يُسأل كلّ فتح. */
+const whoKey = (p) => 'socnet:who:' + p;
+const WHO_MISS = '-';
+// بلا محارف تحكّم (C0 وC1) ولا علامات اتجاه أو فواصل أسطر خفيّة، ويُقصّ بالحرف لا بنصف رمز تعبيريّ (ZWJ/ZWNJ تبقى: الرموز المركّبة والكتابة تحتاجها)
+const whoText = (s) => Array.from(String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, '').trim()).slice(0, 40).join('').trim();
+/** يحفظ الاسم ما دام الربط نفسه (cred.at) — رفع أو سؤال بدأ قبل إعادة ربط لا يكتب اسم الحساب القديم فوق الجديد. لا يرمي. */
+async function saveWho(p, c, name, ttlSec) {
+  const now = await getCred(p).catch(() => null);
+  if (!now || !c || String(now.at || '') !== String(c.at || '')) return;
+  await kvSetRaw(whoKey(p), name, ttlSec).catch((e) => logErr('who ' + p, e));
+}
 
 const env = (k) => String(process.env[k] || '').trim();
 /** مفتاحا المنصّة: زوجها الخاصّ إن اكتمل، وإلّا البديل المكتمل (`alt`) — لا خلط بين زوجين */
@@ -122,21 +139,40 @@ async function token(p) {
   return n;
 }
 
-/** الموصول مباشرة من المنصّات المضبوطة، وما يحتاج ربطًا مع سببه رمزًا. */
-async function state() {
-  const on = [], need = [], whyBy = {};
+/** الموصول مباشرة من المنصّات المضبوطة، وما يحتاج ربطًا مع سببه رمزًا؛ ومع opts.who اسم الحساب المربوط لكلّ منصّة (v-socpub-who). */
+async function state(opts) {
+  const on = [], need = [], whyBy = {}, who = {};
   for (const p of PLATS) {
     if (!configured(p)) continue;
     const c = await getCred(p).catch(() => null);
     const bad = !!(await kvGetRaw(badKey(p)).catch(() => null));
     const expired = c && p === 'linkedin' && Number(c.exp) > 0 && Date.now() > Number(c.exp);
     const noPub = c && p === 'tiktok' && ttDirect() && !hasPub(c); // v-tiktok-direct: ربط قديم بلا صلاحيّة النشر المباشر ← إعادة ربط مرّة
-    if (c && c.access && !bad && !expired && !noPub) { on.push(p); continue; }
+    const live = !!(c && c.access && !bad && !expired && !noPub);
+    if (opts && opts.who && c) { const w = await whoOf(p, live); if (w) who[p] = w; } // المربوط القديم يُسمّى أيضًا: أيّ حساب يحتاج الربط
+    if (live) { on.push(p); continue; }
     need.push(p);
     const last = readJSON(await kvGetRaw(lastKey(p)).catch(() => null));
     whyBy[p] = (bad || expired) ? 'expired' : noPub ? 'need-publish' : (last && last.why && last.why !== 'ok' ? last.why : '');
   }
-  return { on, need, whyBy };
+  return { on, need, whyBy, who };
+}
+
+/** اسم الحساب المربوط: المحفوظ، وإلّا سؤال واحد مجّانيّ (LinkedIn وتيك توك) بتوكن ما زال صالحًا — لا تجديد من هنا (فتح اللوحة لا يغيّر
+   حالة الربط)، والمنتهي ينتظر تجديد النشر. يُحفظ حتّى إعادة الربط، والفشل يومًا. */
+async function whoOf(p, live) {
+  const v = await kvGetRaw(whoKey(p)).catch(() => null);
+  if (v) return v === WHO_MISS ? '' : whoText(v);
+  if (!live || (p !== 'linkedin' && p !== 'tiktok')) return '';
+  const c = await getCred(p).catch(() => null);
+  if (!c || !c.access || (Number(c.exp) > 0 && Date.now() >= Number(c.exp) - 60000)) return '';
+  const r = await call('GET', p === 'linkedin' ? 'https://api.linkedin.com/v2/userinfo' : 'https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name',
+    { headers: { Authorization: 'Bearer ' + c.access } }).catch((e) => { logErr('who ' + p, e); return null; });
+  const j = (r && r.j) || {};
+  const w = whoText(p === 'linkedin' ? (j.name || [j.given_name, j.family_name].filter(Boolean).join(' ')) : (j.data && j.data.user && j.data.user.display_name));
+  if (!(r && r.ok && w)) { if (r) logErr('who ' + p, codeOf(r)); await saveWho(p, c, WHO_MISS, 86400); return ''; }
+  await saveWho(p, c, w);
+  return w;
 }
 
 async function connect(res, user, p) {
@@ -172,16 +208,34 @@ async function callback(req, res) {
     const t = await tokenCall(p, Object.assign({ code: String(q.code), grant_type: 'authorization_code', redirect_uri: redirectUri() }, P.pkce ? { code_verifier: String(rec.v || '') } : {}));
     if (!t.ok || !t.j.access_token) { logErr('token ' + p, codeOf(t)); return back(p, 'fail-token-' + codeOf(t)); }
     const old = await getCred(p).catch(() => null);
-    const cred = { access: t.j.access_token, refresh: t.j.refresh_token || (old && old.refresh) || '', exp: Date.now() + (Number(t.j.expires_in) || 3600) * 1000, at: Date.now() };
+    const cred = { access: t.j.access_token, refresh: t.j.refresh_token || '', exp: Date.now() + (Number(t.j.expires_in) || 3600) * 1000, at: Date.now() };
     if (p === 'tiktok') { cred.sub = String(t.j.open_id || ''); cred.scope = String(t.j.scope || ''); }
+    if (p === 'youtube') {
+      /* v-socpub-switch: القناة التي رُبطت فعلًا (الشخصيّة أو قناة الحساب التجاريّ المختارة) — معرّفها واسمها قبل أيّ نشر. الموافقة المجزّأة قد تُسقط
+         إذنًا: بلا youtube.upload لا ربط؛ وبلا القراءة يبقى الاسم من ردّ أوّل رفع كما كان. */
+      const got = String(t.j.scope || '').split(/\s+/).filter(Boolean);
+      if (got.length && !got.includes(YT_UPLOAD)) { logErr('scope ' + p, got.join(' ')); return back(p, 'fail-scope-youtube.upload'); }
+      const ch = await call('GET', 'https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true', { headers: { Authorization: 'Bearer ' + cred.access } })
+        .catch((e) => { logErr('channel ' + p, e); return null; });
+      const it = ch && ch.ok && Array.isArray(ch.j.items) ? ch.j.items[0] : null;
+      if (it && it.id) { cred.sub = String(it.id); cred.who = whoText(it.snippet && it.snippet.title); }
+      else if (ch && ch.ok) { logErr('channel ' + p, 'none'); return back(p, 'fail-nochannel'); } // حساب بلا قناة: الرفع يُرفض — يُقال الآن لا عند النشر
+      else if (ch) logErr('channel ' + p, codeOf(ch));
+    }
     if (p === 'linkedin') {
       const me = await call('GET', 'https://api.linkedin.com/v2/userinfo', { headers: { Authorization: 'Bearer ' + cred.access } });
       if (!me.ok || !me.j.sub) { logErr('me ' + p, codeOf(me)); return back(p, 'fail-me-' + codeOf(me)); }
       cred.sub = String(me.j.sub);
+      cred.who = whoText(me.j.name || [me.j.given_name, me.j.family_name].filter(Boolean).join(' '));
     }
+    /* v-socpub-switch: refresh القديم لا يُستعار إلّا للحساب نفسه (المعرّف نفسه) — ربط بحساب آخر بلا refresh جديد كان يرجع بعد ساعة للحساب القديم */
+    if (!cred.refresh && old && old.refresh && old.sub && old.sub === cred.sub) cred.refresh = old.refresh;
     if ((p === 'youtube' || p === 'x') && !cred.refresh) return back(p, 'fail-norefresh'); // X: توكن ساعتين بلا offline.access // بلا refresh يموت الربط بعد ساعة
+    const who = cred.who || ''; delete cred.who;
     await putCred(p, cred);
     await kvDel(badKey(p));
+    // ربط جديد قد يكون حسابًا آخر: الاسم القديم لا يبقى؛ والاسم تكميليّ — فشل حفظه لا يقلب ربطًا ناجحًا «فشل»
+    if (who) await kvSetRaw(whoKey(p), who).catch((e) => { logErr('who ' + p, e); return kvDel(whoKey(p)).catch(() => null); }); else await kvDel(whoKey(p)).catch((e) => logErr('who ' + p, e));
     return back(p, 'ok');
   } catch (e) {
     logErr('callback ' + p, e);
@@ -218,6 +272,8 @@ async function upload(p, j, c, file, cap, ctx) {
     if (!init.ok || !loc) return { state: 'fail', error: 'init-' + codeOf(init) };
     const put = await call('PUT', loc, { headers: { 'Content-Type': 'video/mp4' }, body: buf });
     if (!put.ok || !put.j.id) return { state: 'fail', error: 'up-' + codeOf(put) };
+    const ch = whoText(put.j.snippet && put.j.snippet.channelTitle); // v-socpub-who: القناة التي نزل فيها فعلًا
+    if (ch) await saveWho('youtube', c, ch);
     const priv = put.j.status && put.j.status.privacyStatus;
     return { state: 'ok', url: 'https://youtu.be/' + encodeURIComponent(put.j.id), error: priv && priv !== 'public' ? priv : '' }; // غير مدقّق ← private
   }
@@ -242,7 +298,7 @@ async function upload(p, j, c, file, cap, ctx) {
         let lvl = opts.includes('PUBLIC_TO_EVERYONE') ? 'PUBLIC_TO_EVERYONE' : (opts.includes('SELF_ONLY') ? 'SELF_ONLY' : String(opts[0] || 'SELF_ONLY'));
         init = await post(lvl);
         if (!init.ok && lvl !== 'SELF_ONLY' && /unaudited|private/.test(codeOf(init))) { lvl = 'SELF_ONLY'; init = await post(lvl); }
-        if (init.ok) { mode = 'direct'; priv = lvl === 'PUBLIC_TO_EVERYONE' ? '' : 'private'; }
+        if (init.ok) { mode = 'direct'; priv = lvl === 'PUBLIC_TO_EVERYONE' ? '' : 'private'; if (user) await saveWho('tiktok', c, '@' + user); }
         else logErr('direct tiktok', codeOf(init) + ' ' + msgOf(init) + ' lvl=' + lvl);
       } else logErr('creator tiktok', codeOf(ci) + ' ' + msgOf(ci));
     }
@@ -369,4 +425,4 @@ async function poll(p, j, reqId, d, ctx) {
   return j;
 }
 
-module.exports = { PLATS, PROV, configured, any, state, connect, callback, poll, token, redirectUri, MAX };
+module.exports = { PLATS, PROV, configured, any, state, connect, callback, poll, token, redirectUri, MAX, whoText };

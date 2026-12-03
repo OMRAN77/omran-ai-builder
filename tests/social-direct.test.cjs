@@ -335,7 +335,7 @@ test('٨. اللوحة: «يحتاج إعادة ربط» لكلّ منصّة م�
   assert.ok(i > 0 && e > i);
   const go = async (p, url, host) => {
     const seen = [];
-    const ctx = { location: { href: '' }, msgs: [], String, L: (k) => k, pbErr: () => 'err', pbWhy: () => 'why' };
+    const ctx = { location: { href: '' }, msgs: [], String, L: (k) => k, pbErr: () => 'err', pbWhy: () => 'why', PB: {} }; // بلا window: طريق الصفحة نفسها (الجوّال) — التبويب الجديد في director-publish ٢٧
     ctx.pbMsg = (t) => ctx.msgs.push(t);
     ctx.pbApi = (op, body) => { seen.push([op, body]); return Promise.resolve({ ok: true, url, host: host || new URL(url).host }); };
     require('node:vm').createContext(ctx);
@@ -416,9 +416,26 @@ test('٣-ج. الربط يعيد سؤال الأذونات المرفوضة وي
   assert.equal(await relink(perms(ALL_SCOPES, ['pages_manage_posts'])), 'fail-scope-pages_manage_posts');
   assert.equal(kv.has('socdir:meta'), false, 'ما ينقصه إذن النشر لا يُخزَّن فيبقى ✓');
   assert.equal(JSON.parse(kv.get('socdir:meta:last')).why, 'fail-scope-pages_manage_posts', 'السبب يبقى للوحة');
-  // إذن إنستغرام ناقص (غير مذكور أصلًا) والصفحة مربوطة بإنستغرام
+  // v-meta-ig-scope-split: إذن إنستغرام ناقص (غير مذكور أصلًا) والصفحة مربوطة بإنستغرام: فيسبوك يُربط، وإنستغرام وحده «يحتاج ربط» باسم الإذن
+  kv.delete('socdir:meta:last');
   assert.equal(await relink(perms(ALL_SCOPES.filter((s) => s !== 'instagram_content_publish'))), 'fail-scope-instagram_content_publish');
-  assert.equal(kv.has('socdir:meta'), false);
+  assert.equal(kv.has('socdir:meta'), true, 'نقص إذن إنستغرام لا يُسقط ربط فيسبوك');
+  assert.equal(kv.get('socdir:meta:bad:instagram'), 'fail-scope-instagram_content_publish');
+  assert.equal(ttl.get('socdir:meta:bad:instagram'), undefined, 'علامة الإذن الناقص لا تنتهي قبل إعادة الربط');
+  const part = await call('accounts', owner());
+  assert.deepEqual([part.body.on, part.body.connect, part.body.whyBy], [['facebook'], ['instagram'], { instagram: 'fail-scope-instagram_content_publish' }], 'إنستغرام وحده بزرّ الربط واسم الإذن جنبه');
+  leaks(part.body);
+  kv.delete('socdir:meta:last'); // بعد أسبوع تنتهي «آخر نتيجة»: السبب من علامة المنصّة نفسها كاملًا لا مقطوعًا
+  assert.deepEqual((await call('accounts', owner())).body.whyBy, { instagram: 'fail-scope-instagram_content_publish' });
+  // نقص إذن فيسبوك (ومعه إنستغرام) يرفض الربط كلّه ويُبقي القديم كما هو
+  const keptRec = kv.get('socdir:meta');
+  assert.equal(await relink(perms(ALL_SCOPES.filter((s) => s !== 'pages_manage_posts' && s !== 'instagram_content_publish'))), 'fail-scope-pages_manage_posts');
+  assert.equal(kv.get('socdir:meta'), keptRec, 'نقص إذن فيسبوك يرفض الربط ولا يستبدل المخزَّن');
+  // اكتمال الأذونات بعدها يمسح علامة إنستغرام
+  assert.equal(await relink(perms(ALL_SCOPES)), 'ok');
+  assert.equal(kv.has('socdir:meta:bad:instagram'), false, 'الربط الكامل يمسح علامة الإذن الناقص');
+  assert.deepEqual((await call('accounts', owner())).body.on, ['instagram', 'facebook']);
+  kv.delete('socdir:meta');
   // صفحة بلا إنستغرام: أذونات إنستغرام لا تُطلب
   routes = null;
   assert.equal(await relink(perms(['pages_show_list', 'pages_read_engagement', 'pages_manage_posts']), pageWith(false)), 'no_ig');
@@ -546,5 +563,30 @@ test('٧-هـ. رفض الربط بإذن ناقص لا يمسح المخزَّ�
     assert.equal(kv.has('socdir:sent:' + V8 + ':instagram'), false, 'لا حجز لما لم يُرسل');
   }
   delete process.env.UPLOAD_POST_API_KEY;
+  assert.equal(await relink(perms(ALL_SCOPES)), 'ok');
+});
+
+test('٧-و. v-socpub-who: إنستغرام وفيسبوك باسم الحساب المربوط (يوزر إنستغرام واسم الصفحة) من الربط المحفوظ — بلا توكن، وحتّى وهي «تحتاج إعادة ربط»، وحتّى مع توكن ميّت، ولا اسم بلا ربط', async () => {
+  assert.equal(await relink(perms(ALL_SCOPES)), 'ok');
+  let a = await call('accounts', owner());
+  assert.deepEqual(a.body.who, { instagram: '@om.ai', facebook: 'OM Ai' });
+  assert.deepEqual(a.body.relink, ['instagram', 'facebook'], 'v-socpub-switch: الموصول مباشرة يُعاد ربطه بحساب آخر');
+  leaks(a.body);
+  kv.set('socdir:meta:bad:facebook', 'e200');
+  a = await call('accounts', owner());
+  assert.deepEqual([a.body.connect, a.body.who], [['facebook'], { instagram: '@om.ai', facebook: 'OM Ai' }], 'أيّ صفحة تحتاج الربط');
+  assert.deepEqual(a.body.relink, ['instagram'], 'المحتاج ربطًا مدخله «يحتاج إعادة ربط» نفسه');
+  kv.set('socdir:meta:reauth', '1');
+  a = await call('accounts', owner());
+  assert.deepEqual([a.body.on, a.body.who], [[], { instagram: '@om.ai', facebook: 'OM Ai' }], 'توكن ميّت (١٩٠): المنصّتان تحتاجان الربط، والاسم يقول أيّ حساب كان مربوطًا');
+  leaks(a.body);
+  kv.delete('socdir:meta');
+  a = await call('accounts', owner());
+  assert.deepEqual([a.body.who, a.body.relink], [{}, []], 'بلا ربط محفوظ: لا اسم ولا «غيّر الحساب»');
+  // ربط بلا اسم (صفحة بلا name، وإنستغرام بلا username أو بمحارف خفيّة فقط): لا «@» وحدها ولا اسم فارغ
+  const noNames = { status: 200, body: { data: [{ id: 'P1', name: '', access_token: PAGE_TOKEN, instagram_business_account: { id: 'IG1', username: '\u200f' } }] } };
+  assert.equal(await relink(perms(ALL_SCOPES), noNames), 'ok');
+  a = await call('accounts', owner());
+  assert.deepEqual([a.body.on, a.body.who], [['instagram', 'facebook'], {}]);
   assert.equal(await relink(perms(ALL_SCOPES)), 'ok');
 });
