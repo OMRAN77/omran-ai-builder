@@ -3,6 +3,10 @@
 مرجع أعلى: `/workspace/workspace/home/AGENTS.md` · المشروع: `PROJECT.md` · النشر: `DEPLOY.md` · الحالة: `STATE.md`.
 **اقرأ هذا الملفّ قبل أي فحص أو تحقّق حيّ** — كل بند هنا وقع فعليًّا وكلّف وقتًا، لا احتراز نظريّ.
 
+- **OpenCV 5 بلا كاشف الوجوه القديم (v-om-images):** `cv2.CascadeClassifier` وملفّات `cv2.data.haarcascades` أُزيلت في OpenCV 5
+  (`opencv-python-headless` 5.1: «module 'cv2' has no attribute 'CascadeClassifier'»، ومجلّد البيانات فارغ). الكاشف الموجود في 4.8 و5 معًا
+  `cv2.FaceDetectorYN` بملفّ YuNet (`opencv/face_detection_yunet` على Hugging Face، يقرأ BGR وصفوفه `x, y, w, h`، عشر نقاط، الثقة).
+
 - **مكتبة قديمة تكسر الاستيراد (v-om-images):** على جهاز نوتبوك مجّانيّ مكتبات اختياريّة مثبَّتة مسبقًا لم نطلبها. `pip install -U` يحدّث ما نطلبه فقط؛ مكتبة
   الرسم تستورد كلّ مكتبة اختياريّة تجدها (هنا `torchao` قديمة ← «cannot import name 'FqnToConfig'») ولو لم نستعملها. أزلها في خليّة
   التثبيت قبل أوّل استيراد: الحكم على وجودها يُحسب مرّة عند الاستيراد الأوّل، فالإزالة بعده تحتاج إعادة تشغيل الجلسة. بيئتي المحلّيّة النظيفة

@@ -46,7 +46,9 @@ first = studio.draw(pipe, scene, 128, 96, 1)
 r['text'] = [list(first.size), first.mode, list(first.getdata()) == list(studio.draw(pipe, scene, 128, 96, 1).getdata())]
 ref = Image.new('RGB', (300, 200), (200, 100, 50))
 r['refs'] = [list(studio.draw(pipe, scene, 128, 128, 2, refs=[ref]).size),
-             list(studio.draw(pipe, scene, 128, 128, 3, refs=[ref, ref.rotate(90, expand=True)]).size)]
+             list(studio.draw(pipe, scene, 128, 128, 3, refs=[ref, ref.rotate(90, expand=True)]).size),
+             # a face close-up after the photo, at its own size (3 Dec, «الشكل تغير الملامح»)
+             list(studio.draw(pipe, scene, 128, 128, 4, refs=[ref], faces=[studio.close_up(ref, (120, 40, 40))]).size)]
 
 half = studio.lean_load(Flux2Transformer2DModel, out / 'transformer', torch.float16)
 studio.guard_half(half)

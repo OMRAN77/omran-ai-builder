@@ -533,9 +533,84 @@ def shrink(image, budget):
     return image if (w, h) == image.size else image.resize((w, h))
 
 
-def draw(pipe, scene, width, height, seed, refs=None, steps=None):
+# 3 Dec, the owner on a woman under a crescent moon drawn from her photo: «الشكل تغير الملامح». The dress came through,
+# the face did not: in a waist-up photo the face is a sixth of the frame, about 130 pixels at REF_PIXELS[1], some 70 of
+# the painter's 16-pixel tokens for a whole identity. So a person's photo also goes in as a close-up of the face, cut
+# from the original (never enlarged), as one more reference that the scene names.
+FACE_PIXELS = 512 * 512    # the close-up's budget: about a thousand tokens of face, a few seconds more per picture
+FACE_CLOSE = 0.4           # a face already this share of the photo's shorter side is close enough as it is
+FACE_ROOM = 2.2            # the close-up's side in face widths: the hair, the jaw and the ears with it
+FACE_REFS = 2              # with three or four photos each is small already and the picture slower: no close-ups
+ORDINALS = ('first', 'second', 'third', 'fourth')   # the writer's own way of naming the references
+# OpenCV's face finder (YuNet, MIT, 230 KB) from OpenCV's own page, pinned. It runs here on the CPU: the photo goes
+# nowhere. (OpenCV 5 dropped the older finder that came inside the library.)
+FACE_FINDER = ('opencv/face_detection_yunet', 'face_detection_yunet_2023mar.onnx', '3cc26e7f1014a5ee5d74a42acee58bafc9d0a310')
+FACE_SURE = 0.8            # the finder's confidence for a face
+FACE_LEAST = 0.03          # smaller than this share of the photo's shorter side: a face in the background
+
+
+def find_face(image):
+    """The one clear face in a photo -> (left, top, side) of a square around it in its pixels, or None: no face, or
+    two of like size (a group's faces would mix into one)."""
+    import cv2
+    import numpy as np
+    from huggingface_hub import hf_hub_download
+    repo, name, revision = FACE_FINDER
+    small = image.convert('RGB')
+    scale = min(1.0, 1024 / max(small.size))
+    if scale < 1:
+        small = small.resize((max(1, round(small.width * scale)), max(1, round(small.height * scale))))
+    finder = cv2.FaceDetectorYN.create(hf_hub_download(repo, name, revision=revision), '', small.size, FACE_SURE, 0.3, 50)
+    _, found = finder.detect(np.ascontiguousarray(np.asarray(small)[:, :, ::-1]))   # it reads BGR
+    least = min(small.size) * FACE_LEAST
+    faces = sorted(((max(float(f[2]), float(f[3])), float(f[0]) + float(f[2]) / 2, float(f[1]) + float(f[3]) / 2)
+                    for f in (found if found is not None else ())), reverse=True)
+    faces = [f for f in faces if f[0] >= least]
+    if not faces or (len(faces) > 1 and faces[1][0] >= faces[0][0] * 0.5):
+        return None
+    side, cx, cy = (v / scale for v in faces[0])
+    return round(cx - side / 2), round(cy - side / 2), round(side)
+
+
+def close_up(image, face):
+    """A square FACE_ROOM faces wide around the face (a little low: chin and neck rather than sky over the hair),
+    moved inside the photo, then shrunk to FACE_PIXELS; never enlarged."""
+    x, y, s = face
+    side = min(int(s * FACE_ROOM), image.width, image.height)
+    cx, cy = x + s / 2, y + s * 0.6
+    left = int(min(max(cx - side / 2, 0), image.width - side))
+    top = int(min(max(cy - side / 2, 0), image.height - side))
+    return shrink(image.crop((left, top, left + side, top + side)), FACE_PIXELS)
+
+
+def face_refs(images):
+    """The close-ups to add after the owner's photos -> [(close-up, number of the photo it was cut from)]."""
+    if not images or len(images) > FACE_REFS:
+        return []
+    out = []
+    for n, image in enumerate(images, 1):
+        try:
+            face = find_face(image)
+        except Exception as e:  # no detector on this machine: the photos alone, as before, and the log says so
+            say(f'face close-up skipped: {type(e).__name__}: {str(e)[:120]}')
+            return []
+        if face and face[2] < min(image.size) * FACE_CLOSE:
+            out.append((close_up(image, face), n))
+    return out
+
+
+def face_line(faces, count):
+    """What the scene says of the close-ups, first (the reader reads the start of a long scene for certain)."""
+    return ' '.join(f'The {ORDINALS[count + i]} image is a close-up of the face of the same person as in the {ORDINALS[n - 1]} '
+                    'image, not another person and not a picture to show: in the new image that person has exactly this '
+                    'face, with the same face shape, eyes, eyebrows, nose, lips, skin tone and age.'
+                    for i, (_, n) in enumerate(faces))
+
+
+def draw(pipe, scene, width, height, seed, refs=None, steps=None, faces=()):
     """One image from a written scene. The pipeline stops at the latents and the full-precision decoder finishes
-    (a half-precision decoder overflows into a black frame; the pipeline would hand it half-precision latents)."""
+    (a half-precision decoder overflows into a black frame; the pipeline would hand it half-precision latents).
+    `faces`: close-ups of the people in `refs` (face_refs), after them and at their own size."""
     import torch
     kinds = {p.dtype for p in pipe.components['transformer'].parameters()} - {torch.float32}
     with torch.no_grad():
@@ -543,7 +618,7 @@ def draw(pipe, scene, width, height, seed, refs=None, steps=None):
     kwargs = dict(prompt_embeds=embeds, height=height, width=width, num_inference_steps=steps or STEPS,
                   guidance_scale=GUIDANCE, generator=torch.Generator().manual_seed(seed), output_type='latent')
     if refs:
-        kwargs['image'] = [shrink(r, REF_PIXELS[min(len(refs), MAX_REFS)]) for r in refs]
+        kwargs['image'] = [shrink(r, REF_PIXELS[min(len(refs), MAX_REFS)]) for r in refs] + list(faces or ())
     try:
         with torch.no_grad():
             latents = pipe(**kwargs).images
@@ -1113,6 +1188,11 @@ WRITE_ASK = {
 }
 WRITE_FORM = 'السطر الأوّل عنوان من كلمتين إلى ثلاث، وبعده سطران أو ثلاثة أسطر قصيرة (وللشعر أربعة أشطر)، كلّ سطر لين ستّ كلمات.'
 MOST_LINES = 5     # a title and four lines (a poem's two verses): a picture, not a blackboard («مش صوره صارت صبوره»)
+LINE_WORDS = 6     # a line as WRITE_FORM asks for it: an answer written as one long line is cut into lines this long
+ARABIC_ONLY = 'اكتب بالحروف العربية وحدها، وكلّ سطر في سطر جديد.'   # the second ask, after an answer that could not be used
+# 3 Dec: the ghazal for his wife was refused twice on the one-box page, and the message still sent him to a button the
+# page no longer has. Now it points to what the page has: the request again, or the words themselves between « ».
+WORDS_MISSED = 'المحرّر ما كتب كلام عربي مضبوط هالمرّة: أرسل الطلب مرّة ثانية، أو اكتب الكلام نفسه بين « ».'
 QUOTING = ('﴿', 'قال تعالى', 'قال الله', 'قال رسول', 'قال النبي', 'صلى الله عليه', 'رواه', 'ﷺ')   # a general prayer quotes no one
 WRITER_WORDS = 220
 _writer_lock = threading.Lock()   # the scene and the words share one writer on one card
@@ -1139,7 +1219,8 @@ def pick_dua(topic='', idea=''):
 
 
 def tidy_words(text):
-    """The writer's answer as lines for the picture: no numbering, bullets, quotes or Latin lines; MOST_LINES at most."""
+    """The writer's answer as lines for the picture: no numbering, bullets, quotes or Latin lines; MOST_LINES at most.
+    An answer that came as one long line is cut where its sentences end, or else every LINE_WORDS words."""
     import re
     lines = []
     for line in (text or '').splitlines():
@@ -1147,6 +1228,12 @@ def tidy_words(text):
         line = re.sub(r'[*_#"“”«»]', '', line).strip()
         if line and not re.search(r'[A-Za-z]', line):
             lines.append(line)
+    if len(lines) == 1 and len(lines[0].split()) > LINE_WORDS:
+        parts = [p.strip() for p in re.split(r'(?<=[،؛.!؟,])\s+', lines[0]) if p.strip()]
+        if len(parts) == 1:
+            words = lines[0].split()
+            parts = [' '.join(words[i:i + LINE_WORDS]) for i in range(0, len(words), LINE_WORDS)]
+        lines = [p.rstrip('،؛,') for p in parts]
     return '\n'.join(lines[:MOST_LINES])
 
 
@@ -1226,12 +1313,12 @@ def compose(kind, topic='', idea=''):
     about = f'عن: {topic}' if topic else (f'يناسب صورة فيها: {idea}' if idea else '')
     ask = ' '.join(WRITE_ASK[kind].format(about=about).split()) + ' ' + WRITE_FORM
     for i in range(2):
-        said = writer_says(ask)
+        said = writer_says(ask if i == 0 else f'{ask} {ARABIC_ONLY}')
         text = tidy_words(said)
         if usable(text, kind):
             return text
         say(f'words not usable ({kind}, try {i + 1}): {said[:240]!r}')   # why, for the next fix
-    raise ValueError('المحرّر ما كتب كلام عربي مضبوط هالمرّة: اضغط «اكتب الكلام» مرّة ثانية، أو اكتب الكلام بنفسك.')
+    raise ValueError(WORDS_MISSED)
 
 
 # 3 Dec, the owner: «الطلب من مكان واحد… انا فقط مثال اطلب صوره وعليها كلام مثل دعاء او غزل… مش من 10 اماكن ليش معقد
@@ -1369,26 +1456,31 @@ def plan(prompt, refs, size, count, words='', place='فوق', style=DEFAULT_FONT
     count = max(1, min(4, int(count or 1)))
     images = []
     for item in (refs or [])[:MAX_REFS]:
-        from PIL import Image
+        from PIL import Image, ImageOps
         path = item[0] if isinstance(item, (list, tuple)) else item
-        images.append(path if hasattr(path, 'size') else Image.open(path).convert('RGB'))
+        # a phone photo stands up by its EXIF note: the writer turns it so, and the painter and the face finder must too
+        images.append(path if hasattr(path, 'size') else ImageOps.exif_transpose(Image.open(path)).convert('RGB'))
     load()
     idea = f'{prompt}\n\n{NO_WRITING}' + (f' {room(place, words, pending)}' if words or pending else '')
+    faces = face_refs(images)
     t = time.time()
-    _scene = f'{write_scene(idea, images, (width, height)).rstrip()} {NO_WRITING_SCENE}'
+    _scene = ' '.join(filter(None, (face_line(faces, len(images)), write_scene(idea, images, (width, height)).strip(),
+                                    NO_WRITING_SCENE)))
     if not FAKE:
-        say(f'scene: {len(_scene.split())} words in {time.time() - t:.0f} s')   # where a picture's time goes
-    return dict(scene=_scene, images=images, width=width, height=height, count=count, words=words, place=place, style=style)
+        say(f'scene: {len(_scene.split())} words in {time.time() - t:.0f} s | face close-ups: '
+            + (', '.join(f'{c.width}x{c.height} from photo {n}' for c, n in faces) or 'none'))
+    return dict(scene=_scene, images=images, faces=[c for c, _ in faces], width=width, height=height, count=count,
+                words=words, place=place, style=style)
 
 
 def paint(job):
     """One image of a planned request -> its path."""
     seed = random.randrange(2 ** 31)
     if FAKE:
-        image = _fake(job['scene'], job['width'], job['height'], seed, job['images'])
+        image = _fake(job['scene'], job['width'], job['height'], seed, job['images'] + job.get('faces', []))
     else:
         t = time.time()
-        image = draw(_pipe, job['scene'], job['width'], job['height'], seed, job['images'])
+        image = draw(_pipe, job['scene'], job['width'], job['height'], seed, job['images'], faces=job.get('faces', ()))
         say(f'image {len(drawn()) + 1}: {time.time() - t:.0f} s | {usage()}')   # main memory must not climb image by image
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f'om-{len(made()) + 1:03d}-{seed}.png'

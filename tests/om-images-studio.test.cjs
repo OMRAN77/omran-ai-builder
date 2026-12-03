@@ -460,7 +460,7 @@ test('الرسّام الأخفّ (٣ ديسمبر: «الي اريد الصور
   assert.ok(got.reader_outside, 'قارئ النصّ خارج الخطّ، عند الاستوديو');
   assert.deepStrictEqual(got.read, [1, 64, 48], 'ثلاث طبقات القارئ (٩، ١٨، ٢٧) متجاورة كما يقرؤها صانعوه');
   assert.deepStrictEqual(got.text, [[128, 96], 'RGB', true], 'صورة من نصّ بالمقاس المطلوب، والبذرة نفسها تعطي الصورة نفسها');
-  assert.deepStrictEqual(got.refs, [[128, 128], [128, 128]], 'صورة مرجعيّة وصورتان');
+  assert.deepStrictEqual(got.refs, [[128, 128], [128, 128], [128, 128]], 'صورة مرجعيّة، وصورتان، وصورة مع لقطة وجهها');
   assert.deepStrictEqual(got.half[0], [128, 96]);
   assert.ok(got.half[1].includes('torch.float16'), 'التحميل قطعة قطعة بنصف الدقّة مع الحارس');
   assert.deepStrictEqual(got.bf16, [128, 96], 'bfloat16 عبر الانتباه الخفيف');
@@ -511,4 +511,37 @@ test('مربّع واحد (٣ ديسمبر: «الطلب من مكان واحد�
   assert.deepStrictEqual(pick(got[9]).slice(1, 5), ['دعاء من القرآن', 'للوالدين', '', '15 أنيق'], 'رقم بالهنديّ');
   assert.deepStrictEqual(pick(got[10]).slice(0, 3), ['غزل لزوجتي', 'غزل', 'لزوجتي'], 'كلام بلا صورة: المخرج يرسم ما يناسبه');
   assert.strictEqual(got[11], 5, 'المحرّر لا يكتب أكثر من عنوان وأربعة أسطر');
+});
+
+test('الملامح (٣ ديسمبر: «الشكل تغير الملامح»): صورة الشخص توصل الرسّام ومعها لقطة مكبّرة لوجهه، والمشهد يسمّيها أوّلًا؛ والكلام في سطر واحد طويل ينقسم أسطرًا (إن وُجد Python مع Pillow وnumpy)', (t) => {
+  assert.match(fn('plan'), /faces = face_refs\(images\)/, 'كلّ طلب بصور يمرّ على الوجوه');
+  assert.match(fn('plan'), /ImageOps\.exif_transpose\(Image\.open\(path\)\)/, 'صورة الجوال واقفة كما يراها المخرج');
+  assert.match(fn('paint'), /faces=job\.get\('faces', \(\)\)/, 'اللقطات توصل الرسّام');
+  assert.match(studio, /^FACE_FINDER = \('opencv\/face_detection_yunet', 'face_detection_yunet_2023mar\.onnx', '[0-9a-f]{40}'\)$/m, 'كاشف OpenCV الرسميّ بنسخة مثبّتة، يشتغل على الجهاز');
+  assert.match(fn('compose'), /ask if i == 0 else f'\{ask\} \{ARABIC_ONLY\}'/, 'المحاولة الثانية تطلب العربي وسطرًا سطرًا');
+  assert.doesNotMatch(studio, /اضغط «اكتب الكلام»/, 'لا زرّ اختفى من الصفحة في رسائلها');
+  assert.match(studio, /^WORDS_MISSED = '.*بين « »\.'$/m, 'الرسالة تدلّه على ما في الصفحة');
+  const py = python(['PIL', 'numpy', 'huggingface_hub']);
+  if (!py) { t.skip('يحتاج Python مع Pillow وnumpy وhuggingface_hub'); return; }
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'om-faces-'));
+  const r = spawnSync(py, ['-X', 'utf8', path.join(__dirname, 'om-images-faces.py'), DIR], { encoding: 'utf8', env: { ...process.env, OM_IMAGES_FAKE: '1', OM_IMAGES_OUT: out, PYTHONIOENCODING: 'utf-8' } });
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  const got = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.deepStrictEqual(got.one, [305, 120, 180], 'مربّع حول الوجه بأطول ضلعيه');
+  assert.deepStrictEqual(got.close, [[384, 384], 1], 'صورة لين الخصر: لقطة ٢٫٢ وجه من الأصل، بلا تكبير، من الصورة ١');
+  assert.deepStrictEqual(got.selfie, [true, []], 'سيلفي قريبة: لا لقطة زيادة');
+  assert.strictEqual(got.pair, null, 'شخصان بحجم واحد: لا وجه يُخلط بآخر');
+  assert.deepStrictEqual(got.behind, [385, 200, 230], 'وجه صغير بعيد في الخلف لا يُحسب');
+  assert.deepStrictEqual(got.big, [1133, 586, 547], 'صورة جوال كبيرة: تُقرأ بـ١٠٢٤ والمربّع يرجع لبكسلاتها');
+  assert.deepStrictEqual(got.three, [], 'ثلاث صور: بلا لقطات (كلّها صغيرة والصورة أبطأ)');
+  assert.deepStrictEqual(got.edge, [[256, 256]], 'وجه على الحافّة: اللقطة داخل الصورة');
+  assert.strictEqual(got.line, 'The third image is a close-up of the face of the same person as in the first image, not another person and not a picture to show: in the new image that person has exactly this face, with the same face shape, eyes, eyebrows, nose, lips, skin tone and age. The fourth image is a close-up of the face of the same person as in the second image, not another person and not a picture to show: in the new image that person has exactly this face, with the same face shape, eyes, eyebrows, nose, lips, skin tone and age.');
+  assert.deepStrictEqual(got.job, [1, [[384, 384]], true], 'الطلب: الصورة، ولقطة وجهها، والمشهد يبدأ بها');
+  assert.deepStrictEqual(got.plain, [], 'بلا صور: بلا لقطات');
+  assert.deepStrictEqual(got.no_finder[0], [], 'بلا كاشف: الصور وحدها كما كانت');
+  assert.match(got.no_finder[1][0], /^face close-up skipped: AttributeError/, 'والسجلّ يقول ليش');
+  assert.deepStrictEqual(got.exif, [20, 40], 'صورة جوال بملاحظة الدوران تقف قبل أيّ شي');
+  assert.strictEqual(got.one_line, 'يا قمر الليل\nأنت نور عيني وسكني\nوفي قربك يطيب العمر ويحلو المساء', 'سطر طويل: ينقسم عند الفواصل');
+  assert.strictEqual(got.no_marks, 'يا قمر الليل أنت نور عيني\nوسكني وفي قربك يطيب العمر ويحلو\nالمساء والسهر', 'وبلا فواصل: كلّ ستّ كلمات');
+  assert.strictEqual(got.short, 'ليلة قمرية', 'سطر قصير يبقى');
 });
