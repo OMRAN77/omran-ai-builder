@@ -317,7 +317,7 @@ test('الكتابة على الصورة بخطّ عربي حقيقي: الحر�
   // ٢ ديسمبر: «دعاء الجمعة» من الرسّام طلع مقلوبًا وتحته أسطر مخترعة — «الخط مقلوب»
   assert.match(fn('plan'), /NO_WRITING/, 'الرسّام يُطلب منه دائمًا ألّا يكتب');
   assert.match(fn('paint'), /image\.save\(clean_copy\(path\)\)[\s\S]*write_words\(/, 'النسخة بلا كتابة تُحفظ قبل الكتابة');
-  assert.match(fn('build'), /الكلام على الصورة[\s\S]*اكتب على آخر صورة بدون رسم جديد/, 'خانة الكلام وزرّ إعادة الكتابة في الصفحة');
+  assert.match(fn('build'), /if ask\['last'\]:[\s\S]*reword\(/, '«اكتب على آخر صورة …» من المربّع نفسه: كلام بلا رسم جديد');
   assert.match(studio, /'1 رقعة': \('arefruqaa\/ArefRuqaa-Bold\.ttf', None\)/, 'الخطوط بأرقام ورقة ٣ ديسمبر، والأوّل رقعة');
   const py = python(['PIL', 'uharfbuzz', 'freetype', 'fontTools', 'numpy']);
   if (!py) { t.skip('يحتاج Python مع uharfbuzz وfreetype-py وfonttools وnumpy'); return; }
@@ -337,7 +337,7 @@ test('الكتابة على الصورة بخطّ عربي حقيقي: الحر�
   assert.deepStrictEqual(got.reword, [true, true, 1, 'سويت **1** صورة من 30.'], 'إعادة الكتابة صورة جديدة في آخر المعرض، ولا تُعدّ من الثلاثين');
   assert.match(got.reword_empty, /اكتب الكلام/);
   assert.deepStrictEqual(got.fallback, [true, true], 'الخطّ المختار يرسم العنوان، والاحتياطي فيه علامات القرآن كلّها');
-  assert.ok(got.many, 'خمسة أسطر تسعها ثلاثة أخماس الصورة');
+  assert.ok(got.many, 'خمسة أسطر في أقلّ من ثلث الصورة: صورة لا سبّورة');
 });
 
 test('المخرج لا يعلق في تكرار ولا يمرّر حروفًا عربيّة للرسّام (٣ ديسمبر: «اللّه آلّه آلّه…» لين الحدّ) (إن وُجد Python)', (t) => {
@@ -416,10 +416,10 @@ test('الكلام نفسه (٣ ديسمبر: «انا اطلب دعاء مش ك
 });
 
 test('الاستوديو يختار (٣ ديسمبر: «تخلي الذكاء الاصطناعي الي يختار»، «يكون اسرع ويختار المكان المناسب الي الكتابة»): نوع الكلام، ومكانه في الجزء الهادئ، والكلام ينكتب وقت الرسم (إن وُجد Python مع numpy)', (t) => {
-  assert.match(fn('build'), /gr\.Dropdown\(\[AUTO, \*KINDS\]/, '«خلّه يختار» أوّل خيار في نوع الكلام');
-  assert.match(fn('build'), /gr\.Radio\(list\(PLACES\), value=AUTO/, 'والمكان يختاره الاستوديو من غير ما يُطلب');
+  assert.match(fn('build'), /plan\(ask\['idea'\], refs, ask\['size'\], ask\['count'\], ask\['words'\], AUTO, ask\['style'\], pending\)/,
+    'المكان يختاره الاستوديو دائمًا');
   assert.match(studio, /^AUTO = 'خلّه يختار'\nPLACES = \(AUTO, 'فوق', 'تحت'\)/m);
-  assert.match(fn('build'), /job = plan\([^\n]*pending\)\n\s+if pending:\n\s+job\['words'\] = _helper\.submit\(words_for, kind, topic, prompt\)/,
+  assert.match(fn('build'), /job = plan\([^\n]*pending\)\n\s+if pending:\n\s+job\['again'\] = \(ask\['kind'\], ask\['topic'\], ask\['idea'\]\)\n\s+job\['words'\] = _helper\.submit\(words_for, \*job\['again'\]\)/,
     'المشهد أوّلًا، ثمّ الكلام على كرت المخرج والرسّام يرسم على الثاني (لا قفل يؤخّر المشهد)');
   assert.match(fn('paint'), /image\.save\(clean_copy\(path\)\)\n\s+words = job\.get\('words'\)\n\s+if isinstance\(words, Future\):/, 'الكلام يُنتظر بعد الرسم لا قبله');
   const py = python(['PIL', 'numpy', 'uharfbuzz', 'freetype', 'fontTools']);
@@ -438,13 +438,12 @@ test('الاستوديو يختار (٣ ديسمبر: «تخلي الذكاء ا
   assert.ok(got.places[0][1] > 0.45 && got.places[0][1] < 0.6, 'الهدوء فوق يصل إلى حدّ المشهد: ' + got.places[0][1]);
   assert.ok(got.busy, 'صورة مزدحمة كلّها: ما في جزء هادئ يكفي');
   if (got.offline) { t.skip('بلا شبكة لتنزيل الخطّ: ' + got.offline); return; }
-  assert.deepStrictEqual(got.shrunk, [true, true], 'ستّة أسطر: «فوق» تنزل لتحت ٦٠٪، والاختيار يصغّرها لتبقى في السماء');
+  assert.deepStrictEqual(got.shrunk, [true, true], 'ستّة أسطر: «فوق» في أقلّ من ثلث الصورة، والاختيار يصغّرها لتبقى في سماء قصيرة');
   assert.ok(got.bottom, 'والهادئ تحت: الكلام تحت');
   assert.ok(got.scene_room, 'المشهد يُطلب منه المكان قبل ما ينكتب الكلام');
   assert.deepStrictEqual(got.painted, [true, 'غزل', true], 'الكلام اللي انكتب وقت الرسم ينكتب على الصورة');
   assert.deepStrictEqual(got.missed, ['المحرّر ما كتب', '', true], 'المحرّر فشل: الصورة تبقى بلا كلام، والسبب على الصفحة');
   // ٣ ديسمبر: أوّل صورة بالرسّام الأخفّ طلعت بلا غزل (رُفض مرّتين وقت الرسم)، و«اكتب الكلام» بعدها كتبه من أوّل مرّة
-  assert.match(fn('build'), /job\['again'\] = \(kind, topic, prompt\)/, 'الطلب نفسه محفوظ لإعادته بعد الرسم');
   assert.deepStrictEqual(got.again, [null, 'غزل', true], 'رُفض وقت الرسم: يُكتب مرّة ثانية بعد الرسم وينزل على الصورة');
   assert.deepStrictEqual(got.again_missed, ['اختر نوع الكلام أول.', ''], 'والثانية فشلت أيضًا: سببها هي على الصفحة');
   assert.match(fn('compose'), /say\(f'words not usable \(\{kind\}, try \{i \+ 1\}\): \{said\[:240\]!r\}'\)/, 'الجواب المرفوض في السجلّ: سبب الإصلاح القادم');
@@ -466,4 +465,50 @@ test('الرسّام الأخفّ (٣ ديسمبر: «الي اريد الصور
   assert.ok(got.half[1].includes('torch.float16'), 'التحميل قطعة قطعة بنصف الدقّة مع الحارس');
   assert.deepStrictEqual(got.bf16, [128, 96], 'bfloat16 عبر الانتباه الخفيف');
   assert.strictEqual(got.hooks, 0, 'لا تناوب على الكرت');
+});
+
+test('مربّع واحد (٣ ديسمبر: «الطلب من مكان واحد… مش من 10 اماكن»، «الخط واحد رئيسي الي هو خط الرقعه»، «الخط صغير ومرتب مش فوق الصوره ويغطي») (إن وُجد Python)', (t) => {
+  const page = fn('build');
+  assert.strictEqual((page.match(/gr\.Textbox\(/g) || []).length, 2, 'مربّع الطلب، ومربّع المشهد للقراءة فقط');
+  assert.doesNotMatch(page, /gr\.(Dropdown|Radio|Slider)\(/, 'لا قوائم ولا اختيارات: الطلب يقول كلّ شي');
+  assert.match(page, /go\.click\(on_go, \[request, refs\]/);
+  assert.match(studio, /^MAX_SHARE = 0\.25 /m, 'الكلام لا يأخذ أكثر من ربع الطول، ومع الحافّة يبقى في الثلث');
+  assert.match(studio, /^DEFAULT_FONT = '1 رقعة'$/m, 'الرقعة الخطّ الرئيسيّ');
+  assert.match(studio, /^MOST_LINES = 5 /m, 'عنوان وأربعة أسطر على الأكثر');
+  const py = python(['json']);
+  if (!py) { t.skip('يحتاج Python'); return; }
+  const cases = [
+    'صورة بحر وجبال وقت الشروق وعليها غزل لزوجتي',
+    'دعاء يوم الجمعة على صورة مسجد بخط كوفي عريض',
+    'بنت شعرها طويل في حديقة، طولي',
+    'صورة مجلس عربي ومكتوب عليها «حياكم الله / في مجلسنا»',
+    'صورتين لصقر في الصحراء وعليها شعر بالخط الديواني',
+    'اكتب على آخر صورة تهنئة بالعيد',
+    'وردة حمراء وعليها كلام عن الحب',
+    'عائلة إماراتية في العيد وعليها تهنئة بخط 9 عرضي',
+    'صورة قارب وقت الغروب ومكتوب عليها: يا بحر\nخذني معك',
+    'مسجد الشيخ زايد وعليها دعاء للوالدين وخط رقم ١٥',
+    'غزل لزوجتي',
+  ];
+  const code = ['import json, sys', 'sys.path.insert(0, sys.argv[1])', 'import studio',
+    'r = [studio.understand(c) for c in json.loads(sys.argv[2])]',
+    "r.append(studio.tidy_words(chr(10).join('سطر ' + str(i) for i in 'ابجدهوز')).count(chr(10)) + 1)",
+    'print(json.dumps(r, ensure_ascii=False))'].join('\n');
+  const r = spawnSync(py, ['-X', 'utf8', '-c', code, DIR, JSON.stringify(cases)], { encoding: 'utf8', env: { ...process.env, OM_IMAGES_FAKE: '1', PYTHONIOENCODING: 'utf-8' } });
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  const got = JSON.parse(r.stdout.trim().split('\n').pop());
+  const pick = (a) => [a.idea, a.kind, a.topic, a.words, a.style, a.size, a.count, a.last, a.note];
+  const R = '1 رقعة';
+  assert.deepStrictEqual(pick(got[0]), ['صورة بحر وجبال وقت الشروق', 'غزل', 'لزوجتي', '', R, 'مربّع', 1, false, ''], 'نوع الكلام وموضوعه، والفكرة للمخرج بدونهما');
+  assert.deepStrictEqual(pick(got[1]), ['على صورة مسجد', 'دعاء من القرآن', 'يوم الجمعة', '', '7 كوفي عريض', 'مربّع', 1, false, ''], 'الخطّ باسمه');
+  assert.deepStrictEqual(pick(got[2]), ['بنت شعرها طويل في حديقة، طولي', null, '', '', R, 'طولي (جوال)', 1, false, ''], '«شعرها» ليس شعرًا: بلا كلام، والمقاس من «طولي»');
+  assert.deepStrictEqual(pick(got[3]), ['صورة مجلس عربي', null, '', 'حياكم الله\nفي مجلسنا', R, 'مربّع', 1, false, ''], 'كلامه هو بين « »، و/ سطر جديد');
+  assert.deepStrictEqual(pick(got[4]), ['صورتين لصقر في الصحراء', 'شعر', '', '', R, 'مربّع', 2, false, ' ما عندي الخط الديواني، كتبته بالرقعة.'], 'خطّ ما عندي: يقول ويكتب بالرقعة');
+  assert.deepStrictEqual(pick(got[5]).slice(1, 3).concat(pick(got[5])[7]), ['تهنئة', 'بالعيد', true], 'على آخر صورة بلا رسم');
+  assert.deepStrictEqual(pick(got[6]).slice(0, 3), ['وردة حمراء عن الحب', 'خلّه يختار', ''], '«كلام» بلا نوع: الاستوديو يختار من الفكرة');
+  assert.deepStrictEqual(pick(got[7]).slice(4, 6), ['9 ملصق', 'عرضي'], 'الخطّ برقمه في الورقة');
+  assert.deepStrictEqual(pick(got[8]).slice(0, 4), ['صورة قارب وقت الغروب', null, '', 'يا بحر\nخذني معك'], 'بعد «مكتوب عليها:» كلامه');
+  assert.deepStrictEqual(pick(got[9]).slice(1, 5), ['دعاء من القرآن', 'للوالدين', '', '15 أنيق'], 'رقم بالهنديّ');
+  assert.deepStrictEqual(pick(got[10]).slice(0, 3), ['غزل لزوجتي', 'غزل', 'لزوجتي'], 'كلام بلا صورة: المخرج يرسم ما يناسبه');
+  assert.strictEqual(got[11], 5, 'المحرّر لا يكتب أكثر من عنوان وأربعة أسطر');
 });

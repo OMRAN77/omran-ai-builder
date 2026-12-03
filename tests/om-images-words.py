@@ -34,5 +34,5 @@ except ValueError as e:
 quran = studio.font_file('4 نسخ قديم')
 r['fallback'] = [studio.covers('دعاء', studio.font_file('1 رقعة')), studio.covers('لَا إِلَٰهَ', quran)]
 many = studio.write_words(base, 'دعاء\nسطر أول\nسطر ثاني\nسطر ثالث\nسطر رابع', 'فوق', '12 مضغوط')
-r['many'] = ImageChops.difference(many, base).getbbox()[3] < 1024 * 0.75
+r['many'] = ImageChops.difference(many, base).convert('L').point(lambda v: 255 if v > 70 else 0).getbbox()[3] < 1024 * 0.34  # the letters, not the soft shade
 print(json.dumps(r, ensure_ascii=False))

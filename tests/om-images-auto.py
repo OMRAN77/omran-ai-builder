@@ -32,7 +32,7 @@ def picture(calm_top, calm_bottom, size=1024):
     return Image.fromarray(a.astype(np.uint8))
 
 
-sky, sea, noise = picture(0.55, 0), picture(0, 0.5), picture(0, 0)
+sky, sea, noise, low = picture(0.55, 0), picture(0, 0.5), picture(0, 0), picture(0.25, 0)
 r['places'] = [[p, round(reach, 2)] for p, reach in (studio.pick_place(sky), studio.pick_place(sea))]
 r['busy'] = studio.pick_place(noise)[1] < studio.MIN_SHARE
 words = 'بينك أنت ومغزى الورد\nلم يقل أن الحب يبدأ بالندى\nولا أن اللقاء بين ظلين يزهو\nبل في نضرة عين وصوت هادئ\nواستمر في ابتسام لا يفتر\nومن ختام بهدوء ما يبقى ذكرى'
@@ -42,9 +42,10 @@ except OSError as e:
     r['offline'] = str(e)[:120]
 if 'offline' not in r:
     def ink(image, base):
-        return ImageChops.difference(image, base).getbbox()
-    fixed, auto = ink(studio.write_words(sky, words, 'فوق'), sky), ink(studio.write_words(sky, words, studio.AUTO), sky)
-    r['shrunk'] = [fixed[3] > 1024 * 0.6, auto[3] < fixed[3]]
+        """Where the letters are: what changed strongly (the soft shade behind them changes a picture by less)."""
+        return ImageChops.difference(image, base).convert('L').point(lambda v: 255 if v > 70 else 0).getbbox()
+    fixed, auto = ink(studio.write_words(low, words, 'فوق'), low), ink(studio.write_words(low, words, studio.AUTO), low)
+    r['shrunk'] = [fixed[3] < 1024 * 0.34, auto[3] < fixed[3]]
     r['bottom'] = ink(studio.write_words(sea, words, studio.AUTO), sea)[1] > 1024 * 0.45
 
     # the words written meanwhile: a Future in the job, settled after the drawing
