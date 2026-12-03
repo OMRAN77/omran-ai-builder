@@ -179,8 +179,9 @@ test('٤. الحسابات: المباشر لا يأخذ منصّة من الو�
   leaks(r.body);
   const saved = kv.get('socdir:meta'); kv.delete('socdir:meta');
   r = await call('accounts', owner());
-  assert.deepEqual([r.body.on, r.body.reauth, r.body.connect], [['instagram', 'x'], ['facebook', 'tiktok'], ['facebook']],
-    'Meta غير مربوط: إنستغرام الموصول عند الوسيط يبقى ✓ (كان ينقلب «يحتاج إعادة ربط»)، وفيسبوك مدخل الربط المباشر');
+  // v-meta-reconnect: الوسيط موقوف فلا يُعدّ إنستغرام وفيسبوك موصولين بقائمته — يظهران «يحتاج إعادة ربط» بزرّ الربط المباشر
+  assert.deepEqual([r.body.on, r.body.reauth, r.body.connect], [['x'], ['instagram', 'facebook', 'tiktok'], ['instagram', 'facebook']],
+    'Meta غير مربوط: إنستغرام وفيسبوك «يحتاج إعادة ربط» مع زرّ الربط، ولا ✓ من قائمة الوسيط الموقوف');
   // والنشر لإنستغرام يذهب بالطريق القديم حرفيًّا ما دام Meta غير مربوط
   kv.set('socpub:file:' + 'e'.repeat(24), 'https://v3.fal.media/files/om-9.mp4');
   routes['/api/upload'] = { status: 200, body: { success: true, request_id: 'upreq-legacy-1' } }; // أقصر من مسار الحسابات فلا يغلبه
@@ -189,10 +190,10 @@ test('٤. الحسابات: المباشر لا يأخذ منصّة من الو�
   assert.deepEqual([pub.status, pub.body.request], [200, 'upreq-legacy-1'], 'طلب الوسيط نفسه لا sd-');
   assert.deepEqual(calls.find((c) => c.url.endsWith('/api/upload')).body.getAll('platform[]'), ['instagram', 'x']);
   assert.equal(calls.some((c) => /graph(-video)?\.facebook\.com/.test(c.url)), false, 'لا نداء Meta');
-  // الوسيط لا يعرف فيسبوك أصلًا: يبقى مدخلًا للربط المباشر
+  // v-meta-reconnect: الوسيط يرى إنستغرام موصولًا، لكن Meta غير مربوط مباشرةً فكلاهما «يحتاج إعادة ربط» بزرّ الربط
   routes['/uploadposts/users'] = { status: 200, body: { profiles: [{ username: 'omranaibuilder', social_accounts: { instagram: { u: 1 }, facebook: '', twitter: { u: 1 } } }] } };
   r = await call('accounts', owner());
-  assert.deepEqual([r.body.on, r.body.reauth, r.body.connect], [['instagram', 'x'], ['facebook'], ['facebook']]);
+  assert.deepEqual([r.body.on, r.body.reauth, r.body.connect], [['x'], ['instagram', 'facebook'], ['instagram', 'facebook']]);
   // سؤال الوسيط فشل: المباشر وحده، ولا ٥٠٢
   routes['/uploadposts/users'] = { status: 500, body: {} };
   r = await call('accounts', owner());

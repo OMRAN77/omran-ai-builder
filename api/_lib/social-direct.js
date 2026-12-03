@@ -153,7 +153,10 @@ async function accounts(res, upAccounts) {
   const n = await net.state();
   const mine = metaPlats().concat(n.on, n.need); // كلّ منصّة مباشرة مضبوطة
   const u = upAccounts ? await upAccounts().catch((e) => { logErr('up-accounts', e); return null; }) : null;
-  const on = ORDER.filter((p) => m.on.includes(p) || n.on.includes(p) || ((u && u.on) || []).includes(p));
+  /* v-meta-reconnect (لقطة المالك ٣ ديسمبر: إنستغرام وفيسبوك ✓ من قائمة الوسيط الموقوف، والنشر يفشل «ما نزل» وما يظهر زر إعادة الربط):
+     مع مفاتيح Meta مضبوطة، منصّات Meta لا تُعدّ موصولة إلّا بربطها المباشر — قائمة الوسيط القديمة لا تنشرها ولا تُخفي زرّ الربط. */
+  const brokerOn = ((u && u.on) || []).filter((p) => !(configured() && DIRECT.includes(p)));
+  const on = ORDER.filter((p) => m.on.includes(p) || n.on.includes(p) || brokerOn.includes(p));
   const reauth = ORDER.filter((p) => !on.includes(p) && (mine.includes(p) || ((u && u.reauth) || []).includes(p)));
   const connect = reauth.filter((p) => mine.includes(p));
   const why = connect.some((p) => DIRECT.includes(p)) ? await metaWhy() : '';
