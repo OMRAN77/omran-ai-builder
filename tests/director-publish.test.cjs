@@ -368,7 +368,7 @@ function mkEl(tag) {
   let text = '';
   const cls = new Set();
   const el = {
-    tagName: tag, children: [], value: '', checked: false, disabled: false, type: '', hidden: false, className: '',
+    tagName: tag, children: [], value: '', checked: false, disabled: false, type: '', hidden: false, className: '', style: {},
     classList: { toggle: (c, on) => { if (on) cls.add(c); else cls.delete(c); }, add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c) },
     appendChild(c) { el.children.push(c); return c; },
     focus() {}, attrs: {}, setAttribute(k, v2) { el.attrs[k] = String(v2); }, getAttribute(k) { return k in el.attrs ? el.attrs[k] : null; },
@@ -1284,4 +1284,47 @@ test('٢٤. ecMake نفسه بأداة مزيّفة: آخر لقطة من آخر
   assert.deepEqual([L.els.vdUpMsg.textContent, L.ctx.EC.busy, steps(L.F)], ['', false, ['probe', 'atb']], 'لا رسالة ولا أمر بعد الإلغاء');
   L.F.holds[0](); await flush();
   assert.equal(L.els.vdUpMsg.textContent, '');
+});
+
+test('٢٥. v-meta-publish-reason: بعد نشر فيه «ما نزل» تُسأل الحسابات من جديد فتنقلب المنصّة المرفوضة «يحتاج إعادة ربط» بزرّها ورمزها وتبقى رسالة النتيجة؛ ونشر نزل كلّه لا يسأل؛ والسبب جنب الحالة لا سطرًا بعيدًا', async () => {
+  const run = async (results) => {
+    const p = panel();
+    p.ctx.PB.plats = ['instagram', 'facebook', 'x']; p.ctx.pbPlats();
+    p.els.vdPubCap.value = 'نصّ';
+    p.replies.target = { ok: true, id: F24, up: 'https://up.example/put?sig=1', ctype: 'video/mp4' };
+    p.replies.publish = { ok: true, request: 'r1', already: [], held: {} };
+    await p.ctx.pbGo();
+    p.replies.status = () => ({ ok: true, state: 'done', results });
+    p.replies.accounts = { ok: true, on: ['x'], reauth: ['instagram', 'facebook'], connect: ['instagram', 'facebook'], why: '', whyBy: { instagram: 'e200', facebook: 'e200' } };
+    p.api.length = 0;
+    p.timers.pop()(); await flush(); await flush();
+    return p;
+  };
+  // ما نزل: instagram وfacebook
+  let p = await run([
+    { platform: 'instagram', state: 'fail', url: '', error: 'e200' }, { platform: 'facebook', state: 'fail', url: '', error: 'e200' },
+    { platform: 'x', state: 'ok', url: 'https://x.com/i/1', error: '' },
+  ]);
+  assert.deepEqual(p.api.map((a) => a.op), ['status', 'accounts'], 'فيه ما لم ينزل ← الحسابات من جديد');
+  assert.equal(p.els.vdPubMsg.textContent, 'vdPubDone {"ok":1,"n":3}', 'رسالة النتيجة تبقى (pbKeep) ولا يمحوها السؤال');
+  const offs = p.els.vdPubPlats.children.filter((c) => c.className === 'off');
+  assert.deepEqual(offs.map((o) => o.textContent), ['vdPubReauth {"p":"Instagram"} (e200)', 'vdPubReauth {"p":"Facebook"} (e200)'], 'يحتاج إعادة ربط ورمزه جنبه');
+  assert.deepEqual(offs.map((o) => typeof o.onclick), ['function', 'function'], 'قابل للضغط (الربط)');
+  assert.deepEqual(p.els.vdPubPlats.children.filter((c) => c.tagName === 'label').map((l) => l.children[0].value), ['x'], 'لا ✓ على ما رُفض');
+  // نزل كلّه: لا سؤال زائد
+  p = await run([
+    { platform: 'instagram', state: 'ok', url: 'https://i/1', error: '' }, { platform: 'facebook', state: 'ok', url: 'https://f/1', error: '' },
+    { platform: 'x', state: 'ok', url: 'https://x.com/i/1', error: '' },
+  ]);
+  assert.deepEqual(p.api.map((a) => a.op), ['status'], 'نزل كلّه ← لا نداء حسابات');
+  assert.equal(p.els.vdPubMsg.textContent, 'vdPubDone {"ok":3,"n":3}');
+  // الستايل: السبب في الصفّ نفسه على الحاسوب وحده، والجوّال كما كان (سطر كامل) — لا تُلمس تخطيطات الجوّال بلا طلب
+  const css = fs.readFileSync(path.join(root, 'css/modules.css'), 'utf8');
+  const rule = /(?:^|\n)html:not\(\.mobile-ui\) #videoMakerModal \.vmk-pub-res small\{([^}]*)\}/.exec(css);
+  assert.ok(rule, 'قاعدة الحاسوب موجودة وبحصر html:not(.mobile-ui)');
+  assert.doesNotMatch(rule[1], /flex-basis\s*:\s*100%/, 'لا سطر كامل يلصق النصّ اللاتينيّ باليسار بعيدًا عن الحالة');
+  assert.match(rule[1], /flex\s*:\s*0 1 auto/);
+  assert.match(rule[1], /unicode-bidi\s*:\s*isolate/);
+  const base = /(?:^|\n)#videoMakerModal \.vmk-pub-res small\{([^}]*)\}/.exec(css);
+  assert.ok(base && /flex-basis\s*:\s*100%/.test(base[1]), 'القاعدة العامّة (الجوّال) كما كانت: سطر كامل');
 });
