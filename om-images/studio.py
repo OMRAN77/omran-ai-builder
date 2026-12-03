@@ -952,23 +952,24 @@ def gold_line(picture, text, path, size, top, title):
     return ink.height
 
 
-CALM = 7.0          # an edge strength (0-255 grey, the picture seen 160 px wide) below which a row is calm
+CALM = 7.0          # detail (0-255 grey, the picture seen 160 px wide) below which a row is calm
 MARGIN = 0.05       # the words' distance from the picture's edge, as a share of its height
 MIN_SHARE = 0.3     # the least height the words are squeezed into: below it six lines stop reading on a phone
 
 
 def busy_rows(image):
-    """How busy each row of the picture is across the middle, where the words go: its edges, seen small and softened,
-    so a sail, a face or a skyline counts and the grain of a sky does not. A narrow subject still shows (the strong
-    end of the row is read, not its average)."""
+    """How busy each row of the picture is across the middle, where the words go: its detail (the picture seen small,
+    less a blurred copy of itself), so a sail, a face or a skyline counts and the grain of a sky or a sunset's smooth
+    change of colour does not (as edges, a sunset sky read busy and squeezed the words into its top third). A narrow
+    subject still shows: the strong end of the row is read, not its average."""
     import numpy as np
     from PIL import ImageFilter
     w = 160
     small = image.convert('L').resize((w, max(16, round(w * image.height / image.width))))
-    grey = np.asarray(small.filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float32)
-    dy, dx = np.gradient(grey)
+    sharp = np.asarray(small.filter(ImageFilter.GaussianBlur(1)), dtype=np.float32)
+    soft = np.asarray(small.filter(ImageFilter.GaussianBlur(4)), dtype=np.float32)
     side = int(w * 0.06)
-    return np.percentile(np.hypot(dx, dy)[:, side:w - side], 96, axis=1)
+    return np.percentile(np.abs(sharp - soft)[:, side:w - side], 96, axis=1)
 
 
 def calm_reach(rows):
