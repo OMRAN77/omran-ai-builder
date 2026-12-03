@@ -35,6 +35,7 @@ PAINTER = 'black-forest-labs/flux-3-image-klein'      # gated: one "Agree" click
 WRITER = 'black-forest-labs/flux-3-image-klein-pup'
 STEPS = 16                          # the distilled painter's own setting
 WRITER_TOKENS = 1024                # as the makers' demo: a scene is 100 to 350 words
+WRITER_REPEAT = 1.1                 # greedy 4-bit decoding looped on 3 Dec («اللّه آلّه آلّه…» up to the limit)
 GOAL = 30                           # the owner's trial: 30 images before anything is merged into the app
 OUT = Path(os.environ.get('OM_IMAGES_OUT', '/kaggle/working/om-images' if Path('/kaggle/working').exists() else 'om-images-out'))
 FAKE = os.environ.get('OM_IMAGES_FAKE') == '1'
@@ -219,6 +220,9 @@ def load_writer(device, compute):
     # (AttributeError 'int' object has no attribute 'type', on Kaggle 2 Dec, after the weights had loaded).
     model = Qwen3_5ForConditionalGeneration.from_pretrained(WRITER, quantization_config=quant, dtype=getattr(torch, compute),
                                                             device_map={'': f'cuda:{device}'})
+    # The makers' generate() passes only the length and greedy decoding; the rest comes from here. Without a
+    # penalty the 4-bit writer once repeated one word until its 1024-token limit (8 minutes, and a picture of it).
+    model.generation_config.repetition_penalty = WRITER_REPEAT
     return model.eval(), processor
 
 
@@ -238,8 +242,25 @@ def write_scene(idea, images=(), size=None):
     from diffusers.modular_pipelines.flux3.prompt_upsampler import prepare_references, upsample_prompt
     model, processor = _writer
     if images:
-        return upsample_prompt(model, processor, request=idea, images=prepare_references(list(images)), max_new_tokens=WRITER_TOKENS)
-    return upsample_prompt(model, processor, request=canvas_line(*(size or (1, 1))) + idea, max_new_tokens=WRITER_TOKENS)
+        return tidy_scene(upsample_prompt(model, processor, request=idea, images=prepare_references(list(images)), max_new_tokens=WRITER_TOKENS))
+    return tidy_scene(upsample_prompt(model, processor, request=canvas_line(*(size or (1, 1))) + idea, max_new_tokens=WRITER_TOKENS))
+
+
+ARABIC_LETTERS = r'[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]+'
+QUOTES = '"\'«»“”‘’'
+
+
+def tidy_scene(scene):
+    """The writer's scene as the painter should read it. No Arabic letters: the painter draws them as shapes (and
+    reversed), and the owner's words go on afterwards. No runaway repeats: on 3 Dec the writer wrote «اللّه آلّه آلّه…»
+    until its limit and the painter filled the picture with those shapes. A run of the same 1 to 8 words three times
+    or more is kept once."""
+    import re
+    scene = re.sub(ARABIC_LETTERS, ' ', scene)
+    scene = re.sub(f'[{QUOTES}]\\s*[{QUOTES}]', ' ', scene)          # quotes the Arabic stood in
+    scene = re.sub(r'\s+', ' ', scene).strip() + ' '
+    scene = re.sub(r'((?:\S+\s+){1,8}?)\1{2,}', r'\1', scene, flags=re.I)
+    return re.sub(r'\s+([,.;:])', r'\1', scene).strip()
 
 
 def assemble(text_encoder, processor, vae, transformer, device=None):

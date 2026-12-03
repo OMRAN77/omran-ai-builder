@@ -331,3 +331,22 @@ test('الكتابة على الصورة بخطّ عربي حقيقي: الحر�
   assert.deepStrictEqual(got.reword, [true, true, 1, 'سويت **1** صورة من 30.'], 'إعادة الكتابة صورة جديدة في آخر المعرض، ولا تُعدّ من الثلاثين');
   assert.match(got.reword_empty, /اكتب الكلام/);
 });
+
+test('المخرج لا يعلق في تكرار ولا يمرّر حروفًا عربيّة للرسّام (٣ ديسمبر: «اللّه آلّه آلّه…» لين الحدّ) (إن وُجد Python)', (t) => {
+  assert.match(fn('load_writer'), /generation_config\.repetition_penalty = WRITER_REPEAT/, 'عقوبة التكرار على المخرج');
+  assert.strictEqual((fn('write_scene').match(/return tidy_scene\(upsample_prompt\(/g) || []).length, 2, 'المشهد يُنظَّف في الحالتين');
+  const py = python(['json']);
+  if (!py) { t.skip('يحتاج Python'); return; }
+  const cases = [
+    'The Kaaba at dusk. Golden calligraphy reads "دعاء الجمعة" above it, ' + 'اللّه آلّه آلّه '.repeat(40) + 'over a green band.',
+    'A dome, a dome, a dome, a dome, under a clear sky.',
+    'A man in a white kandura stands by the sea. The sea is calm. The man smiles.',
+  ];
+  const code = 'import json, sys\nsys.path.insert(0, sys.argv[1])\nimport studio\nprint(json.dumps([studio.tidy_scene(s) for s in json.loads(sys.argv[2])], ensure_ascii=False))';
+  const r = spawnSync(py, ['-X', 'utf8', '-c', code, DIR, JSON.stringify(cases)], { encoding: 'utf8', env: { ...process.env, OM_IMAGES_FAKE: '1', PYTHONIOENCODING: 'utf-8' } });
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  const got = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.strictEqual(got[0], 'The Kaaba at dusk. Golden calligraphy reads above it, over a green band.', 'لا حروف عربيّة ولا تكرار');
+  assert.strictEqual(got[1], 'A dome, under a clear sky.', 'عبارة مكرّرة تبقى مرّة');
+  assert.strictEqual(got[2], cases[2], 'المشهد السليم كما هو');
+});
