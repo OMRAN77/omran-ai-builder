@@ -637,6 +637,14 @@ FACE_PRINTS = ('opencv/face_recognition_sface', 'face_recognition_sface_2021dec.
 FIX_PIXELS = 512           # the face pass draws a square this big
 FIX_LEAST = 48             # a drawn face smaller than this (in pixels) is left as drawn
 FIX_ENOUGH = 0.6           # a drawn face this like its photo is left too (one person's photos scored 0.54 to 0.67)
+# 4 Dec, the owner after the first picture with the pass: «مغير ملامح الشخصيات». The log: photo 1 0.41 -> 0.43, photo 2
+# 0.57 -> 0.70; the painter's redraw moves a face only a little toward its photo. So the photo's own face goes first: lined
+# up on the drawn face by the finder's five points, its colour matched to the drawing, pasted inside an oval from the
+# eyebrows to the chin. On a real picture of two people (by hand, 4 Dec) a stranger's photo pasted so went 0.11 -> 0.73
+# against that photo and 0.13 -> 0.52 against another photo of the same person, which the pass never saw. The redraw is
+# left for a head turned another way and a photo's face too small to be enlarged sharp.
+FIX_FIT = 0.2              # after lining up, the five points may miss by this share of the eye distance; more = another pose
+FIX_ENLARGE = 2.5          # the photo's face may be enlarged at most this much (more would be blurred among sharp lines)
 FIX_SCENE = ('Replace only the face of the person in the first image with the face of the person in the second image: '
              'exactly the same face shape, eyes, eyebrows, nose, lips, skin tone and age. Keep the head pose, the expression, '
              'the hair, the headwear, the clothes, the light and everything else in the first image exactly as they are. '
@@ -669,7 +677,8 @@ def find_people(images):
         try:
             row = one_face(detect_faces(image))
             if row is not None:
-                people.append({'n': n, 'close': close_up(image, square(row)), 'print': face_print(image, row)})
+                people.append({'n': n, 'close': close_up(image, square(row)), 'print': face_print(image, row),
+                               'photo': image, 'row': row})
         except Exception as e:  # no finder or matcher on this machine: the picture as drawn, and the log says why
             say(f'face pass skipped: {type(e).__name__}: {str(e)[:120]}')
             return []
@@ -698,9 +707,61 @@ def face_mask(size, face):
     return mask.filter(ImageFilter.GaussianBlur(max(2, w * 0.1)))
 
 
+def move_face(image, row, photo, prow):
+    """The photo's own face (its finder row `prow`) moved onto the drawn face at `row`: lined up by the five points, its
+    colour matched to the drawn face's, pasted inside an oval from the eyebrows to the chin with a soft rim -> (the new
+    picture, '') or (None, why not)."""
+    import cv2
+    import numpy as np
+    from PIL import Image
+    src = np.asarray(prow[4:14], np.float32).reshape(5, 2)
+    dst = np.asarray(row[4:14], np.float32).reshape(5, 2)
+    eyes = float(np.linalg.norm(dst[0] - dst[1]))
+    m = cv2.estimateAffinePartial2D(src, dst, method=cv2.LMEDS)[0] if eyes >= 1 else None
+    if m is None:
+        return None, 'its points do not line up'
+    miss = float(np.sqrt(((np.hstack([src, np.ones((5, 1), np.float32)]) @ m.T - dst) ** 2).sum(1)).max()) / eyes
+    if miss > FIX_FIT:
+        return None, f'the head is turned another way (points miss by {miss:.2f})'
+    enlarge = float(np.hypot(m[0, 0], m[0, 1]))
+    if enlarge > FIX_ENLARGE:
+        return None, f'the face in the photo is too small (x{enlarge:.1f})'
+    drawn = bgr(image)
+    size = (drawn.shape[1], drawn.shape[0])
+    moved = cv2.warpAffine(bgr(photo), m, size, flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    inside_photo = cv2.warpAffine(np.full(bgr(photo).shape[:2], 255, np.uint8), m, size)
+    left_eye, right_eye, _, mouth_left, mouth_right = dst
+    eye_y, mouth_y = (left_eye[1] + right_eye[1]) / 2, (mouth_left[1] + mouth_right[1]) / 2
+    centre = (round(float(left_eye[0] + right_eye[0] + mouth_left[0] + mouth_right[0]) / 4), round(float(eye_y * 0.45 + mouth_y * 0.55)))
+    axes = (max(1, round(eyes * 0.95)), max(1, round(float(mouth_y - eye_y) * 1.3)))   # brows to chin, cheek to cheek
+    tilt = float(np.degrees(np.arctan2(right_eye[1] - left_eye[1], right_eye[0] - left_eye[0])))
+    oval = np.zeros(drawn.shape[:2], np.uint8)
+    cv2.ellipse(oval, centre, axes, tilt, 0, 360, 255, -1)
+    oval = cv2.bitwise_and(oval, inside_photo)
+    inside = oval > 0
+    if inside.sum() < 50:
+        return None, 'no room for the face'
+    # the colour: the photo's light and tint brought to the drawing's, inside the oval
+    lab_drawn = cv2.cvtColor(drawn, cv2.COLOR_BGR2LAB).astype(np.float32)
+    lab = cv2.cvtColor(moved, cv2.COLOR_BGR2LAB).astype(np.float32)
+    for c in range(3):
+        want, have = lab_drawn[..., c][inside], lab[..., c][inside]
+        spread = float(np.clip((want.std() + 1e-3) / (have.std() + 1e-3), 0.7, 1.4)) if c == 0 else 1.0
+        lab[..., c] = (lab[..., c] - have.mean()) * spread + want.mean()
+    moved = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR)
+    # the rim: the photo's face whole in the middle, fading to the drawing inside the oval and nothing past it
+    rim = max(1, round(eyes * 0.08))
+    soft = cv2.erode(oval, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)), iterations=2 * rim)
+    soft = cv2.GaussianBlur(soft, (0, 0), rim).astype(np.float32) * inside / 255
+    soft = soft[..., None]
+    out = (moved * soft + drawn * (1 - soft)).round().astype(np.uint8)
+    return Image.fromarray(np.ascontiguousarray(out[:, :, ::-1])), ''
+
+
 def fix_faces(image, people, seed, redraw=None):
-    """Each drawn face that is one of `people`, drawn again alone from that person's close-up (`redraw`: crop, close-up,
-    seed -> a FIX_PIXELS square; the painter by default) and kept only when nearer to the photo."""
+    """Each drawn face that is one of `people` made like that person's photo: the photo's own face moved onto it first
+    (move_face), else drawn again alone from the close-up (`redraw`: crop, close-up, seed -> a FIX_PIXELS square; the
+    painter by default); either kept only when the matcher finds it nearer to the photo."""
     from PIL import Image
     if not people:
         return image
@@ -711,27 +772,45 @@ def fix_faces(image, people, seed, redraw=None):
         return image
     prints = [face_print(image, r) for r in rows]
     for i, j in best_pairs([[likeness(p['print'], f) for f in prints] for p in people]):
-        t, person, row = time.time(), people[i], rows[j]
+        person, row = people[i], rows[j]
         before = likeness(person['print'], prints[j])
         if before >= FIX_ENOUGH:
             say(f'face pass: photo {person["n"]}: likeness {before:.2f}, already like the photo')
             continue
-        side = min(int(square(row)[2] * FACE_ROOM), image.width, image.height)
         fx, fy = float(row[0]) + float(row[2]) / 2, float(row[1]) + float(row[3]) / 2
-        left = int(min(max(fx - side / 2, 0), image.width - side))
-        top = int(min(max(fy + float(row[3]) * 0.1 - side / 2, 0), image.height - side))   # a little low, as close_up()
-        crop = image.crop((left, top, left + side, top + side))
-        new = redraw(crop.resize((FIX_PIXELS, FIX_PIXELS)), person['close'], seed + 1 + i).convert('RGB').resize(crop.size)
-        face = (float(row[0]) - left, float(row[1]) - top, float(row[2]), float(row[3]))
-        tried = image.copy()
-        tried.paste(Image.composite(new, crop, face_mask(side, face)), (left, top))
-        near = [r for r in detect_faces(tried) if abs(r[0] + r[2] / 2 - fx) < row[2] / 2 and abs(r[1] + r[3] / 2 - fy) < row[3] / 2]
-        after = likeness(person['print'], face_print(tried, near[0])) if near else -1.0
-        kept = after > before
-        say(f'face pass: photo {person["n"]}: likeness {before:.2f} -> {after:.2f}, {"kept" if kept else "dropped"} '
-            f'({time.time() - t:.0f} s)')
-        if kept:
-            image = tried
+
+        def moved():
+            if person.get('photo') is None:
+                return None
+            tried, why = move_face(image, row, person['photo'], person['row'])
+            if tried is None:
+                say(f'face pass: photo {person["n"]}: photo face not moved: {why}')
+            return tried
+
+        def redrawn():
+            side = min(int(square(row)[2] * FACE_ROOM), image.width, image.height)
+            left = int(min(max(fx - side / 2, 0), image.width - side))
+            top = int(min(max(fy + float(row[3]) * 0.1 - side / 2, 0), image.height - side))   # a little low, as close_up()
+            crop = image.crop((left, top, left + side, top + side))
+            new = redraw(crop.resize((FIX_PIXELS, FIX_PIXELS)), person['close'], seed + 1 + i).convert('RGB').resize(crop.size)
+            face = (float(row[0]) - left, float(row[1]) - top, float(row[2]), float(row[3]))
+            tried = image.copy()
+            tried.paste(Image.composite(new, crop, face_mask(side, face)), (left, top))
+            return tried
+
+        for how, make in (('photo face', moved), ('redrawn', redrawn)):
+            t = time.time()
+            tried = make()
+            if tried is None:
+                continue
+            near = [r for r in detect_faces(tried) if abs(r[0] + r[2] / 2 - fx) < row[2] / 2 and abs(r[1] + r[3] / 2 - fy) < row[3] / 2]
+            after = likeness(person['print'], face_print(tried, near[0])) if near else -1.0
+            kept = after > before
+            say(f'face pass: photo {person["n"]}: likeness {before:.2f} -> {after:.2f}, {how}, {"kept" if kept else "dropped"} '
+                f'({time.time() - t:.0f} s)')
+            if kept:
+                image = tried
+                break
     return image
 
 

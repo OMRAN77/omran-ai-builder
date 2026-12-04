@@ -562,12 +562,27 @@ test('الملامح (٣ ديسمبر: «الشكل تغير الملامح»): 
   assert.strictEqual(got.short, 'ليلة قمرية', 'سطر قصير يبقى');
   // ٣ ديسمبر: «اذا صورتين يغير ملامح الوجه» — كلّ وجه مرسوم مع صاحبه، يُعاد رسمه وحده، ويبقى فقط إن صار أقرب
   assert.deepStrictEqual(got.pass.slice(0, 4), [[0, 0, 255], [255, 0, 0], [[255, 0, 0], [0, 0, 255]], [[512, 512], [512, 512]]], 'الوجه الأزرقيّ لصاحب الصورة ٢ والأحمريّ لصاحب ١، كلّ واحد بمربّع ٥١٢');
-  assert.deepStrictEqual(got.pass[4], ['face pass: photo 1: likeness 0.59 -> 1.00, kept (0 s)', 'face pass: photo 2: likeness 0.54 -> 1.00, kept (0 s)'], 'القرب قبل وبعد في السجلّ');
+  assert.deepStrictEqual(got.pass[4], ['face pass: photo 1: likeness 0.59 -> 1.00, redrawn, kept (0 s)', 'face pass: photo 2: likeness 0.54 -> 1.00, redrawn, kept (0 s)'], 'القرب قبل وبعد في السجلّ');
   assert.deepStrictEqual(got.pass.slice(5), [true, true, true], 'ما خارج الوجه، والوجه البعيد الصغير، كما رُسم');
-  assert.deepStrictEqual(got.worse, [true, ['face pass: photo 1: likeness 0.59 -> 0.33, dropped (0 s)']], 'أبعد من الصورة: يبقى الرسم الأوّل');
+  assert.deepStrictEqual(got.worse, [true, ['face pass: photo 1: likeness 0.59 -> 0.33, redrawn, dropped (0 s)']], 'أبعد من الصورة: يبقى الرسم الأوّل');
   assert.deepStrictEqual(got.enough, [true, ['face pass: photo 1: likeness 0.98, already like the photo']], 'شبيه بصورته أصلًا: لا يُعاد رسمه (أسرع)');
   assert.deepStrictEqual(got.pairs, [[[0, 1], [1, 0]], [[0, 1]], [[1, 0]], []], 'أعلى مجموع قرب: شخص لكلّ وجه');
   assert.deepStrictEqual(got.none, [true, ['face pass: no face big enough in the picture'], true], 'بلا وجه أو بلا صور: الصورة كما هي');
   assert.match(fn('paint'), /image = fix_faces\(image, job\.get\('people', \[\]\), seed\)/, 'كلّ صورة بصور أشخاص تمرّ على الوجوه');
   assert.match(studio, /^FACE_PRINTS = \('opencv\/face_recognition_sface', 'face_recognition_sface_2021dec\.onnx', '[0-9a-f]{40}'\)$/m, 'مطابق OpenCV الرسميّ بنسخة مثبّتة');
+});
+
+test('وجه الصورة نفسه (٤ ديسمبر: «مغير ملامح الشخصيات»): يُنقل على الوجه المرسوم قبل إعادة الرسم، ويُرفض لرأس ملتفت أو وجه صغير (إن وُجد Python مع Pillow وnumpy وOpenCV)', (t) => {
+  assert.match(fn('find_people'), /'photo': image, 'row': row/, 'كلّ شخص معه صورته ونقاط وجهه');
+  assert.match(fn('fix_faces'), /\(\('photo face', moved\), \('redrawn', redrawn\)\)/, 'وجه الصورة أوّلًا، ثمّ الرسّام');
+  const py = python(['PIL', 'numpy', 'cv2']);
+  if (!py) { t.skip('يحتاج Python مع Pillow وnumpy وOpenCV'); return; }
+  const r = spawnSync(py, ['-X', 'utf8', path.join(__dirname, 'om-images-move.py'), DIR], { encoding: 'utf8', env: { ...process.env, OM_IMAGES_FAKE: '1', PYTHONIOENCODING: 'utf-8' } });
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  const got = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.deepStrictEqual(got.moved, ['', true, true, true, true, true, true], 'الأنف الغامق من الصورة في مكانه، ولون البشرة لون الرسم، وما خارج البيضاويّ كما هو');
+  assert.deepStrictEqual(got.turned, [null, 'the head is turned another way (points miss by 0.42)'], 'رأس ملتفت لجهة ثانية: لا يُنقل');
+  assert.deepStrictEqual(got.tiny, [null, 'the face in the photo is too small (x6.0)'], 'وجه صغير في صورته: لا يُكبَّر ضبابيًّا');
+  assert.deepStrictEqual(got.pass, [['face pass: photo 1: likeness 0.53 -> 0.89, photo face, kept (0 s)'], [], true], 'نُقل وصار أقرب: يبقى، والرسّام ما يُستدعى');
+  assert.deepStrictEqual(got.turned_pass, [['face pass: photo 1: photo face not moved: the head is turned another way (points miss by 0.42)', 'face pass: photo 1: likeness 0.53 -> 0.39, redrawn, dropped (0 s)'], [4]], 'الملتفت: السجلّ يقول ليش، والرسّام يعيده');
 });
