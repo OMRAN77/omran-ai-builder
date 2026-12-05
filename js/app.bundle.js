@@ -36723,8 +36723,12 @@ function omranFunnelPanel(box, T, ltr, token){
     if(typeof studioUpdateCta === 'function') studioUpdateCta();
   }
 
-  Array.from(tabsWrap.querySelectorAll('.studioAiTabBtn')).forEach((b) => {
-    b.onclick = () => setFeature(b.dataset.feature);
+  /* v-studio-tabs-click (لقطة المالك ٥ ديسمبر: «هذا الي اضغط عليهم ولا واحد يدخل» — صورة رسميّة … العمر): الربط كان لكلّ بطاقة موجودة
+     ساعة التحميل، والبطاقات الأربع عشرة الإضافيّة تُحقن بعده عند om:late-ready (v-late-2) فبقيت بلا ضغطة. الآن مستمع واحد على الشريط
+     يخدم كلّ بطاقة متى أُضيفت؛ ومنع الضغطة بعد السحب (مستمع الالتقاط في stripDesktopScroll) يسبقه كما كان. */
+  tabsWrap.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('.studioAiTabBtn') : null;
+    if(b && tabsWrap.contains(b) && b.dataset.feature) setFeature(b.dataset.feature);
   });
 
   /* v-studio-strip-desktop (المالك ١٧ أكتوبر: «شريط اختر التعديل مايتحرك» على الكمبيوتر، ثمّ «يتحرّك بعجلة الماوس والسحب، بدون أيّ
@@ -36924,8 +36928,20 @@ function omranFunnelPanel(box, T, ltr, token){
     btnGenerate.textContent = studioMissing() ? t('studioAddPhotoCta') : t('studioAiGenerateBtn');
     refreshGenerateLabel(); /* v-studio-chain: العدد على الزرّ */
   }
+  /* v-studio-heic (المالك ٥ ديسمبر: «في الاستايل… اختيار الصور من الخارج ما يفتحون»): صورة HEIC (آيفون/هواوي) كانت تُقرأ خامًا فلا يفكّها
+     المتصفّح — مربّع أسود بأيقونة صورة مكسورة، وتُرسل للخادم كما هي. الآن تُحوَّل JPEG بالمحوّل المشترك (omranNormalizeImageFile، كمرفقات
+     الدردشة وباقي الاستوديوهات عبر __compressImg) قبل القصّ؛ وإن تعذّر التحويل لا معاينة مكسورة بل «ارفع صورة». */
+  const studioIsHeic = (f) => /hei[cf]/i.test((f && f.type) || '') || /\.hei[cf]$/i.test((f && f.name) || '');
   function studioSetPhoto(which, file){
     if(!file || !/^image\//.test(file.type || 'image/')) return;
+    if(studioIsHeic(file) && !file.__omranNorm && typeof omranNormalizeImageFile === 'function'){
+      omranNormalizeImageFile(file).then((f) => {
+        if(!f || studioIsHeic(f)){ setStatus(t('studioAiNeedImage') + (window.__omranHeicErr ? ' (' + window.__omranHeicErr + ')' : '')); return; }
+        try{ f.__omranNorm = true; }catch(e){ typeof __swallow === 'function' && __swallow(e, 'studio:heic-mark'); /* guard-ok: علامة تمنع التكرار فقط */ }
+        studioSetPhoto(which, f);
+      }, (e) => { __swallow(e, 'studio:heic'); setStatus(t('studioAiNeedImage')); });
+      return;
+    }
     normalizeStudioPhoto(file, { trimBands: true }).then((r) => { /* v-studio-bands: رفع المستخدم وحده */
       if(!r) return;
       const pv = which === 'A' ? previewA : previewB;
