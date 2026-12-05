@@ -14,7 +14,7 @@ const { kvGetRaw, kvSetRaw, kvSetIfAbsent, kvDel } = require('./kv.js');
 const net = require('./social-net.js'); // v-social-net: LinkedIn ويوتيوب وتيك توك بالنمط نفسه
 
 const DIRECT = ['instagram', 'facebook'];
-const ORDER = ['instagram', 'facebook', 'tiktok', 'youtube', 'linkedin', 'x', 'threads']; // ترتيب اللوحة كما في social-publish
+const ORDER = ['instagram', 'facebook', 'tiktok', 'youtube', 'linkedin', 'x', 'threads', 'telegram', 'whatsapp']; // ترتيب اللوحة كما في social-publish (+ v-socpub-three: إلى جوّال المالك آخرًا)
 const SCOPES = 'pages_show_list,pages_read_engagement,pages_manage_posts,business_management,instagram_basic,instagram_content_publish';
 const SENT_TTL = 7 * 86400;
 const STATE_TTL = 600;
@@ -276,7 +276,7 @@ async function publish(res, body, d) {
     if (upErr && !upPlats.length) upPlats = rest;
   }
   for (const p of Object.keys(jobs)) {
-    if (net.PLATS.includes(p)) { const cp = capFor(p); jobs[p] = { state: 'wait', stage: 'queued', id, cap: { cap: cp.cap, yt: cp.yt, x: cp.x } }; continue; } // الرفع في خلفيّة هذا النداء وفي status (v-socnet-fast)
+    if (net.PLATS.includes(p)) { const cp = capFor(p); jobs[p] = { state: 'wait', stage: 'queued', id, cap: { cap: cp.cap, yt: cp.yt, x: cp.x, threads: cp.threads } }; continue; } // الرفع في خلفيّة هذا النداء وفي status (v-socnet-fast)
     const j = await start(p, m.c, capFor(p), file).catch((e) => { logErr('start ' + p, e); return { state: 'fail', error: 'retry' }; });
     if (globalBad(j.code)) await kvSetRaw(BAD, '1');
     else if (j.state === 'fail' && DIRECT.includes(p) && permErr(j.code)) await kvSetRaw(badKey(p), String(j.error), FLAG_TTL); // v-meta-publish-reason: ✓ ما عادت تُعرض على ما رفضته Meta بصلاحيّة
