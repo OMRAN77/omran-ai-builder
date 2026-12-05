@@ -89,6 +89,14 @@ async function waWebhook(req, res) {
     if (!pl.verifyMetaSig(buf, req.headers['x-hub-signature-256'], appSecret)) { res.status(401).json({ error: 'bad signature' }); return; }
     payload = JSON.parse(buf.toString('utf8'));
   } catch (e) { res.status(400).json({ error: 'bad payload' }); return; }
+  /* v-socpub-three: «واتساب — إلى جوّالي»: رسالة فيها رمز الربط من المالك تحفظ رقمه، وأيّ رسالة من رقمه المربوط تفتح نافذة الـ٢٤ ساعة */
+  const net = require('./_lib/social-net.js');
+  for (const e of (payload && payload.entry) || []) for (const ch of (e && e.changes) || []) for (const msg of (ch && ch.value && ch.value.messages) || []) {
+    if (!msg || !msg.from) continue;
+    const body = msg.type === 'text' && msg.text ? String(msg.text.body || '') : '';
+    const name = (((ch.value.contacts || [])[0] || {}).profile || {}).name || '';
+    if (!(body && await net.selfBind('whatsapp', body, String(msg.from), name))) await net.waInbound(String(msg.from));
+  }
   for (const m of pl.waMessages(payload)) {
     const code = pl.CODE_RE.exec(m.text.toUpperCase());
     if (!code) continue;
