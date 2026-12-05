@@ -172,3 +172,82 @@ test('٦ — مواصفات ملصوقة ٤ ك.ب (luki، ٤ نوفمبر) تُ�
   assert.ok(dayItems(now)[0].q.includes('END-OF-SPEC'), 'آخر المواصفات وصل');
   assert.ok(CM.USER_MAX >= 6000);
 });
+
+/* v-chat-mail-files (المالك ٥ ديسمبر بعد مراجعة محادثات يوم: «الي اريده تظيف موضوع الملفات الي يضيفها المستخدم»): الإيميل كان يقول
+   «صورة مرفقة» وحدها. الآن سطر لكلّ دور باسم كلّ ملفّ ونوعه وحجمه — والصورة نفسها لا تُحفظ ولا تُرسل (وعد سياسة الخصوصيّة). */
+const IMG_B64 = Buffer.alloc(3000, 7).toString('base64'); // ٣٠٠٠ بايت
+const imgBlock = (mime) => ({ type: 'image', source: { type: 'base64', media_type: mime || 'image/png', data: IMG_B64 } });
+test('٧ — ملفّات الدور: الصور بنوعها وحجمها واسمها من سطر العميل، والملفّات النصّيّة باسمها وحجم نصّها، والزائد يُعدّ', () => {
+  /* صورتان + PDF + نصّ ملصوق (اسمه يحمل حجمه) + فيديو سمّاه العميل بلا كتلة */
+  const pdfText = 'بند أوّل من العقد. '.repeat(80);
+  const msg = { role: 'user', content: [imgBlock('image/jpeg'), imgBlock('image/png'),
+    { type: 'text', text: 'شوف العقد والصور\n\n📄 عقد الإيجار.pdf:\n```\n' + pdfText + '\n```\n\n📄 كود ملصوق · 4 KB:\n```\nconst a = 1;\n```\n\n[مرفقات: بيت.jpg, مطبخ.png, جولة.mp4]' }] };
+  const f = CM.filesOf(msg);
+  assert.deepEqual(f.map((x) => x.k), ['img', 'img', 'doc', 'doc', 'file']);
+  assert.deepEqual(f.map((x) => x.n), ['بيت.jpg', 'مطبخ.png', 'عقد الإيجار.pdf', 'كود ملصوق · 4 KB', 'جولة.mp4']);
+  assert.deepEqual([f[0].m, f[0].b, f[1].m], ['jpeg', 3000, 'png'], 'نوع الصورة وحجمها كما أُرسلت');
+  assert.equal(f[2].b, Buffer.byteLength(pdfText, 'utf8'), 'حجم نصّ الملفّ');
+  assert.ok(!('b' in f[3]), 'الاسم يحمل حجمه — لا حجم ثانٍ');
+  assert.ok(!JSON.stringify(f).includes(IMG_B64.slice(0, 40)) && !JSON.stringify(f).includes('بند أوّل'), 'لا محتوى صورة ولا نصّ ملفّ في القائمة');
+  /* الصيغة الإنجليزيّة، وصورة بلا سطر أسماء، ونصّ وحده، ودور بلا ملفّات، وشكل غريب لا يرمي */
+  assert.deepEqual(CM.filesOf({ content: [imgBlock(), { type: 'text', text: 'look\n\n[attachments: Screenshot 2026.png]' }] }).map((x) => x.n), ['Screenshot 2026.png']);
+  assert.deepEqual(CM.filesOf({ content: [imgBlock()] }), [{ k: 'img', n: '', b: 3000, m: 'png' }]);
+  assert.deepEqual(CM.filesOf({ content: '📄 data.csv:\n```\na,b\n1,2\n```' }), [{ k: 'doc', n: 'data.csv', b: 7 }]);
+  assert.deepEqual(CM.filesOf({ content: 'كيف أسوي فيديو؟' }), []);
+  for (const odd of [null, undefined, {}, { content: 5 }, { content: [null, 7, { type: 'image' }] }]) assert.ok(Array.isArray(CM.filesOf(odd)));
+  /* اسم ملفّ يحمل مفتاحًا يُعقَّم، والاسم الطويل يُقصّ */
+  const secret = CM.filesOf({ content: [imgBlock(), { type: 'text', text: '[مرفقات: sk-ant-api03-' + 'a'.repeat(40) + '.png]' }] });
+  assert.ok(!secret[0].n.includes('sk-ant-api03-a'), secret[0].n);
+  assert.ok(CM.filesOf({ content: '📄 ' + 'ط'.repeat(150) + '.txt:\n```\nx\n```' })[0].n.length <= 61);
+  /* أكثر من السقف: المعروض FILES_MAX والباقي يُعدّ */
+  const many = CM.filesOf({ content: new Array(11).fill(0).map(() => imgBlock()) });
+  assert.equal(many.length, CM.FILES_MAX); assert.equal(many.more, 11 - CM.FILES_MAX);
+});
+
+test('٨ — الحفظ والإيميل: سطر «الملفّات المرفقة» لكلّ دور وعدّها في الجدول، مهرَّبًا؛ ودور قديم بعلامة الصورة يبقى «صورة مرفقة»؛ ودور بملفّ بلا كلام يُحفظ', async () => {
+  db.clear();
+  const env = { OWNER_NOTIFY_EMAIL: 'o@x.com', RESEND_API_KEY: 'k' };
+  const now = Date.UTC(2026, 11, 5, 3, 23);
+  const y = now - 86400000;
+  const files = CM.filesOf({ content: [imgBlock('image/jpeg'), { type: 'text', text: 'اقرأ <b>العقد</b>\n\n📄 عقد<x>.pdf:\n```\n' + 'نصّ '.repeat(600) + '\n```\n\n[مرفقات: بيت.jpg]' }] });
+  assert.equal(await CM.noteTurn({ user: 'zayed', prov: 'gemini', text: 'اقرأ العقد', reply: 'تمام', image: true, files }, { env, kv: kvStub, now: y }), 'saved');
+  assert.equal(await CM.noteTurn({ user: 'noor', text: '', files: CM.filesOf({ content: [imgBlock()] }) }, { env, kv: kvStub, now: y + 1000 }), 'saved', 'صورة بلا كلام تُحفظ');
+  assert.equal(await CM.noteTurn({ user: 'old', text: 'صورة قديمة', image: true }, { env, kv: kvStub, now: y + 2000 }), 'saved');
+  assert.equal(await CM.noteTurn({ user: 'plain', text: 'بلا ملفّات', files: [] }, { env, kv: kvStub, now: y + 3000 }), 'saved');
+  /* ما يصل بشكل غريب لا يُحفظ كما هو: حقول معروفة وحدها */
+  assert.equal(await CM.noteTurn({ user: 'odd', text: 'غريب', files: [{ k: 'x', n: 'a.bin', b: 'NaN', data: 'SECRET-BYTES', m: '<svg>' }] }, { env, kv: kvStub, now: y + 4000 }), 'saved');
+  const l = dayItems(y);
+  assert.deepEqual(l[0].f, [{ k: 'img', n: 'بيت.jpg', b: 3000, m: 'jpeg' }, { k: 'doc', n: 'عقد<x>.pdf', b: Buffer.byteLength('نصّ '.repeat(600), 'utf8') }]);
+  assert.ok(!('f' in l[2]) && l[2].i === 1 && !('f' in l[3]), 'بلا قائمة حين لا ملفّات');
+  assert.deepEqual(l[4].f, [{ k: 'file', n: 'a.bin' }]); assert.ok(!JSON.stringify(l[4]).includes('SECRET-BYTES'));
+  assert.ok(!JSON.stringify(l).includes(IMG_B64.slice(0, 40)), 'لا بايت صورة في المحفوظ');
+  const mails = [];
+  const d = await CM.dailyDigest({ env, kv: kvStub, now, sendMail: async (to, subject, html) => { mails.push(html); return true; } });
+  assert.equal(d.sent, 1);
+  const h = mails[0];
+  assert.ok(h.includes('📎 الملفّات المرفقة (2):</b><div>🖼 صورة (JPEG · 3 KB): <span dir="auto">بيت.jpg</span></div><div>📄 ملفّ نصّيّ (نصّه '), h.slice(h.indexOf('الملفّات المرفقة (2)'), h.indexOf('الملفّات المرفقة (2)') + 300));
+  assert.ok(h.includes('<span dir="auto">عقد&lt;x&gt;.pdf</span></div>'), 'الاسم آخر السطر في عنصره — اسم لاتينيّ وسط سطر عربيّ يقلب ترتيبه');
+  assert.ok(!h.includes('عقد<x>'), 'اسم الملفّ مهرَّب');
+  assert.ok(h.includes('📎 الملفّات المرفقة (1):</b><div>🖼 صورة (PNG · 3 KB)</div>'), 'صورة بلا اسم');
+  assert.ok(h.includes('<div>📎 ملفّ: <span dir="auto">a.bin</span></div>'), 'نوع غير معروف باسمه وحده');
+  assert.ok(h.includes('الملفّات المرفقة: 5'), 'مجموع اليوم في رأس الإيميل: ٢ + ١ + ١ قديم + ١');
+  assert.match(h, /<b dir="auto">zayed<\/b><\/td><td[^>]*>الرسائل: 1 · 📎 الملفّات: 2</);
+  assert.match(h, /<b dir="auto">plain<\/b><\/td><td[^>]*>الرسائل: 1</, 'بلا ملفّات: بلا عدّاد');
+  assert.equal((h.match(/ · صورة مرفقة</g) || []).length, 1, 'العلامة القديمة للدور القديم وحده');
+});
+
+test('٩ — المحادثة الحقيقيّة (chat.js): صورة وملفّ نصّيّ في دور المستخدم يصلان الإيميل باسميهما، والمالك لا يُحفظ', async () => {
+  db.clear();
+  const content = [imgBlock('image/webp'), { type: 'text', text: 'وش في الصورة والملفّ؟\n\n📄 ملاحظات.txt:\n```\nسطر أوّل\n```\n\n[مرفقات: فاتورة.webp]' }];
+  await turn('vipuser', content, [() => textTurn('فيها فاتورة.')]);
+  const l = dayItems();
+  assert.equal(l.length, 1, JSON.stringify(l));
+  assert.deepEqual(l[0].f, [{ k: 'img', n: 'فاتورة.webp', b: 3000, m: 'webp' }, { k: 'doc', n: 'ملاحظات.txt', b: Buffer.byteLength('سطر أوّل', 'utf8') }]);
+  assert.equal(l[0].i, 1);
+  await turn('omran', content, [() => textTurn('تمام')]);
+  assert.equal(dayItems().length, 1, 'المالك لا يُحفظ');
+  assert.ok(read('api/_lib/chat.js').includes("files: require('./chat-mail.js').filesOf(lastUserAny)"), 'الربط');
+  const pv = read('privacy.html');
+  assert.ok(pv.includes('لا تُرسل الصور') && pv.includes('Images are not sent'), 'وعد الصور باقٍ');
+  assert.ok(pv.includes('أسماء الملفّات المرفقة') && pv.includes('names of attached files'), 'الإفصاح عن أسماء الملفّات');
+});

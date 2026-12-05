@@ -47,6 +47,92 @@ function scrub(text, max) {
   return s;
 }
 
+/* v-chat-mail-files (المالك ٥ ديسمبر، بعد مراجعة محادثات يوم: «الي اريده تظيف موضوع الملفات الي يضيفها المستخدم»):
+   الإيميل كان يقول «صورة مرفقة» وحدها، ونصّ الملفّ النصّيّ مدفون داخل كلام المستخدم بلا سطر يقول أيّ ملفّات أُرفقت. الآن سطر لكلّ دور:
+   اسم كلّ ملفّ ونوعه وحجمه — من الدور نفسه كما وصل الخادم:
+   - الصور: كتل image (نوعها وحجمها كما أُرسلت)، واسمها من سطر العميل «[مرفقات: …]» إن وُجد.
+   - الملفّات النصّيّة (PDF، Word، جداول، كود، نصّ ملصوق): كتل «📄 الاسم:» التي يلصقها العميل في نصّ الدور، وحجمها حجم نصّها المستخرج.
+   - ما سمّاه سطر العميل ولم يصل له كتلة (فيديو مثلًا): باسمه وحده.
+   الصورة نفسها لا تُحفظ ولا تُرسل (وعد سياسة الخصوصيّة) — الاسم والنوع والحجم فقط، والاسم يمرّ بالتعقيم نفسه. */
+const FILES_MAX = 8;        // ملفّات الدور المعروضة؛ الزائد يُعدّ
+const FNAME_MAX = 60;
+const FILE_NOTE_RE = /\[(?:مرفقات|attachments?)\s*:\s*([^\]\n]{1,600})\]/i;
+const FILE_BLOCK_RE = /(?:^|\n)📄 ([^\n]{1,200}):\n```\n([\s\S]*?)\n```/g;
+const SIZED_NAME_RE = /·\s*[\d.,]+\s*(?:B|KB|MB)\s*$/i; // «كود ملصوق · 4 KB»: الاسم يحمل حجمه
+function fileName(s) { return scrub(String(s == null ? '' : s).replace(/\s+/g, ' '), FNAME_MAX); }
+function imageBytes(b) {
+  const src = (b && b.source) || {};
+  const data = typeof src.data === 'string' ? src.data : '';
+  return data ? Math.floor(data.length * 3 / 4) : 0;
+}
+/** ملفّات دور المستخدم: [{ k: 'img'|'doc'|'file', n: الاسم, b: الحجم بالبايت, m: نوع الصورة }] ومعها more للزائد عن السقف. لا يرمي أبدًا. */
+function filesOf(msg) {
+  const out = [];
+  try {
+    const c = msg && msg.content;
+    const blocks = Array.isArray(c) ? c : [];
+    const text = typeof c === 'string' ? c : blocks.filter((b) => b && b.type === 'text').map((b) => String(b.text || '')).join('\n');
+    const docs = [];
+    FILE_BLOCK_RE.lastIndex = 0;
+    let m;
+    while ((m = FILE_BLOCK_RE.exec(text)) && docs.length < 64) {
+      const n = fileName(m[1]);
+      docs.push(SIZED_NAME_RE.test(n) ? { k: 'doc', n } : { k: 'doc', n, b: Buffer.byteLength(m[2], 'utf8') });
+    }
+    const note = FILE_NOTE_RE.exec(text);
+    const taken = new Set(docs.map((d) => d.n));
+    const named = (note ? note[1].split(/\s*[,،]\s*/) : []).map(fileName).filter((n) => n && !taken.has(n));
+    const imgs = blocks.filter((b) => b && b.type === 'image');
+    imgs.forEach((b, i) => {
+      const it = { k: 'img', n: named[i] || '' };
+      const bytes = imageBytes(b);
+      if (bytes) it.b = bytes;
+      const mime = String((b.source && b.source.media_type) || '').toLowerCase();
+      if (/^image\/[a-z0-9.+-]{1,20}$/.test(mime)) it.m = mime.slice(6);
+      out.push(it);
+    });
+    for (const d of docs) out.push(d);
+    for (const n of named.slice(imgs.length)) out.push({ k: 'file', n });
+  } catch (e) { typeof require === 'function' && require('./_swallow.js').swallow(e, '_lib/chat-mail:files'); /* guard-ok — دور بشكل غريب: بلا سطر ملفّات، والمحادثة تُحفظ كما كانت */ }
+  const list = out.slice(0, FILES_MAX);
+  if (out.length > FILES_MAX) list.more = out.length - FILES_MAX;
+  return list;
+}
+/** ما يُحفظ من القائمة: الحقول المعروفة وحدها، مقصوصة — لا يثق بشكل ما يصله. */
+function cleanFiles(files) {
+  if (!Array.isArray(files) || !files.length) return null;
+  const list = files.slice(0, FILES_MAX).map((f) => {
+    const x = f || {};
+    const it = { k: x.k === 'img' || x.k === 'doc' ? x.k : 'file', n: fileName(x.n) };
+    const b = Math.floor(Number(x.b));
+    if (Number.isFinite(b) && b > 0) it.b = b;
+    if (it.k === 'img' && /^[a-z0-9.+-]{1,20}$/.test(String(x.m || ''))) it.m = String(x.m);
+    return it;
+  });
+  const more = Math.floor(Number(files.more)) || 0;
+  return { list, more: Math.max(0, more) + Math.max(0, files.length - FILES_MAX) };
+}
+function sizeText(b) {
+  const n = Number(b) || 0;
+  if (n <= 0) return '';
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return Math.round(n / 1024) + ' KB';
+  return (n / 1048576).toFixed(1) + ' MB';
+}
+/** ملفّات الدور في الإيميل: سطر لكلّ ملفّ، والاسم آخر السطر في عنصره (dir=auto) — اسم لاتينيّ وسط سطر عربيّ يقلب ترتيبه. */
+function filesLine(f, more, esc) {
+  const name = (n) => (n ? ': <span dir="auto">' + esc(n) + '</span>' : '');
+  const one = (x) => {
+    if (x.k === 'img') {
+      const bits = [x.m ? String(x.m).toUpperCase() : '', sizeText(x.b)].filter(Boolean).join(' · ');
+      return '🖼 صورة' + (bits ? ' (' + esc(bits) + ')' : '') + name(x.n);
+    }
+    if (x.k === 'doc') return '📄 ملفّ نصّيّ' + (x.b ? ' (نصّه ' + esc(sizeText(x.b)) + ')' : '') + name(x.n);
+    return '📎 ملفّ' + name(x.n);
+  };
+  return f.map((x) => '<div>' + one(x) + '</div>').join('') + (more > 0 ? '<div>و' + more + ' غيرها</div>' : '');
+}
+
 function enabled(env) {
   const e = env || process.env;
   if (String(e.CHAT_MAIL || '').trim().toLowerCase() === 'off') return false;
@@ -58,7 +144,7 @@ function guestAlias(guestId) {
   return g ? 'زائر-' + crypto.createHash('sha256').update(g).digest('hex').slice(0, 6) : '';
 }
 
-/** يحفظ دورًا واحدًا. لا يرمي أبدًا. args: { user, guestId, prov, text, reply, error, image, country } */
+/** يحفظ دورًا واحدًا. لا يرمي أبدًا. args: { user, guestId, prov, text, reply, error, image, files, country } — files من filesOf */
 async function noteTurn(args, opts) {
   const a = args || {};
   const o = opts || {};
@@ -69,9 +155,11 @@ async function noteTurn(args, opts) {
     const who = user ? user.slice(0, 40) : guestAlias(a.guestId);
     if (!who) return 'skip';
     const q = scrub(a.text, USER_MAX);
-    if (!q && !a.image) return 'skip';
+    const files = cleanFiles(a.files); // v-chat-mail-files
+    if (!q && !a.image && !files) return 'skip';
     const now = typeof o.now === 'number' ? o.now : Date.now();
     const item = { t: now, u: who, q };
+    if (files) { item.f = files.list; if (files.more) item.fm = files.more; }
     if (!user) item.g = 1;
     if (a.prov) item.p = String(a.prov).slice(0, 20);
     const reply = scrub(a.reply, REPLY_MAX);
@@ -113,20 +201,26 @@ function buildMail(day, items, dropped, esc) {
     users.get(x.u).push(x);
   }
   const guests = Array.from(users.values()).filter((l) => l[0].g).length;
+  /* v-chat-mail-files: عدد ملفّات الدور — قائمته إن حُفظت، وإلّا علامة الصورة القديمة (أدوار حُفظت قبل هذا التغيير) */
+  const fileCount = (x) => (Array.isArray(x.f) && x.f.length ? x.f.length + (Number(x.fm) || 0) : (x.i ? 1 : 0));
+  const filesOfList = (l) => l.reduce((n, x) => n + fileCount(x), 0);
+  const allFiles = filesOfList(items);
   const box = 'margin:8px 0;padding:8px 10px;background:#f6f7f9;border-radius:8px';
   const parts = [];
   parts.push('<div dir="rtl" style="font-family:sans-serif;max-width:760px;margin:0 auto;font-size:14px;line-height:1.6">');
   parts.push('<h2 style="margin:0 0 6px">محادثات المستخدمين — ' + esc(day) + '</h2>');
   parts.push('<p style="margin:0 0 12px;color:#666">الرسائل: ' + items.length + ' · المستخدمون: ' + users.size + ' (مسجّل: ' + (users.size - guests) + ' · زائر: ' + guests + ')'
+    + (allFiles > 0 ? ' · الملفّات المرفقة: ' + allFiles : '')
     + (dropped > 0 ? ' · لم تُحفظ بعد سقف اليوم (' + DAY_MAX + '): ' + dropped : '') + ' · التوقيت توقيت الإمارات.</p>');
   parts.push('<table style="border-collapse:collapse;margin:0 0 16px">'
     + Array.from(users.entries()).map(([u, l]) => '<tr><td style="padding:3px 10px;border-bottom:1px solid #eee"><b dir="auto">' + esc(u) + '</b></td><td style="padding:3px 10px;border-bottom:1px solid #eee;color:#666">'
-      + 'الرسائل: ' + l.length + (l.some((x) => x.e) ? ' · ⚠️ خطأ' : '') + '</td></tr>').join('') + '</table>');
+      + 'الرسائل: ' + l.length + (filesOfList(l) ? ' · 📎 الملفّات: ' + filesOfList(l) : '') + (l.some((x) => x.e) ? ' · ⚠️ خطأ' : '') + '</td></tr>').join('') + '</table>');
   for (const [u, l] of users) {
     parts.push('<h3 style="margin:18px 0 4px;padding-top:10px;border-top:2px solid #ddd"><span dir="auto">' + esc(u) + '</span>' + (l[0].c ? ' <span style="color:#888;font-weight:normal;font-size:13px">· ' + esc(l[0].c) + '</span>' : '') + '</h3>');
     for (const x of l) {
       parts.push('<div style="' + box + '">'
-        + '<div style="color:#888;font-size:12px">' + esc(uaeClock(Number(x.t) || 0)) + (x.p ? ' · ' + esc(x.p) : '') + (x.i ? ' · صورة مرفقة' : '') + '</div>'
+        + '<div style="color:#888;font-size:12px">' + esc(uaeClock(Number(x.t) || 0)) + (x.p ? ' · ' + esc(x.p) : '') + (x.i && !(Array.isArray(x.f) && x.f.length) ? ' · صورة مرفقة' : '') + '</div>'
+        + (Array.isArray(x.f) && x.f.length ? '<div style="margin-top:4px;font-size:12.5px;color:#345"><b>📎 الملفّات المرفقة (' + fileCount(x) + '):</b>' + filesLine(x.f, Number(x.fm) || 0, esc) + '</div>' : '')
         + '<div style="margin-top:4px"><b>المستخدم:</b></div><div dir="auto" style="white-space:pre-wrap">' + esc(x.q || '') + '</div>' // نصّ إنجليزيّ في سطر عربيّ يُقلب ترتيبه — سطره وحده بـdir=auto
         + (x.a ? '<div style="margin-top:6px"><b>التطبيق:</b></div><div dir="auto" style="white-space:pre-wrap;color:#333">' + esc(x.a) + '</div>' : '')
         + (x.e ? '<div dir="auto" style="margin-top:6px;color:#a33">⚠️ ' + esc(x.e) + '</div>' : '')
@@ -170,4 +264,4 @@ async function dailyDigest(opts) {
   return out;
 }
 
-module.exports = { noteTurn, noteTurnLater, dailyDigest, scrub, guestAlias, uaeDay, buildMail, enabled, _seam, DAY_PREFIX, DROP_PREFIX, DAY_MAX, USER_MAX, REPLY_MAX, TTL_S };
+module.exports = { noteTurn, noteTurnLater, dailyDigest, scrub, guestAlias, uaeDay, buildMail, enabled, filesOf, FILES_MAX, _seam, DAY_PREFIX, DROP_PREFIX, DAY_MAX, USER_MAX, REPLY_MAX, TTL_S };
