@@ -2772,8 +2772,12 @@
     if(typeof studioUpdateCta === 'function') studioUpdateCta();
   }
 
-  Array.from(tabsWrap.querySelectorAll('.studioAiTabBtn')).forEach((b) => {
-    b.onclick = () => setFeature(b.dataset.feature);
+  /* v-studio-tabs-click (لقطة المالك ٥ ديسمبر: «هذا الي اضغط عليهم ولا واحد يدخل» — صورة رسميّة … العمر): الربط كان لكلّ بطاقة موجودة
+     ساعة التحميل، والبطاقات الأربع عشرة الإضافيّة تُحقن بعده عند om:late-ready (v-late-2) فبقيت بلا ضغطة. الآن مستمع واحد على الشريط
+     يخدم كلّ بطاقة متى أُضيفت؛ ومنع الضغطة بعد السحب (مستمع الالتقاط في stripDesktopScroll) يسبقه كما كان. */
+  tabsWrap.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('.studioAiTabBtn') : null;
+    if(b && tabsWrap.contains(b) && b.dataset.feature) setFeature(b.dataset.feature);
   });
 
   /* v-studio-strip-desktop (المالك ١٧ أكتوبر: «شريط اختر التعديل مايتحرك» على الكمبيوتر، ثمّ «يتحرّك بعجلة الماوس والسحب، بدون أيّ
