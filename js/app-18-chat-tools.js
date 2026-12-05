@@ -175,6 +175,10 @@
     // v-chat-vision: الصور المرفقة كانت تُقصى من هذا المسار فتسقط لمسار قديم
     // أضعف — الآن تُحوَّل لكتل رؤية بصيغة Anthropic وتمر بنفس الخط المباشر
     // القوي (نفس النموذج ونفس قواعد العمق والأدوات).
+    /* v-chat-mail-img: هل في آخر دور للمستخدم صورة أرفقها هو؟ صورة ذاكرة المحادثة ولقطة الإرشاد يرفقهما التطبيق (fromMemory) —
+       ليستا «صورًا ترفقها»، فلا يُرسل علم المراجعة لدور لا يحمل غيرهما. يُحسب قبل تحويل الصور إلى كتل (التحويل يُسقط العلامة). */
+    var __userImg = false;
+    try { for (var __ui = messages.length - 1; __ui >= 0; __ui--) { var __um = messages[__ui]; if (__um && __um.role === 'user') { __userImg = !!(__um.images && __um.images.some(function (g) { return !!(g && g.dataUrl && !g.fromMemory); })); break; } } } catch (e) { __userImg = false; if (window.__swallow) window.__swallow(e, 'chatTools:imgReviewScan'); }
     messages = messages.map(function (m) {
       if (!m || !m.images || !m.images.length) return m;
       var content = [{ type: 'text', text: String(m.content || 'حلّل هذه الصورة بالتفصيل.') }];
@@ -211,6 +215,7 @@
         customInstructions: (function () { try { return window.getCustomInstructions ? window.getCustomInstructions() : ''; } catch (e) { return ''; } })(),
         office: (function () { try { return window.omranOfficeLast ? window.omranOfficeLast(__rcChat) : undefined; } catch (e) { return undefined; } })(), /* v-office-files: آخر ملفّ Excel/PowerPoint في هذه المحادثة — يعدّل عليه النموذج (app-44) */
         officeHint: (function () { try { return (window.omranOfficeHintWanted && window.omranOfficeHintWanted()) ? true : undefined; } catch (e) { return undefined; } })(), /* v-office-files: لم يصنع ملفًّا بعد — النموذج يعرضه بسطر حين يناسب */
+        imgReview: (function () { try { return (__userImg && typeof window.omranImgReviewOn === 'function' && window.omranImgReviewOn() === true) ? 1 : undefined; } catch (e) { return undefined; } })(), /* v-chat-mail-img: صاحب الجلسة رأى تنبيه مراجعة الصور وضغط موافق، وفي هذا الدور صورة أرفقها هو — بدونهما لا تُحفظ صورة لإيميل المالك */
       }),
     }), __CHAT_IDLE_MS, '__chat_no_headers__');
     if (!res.ok || !res.body) {

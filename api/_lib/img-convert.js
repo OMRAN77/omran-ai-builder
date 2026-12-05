@@ -129,4 +129,4 @@ async function toPngMaxW(b64, maxW) {
   return Buffer.from(await encodeRGBA(shrinkArea(src, outW, outH), 'png')).toString('base64');
 }
 
-module.exports = { sniff, extFormat, toPathFormat, toCardWebp, toPngMaxW, __shrinkArea: shrinkArea, __webpLib: webpLib };
+module.exports = { sniff, extFormat, toPathFormat, toCardWebp, toPngMaxW, decodeRGBA /* v-chat-mail-img: مصغّرة WebP بلا رحلة PNG */, __shrinkArea: shrinkArea, __webpLib: webpLib };

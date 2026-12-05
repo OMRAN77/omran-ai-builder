@@ -299,6 +299,50 @@ function omranGoldBadgeFill(chip, a){
 window.omranGoldBadgeFill = omranGoldBadgeFill;
 window.omranGoldBadgeCss  = omranGoldBadgeCss;
 window.OMRAN_PASTE_ATTACH_CHARS = OMRAN_PASTE_ATTACH_CHARS;
+/* v-chat-mail-img: سطر تحت الصور المرفقة — «قد يراجعها مطوّر التطبيق» وزرّ «موافق»، وبعد الموافقة زرّ «إيقاف». الخادم لا يحفظ صورة
+   مستخدم لإيميل المالك إلّا إن وصل imgReview في طلب المحادثة (app-18-chat-tools.js)، وهو لا يُرسَل إلّا بعد ضغط «موافق» هنا
+   (aiapp_img_review = هويّة من ضغط). الافتراضيّ آمن: بلا ضغطة لا علم؛ وإن رمى localStorage فلا سطر ولا علم.
+   لا يكتب المفتاح إلّا زرّ «موافق»، ولا يمسحه إلّا زرّ «إيقاف» وتسجيل الخروج. */
+/* من هو صاحب الموافقة الآن: الحساب المسجّل، أو «زائر». الموافقة تُحفظ بهذه الهويّة لا بـ'1' — من يدخل بعد غيره على المتصفّح نفسه
+   لا يرث موافقته (التحقّق المستقلّ: «B لم يضغط وطلبه يحمل العلم»)، وتسجيل الخروج يمسحها (app-01: doLogout). */
+function omranImgReviewWho(){
+  let u = '';
+  try{ u = String((window.authGet && window.authGet('aiapp_username')) || '').trim().toLowerCase(); }catch(e){ __swallow(e, 'attach:imgReviewWho'); u = ''; }
+  return u ? 'u:' + u : 'g';
+}
+/* هل وافق صاحب الجلسة الحاليّة؟ طلب المحادثة (app-18) يسأل هنا. أيّ خطأ = لا. */
+function omranImgReviewOn(){
+  try{ return localStorage.getItem('aiapp_img_review') === omranImgReviewWho(); }catch(e){ __swallow(e, 'attach:imgReviewOn'); return false; }
+}
+window.omranImgReviewOn = omranImgReviewOn;
+function omranImgReviewNote(list, rerender){
+  try{
+    if(!Array.isArray(list) || !list.some((a) => a && a.isImage === true)) return null;
+    const on = localStorage.getItem('aiapp_img_review') === omranImgReviewWho(); /* يرمي إن حُجب التخزين: لا سطر ولا علم */
+    const row = document.createElement('div');
+    row.id = 'attachImgReviewNote';
+    row.style.cssText = 'flex:1 1 100%;width:100%;min-width:0;max-width:100%;box-sizing:border-box;display:flex;align-items:center;gap:8px;font-size:11.5px;line-height:1.5;color:var(--muted);' + (on ? 'opacity:.82;' : '');
+    const txt = document.createElement('span');
+    txt.style.cssText = 'flex:0 1 auto;min-width:0;overflow-wrap:anywhere;';
+    txt.textContent = omranAttachT('attachImgReviewNote', 'الصور التي ترفقها هنا قد يراجعها مطوّر التطبيق لتحسين الخدمة.', 'Images you attach here may be reviewed by the app developer to improve the service.');
+    const ok = document.createElement('button');
+    ok.type = 'button';
+    ok.id = on ? 'attachImgReviewStopBtn' : 'attachImgReviewOkBtn';
+    ok.style.cssText = 'flex:0 0 auto;min-height:28px;padding:2px 12px;font:inherit;font-weight:700;line-height:1.2;color:var(--text);background:rgba(127,127,127,.22);border:0;border-radius:999px;cursor:pointer;'; /* تعبئة لا حدّ: الوضع الأسود يُخفي الحدود (css/بلا-خطوط.css) فيبقى النصّ وحده */
+    /* بعد الموافقة يبقى السطر بزرّ «إيقاف»: من وافق يعرف أنّها ما زالت سارية ويسحبها من المكان نفسه */
+    ok.textContent = on ? omranAttachT('attachImgReviewStop', 'إيقاف', 'Stop') : omranAttachT('attachImgReviewOk', 'موافق', 'OK');
+    ok.onclick = (e) => {
+      try{
+        if(e){ e.preventDefault(); e.stopPropagation(); }
+        if(on) localStorage.removeItem('aiapp_img_review'); else localStorage.setItem('aiapp_img_review', omranImgReviewWho());
+      }catch(err){ __swallow(err, 'attach:imgReviewOk'); return; }
+      if(typeof rerender === 'function') rerender();
+    };
+    row.appendChild(txt);
+    row.appendChild(ok);
+    return row;
+  }catch(e){ __swallow(e, 'attach:imgReviewNote'); return null; }
+}
 function renderAttachStrip(){
   const strip = $('#attachStrip');
   strip.innerHTML = '';
@@ -365,6 +409,8 @@ function renderAttachStrip(){
       strip.appendChild(more);
     }
   }catch(e){ __swallow(e, 'attach:more'); }
+  const reviewNote = omranImgReviewNote(pendingAttachments, renderAttachStrip); /* v-chat-mail-img */
+  if(reviewNote) strip.appendChild(reviewNote);
   try{ window.__composerSyncTall && window.__composerSyncTall(); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'app-09-attach:368'); /* guard-ok — cosmetic */ }
 }
 

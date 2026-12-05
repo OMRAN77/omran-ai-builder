@@ -794,18 +794,33 @@ async function loginGate(key, req) {
   };
 }
 
-async function sendMail(toEmail, subject, html) {
+/* opts (v-chat-mail-img — لإيميل محادثات المالك وحده): attachments صور مضمّنة يشير إليها الـHTML بـcid:<content_id>، وtimeoutMs لرفعها.
+   الحقول المعروفة وحدها تمرّ؛ وبلا opts الطلب كما كان حرفيًّا (رموز الدخول وبقيّة الرسائل لا تتغيّر). */
+function mailAttachments(list) {
+  if (!Array.isArray(list)) return [];
+  const str = (v, max) => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : '');
+  return list.map((a) => {
+    const x = a || {};
+    const content = str(x.content, 1024 * 1024), filename = str(x.filename, 80), type = str(x.content_type, 40), cid = str(x.content_id, 100);
+    return content && filename && /^image\/(?:jpeg|png)$/.test(type) && /^[A-Za-z0-9_-]+$/.test(cid) ? { content, filename, content_type: type, content_id: cid } : null;
+  }).filter(Boolean).slice(0, 60);
+}
+async function sendMail(toEmail, subject, html, opts) {
   if (!RESEND_API_KEY) return false;
   try {
+    const o = opts || {};
+    const attachments = mailAttachments(o.attachments);
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: MAIL_FROM, reply_to: String(process.env.OWNER_NOTIFY_EMAIL || '').trim() || undefined, to: [toEmail], subject, html }),
-      signal: AbortSignal.timeout(10000),
+      body: JSON.stringify(Object.assign({ from: MAIL_FROM, reply_to: String(process.env.OWNER_NOTIFY_EMAIL || '').trim() || undefined, to: [toEmail], subject, html }, attachments.length ? { attachments } : {})),
+      signal: AbortSignal.timeout(Math.min(120000, Math.max(10000, Number(o.timeoutMs) || 10000))),
     });
+    if (o.result && typeof o.result === 'object') o.result.status = r.status; // v-chat-mail-img: رفض صريح (4xx) أم لا — المتّصل يقرّر الإعادة
     if (!r.ok) logError('auth:mail', new Error('resend_' + r.status), { status: r.status });
     return r.ok;
   } catch (e) {
+    if (opts && opts.result && typeof opts.result === 'object') opts.result.error = String((e && e.name) || 'error'); // مهلة أو شبكة: لا يُعرف أوصل
     logError('auth:mail', e);
     return false;
   }

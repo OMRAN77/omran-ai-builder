@@ -221,6 +221,9 @@ async function deleteAccount(input, o) {
     const hk = 'db/phone-hash/' + require('./phone-link.js').phoneHash(phone);
     try { const hx = await kv.kvGetJSON(hk); if (hx && mine(hx.username)) { await kv.kvDel(hk); removed.push(hk); } /* لا del(): سجلّ فشله يطبع المفتاح وفيه البصمة */ } catch (e) { require('./_swallow.js').swallow({ message: 'hash index delete failed' }, '_lib/account-delete:hash'); /* guard-ok — رسالة ثابتة: لا بصمة في السجلّ */ }
   }
+  /* v-chat-mail-img (المراجعة العدائيّة): أدواره المنتظرة لإيميل المحادثات اليوميّ ومصغّرات صوره — كانت تصل المالك صباح الغد بعد «تم الحذف».
+     عطب المخزن هنا لا يوقف الحذف: الجرد اليوميّ يُسقط أدوار أيّ حساب شاهده {deleted:true} (chat-mail.dailyDigest)، والمصغّرات تُحذف بحذف يومها */
+  try { await require('./chat-mail.js').forgetUser([...keys], { kv, now: opt.now }); } catch (e) { console.error('[account-delete] chat-mail forget failed'); }
   // السجلّ: شاهد بلا بيانات — والاسم محجوز (v-name-reuse)
   await auth.putUser(key, { deleted: true, deletedAt: Number(opt.now) || Date.now(), selfDeleted: true });
   return { status: 200, body: { ok: true, removed: removed.length } };
