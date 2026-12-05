@@ -41,6 +41,19 @@ const PROV = {
     auth: 'https://x.com/i/oauth2/authorize', token: 'https://api.x.com/2/oauth2/token',
     scope: 'tweet.read tweet.write users.read media.write offline.access', host: 'x.com',
   },
+  /* v-socpub-three (المالك ٥ ديسمبر: «ضيف الثلاثة» — Threads وتيليجرام وواتساب): Threads بتطبيق Meta للمالك (حالة استخدام Threads — معرّفها
+     وسرّها غير معرّف Meta العامّ): الرمز ← توكن قصير ← توكن ٦٠ يومًا (th_exchange_token) يُجدَّد قبل انتهائه (th_refresh_token)؛ والفيديو حاوية من
+     الرابط العامّ نفسه ثمّ نشرها حين FINISHED. */
+  threads: {
+    id: 'THREADS_APP_ID', secret: 'THREADS_APP_SECRET', idParam: 'client_id',
+    auth: 'https://threads.net/oauth/authorize', token: 'https://graph.threads.net/oauth/access_token',
+    scope: 'threads_basic,threads_content_publish', host: 'threads.net',
+  },
+  /* تيليجرام وواتساب «إلى جوّالي»: لا منشور علنيّ — الفيديو نفسه يصل محادثة المالك من بوت التطبيق (TELEGRAM_BOT_TOKEN) أو من رقم واتساب
+     التطبيق (Cloud API). الربط بلا OAuth: رابط t.me/wa.me برمز عشر دقائق يرسله المالك من جوّاله، والويب هوك (api/telegram.js،
+     api/webhook.js?src=wa) يحفظ محادثته (selfBind). واتساب يرسل مجّانًا داخل نافذة ٢٤ ساعة من آخر رسالة للمالك فقط — لا قالب مدفوع (باب مقفل). */
+  telegram: { self: true, host: 't.me' },
+  whatsapp: { self: true, host: 'wa.me' },
 };
 const PLATS = Object.keys(PROV);
 const YT_UPLOAD = 'https://www.googleapis.com/auth/youtube.upload';
@@ -84,7 +97,11 @@ const keys = (p) => {
   for (const [i, k] of [[P.id, P.secret]].concat(P.alt ? [P.alt] : [])) if (env(i) && env(k)) return { id: env(i), secret: env(k) };
   return null;
 };
-const configured = (p) => !!keys(p);
+const waOn = () => !!(env('WHATSAPP_TOKEN') && env('WHATSAPP_PHONE_ID') && env('WHATSAPP_NUMBER') && env('WHATSAPP_APP_SECRET')); // الإرسال والويب هوك الموقَّع معًا
+const configured = (p) => (p === 'telegram' ? !!env('TELEGRAM_BOT_TOKEN') : p === 'whatsapp' ? waOn() : !!keys(p));
+const WA_IN = 'socnet:wa:in'; // آخر رسالة من رقم المالك المربوط (٢٤ ساعة) — نافذة الإرسال المجّانيّ
+const selfKey = (c) => 'socnet:self:' + c;
+const SELF_RE = /\bSP([A-HJ-NP-Z2-9]{10})\b/;
 const any = () => PLATS.some(configured);
 const site = () => require('./_site.js').siteUrl();
 const redirectUri = () => site() + '/api/social-cb'; // مسار بلا استعلام (vercel.json يعيد كتابته إلى media?action=social-publish&op=net-cb)
@@ -129,13 +146,29 @@ const putCred = (p, c) => kvSetRaw(credKey(p), require('./_emailCrypto.js').encr
 /** توكن صالح للمنصّة: يجدّد يوتيوب وتيك توك بالـrefresh؛ LinkedIn بلا تجديد ذاتيّ (ربط كلّ ٦٠ يومًا). null = يحتاج ربط. */
 async function token(p) {
   const c = await getCred(p);
+  if (c && PROV[p] && PROV[p].self) return c.chat ? c : null; // v-socpub-three: محادثة المالك (رقمه في واتساب أو chat_id في تيليجرام)
   if (!c || !c.access) return null;
+  if (p === 'threads') return threadsToken(c);
   if (!(Number(c.exp) > 0) || Date.now() < Number(c.exp) - 60000) return c;
   if (p === 'linkedin' || !c.refresh || !keys(p)) return null;
   const r = await tokenCall(p, { grant_type: 'refresh_token', refresh_token: c.refresh });
   if (!r.ok || !r.j.access_token) { logErr('refresh ' + p, codeOf(r)); if (r.status === 400 || r.status === 401) await kvSetRaw(badKey(p), '1'); return null; }
   const n = Object.assign({}, c, { access: r.j.access_token, refresh: r.j.refresh_token || c.refresh, exp: Date.now() + (Number(r.j.expires_in) || 3600) * 1000 });
   await putCred(p, n);
+  return n;
+}
+
+/* v-socpub-three: توكن Threads ٦٠ يومًا بلا refresh منفصل — التوكن نفسه يُجدَّد (th_refresh_token) متى بقي أقلّ من أسبوع وما زال صالحًا؛
+   المنتهي = ربط من جديد. فشل التجديد لا يُسقط توكنًا ما زال صالحًا. */
+const TH = 'https://graph.threads.net';
+async function threadsToken(c) {
+  const left = Number(c.exp) - Date.now();
+  if (!(left > 60000)) return null;
+  if (left > 7 * 86400000) return c;
+  const r = await call('GET', TH + '/refresh_access_token?' + form({ grant_type: 'th_refresh_token', access_token: c.access })).catch((e) => { logErr('refresh threads', e); return null; });
+  if (!r || !r.ok || !r.j.access_token) { if (r) logErr('refresh threads', codeOf(r)); return c; }
+  const n = Object.assign({}, c, { access: r.j.access_token, exp: Date.now() + (Number(r.j.expires_in) || 5184000) * 1000 });
+  await putCred('threads', n);
   return n;
 }
 
@@ -148,12 +181,15 @@ async function state(opts) {
     const bad = !!(await kvGetRaw(badKey(p)).catch(() => null));
     const expired = c && p === 'linkedin' && Number(c.exp) > 0 && Date.now() > Number(c.exp);
     const noPub = c && p === 'tiktok' && ttDirect() && !hasPub(c); // v-tiktok-direct: ربط قديم بلا صلاحيّة النشر المباشر ← إعادة ربط مرّة
-    const live = !!(c && c.access && !bad && !expired && !noPub);
+    const self = !!PROV[p].self;
+    const thDead = c && p === 'threads' && !(Number(c.exp) > Date.now()); // v-socpub-three: توكن Threads انتهى (٦٠ يومًا بلا تجديد)
+    const waShut = c && p === 'whatsapp' && c.chat && !(await kvGetRaw(WA_IN).catch(() => null)); // v-socpub-three: لا رسالة من المالك في ٢٤ ساعة
+    const live = !!(c && (self ? c.chat : c.access) && !bad && !expired && !noPub && !thDead && !waShut);
     if (opts && opts.who && c) { const w = await whoOf(p, live); if (w) who[p] = w; } // المربوط القديم يُسمّى أيضًا: أيّ حساب يحتاج الربط
     if (live) { on.push(p); continue; }
     need.push(p);
     const last = readJSON(await kvGetRaw(lastKey(p)).catch(() => null));
-    whyBy[p] = (bad || expired) ? 'expired' : noPub ? 'need-publish' : (last && last.why && last.why !== 'ok' ? last.why : '');
+    whyBy[p] = (bad || expired || thDead) ? 'expired' : noPub ? 'need-publish' : waShut ? 'wa-24h' : (last && last.why && last.why !== 'ok' ? last.why : '');
   }
   return { on, need, whyBy, who };
 }
@@ -178,6 +214,15 @@ async function whoOf(p, live) {
 async function connect(res, user, p) {
   if (!configured(p)) return fail(res, 400, 'bad_platform');
   const P = PROV[p];
+  if (P.self) { // v-socpub-three: الرمز يرسله المالك من جوّاله؛ واتساب المربوط ونافذته مغلقة: الرابط نفسه يفتحها (أيّ رسالة تكفي)
+    const b = crypto.randomBytes(10), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = ''; for (let i = 0; i < 10; i++) code += A[b[i] % A.length];
+    await kvSetRaw(selfKey(code), JSON.stringify({ u: String(user), p }), 600);
+    // البوت والرقم من المتغيّرات نفسها التي يقرؤها ربط الهاتف (phone-link.js)
+    const url = p === 'telegram' ? 'https://t.me/' + String(process.env.TELEGRAM_BOT_USERNAME || 'OmranAIBuilder_bot').replace(/^@/, '').trim() + '?start=SP' + code
+      : 'https://wa.me/' + String(env('WHATSAPP_NUMBER')).replace(/\D/g, '') + '?text=' + encodeURIComponent('om ai SP' + code);
+    return res.status(200).json({ ok: true, url, host: P.host });
+  }
   const s = crypto.randomBytes(16).toString('hex');
   const rec = { u: String(user), p }, pk = {};
   if (P.pkce) { // v-social-x: المتحقّق يبقى في KV مع الحالة (عشر دقائق)، والتحدّي SHA-256 في الرابط
@@ -222,6 +267,15 @@ async function callback(req, res) {
       else if (ch && ch.ok) { logErr('channel ' + p, 'none'); return back(p, 'fail-nochannel'); } // حساب بلا قناة: الرفع يُرفض — يُقال الآن لا عند النشر
       else if (ch) logErr('channel ' + p, codeOf(ch));
     }
+    if (p === 'threads') {
+      const ll = await call('GET', TH + '/access_token?' + form({ grant_type: 'th_exchange_token', client_secret: keys(p).secret, access_token: cred.access }));
+      if (!ll.ok || !ll.j.access_token) { logErr('exchange threads', codeOf(ll)); return back(p, 'fail-exchange-' + codeOf(ll)); }
+      cred.access = ll.j.access_token; cred.exp = Date.now() + (Number(ll.j.expires_in) || 5184000) * 1000;
+      const me = await call('GET', TH + '/v1.0/me?' + form({ fields: 'id,username', access_token: cred.access }));
+      if (!me.ok || !me.j.id) { logErr('me threads', codeOf(me)); return back(p, 'fail-me-' + codeOf(me)); }
+      cred.sub = String(me.j.id);
+      cred.who = me.j.username ? '@' + whoText(me.j.username) : '';
+    }
     if (p === 'linkedin') {
       const me = await call('GET', 'https://api.linkedin.com/v2/userinfo', { headers: { Authorization: 'Bearer ' + cred.access } });
       if (!me.ok || !me.j.sub) { logErr('me ' + p, codeOf(me)); return back(p, 'fail-me-' + codeOf(me)); }
@@ -261,7 +315,16 @@ const ytText = (s, n) => String(s || '').replace(/[<>]/g, '').slice(0, n);
 async function upload(p, j, c, file, cap, ctx) {
   // v-socnet-fast: المنصّات تُرفع معًا في نداء واحد — الفيديو يُحمَّل مرّة واحدة ويتشاركونه
   const bufs = (ctx && (ctx.bufs || (ctx.bufs = {}))) || {};
-  const buf = await (bufs[file] || (bufs[file] = bytes(file)));
+  const getBuf = () => (bufs[file] || (bufs[file] = bytes(file)));
+  if (p === 'threads') { // v-socpub-three: Threads يجلب الفيديو من الرابط العامّ بنفسه — حاوية الآن، والنشر حين تجهز (poll)
+    const box = await call('POST', TH + '/v1.0/' + encodeURIComponent(c.sub) + '/threads', {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form({ media_type: 'VIDEO', video_url: file, text: String(cap.threads || cap.cap || '').slice(0, 500), access_token: c.access }),
+    });
+    if (!box.ok || !box.j.id) { logErr('box threads', codeOf(box) + ' ' + msgOf(box)); return { state: 'fail', error: 'box-' + codeOf(box) }; }
+    return { state: 'wait', stage: 'sent', box: String(box.j.id) };
+  }
+  if (p === 'telegram' || p === 'whatsapp') return sendSelf(p, c, file, cap, getBuf);
+  const buf = await getBuf();
   if (p === 'youtube') {
     const meta = { snippet: { title: ytText(cap.yt, 100) || 'om ai', description: ytText(cap.cap, 4900), categoryId: '22' }, status: { privacyStatus: 'public', selfDeclaredMadeForKids: false } };
     const init = await call('POST', 'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
@@ -359,6 +422,63 @@ async function upload(p, j, c, file, cap, ctx) {
   return { state: 'wait', stage: 'sent', video: String(v.video) };
 }
 
+/* v-socpub-three: الفيديو إلى محادثة المالك. تيليجرام: الملفّ نفسه حتّى ٥٠ م.ب (حدّ رفع البوت)، وفوقه رابطه المؤقّت (٦ ساعات) برسالة.
+   واتساب: داخل نافذة الـ٢٤ ساعة وحدها (رسالة خدمة مجّانيّة — لا قالب مدفوع)؛ فيديو حتّى ١٦ م.ب، ملفّ حتّى ١٠٠ م.ب، وفوقه الرابط. لا رابط منشور
+   (محادثة خاصّة): «نزل» بلا رابط. */
+const TG_MAX = 50 * MB, WA_VIDEO = 16 * MB, WA_DOC = 100 * MB;
+async function sendSelf(p, c, file, cap, getBuf) {
+  const text = String(cap.cap || '').slice(0, 1000);
+  const buf = await getBuf().catch((e) => { if (e.code === 'too_big') return null; throw e; });
+  const n = buf ? buf.length : Infinity;
+  if (p === 'telegram') {
+    const T = 'https://api.telegram.org/bot' + env('TELEGRAM_BOT_TOKEN');
+    let r;
+    if (n <= TG_MAX) {
+      const fd = new FormData();
+      fd.append('chat_id', String(c.chat)); fd.append('caption', text); fd.append('supports_streaming', 'true');
+      fd.append('video', new Blob([buf], { type: 'video/mp4' }), 'om-ai.mp4');
+      r = await call('POST', T + '/sendVideo', { body: fd });
+    } else r = await call('POST', T + '/sendMessage', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: c.chat, text: (text ? text + '\n\n' : '') + '🎬 ' + file + '\n(الرابط صالح ٦ ساعات — الملفّ أكبر من حدّ تيليجرام)' }) });
+    if (!r.ok || !(r.j && r.j.ok)) { logErr('send telegram', codeOf(r) + ' ' + msgOf(r)); return { state: 'fail', error: 'send-' + codeOf(r) }; }
+    return { state: 'ok', url: '', error: n <= TG_MAX ? '' : 'link' };
+  }
+  if (!(await kvGetRaw(WA_IN).catch(() => null))) return { state: 'fail', error: 'wa-24h' }; // النافذة أُغلقت بين فتح اللوحة والنشر
+  const msg = n <= WA_VIDEO ? { type: 'video', video: { link: file, caption: text } }
+    : n <= WA_DOC ? { type: 'document', document: { link: file, filename: 'om-ai.mp4', caption: text } }
+      : { type: 'text', text: { body: (text ? text + '\n\n' : '') + '🎬 ' + file, preview_url: false } };
+  const r = await call('POST', 'https://graph.facebook.com/v21.0/' + encodeURIComponent(env('WHATSAPP_PHONE_ID')) + '/messages', {
+    headers: { Authorization: 'Bearer ' + env('WHATSAPP_TOKEN'), 'Content-Type': 'application/json' },
+    body: JSON.stringify(Object.assign({ messaging_product: 'whatsapp', to: String(c.chat).replace(/\D/g, '') }, msg)),
+  });
+  if (!r.ok || !(r.j && Array.isArray(r.j.messages) && r.j.messages[0])) { logErr('send whatsapp', codeOf(r) + ' ' + msgOf(r)); return { state: 'fail', error: 'send-' + codeOf(r) }; }
+  return { state: 'ok', url: '', error: n <= WA_VIDEO ? '' : n <= WA_DOC ? 'file' : 'link' };
+}
+
+/** الويب هوك: رسالة فيها رمز ربط عشر دقائق بدأه المالك ← تُحفظ محادثته. يرجع true إن رُبط. لا يرمي. who: اسم يظهر في اللوحة. */
+async function selfBind(p, text, chat, who) {
+  try {
+    const m = SELF_RE.exec(String(text || '').toUpperCase());
+    if (!m || !PROV[p] || !PROV[p].self || !chat) return false;
+    const rec = readJSON(await kvGetRaw(selfKey(m[1])));
+    if (!rec || rec.p !== p || !require('./_owner.js').isOwnerName(rec.u)) return false;
+    await kvDel(selfKey(m[1]));
+    await putCred(p, { chat: String(chat), at: Date.now() });
+    await kvDel(badKey(p));
+    await kvSetRaw(lastKey(p), JSON.stringify({ why: 'ok', at: Date.now() }), 7 * 86400).catch((e) => logErr('last', e));
+    if (p === 'whatsapp') await kvSetRaw(WA_IN, String(Date.now()), 86400); // رسالة الربط نفسها تفتح النافذة
+    const w = whoText(who);
+    if (w) await kvSetRaw(whoKey(p), w).catch((e) => logErr('who ' + p, e)); else await kvDel(whoKey(p)).catch((e) => logErr('who ' + p, e));
+    return true;
+  } catch (e) { logErr('bind ' + p, e); return false; }
+}
+/** واتساب: رسالة (أيّ نوع) من رقم المالك المربوط تفتح نافذة الـ٢٤ ساعة. لا يرمي. */
+async function waInbound(from) {
+  try {
+    const c = await getCred('whatsapp');
+    if (c && c.chat && String(c.chat).replace(/\D/g, '') === String(from || '').replace(/\D/g, '')) await kvSetRaw(WA_IN, String(Date.now()), 86400);
+  } catch (e) { logErr('wa in', e); }
+}
+
 /** متابعة مهمّة منصّة: الرفع مرّة واحدة (قفل)، ثمّ المعالجة عند المنصّة. v-socnet-fast: لا دور — كلّ منصّة في الطابور تُرفع
     في أوّل نداء يصلها (المنصّات بالتوازي من status، والفيديو المحمَّل مشترك عبر ctx). */
 async function poll(p, j, reqId, d, ctx) {
@@ -384,6 +504,17 @@ async function poll(p, j, reqId, d, ctx) {
     if (s === 'FAILED') logErr('status tiktok', String((r.j.data && r.j.data.fail_reason) || 'failed'));
     if (s === 'FAILED') return Object.assign(j, { state: 'fail', error: 'e-' + String((r.j.data && r.j.data.fail_reason) || 'failed').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 30) });
     return j;
+  }
+  if (p === 'threads' && j.box && !j.post) {
+    const st = await call('GET', TH + '/v1.0/' + encodeURIComponent(j.box) + '?' + form({ fields: 'status,error_message', access_token: c.access }));
+    const s = String((st.j && st.j.status) || '').toUpperCase();
+    if (s === 'ERROR' || s === 'EXPIRED') { logErr('status threads', s + ' ' + String((st.j && st.j.error_message) || '')); return Object.assign(j, { state: 'fail', error: 'e-' + s.toLowerCase() }); }
+    if (s !== 'FINISHED') return j; // IN_PROGRESS أو سؤال تعثّر: السؤال التالي
+    if (!(await kvSetIfAbsent(upKey(reqId, p) + ':post', '1', UP_LOCK))) return j;
+    const pub = await call('POST', TH + '/v1.0/' + encodeURIComponent(c.sub) + '/threads_publish', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form({ creation_id: j.box, access_token: c.access }) });
+    if (!pub.ok || !pub.j.id) { logErr('publish threads', codeOf(pub) + ' ' + msgOf(pub)); return Object.assign(j, { state: 'fail', error: 'pub-' + codeOf(pub) }); }
+    const pl = await call('GET', TH + '/v1.0/' + encodeURIComponent(pub.j.id) + '?' + form({ fields: 'permalink', access_token: c.access })).catch(() => null);
+    return Object.assign(j, { state: 'ok', post: String(pub.j.id), url: pl && pl.ok && /^https:\/\//.test(String(pl.j.permalink || '')) ? String(pl.j.permalink) : '', error: '' });
   }
   if (p === 'x' && j.media && !j.post) {
     if (!j.ready) {
@@ -425,4 +556,4 @@ async function poll(p, j, reqId, d, ctx) {
   return j;
 }
 
-module.exports = { PLATS, PROV, configured, any, state, connect, callback, poll, token, redirectUri, MAX, whoText };
+module.exports = { PLATS, PROV, configured, any, state, connect, callback, poll, token, redirectUri, MAX, whoText, selfBind, waInbound };
