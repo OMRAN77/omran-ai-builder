@@ -258,13 +258,13 @@ test('٩ — المحادثة الحقيقيّة (chat.js): صورة وملفّ 
   assert.equal(dayItems().length, 1, 'المالك لا يُحفظ');
   assert.ok(read('api/_lib/chat.js').includes("files: require('./chat-mail.js').filesOf(lastUserAny)"), 'الربط');
   const pv = read('privacy.html');
-  /* v-chat-mail-img: الوعد القديم «لا تُرسل الصور» استُبدل — الصور بموافقة المستخدم وحدها (الاختبار ١٤) */
-  assert.ok(!('t' in l[0].f[0]), 'بلا علم الموافقة لا مصغّرة ولو وصلت الصورة');
+  /* v-chat-mail-img: الوعد القديم «لا تُرسل الصور» استُبدل (الاختبار ١٤) — والمصغّرة لصورة أرفقها المستخدم وحدها (userImg، الاختبار ١١) */
+  assert.ok(!('t' in l[0].f[0]), 'بلا علم «صورة أرفقها المستخدم» لا مصغّرة ولو وصلت الصورة');
   assert.ok(pv.includes('أسماء الملفّات المرفقة') && pv.includes('names of attached files'), 'الإفصاح عن أسماء الملفّات');
 });
 
-/* v-chat-mail-img (المالك ٥ ديسمبر: «حط الصور عشان افهم الاخطاء»): صورة الدور تصل الإيميل مصغّرةً — بإذن المستخدم وحده (imgReview=1 بعد
-   تنبيه في الواجهة)، في مفتاح خاصّ ينتهي وحده، مضمّنةً في الإيميل (cid)، وتُحذف بعد الإرسال. بلا الإذن: الاسم والنوع والحجم كما كانت. */
+/* v-chat-mail-img (المالك ٥ ديسمبر: «حط الصور عشان افهم الاخطاء»): صورة الدور تصل الإيميل مصغّرةً — صورة أرفقها صاحب حساب (userImg=1،
+   بلا تنبيه: المالك «خلها صوره عاديه نفس الارفاق»)، في مفتاح خاصّ ينتهي وحده، مضمّنةً في الإيميل (cid)، وتُحذف بعد الإرسال. بلا العلم: الاسم والنوع والحجم كما كانت. */
 const { PNG: PNG_LIB } = require('pngjs');
 const FCX = require(rp('api/_lib/face-composite.js'));
 function realPng(w, h, alpha) {
@@ -356,11 +356,11 @@ test('١٠ — المصغّرة: PNG كبير يصير JPEG ≤٩٦٠، الشف
   for (const odd of [null, {}, { content: 'نصّ' }, { content: [null, 5] }]) assert.deepEqual(CM.imagesOf(odd), []);
 });
 
-test('١١ — الإذن (chat.js الحقيقيّ): الصورة تُحفظ مصغّرةً فقط مع imgReview=1 بالضبط ولطلب خُدم؛ بدونه أو بقيمة أخرى أو للمالك أو لطلب مرفوض لا شيء', async () => {
+test('١١ — chat.js الحقيقيّ: الصورة تُحفظ مصغّرةً مع userImg=1 بالضبط (صورة أرفقها المستخدم) ولطلب خُدم؛ بدونه (صورة ذاكرة، عميل قديم) أو بقيمة أخرى أو للمالك أو لطلب مرفوض لا شيء', async () => {
   const content = [realBlock(), { type: 'text', text: 'وش في الصورة؟\n\n[مرفقات: شاشة.png]' }];
   for (const flag of [undefined, '1', true, 2, 0, { v: 1 }]) {
     db.clear(); kvSets.length = 0;
-    await turn('vipuser', content, [() => textTurn('تمام')], flag === undefined ? {} : { imgReview: flag });
+    await turn('vipuser', content, [() => textTurn('تمام')], flag === undefined ? {} : { userImg: flag });
     const l = dayItems();
     assert.equal(l.length, 1, 'الدور نفسه يُحفظ: ' + JSON.stringify(flag));
     assert.deepEqual(Object.keys(l[0].f[0]).sort(), ['b', 'k', 'm', 'n'], 'بلا مصغّرة: ' + JSON.stringify(flag));
@@ -368,7 +368,7 @@ test('١١ — الإذن (chat.js الحقيقيّ): الصورة تُحفظ م
     assert.equal(kvSets.length, 0);
   }
   db.clear(); kvSets.length = 0;
-  await turn('vipuser', content, [() => textTurn('فيها جدول.')], { imgReview: 1 });
+  await turn('vipuser', content, [() => textTurn('فيها جدول.')], { userImg: 1 });
   const l = dayItems();
   assert.match(String(l[0].f[0].t), /^[a-f0-9]{16}$/);
   const key = CM.IMG_PREFIX + CM.uaeDay(Date.now()) + '/' + l[0].f[0].t;
@@ -381,14 +381,25 @@ test('١١ — الإذن (chat.js الحقيقيّ): الصورة تُحفظ م
   assert.ok(!JSON.stringify(l).includes(BIG_PNG.slice(0, 60)) && !JSON.stringify(l).includes(db.get(key).slice(0, 60)), 'لا بايت صورة في قائمة اليوم — المعرّف وحده');
   /* الطلب المرفوض (حصّة منتهية، زائر بلا حصّة): الدور يُحفظ كما كان، ولا صورة ولا حجز — كان يملأ سقف اليوم لمن لم يُخدم */
   db.clear(); kvSets.length = 0; usageAllowed = false;
-  try { await turn('vipuser', content, [() => textTurn('لن يُستدعى')], { imgReview: 1 }); } finally { usageAllowed = true; }
+  try { await turn('vipuser', content, [() => textTurn('لن يُستدعى')], { userImg: 1 }); } finally { usageAllowed = true; }
   assert.deepEqual(imgKeys(), [], 'المرفوض بلا صورة'); assert.equal(kvSets.length, 0);
   assert.ok(dayItems().every((x) => !(x.f || []).some((f) => f.t)), 'ولا معرّف');
   assert.equal(db.get(CM.IMG_COUNT_PREFIX + CM.uaeDay(Date.now())), undefined, 'ولا حجز من السقف');
   db.clear(); kvSets.length = 0;
-  await turn('omran', content, [() => textTurn('تمام')], { imgReview: 1 });
+  await turn('omran', content, [() => textTurn('تمام')], { userImg: 1 });
   assert.equal(dayItems().length, 0); assert.deepEqual(imgKeys(), [], 'المالك لا يُحفظ له شيء');
-  assert.ok(read('api/_lib/chat.js').includes("imgs: (body && body.imgReview === 1 && usage.allowed === true) ? require('./chat-mail.js').imagesOf(lastUserAny) : undefined"), 'الربط بالعلم وبالطلب المخدوم');
+  assert.ok(read('api/_lib/chat.js').includes("imgs: (body && body.userImg === 1 && usage.allowed === true) ? require('./chat-mail.js').imagesOf(lastUserAny) : undefined"), 'الربط بالعلم وبالطلب المخدوم');
+  /* العميل: العلم = صورة أرفقها المستخدم في آخر دور له (لا fromMemory)، بلا أيّ تنبيه أو موافقة (المالك ٥ ديسمبر) */
+  const s18 = read('js/app-18-chat-tools.js');
+  assert.equal(s18.split('userImg: __userImg ? 1 : undefined,').length - 1, 1, 'حقل واحد في جسم طلب المحادثة');
+  const scan = /\n\s*(try \{ for \(var __ui = messages\.length - 1;[^\n]*)\n/.exec(s18);
+  assert.ok(scan, 'فحص آخر دور للمستخدم');
+  assert.ok(s18.indexOf(scan[1]) < s18.indexOf('messages = messages.map(function (m) {'), 'الفحص قبل تحويل الصور إلى كتل (التحويل يُسقط fromMemory)');
+  const ui = (messages) => require('node:vm').runInNewContext('var __userImg = false; ' + scan[1] + ' __userImg', { messages, window: { __swallow() {} } });
+  assert.equal(ui([{ role: 'user', images: [{ dataUrl: 'data:x' }] }]), true, 'صورة أرفقها');
+  assert.equal(ui([{ role: 'user', images: [{ dataUrl: 'data:x', fromMemory: true }] }]), false, 'صورة ذاكرة أو لقطة إرشاد وحدها');
+  assert.equal(ui([{ role: 'user', images: [{ dataUrl: 'data:x' }] }, { role: 'assistant' }, { role: 'user', content: 'بلا صورة' }]), false, 'آخر دور للمستخدم وحده');
+  for (const w of ['imgReview', 'omranImgReview', 'attachImgReview', 'aiapp_img_review']) assert.ok(!fs.readdirSync(path.join(root, 'js')).filter((f) => /^app-\d+-.+\.js$/.test(f)).some((f) => read('js/' + f).includes(w)), 'لا تنبيه ولا موافقة في الواجهة: ' + w);
 });
 
 test('١٢ — السقوف والترتيب: ٣ للرسالة و٦ للمستخدم و٤٠ لليوم والزائد يُعدّ في الدور؛ الدور يُحفظ قبل مصغّراته؛ التالفة تأخذ مكانها بعلامة؛ المخزن الممتلئ لا يرمي', async () => {
@@ -520,7 +531,7 @@ test('١٣ — الإيميل: الصور مضمّنة (cid) تحت سطرها �
   assert.ok(!calls[0][2].includes('cid:') && !calls[0][2].includes('صور معروضة'));
 });
 
-test('١٤ — المرسل والسياسة: sendMail يمرّر المرفقات بحقولها المعروفة وحدها وبمهلتها، وبلاها الطلب كما كان؛ والسياسة تعد بالإذن وبحجم النسخة', async () => {
+test('١٤ — المرسل والسياسة: sendMail يمرّر المرفقات بحقولها المعروفة وحدها وبمهلتها، وبلاها الطلب كما كان؛ والسياسة تقول من تُرسل صوره وحجم نسختها، بلا وعد بموافقة', async () => {
   const auth = require(rp('api/_lib/auth.js'));
   const save = global.fetch; const sent = [];
   const saveTimeout = AbortSignal.timeout; const timeouts = [];
@@ -544,9 +555,10 @@ test('١٤ — المرسل والسياسة: sendMail يمرّر المرفقا
   } finally { global.fetch = save; AbortSignal.timeout = saveTimeout; }
   const pv = read('privacy.html');
   assert.ok(!pv.includes('لا تُرسل الصور،') && !pv.includes('Images are not sent'), 'الوعد القديم أُزيل');
-  assert.ok(pv.includes('بعد أن يظهر لك تنبيه بذلك وتضغط «موافق»') && pv.includes('وبدون موافقتك لا تُرسل صورك'), 'الوعد الجديد بالعربيّة');
-  assert.ok(pv.includes('only after you have been shown a notice about this and tapped') && pv.includes('without your agreement your images are not sent'), 'الوعد الجديد بالإنجليزيّة');
-  assert.ok(pv.includes('ويمكنك سحب موافقتك متى شئت بزرّ «إيقاف»') && pv.includes('you can withdraw it at any time with the “Stop” button'), 'سحب الموافقة مكتوب باللغتين — وزرّه مثبّت في tests/img-review-notice.test.cjs');
+  /* المالك ٥ ديسمبر أزال التنبيه وزرّ «موافق»: السياسة لا تعد بموافقة لا وجود لها، وتقول من تُرسل صوره ومتى تُحذف */
+  assert.ok(pv.includes('وإن كنت مسجّلًا بحساب، تُرسل معها نسخة من الصور التي ترفقها في المحادثة') && pv.includes('أو عند حذف حسابك'), 'الوعد الجديد بالعربيّة');
+  assert.ok(pv.includes('If you are signed in with an account, copies of the images you attach in the chat') && pv.includes('or when you delete your account'), 'الوعد الجديد بالإنجليزيّة');
+  for (const w of ['«موافق»', 'موافقتك', '«إيقاف»', 'tapped “OK”', 'your agreement', '“Stop” button']) assert.ok(!pv.includes(w), 'لا وعد بموافقة: ' + w);
   /* «مصغّرة» لم تكن صادقة لصورة ≤٩٦٠ (تُرسل بأبعادها) — الوعد صار بالحدّ نفسه الذي يطبّقه thumbOf */
   assert.ok(pv.includes('لا يتجاوز ضلعها الأطول 960 بكسل') && pv.includes('no larger than 960 pixels on their longest side'), 'حجم النسخة باللغتين');
   assert.ok(!pv.includes('نسخةً مصغّرة') && !pv.includes('reduced-size copies'));

@@ -145,8 +145,8 @@ function filesLine(f, more, esc, pics) {
 }
 
 /* v-chat-mail-img (المالك ٥ ديسمبر: «حط الصور عشان افهم الاخطاء»): صورة الدور نفسها تصل الإيميل مصغّرةً — بثلاثة قيود:
-   - الإذن: فقط حين يحمل الطلب imgReview=1 (العميل يرسله بعد أن يرى المستخدم تنبيه «قد يراجعها مطوّر التطبيق» ويضغط موافق)،
-     ولطلب خُدم فعلًا (chat.js: usage.allowed). بلا العلم (عميل قديم، أو لم يضغط) لا تُحفظ صورة أبدًا — الاسم والنوع والحجم كما كانت.
+   - من: صورة أرفقها صاحب حساب بنفسه (العميل يرسل userImg=1، لا لصورة ذاكرة المحادثة أو لقطة الإرشاد)، ولطلب خُدم فعلًا (chat.js: usage.allowed).
+     بلا تنبيه في التطبيق (المالك ٥ ديسمبر: «شيل التنبيه وزرّ موافق… خلها صوره عاديه نفس الارفاق»)؛ الإفصاح في سياسة الخصوصيّة.
    - المكان: مصغّرة JPEG في Redis تحت مفتاح خاصّ لا يخدمه أيّ مسار (ليست /i/<id> العامّ)، تنتهي وحدها بعد ٤ أيّام،
      وتُحذف بعد الإرسال الناجح ومع حذف الحساب (forgetUser). تصل المالك مضمّنةً في الإيميل نفسه (cid) لا رابطًا.
    - السعة (Redis ٢٥٦ م.ب مشتركة): ٣ صور للرسالة و٦ للمستخدم و٤٠ لليوم، وكلّ مصغّرة ≤ ٢٤٠ ألف حرف base64 (~١٨٠ ك.ب JPEG) —
@@ -318,7 +318,7 @@ async function noteTurn(args, opts) {
     const day = uaeDay(now);
     const key = DAY_PREFIX + day;
     /* v-chat-mail-img: الحجز (سريع) قبل حفظ الدور ليحمل معرّفات صوره، والتصغير (بطيء) بعده — موت المثيل أثناء الفكّ لا يُفقد النصّ.
-       imgs لا تصل إلّا بإذن المستخدم ولطلب خُدم (chat.js: imgReview=1 وusage.allowed) */
+       imgs لا تصل إلّا لصورة أرفقها المستخدم ولطلب خُدم (chat.js: userImg=1 وusage.allowed) */
     const jobs = user && files && Array.isArray(a.imgs) && a.imgs.length ? await reserveThumbs(item, a.imgs, kv, day) : []; // الزائر بلا صور: معرّفه يختاره العميل فلا حصّة تحدّه
     const r = await kv.kvPipeline([['RPUSH', key, JSON.stringify(item)], ['LTRIM', key, '0', String(DAY_MAX - 1)], ['EXPIRE', key, String(TTL_S)]]);
     if (!(r && typeof r[0] === 'number' && r[0] >= 1)) throw new Error('push-refused'); // Upstash رفض الأمر وحده (null): لا مصغّرات بلا دور

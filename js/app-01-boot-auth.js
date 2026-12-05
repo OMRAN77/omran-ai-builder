@@ -588,7 +588,6 @@ try{
     if(__hadSession) authServerLogout(__pushDrop); // v-cookie-session: الكوكي HttpOnly يُمسح بعد حذف اشتراك الجهاز (يحتاج الجلسة)
     authRemove('aiapp_auth_token');
     authRemove('aiapp_username');
-    try{ localStorage.removeItem('aiapp_img_review'); }catch(e){ __swallow(e, 'auth:logout-img-review'); } /* v-chat-mail-img: موافقة مراجعة الصور لا تبقى لمن يدخل بعده */
     localStorage.removeItem('aiapp_avatar');
     // v-sec-sw-token: امسح تخزين الكاش عند الخروج — لئلّا يبقى تنقّلٌ قديم يحمل رمزًا في الرابط.
     try { if(window.caches && caches.keys) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {}); } catch(e){ __swallow(e, 'auth:logout-cache'); }

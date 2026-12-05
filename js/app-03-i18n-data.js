@@ -956,9 +956,6 @@ const I18N = {
     attachTruncated: 'تم اقتطاع المحتوى لأنه كان طويلًا جدًا',
     attachReadFail: 'تعذّرت قراءة الملفّ — جرّب اختياره مرّة أخرى',
     attachAddMore: '＋ صورة أخرى',
-    attachImgReviewNote: 'الصور التي ترفقها هنا قد يراجعها مطوّر التطبيق لتحسين الخدمة.', /* v-chat-mail-img: تنبيه المرّة الواحدة تحت الصور المرفقة */
-    attachImgReviewOk: 'موافق',
-    attachImgReviewStop: 'إيقاف',
     imagesAttachedNote: 'مرفقات',
     building: 'جارٍ البناء...',
     buildSuccess: 'تم إنشاء/تحديث التطبيق بنجاح ✅ يمكنك معاينته من تبويب "المعاينة".',
@@ -2972,9 +2969,6 @@ const I18N = {
     attachTruncated: 'Content truncated because it was too long',
     attachReadFail: 'Could not read the file — try picking it again',
     attachAddMore: '+ Add another',
-    attachImgReviewNote: 'Images you attach here may be reviewed by the app developer to improve the service.', /* v-chat-mail-img */
-    attachImgReviewOk: 'OK',
-    attachImgReviewStop: 'Stop',
     imagesAttachedNote: 'attachments',
     askAllProvidersLabel: 'Providers included in "Ask All"',
     includeOpenAI: 'OpenAI / OpenRouter',
