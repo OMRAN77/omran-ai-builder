@@ -674,3 +674,67 @@ test('١٣. v-socpub-switch: ربط يوتيوب يقول أيّ قناة رُب
   assert.deepEqual([cred('tiktok').access, cred('tiktok').refresh], ['TT-3', 'TT-R1'], 'الحساب نفسه: refresh ربطه');
   assert.ok(!con.join('\n').match(SECRETS), 'لا توكن في السجلّ');
 });
+
+test('١٤. v-socnet-dead: توكن ترفضه المنصّة (٤٠١) يعلّمها «يحتاج ربط» قابلًا للضغط — لا تبقى ✓ وهي لا تنشر؛ عطل خادم لا يعلّم، وإعادة الربط تمحو العلم', async () => {
+  keysOn();
+  routes = tokenRoutes();
+  for (const p of ['linkedin', 'youtube']) await link(p);
+  for (const p of ['linkedin', 'youtube']) kv.delete('socnet:bad:' + p);
+  const V1 = '1e'.repeat(12), V2 = '2e'.repeat(12);
+  kv.set('socpub:file:' + V1, FILE); kv.set('socpub:file:' + V2, FILE);
+  Object.assign(routes, {
+    'v3.fal.media/files/om-net.mp4': { status: 200, bytes: BYTES },
+    'api.linkedin.com/rest/videos?action=initializeUpload': { status: 500, body: { message: 'boom' } },
+    'www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable': { status: 200, headers: { location: 'https://upload.yt.example/s14' } },
+    'upload.yt.example/s14': { status: 200, body: { id: 'YT14', status: { privacyStatus: 'public' } } },
+  });
+  // عطل خادم (٥٠٠): فشل بلا تعليم — المنصّة تبقى موصولة
+  let pub = await call('publish', Object.assign(owner(), { id: V1, caption: 'x', platforms: ['linkedin'] }));
+  let st = await call('status', Object.assign(owner(), { request: pub.body.request }));
+  assert.deepEqual(st.body.results.map((x) => [x.platform, x.state, x.error]), [['linkedin', 'fail', 'init-e500']]);
+  assert.ok((await call('accounts', owner())).body.on.includes('linkedin'), '٥٠٠ لا يفكّ الربط');
+  // رفض التوكن (٤٠١ — جسم المنصّة في لقطة المالك): يُعلَّم، ويوتيوب في الطلب نفسه لا يتأثّر
+  { const e0 = require(rp('api/_lib/_emailCrypto.js')), c0 = JSON.parse(e0.decrypt(kv.get('socnet:cred:linkedin'))); kv.set('socnet:cred:linkedin', e0.encrypt(JSON.stringify(Object.assign(c0, { refresh: 'LI-R' })))); } // LinkedIn لا يتجدّد عندنا ولو حمل refresh
+  routes['api.linkedin.com/rest/videos?action=initializeUpload'] = { status: 401, body: { status: 401, code: 'AUTHENTICATION_FAILED', message: 'The token used in the request has been revoked by the user' } };
+  pub = await call('publish', Object.assign(owner(), { id: V2, caption: 'x', platforms: ['linkedin', 'youtube'] }));
+  st = await call('status', Object.assign(owner(), { request: pub.body.request }));
+  const by = Object.fromEntries(st.body.results.map((x) => [x.platform, [x.state, x.error]]));
+  assert.deepEqual(by.linkedin, ['fail', 'init-e401-authentication_failed']);
+  assert.equal(by.youtube[0], 'ok');
+  const a = await call('accounts', owner());
+  assert.ok(!a.body.on.includes('linkedin') && a.body.reauth.includes('linkedin') && a.body.connect.includes('linkedin'), 'يحتاج ربط وقابل للضغط');
+  assert.equal(a.body.whyBy.linkedin, 'expired');
+  assert.ok(a.body.on.includes('youtube'), 'منصّة أخرى في الطلب نفسه تبقى');
+  leaks(a.body); leaks(st.body);
+  // إعادة الربط تمحو العلم
+  await link('linkedin');
+  assert.ok((await call('accounts', owner())).body.on.includes('linkedin'));
+  // (المراجعة) خطوة بدأت بالتوكن القديم واكتمل ربط جديد أثناءها: رفضها لا يعلّم الربط الجديد
+  const enc = require(rp('api/_lib/_emailCrypto.js'));
+  const cred = (p) => JSON.parse(enc.decrypt(kv.get('socnet:cred:' + p)));
+  const V3 = '3e'.repeat(12); kv.set('socpub:file:' + V3, FILE);
+  routes['api.linkedin.com/rest/videos?action=initializeUpload'] = () => {
+    kv.set('socnet:cred:linkedin', enc.encrypt(JSON.stringify({ access: 'LI-NEW', exp: Date.now() + 5e9, sub: 'abc123', at: Date.now() + 777 }))); kv.delete('socnet:bad:linkedin'); // ربط اكتمل الآن
+    return { status: 401, body: { status: 401, code: 'REVOKED_ACCESS_TOKEN' } };
+  };
+  pub = await call('publish', Object.assign(owner(), { id: V3, caption: 'x', platforms: ['linkedin'] }));
+  st = await call('status', Object.assign(owner(), { request: pub.body.request }));
+  assert.equal(st.body.results[0].state, 'fail');
+  assert.equal(kv.has('socnet:bad:linkedin'), false, 'الربط الجديد لا يُعلَّم برفض القديم');
+  assert.ok((await call('accounts', owner())).body.on.includes('linkedin'));
+  // (المراجعة) منصّة تتجدّد (يوتيوب): ٤٠١ أثناء الخطوة لا يعلّمها — يُنهى وقت التوكن فيجدّده النشر التالي وينزل
+  const V4 = '4e'.repeat(12), V5 = '5e'.repeat(12); kv.set('socpub:file:' + V4, FILE); kv.set('socpub:file:' + V5, FILE);
+  routes['www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable'] = { status: 401, body: { error: { code: 401, message: 'Invalid Credentials', status: 'UNAUTHENTICATED' } } };
+  pub = await call('publish', Object.assign(owner(), { id: V4, caption: 'x', platforms: ['youtube'] }));
+  st = await call('status', Object.assign(owner(), { request: pub.body.request }));
+  assert.deepEqual(st.body.results.map((x) => [x.state, /^init-e401/.test(x.error)]), [['fail', true]]);
+  assert.equal(kv.has('socnet:bad:youtube'), false, 'يتجدّد: لا يُعلَّم');
+  assert.ok((await call('accounts', owner())).body.on.includes('youtube'));
+  assert.equal(cred('youtube').exp, 1, 'انتهى وقته ليتجدّد');
+  routes['www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable'] = { status: 200, headers: { location: 'https://upload.yt.example/s14' } };
+  calls.length = 0;
+  pub = await call('publish', Object.assign(owner(), { id: V5, caption: 'x', platforms: ['youtube'] }));
+  st = await call('status', Object.assign(owner(), { request: pub.body.request }));
+  assert.equal(st.body.results[0].state, 'ok', 'النشر التالي جدّد التوكن ونزل');
+  assert.ok(calls.some((c) => c.url.includes('oauth2.googleapis.com/token') && params(c).get('grant_type') === 'refresh_token'));
+});

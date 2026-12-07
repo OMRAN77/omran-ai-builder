@@ -483,6 +483,25 @@ async function waInbound(from) {
     في أوّل نداء يصلها (المنصّات بالتوازي من status، والفيديو المحمَّل مشترك عبر ctx). */
 async function poll(p, j, reqId, d, ctx) {
   const c = await token(p);
+  const r = await pollStep(p, j, reqId, d, ctx, c);
+  /* v-socnet-dead (لقطة المالك ٧ ديسمبر: LinkedIn «ما نزل init-e401-authentication_failed» وهو باقٍ ✓ في اللوحة بلا زرّ ربط): توكن ترفضه المنصّة
+     نفسها (٤٠١، أو ١٩٠ في Threads) ولم ينتهِ وقته. ما لا يتجدّد (LinkedIn، Threads، أو ربط بلا refresh) يُعلَّم فتعرضه اللوحة «يحتاج إعادة ربط»
+     قابلًا للضغط؛ وما يتجدّد (يوتيوب، تيك توك، X) قد يكون توكنه انتهى أثناء رفع طويل — يُنهى وقته فقط، فيجدّده النشر التالي، والتجديد المرفوض
+     هو الذي يعلّم (token). الربط نفسه شرط (cred.at كما في saveWho): خطوة بدأت قبل إعادة ربط لا تمسّ الربط الجديد. «إلى جوّالي» خارجه
+     (رفضهما مفتاح خادم). لا يغيّر نتيجة النشر ولا يرمي. */
+  if (r && r.state === 'fail' && c && !PROV[p].self && deadCode(p, r.error)) {
+    try {
+      const now = await getCred(p);
+      if (now && String(now.at || '') === String(c.at || '')) {
+        if (p === 'linkedin' || p === 'threads' || !now.refresh || !keys(p)) await kvSetRaw(badKey(p), '1');
+        else if (now.access === c.access) await putCred(p, Object.assign({}, now, { exp: 1 })); // انتهى: token() يجدّده في المرّة التالية
+      }
+    } catch (e) { logErr('dead ' + p, e); }
+  }
+  return r;
+}
+const deadCode = (p, e) => /(^|-)e401(-|$)/.test(String(e || '')) || (p === 'threads' && /(^|-)e\d{3}-190(-|$)/.test(String(e || '')));
+async function pollStep(p, j, reqId, d, ctx, c) {
   if (!c) return Object.assign(j, { state: 'fail', error: 'expired' });
   if (j.stage === 'queued') {
     if (!(await kvSetIfAbsent(upKey(reqId, p), '1', UP_LOCK))) return j; // نداء آخر يرفعها الآن

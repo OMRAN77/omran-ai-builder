@@ -291,6 +291,31 @@ test('٦. Threads: التوكن يُجدَّد قبل انتهائه بأسبو�
   assert.ok(a.body.reauth.includes('threads')); assert.equal(a.body.whyBy.threads, 'expired');
 });
 
+test('٦-ب. v-socnet-dead: Threads يرفض التوكن (١٩٠) ← «يحتاج ربط»؛ وتيليجرام يرفض مفتاح البوت (٤٠١) ← فشل بلا فكّ ربط المالك', async () => {
+  thOn(); tgOn();
+  const enc = require(rp('api/_lib/_emailCrypto.js'));
+  kv.set('socnet:cred:threads', enc.encrypt(JSON.stringify({ access: 'TH-LONG', exp: Date.now() + 30 * 86400000, sub: 'th1', at: 1 })));
+  kv.set('socnet:cred:telegram', enc.encrypt(JSON.stringify({ chat: '555', at: 1 })));
+  kv.delete('socnet:bad:threads'); kv.delete('socnet:bad:telegram');
+  const V = 'c7'.repeat(12);
+  kv.set('socpub:file:' + V, 'https://v3.fal.media/files/a.mp4');
+  routes = {
+    'v3.fal.media/files/a.mp4': { status: 200, bytes: Buffer.alloc(3000, 1) },
+    'graph.threads.net/v1.0/th1/threads': { status: 400, body: { error: { message: 'Error validating access token', type: 'OAuthException', code: 190 } } },
+    'api.telegram.org/bottg-bot-token-x/sendVideo': { status: 401, body: { ok: false, error_code: 401, description: 'Unauthorized' } },
+  };
+  const pub = await call('publish', owner({ id: V, caption: 'x', platforms: ['threads', 'telegram'] }));
+  const st = await call('status', owner({ request: pub.body.request }));
+  const by = Object.fromEntries(st.body.results.map((x) => [x.platform, [x.state, x.error]]));
+  assert.deepEqual(by.threads, ['fail', 'box-e400-190']);
+  assert.equal(by.telegram[0], 'fail'); assert.match(by.telegram[1], /^send-e401/);
+  const a = await call('accounts', owner());
+  assert.ok(a.body.reauth.includes('threads') && a.body.connect.includes('threads') && !a.body.on.includes('threads'), 'Threads يحتاج ربط');
+  assert.equal(a.body.whyBy.threads, 'expired');
+  assert.ok(a.body.on.includes('telegram'), 'مفتاح البوت شأن الخادم — ربط المالك باقٍ');
+  kv.delete('socnet:bad:threads');
+});
+
 test('٧. اللوحة والبوت: الأسماء والشعاران ورجوع Threads في اللوحة، والوسم مرفوع؛ والبوت لا يرسل لجوّال المالك تلقائيًّا', () => {
   const v = read('js/video.js');
   assert.match(v, /telegram:'Telegram',whatsapp:'WhatsApp'/);
