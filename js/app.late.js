@@ -1439,8 +1439,9 @@ window.__VIDEO_TRENDS = {"trends":[{"key":"pixarstory","em":"🎬","photo":"opt"
   }
 
   /* v-sig-rtl (٩ ديسمبر): لوحة الرسم المنفصلة اتّجاهها ltr، فالنصّ المختلط يُرتَّب معكوسًا — «صُنع بواسطة om ai» كانت تُقرأ
-     «om ai صُنع بواسطة» وتوقيع «اسمي AI» «AI اسمي». الاتّجاه من النصّ نفسه كبطاقة الخاتمة (video.js ecOverlay) */
-  function canvasDir(t){ return /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(String(t || '')) ? 'rtl' : 'ltr'; }
+     «om ai صُنع بواسطة» وتوقيع «اسمي AI» «AI اسمي». الاتّجاه من أوّل حرف في النصّ (قاعدة dir=auto) — لا من أيّ حرف عربيّ فيه،
+     وإلّا انقلبت «Made by: <اسم عربيّ>» في الواجهات غير العربيّة (المراجعة المستقلّة) */
+  function canvasDir(t){ const m = String(t || '').match(/\p{L}/u); return m && /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(m[0]) ? 'rtl' : 'ltr'; }
   /* maxLines (v-sig-rtl): عنوان المقدّمة هو وصف المستخدم كاملًا — وصف ٢٨٠ حرفًا كان يخرج من إطار 16:9؛ يُقصّ بـ«…» */
   function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines){
     const words = String(text).split(/\s+/);

@@ -176,7 +176,8 @@ function pick(src, startMark, endMark) { const a = src.indexOf(startMark), b = s
 
 test('٨ v-sig-rtl: علامة التوقيع تُرسم باتّجاه نصّها (عربيّ/مختلط ← rtl، لاتينيّ ← ltr) — كانت ltr دائمًا فتنقلب «عمران AI»', async () => {
   const code = pick(A11, '  function ratioDims(', '  /* v-canvas-font') + pick(A11, '  const CANVAS_FONT', '  function canvasFontsReady') + pick(A11, '  function makeWatermarkPng(', '  async function muxNarrationAny(');
-  for (const [sig, dir] of [['عمران AI', 'rtl'], ['صُنع بواسطة: om ai', 'rtl'], ['Omran Studio', 'ltr']]) {
+  /* الاتّجاه من أوّل حرف (dir=auto): «Made by: عمران» في الواجهات غير العربيّة يبقى ltr — قاعدة «أيّ حرف عربيّ» كانت تقلبه (المراجعة) */
+  for (const [sig, dir] of [['عمران AI', 'rtl'], ['صُنع بواسطة: om ai', 'rtl'], ['Omran Studio', 'ltr'], ['Made by: عمران', 'ltr'], ['Créé par : عمران', 'ltr'], ['  «عمران» 2026', 'rtl']]) {
     const log = [];
     const ctx = { document: fakeCanvasDoc(log), Promise };
     vm.runInNewContext(code + '\nthis.wm = makeWatermarkPng; this.dir = canvasDir;', ctx);
