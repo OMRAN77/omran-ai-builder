@@ -1750,3 +1750,8 @@
 - `page.evaluate` في Playwright يمرّ عبر CDP `Runtime.evaluate` الذي يسمح افتراضيًّا بـeval رغم منع السياسة (`allowUnsafeEvalBlockedByCSP`): `new Function` داخله ينجح
   تحت `script-src` بلا `'unsafe-eval'`، فاختبار «هل يعمل بلا eval؟» يمرّ كاذبًا. شغّل الفحص في `<script>` داخل الصفحة واكتب النتيجة في `window`، ثمّ اقرأها بـevaluate.
 - وفي Chromium تحت سياسة تمنع eval: `new Function(نصّ)` يرمي EvalError للسليم والمكسور معًا (لا يحلّل أوّلًا) — لا تبنِ على SyntaxError منه.
+
+## فخّ ٨ ديسمبر ٢٠٢٦ — مخالفات CSP داخل عامل (Worker) لا تصل مستمع الصفحة (v-csp-enforce)
+- `securitypolicyviolation` على `document` لا يرى ما يحدث في عامل blob أو عامل مستقلّ: مكتبة HEIC كانت ستتعلّق بلا eval وسجلّ المراقبة نظيف تمامًا.
+  قبل تشديد CSP لا تكتفِ بالسجلّ: شغّل كلّ مكتبة فعليًّا في Chromium بالترويسة الجديدة (والمكتبات التي تولّد عاملًا خصوصًا)، وضع مهلة لكلّ خطوة — العطل يظهر تعليقًا لا خطأً.
+- Emscripten/embind (`createNamedFunction`، `craftInvokerFunction`، `makeDynCaller`) يحتاج eval ما لم يُبنَ بـ`-sDYNAMIC_EXECUTION=0`.

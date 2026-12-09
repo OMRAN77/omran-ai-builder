@@ -11894,7 +11894,7 @@ function omranLoadHeic2Any(){
   if(__omranHeicLoading) return __omranHeicLoading;
   __omranHeicLoading = new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = '/js/vendor/heic2any.min.js?v=1';
+    s.src = '/js/vendor/heic2any.min.js?v=2';
     s.onload = resolve; s.onerror = () => { __omranHeicLoading = null; reject(new Error('load-failed')); };
     document.head.appendChild(s);
   });
