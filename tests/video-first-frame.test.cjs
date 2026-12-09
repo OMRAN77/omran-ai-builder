@@ -255,7 +255,8 @@ test('٩. السينمائيّ: الأنمي يصل — الإطار أنمي و
 
 test('١٠. الواجهة: التوقيع لا يقصّ الفيديو، والأسلوب يصل كلّ محرّك، و«حرّكها» وحدها والكرتونيّة الجاهزة تبقى صورتها', () => {
   const V = read('js/app-11-video.js');
-  assert.match(V, /'-filter_complex', 'overlay=0:H-h', '-c:a', 'copy', 'main_wm\.mp4'/, 'أمر التوقيع بلا shortest');
+  /* v-sig-place (٩ ديسمبر): العلامة انتقلت داخل رسم الدمج بعد التحجيم — والقاعدة نفسها: بلا shortest */
+  assert.match(V, /'\[v1s\]\[3:v\]overlay=0:H-h,format=yuv420p\[v1\];'/, 'أمر التوقيع بلا shortest');
   assert.doesNotMatch(V, /'overlay=[^']*shortest=1/, 'shortest=1 مع صورة ثابتة يقصّ الفيديو إلى إطار واحد (قيس: ١٢٠ ← ١)');
   assert.match(V, /quality: wantQuality \? 'high' : 'fast', style \}; \/\* v-video-first-frame: الأسلوب كان لا يصل \*\/\n\s+if\(filmHeroBase64\)[^\n]*\n\s+const cr = await \(window\.postWithConfirm\n\s+\? window\.postWithConfirm\('\/api\/video\?action=omni-create'/);
   assert.match(V, /quality: wantQuality \? 'high' : 'fast', style, durationSeconds: \(dlg\.script \? dlg\.need : Math\.max\(durSecs, dlg\.need\)\) \|\| undefined \}; \/\* v-video-first-frame: الأسلوب كان لا يصل · v-video-durations: والمدّة \*\/\n\s+if\(filmHeroBase64\)[^\n]*\n\s+const cr = await \(window\.postWithConfirm\n\s+\? window\.postWithConfirm\('\/api\/video\?action=minimax-create'/);
