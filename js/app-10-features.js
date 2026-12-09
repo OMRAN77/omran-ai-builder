@@ -562,6 +562,9 @@ window.addEventListener('appinstalled', () => {
     let started = false;
     const click = () => {
       try {
+        /* v-open-late (٩ ديسمبر): v-fast-boot نقل أدوات الفيديو والاستوديوهات إلى app.late.js — b.click() قبل جاهزيّتها يقع على زرّ
+           بلا معالج (app-98-late لا يمسك إلّا نقرات المستخدم)، فكانت صفحات /tools/video تفتح الرئيسيّة بلا الأداة */
+        if(window.__omLateReady === false){ window.addEventListener('om:late-ready', click, { once: true }); return; }
         const b = document.getElementById(id);
         const paused = (typeof OMRAN_PAUSED_TOOLS !== 'undefined' && Array.isArray(OMRAN_PAUSED_TOOLS)) ? OMRAN_PAUSED_TOOLS : [];
         if(!b || paused.indexOf(id) >= 0 || getComputedStyle(b).display === 'none') return;

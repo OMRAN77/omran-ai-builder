@@ -97,7 +97,8 @@ function ticketUser(ticket, url) {
 /** الإذن قبل أيّ جلب: { status, error } = رفض؛ وإلّا { username, refund } — refund دالّة تردّ العدّ إن عُدّ هذا الطلب. */
 async function admit(req, url) {
   const session = require('./_lib/_session.js');
-  const token = session.tokenOf(req);
+  /* v-cinema-backup-play: <video src> ونقرة الرابط لا يحملان ترويسة ولا علامة — الكوكي HttpOnly (SameSite=Strict) وحده يصل */
+  const token = session.tokenOf(req) || session.cookieToken(req);
   const username = session.sessionUser(token);
   if (!username || await session.sessionRevoked(token)) return { status: 401, error: 'auth_required' }; // v-session-revoke: خارج withErrorCapture
   const banned = async () => require('./_lib/auth.js').isBanned(username);
