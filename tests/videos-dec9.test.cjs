@@ -37,10 +37,18 @@ const A34 = read('js/app-34-gen-wait.js');
 const A11 = read('js/app-11-video.js');
 const PUSH = '(window.__omPreClean = window.__omPreClean || []).push(sample);';
 
+/* Chromium كبقيّة اختبارات المتصفّح (no-eval-check، csp-watch): غير مثبّت في عدّاء GitHub — والاختبار ٣ (vm بترتيب التسليم نفسه) يحرس هناك */
+async function chromium() {
+  for (const m of ['playwright', 'playwright-core']) {
+    try { const c = require(m).chromium; for (const exe of [undefined, '/opt/pw-browsers/chromium']) { try { return await c.launch(exe ? { executablePath: exe } : {}); } catch (e) { /* التالي */ } } } catch (e) { /* غير مثبّت */ }
+  }
+  return null;
+}
+
 /* صفحة Chromium: app-36 يبدأ عند DOMContentLoaded (كالحزمة الأساسيّة)، ثمّ app-34 يُحقن بعده (كـapp.late.js) — الترتيب نفسه في الإنتاج */
 async function genWaitOrder(a34) {
-  const { chromium } = require('playwright');
-  const b = await chromium.launch();
+  const b = await chromium();
+  if (!b) return null;
   try {
     const page = await b.newPage();
     const errs = [];
@@ -67,8 +75,10 @@ async function genWaitOrder(a34) {
   } finally { await b.close(); }
 }
 
-test('١ v-genw-order: Chromium — الأساسيّ ينظّف أوّلًا والمؤجّل يُحمَّل بعده، واللوحات الخمس تُعرف مشغولة (البطاقة تظهر)', async () => {
-  const { out, errs } = await genWaitOrder(A34);
+test('١ v-genw-order: Chromium — الأساسيّ ينظّف أوّلًا والمؤجّل يُحمَّل بعده، واللوحات الخمس تُعرف مشغولة (البطاقة تظهر)', async (t) => {
+  const r = await genWaitOrder(A34);
+  if (!r) { t.skip('Chromium غير متاح هنا — الاختبار ٢-ب يحرس الترتيب بلا متصفّح'); return; }
+  const { out, errs } = r;
   assert.deepEqual(errs, []);
   for (const [id, r] of Object.entries(out)) {
     assert.ok(r.panel, id + ': لوحة معروفة');
@@ -77,10 +87,56 @@ test('١ v-genw-order: Chromium — الأساسيّ ينظّف أوّلًا و�
   }
 });
 
-test('٢ v-genw-order: الضبط السلبيّ — بلا تسجيل القارئ قبل القصّ تعود العلّة (لا لوحة مشغولة)، فالاختبار ١ يمسكها', async () => {
+test('٢ v-genw-order: الضبط السلبيّ — بلا تسجيل القارئ قبل القصّ تعود العلّة (لا لوحة مشغولة)، فالاختبار ١ يمسكها', async (t) => {
   assert.ok(A34.includes(PUSH), 'app-34 يسجّل sample قبل القصّ');
-  const { out } = await genWaitOrder(A34.replace(PUSH, ''));
-  for (const [id, r] of Object.entries(out)) assert.equal(r.busy, false, id + ': هذه حال main قبل الإصلاح');
+  const r = await genWaitOrder(A34.replace(PUSH, ''));
+  if (!r) { t.skip('Chromium غير متاح هنا'); return; }
+  for (const [id, x] of Object.entries(r.out)) assert.equal(x.busy, false, id + ': هذه حال main قبل الإصلاح');
+});
+
+/* بلا متصفّح (يعمل في عدّاء GitHub): الملفّان الحقيقيّان في سياق واحد، ومراقب مزيّف يسلّم السجلّات لكلّ المراقبين بترتيب إنشائهم
+   كما تفعل المتصفّحات (DOM: «notify mutation observers» بترتيب الإنشاء) — app-36 أوّلًا (DOMContentLoaded) ثمّ app-34 (المؤجّل) */
+function orderedEnv(a34) {
+  const observers = [];
+  function MO(cb) { this.cb = cb; this.observe = () => {}; observers.push(this); }
+  const mk = () => {
+    const el = { nodeType: 1, closest: () => null, getAttribute: () => null };
+    el.text = { nodeType: 3, nodeValue: '', parentElement: el, nextSibling: null, previousSibling: null };
+    Object.defineProperty(el, 'textContent', { get: () => el.text.nodeValue });
+    return el;
+  };
+  const status = {};
+  for (const id of ['videoMakerStatus', 'portraitStyleStatus', 'fashionAiStatus', 'studioAiStatus', 'designAiStatus']) status['#' + id] = mk();
+  const body = { nodeType: 1, closest: () => null, getAttribute: () => null };
+  const sb = {
+    window: {}, NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4 }, MutationObserver: MO, setTimeout: () => 0, __swallow() {},
+    document: { readyState: 'complete', body, documentElement: {}, createTreeWalker: () => ({ nextNode: () => null }),
+      querySelectorAll: () => [], getElementById: () => null, querySelector: (q) => status[q] || null },
+  };
+  vm.createContext(sb);
+  vm.runInContext(A36, sb);
+  vm.runInContext(a34, sb);
+  const write = (q, txt) => { const n = status[q].text; n.nodeValue = txt; const rec = [{ type: 'characterData', target: n }]; for (const o of observers) o.cb(rec, o); };
+  return { W: sb.window.omranGenWait, status, write, observers };
+}
+const LINES = [['#videoMakerStatus', '🚀 جاري إرسال الطلب لمحرك الفيديو...'], ['#portraitStyleStatus', '⏳ جارٍ التحويل...'], ['#fashionAiStatus', '🎨 جاري تصميم الزي...'], ['#studioAiStatus', '🎨 جاري التوليد...'], ['#designAiStatus', '🎨 جاري تصميم الغرفة...']];
+
+test('٢-ب v-genw-order: بلا متصفّح — بترتيب التسليم الحقيقيّ (المنظِّف قبل الرصد) اللوحات الخمس مشغولة، وبلا القارئ لا شيء', () => {
+  const e = orderedEnv(A34);
+  assert.equal(e.observers.length, 2, 'مراقب المنظِّف ثمّ مراقب الرصد');
+  for (const [q, txt] of LINES) {
+    e.write(q, txt);
+    const now = e.status[q].textContent;
+    assert.ok(!/\p{Extended_Pictographic}/u.test(now) && now.length > 4, q + ': قُصّ الإيموجي كما كان: ' + now);
+    const p = e.W.PANELS.find((x) => x.sel === q);
+    assert.ok(p, q);
+    assert.equal(e.W._panelBusy(p, now.trim()), true, q + ': مشغولة رغم القصّ ← البطاقة تظهر');
+  }
+  const bad = orderedEnv(A34.replace(PUSH, ''));
+  for (const [q, txt] of LINES) {
+    bad.write(q, txt);
+    assert.equal(bad.W._panelBusy(bad.W.PANELS.find((x) => x.sel === q), bad.status[q].textContent.trim()), false, q + ': حال main قبل الإصلاح');
+  }
 });
 
 test('٣ v-genw-order: الحزمتان المبنيّتان تحملان الإصلاح، وapp-34 باقٍ مؤجّلًا (سرعة الإقلاع) وapp-36 أساسيّ', () => {
