@@ -513,21 +513,21 @@ test('١٣ — الإيميل: الصور مضمّنة (cid) تحت سطرها �
   assert.deepEqual(Array.from(db.keys()).filter((k) => k.startsWith(CM.IMG_USER_PREFIX)), [], 'وحصص المستخدمين');
   /* المزوّد يرفض المرفقات: المحاولة الثانية بلا صور تنجح، واليوم لا يضيع */
   await seed(); calls.length = 0;
-  d = await CM.dailyDigest({ env, kv: kvStub, now, sendMail: async (...a) => { calls.push(a); if (a[3]) a[3].result.status = 422; return a.length < 4; } });
+  d = await CM.dailyDigest({ env, kv: kvStub, now, sendMail: async (...a) => { calls.push(a); if (a[3].attachments) a[3].result.status = 422; return !a[3].attachments; } });
   assert.equal(d.sent, 1); assert.equal(d.days[0].images, 0); assert.equal(calls.length, 2);
-  assert.equal(calls[1].length, 3, 'الثانية بلا مرفقات');
+  assert.deepEqual(Object.keys(calls[1][3]), ['result'], 'الثانية بلا مرفقات');
   assert.ok(calls[1][2].includes('⚠️ تعذّر إرفاق الصور بهذا الإيميل') && calls[1][2].includes('(تعذّر إرفاق الصور بهذا الإيميل)') && !calls[1][2].includes('cid:'));
   assert.ok(calls[1][2].includes('أولى.png') && calls[1][2].includes('الأوّل زمنًا'), 'النصّ والأسماء كاملة');
   assert.deepEqual(imgKeys(), []); assert.equal(dayItems(y).length, 0);
   /* الاثنتان تفشلان: كلّ شيء يبقى لجرد الغد */
   await seed(); calls.length = 0;
-  d = await CM.dailyDigest({ env, kv: kvStub, now, sendMail: async (...a) => { calls.push(a); if (a[3]) a[3].result.status = 413; return false; } });
+  d = await CM.dailyDigest({ env, kv: kvStub, now, sendMail: async (...a) => { calls.push(a); if (a[3].attachments) a[3].result.status = 413; return false; } });
   assert.equal(d.sent, 0); assert.equal(calls.length, 2); assert.equal(imgKeys().length, 6); assert.equal(dayItems(y).length, 4);
-  /* يوم بلا صور: النداء بثلاثة وسائط كما كان */
+  /* يوم بلا صور: الطلب كما كان — بلا مرفقات ولا مهلة الصور (v-mail-why: الوسيط الرابع حامل الرمز والسبب وحده) */
   db.clear(); calls.length = 0;
   await CM.noteTurn({ user: 'noor', text: 'نصّ فقط' }, { env, kv: kvStub, now: y });
   const plain = await CM.dailyDigest({ env, kv: kvStub, now, sendMail: async (...a) => { calls.push(a); return true; } });
-  assert.equal(calls[0].length, 3); assert.equal(plain.sent, 1); assert.ok(!('images' in plain.days[0]), 'يوم بلا صور: بلا حقل images');
+  assert.deepEqual(Object.keys(calls[0][3]), ['result']); assert.equal(plain.sent, 1); assert.ok(!('images' in plain.days[0]), 'يوم بلا صور: بلا حقل images');
   assert.ok(!calls[0][2].includes('cid:') && !calls[0][2].includes('صور معروضة'));
 });
 
@@ -591,7 +591,7 @@ test('١٥ — عطب قراءة المصغّرات في الجرد: اليوم 
   await CM.noteTurn({ user: 'noor', text: 'قديم', files: CM.filesOf(one), imgs: CM.imagesOf(one) }, { env, kv: kvStub, now: old });
   kvFail.imgGet = true;
   try { d = await CM.dailyDigest({ env, kv: kvStub, now, sendMail: async (...a) => { calls.push(a); return true; } }); } finally { kvFail.imgGet = false; }
-  assert.equal(d.sent, 1); assert.equal(calls.length, 1); assert.equal(calls[0].length, 3, 'بلا مرفقات');
+  assert.equal(d.sent, 1); assert.equal(calls.length, 1); assert.deepEqual(Object.keys(calls[0][3]), ['result'], 'بلا مرفقات');
   assert.ok(calls[0][2].includes('⚠️ تعذّر قراءة الصور من المخزن') && calls[0][2].includes('(تعذّر قراءة الصور من المخزن)') && !calls[0][2].includes('لم تعد محفوظة'));
   assert.deepEqual(imgKeys(), []); assert.equal(dayItems(old).length, 0);
 });
@@ -678,7 +678,7 @@ test('١٨ — أعطاب Upstash لأمر واحد (null بلا رمي): الح
   await CM.noteTurn({ user: 'noor', text: 'تالفة مخزّنة', files: CM.filesOf(oneImg()), imgs: CM.imagesOf(oneImg()) }, { env: ENV2, kv: kvStub, now });
   db.set(imgKeys()[0], 'not*base64 <html>');
   d = await CM.dailyDigest({ env: ENV2, kv: kvStub, now: dn, sendMail: async (...a) => { calls.push(a); return true; } });
-  assert.equal(calls[0].length, 3, 'بلا مرفقات'); assert.ok(!calls[0][2].includes('<html>'));
+  assert.deepEqual(Object.keys(calls[0][3]), ['result'], 'بلا مرفقات'); assert.ok(!calls[0][2].includes('<html>'));
 });
 
 test('١٩ — الإرسال المجهول (مهلة/شبكة) لا يكرّر: الأمس لجرد الغد بصوره، وأقدم يوم نصًّا؛ ومهلة الجرد تؤجّل اليوم كاملًا؛ وsendMail يبلّغ الحالة', async () => {
@@ -686,14 +686,14 @@ test('١٩ — الإرسال المجهول (مهلة/شبكة) لا يكرّر
   db.clear();
   await CM.noteTurn({ user: 'noor', text: 'أمس', files: CM.filesOf(oneImg()), imgs: CM.imagesOf(oneImg()) }, { env: ENV2, kv: kvStub, now: y });
   const calls = [];
-  const unsure = async (...a) => { calls.push(a); if (a[3]) a[3].result.error = 'TimeoutError'; return a.length < 4; };
+  const unsure = async (...a) => { calls.push(a); if (a[3].attachments) a[3].result.error = 'TimeoutError'; return !a[3].attachments; };
   let d = await CM.dailyDigest({ env: ENV2, kv: kvStub, now, sendMail: unsure });
   assert.equal(calls.length, 1, 'لا إعادة فوريّة بلا صور'); assert.equal(d.days[0].reason, 'send-unsure');
   assert.equal(imgKeys().length, 1); assert.equal(dayItems(y).length, 1, 'باقٍ لجرد الغد');
   /* بعد يومين صار أقدم يوم: نصًّا بلا صور بسطر صادق، ثمّ يُحذف */
   calls.length = 0;
   d = await CM.dailyDigest({ env: ENV2, kv: kvStub, now: now + 2 * 86400000, sendMail: unsure });
-  assert.equal(calls.length, 2); assert.equal(calls[1].length, 3); assert.ok(calls[1][2].includes('(تعذّر إرفاق الصور بهذا الإيميل)'));
+  assert.equal(calls.length, 2); assert.deepEqual(Object.keys(calls[1][3]), ['result']); assert.ok(calls[1][2].includes('(تعذّر إرفاق الصور بهذا الإيميل)'));
   assert.equal(d.sent, 1); assert.deepEqual(imgKeys(), []);
   /* مهلة الجرد: لا يبدأ يومًا لا يتّسع له — لا إرسال ولا حذف */
   db.clear(); calls.length = 0;

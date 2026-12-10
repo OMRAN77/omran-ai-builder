@@ -35,7 +35,7 @@ const LIB_PURPOSE = {
   'github-read': 'read_github: شجرة، ملفّ بأسطر، بحث، التزامات وفروق',
   'github-edit': 'edit_github برقع حرفيّة، merge_github، WORK_NOTE',
   'github-write': 'write_github للملفّات والصور الجديدة وطلب السحب',
-  'github-manage': 'manage_github: status · deploy · ci · test · shots · runs · run_log…',
+  'github-manage': 'manage_github: status · deploy · ci · test · shots · runs…',
   'branch-shots': 'فاحصا جهاز اللقطات',
   'branch-test': 'فاحص جهاز الاختبار الواحد',
   'bundle-core': 'بناء الحزمتين وبصمتهما',

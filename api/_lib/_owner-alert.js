@@ -35,15 +35,28 @@ async function pushToOwners(payload, opts) {
   webpush.setVapidDetails('mailto:ommntr77@gmail.com', env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY);
   // مسار اشتراك الدفع كما في push-subscribe.js (لا يُستورد: ذلك الملفّ يقرأ AUTH_SECRET عند التحميل).
   const subPath = (u) => 'db/push-subs/' + encodeURIComponent(u) + '.json';
-  let sent = 0;
+  /* v-mail-why: كلّ خطأ كان يُبلع ويُسمّى «no-subscription» والاشتراك موجود، و404/410 (ألغته خدمة الدفع نهائيًّا) يبقى يُطرق إلى الأبد
+     بلا أثر. الآن: المنتهي يُحذف (كما في check-reminders) ويُسمّى «gone» فتقول لوحة المالك «افتح التطبيق من جوالك واسمح بالإشعارات»،
+     وغيره «push-failed» برمزه؛ ومهلة ١٠ ث فلا تعلق خدمة دفع بطيئة النداء. */
+  let sent = 0, gone = 0, failed = 0, status = 0;
   for (const u of owners) {
     let sub = null;
     try { sub = await kv.kvGetJSON(subPath(u)); } catch (e) { sub = null; }
     if (!sub || !sub.endpoint) continue;
-    try { await webpush.sendNotification(sub, JSON.stringify(payload)); sent++; }
-    catch (e) { typeof require === 'function' && require('./_swallow.js').swallow(e, '_lib/_owner-alert:44'); /* اشتراك منتهٍ — نتابع للمالك التالي */ }
+    try { await webpush.sendNotification(sub, JSON.stringify(payload), { timeout: 10000 }); sent++; }
+    catch (e) {
+      const code = Number(e && e.statusCode) || 0;
+      if (code === 404 || code === 410) {
+        gone++;
+        /* لا يُحذف اشتراك سُجّل خلال الطلب (التطبيق يعيد تسجيل جهاز المالك عند كلّ فتح، والسجلّ واحد لكلّ مستخدم) — كما في حذف push-subscribe */
+        try { if (typeof kv.kvDel === 'function') { const cur = await kv.kvGetJSON(subPath(u)); if (cur && cur.endpoint === sub.endpoint) await kv.kvDel(subPath(u)); } } catch (e2) { typeof require === 'function' && require('./_swallow.js').swallow(e2, '_lib/_owner-alert:gone-del'); /* يبقى ويُحذف في المرّة القادمة */ }
+      } else { failed++; status = status || code; }
+      typeof require === 'function' && require('./_swallow.js').swallow(e, '_lib/_owner-alert:44'); /* نتابع للمالك التالي */
+    }
   }
-  return { sent, reason: sent ? 'ok' : 'no-subscription' };
+  if (sent) return { sent, reason: 'ok' };
+  if (failed) return { sent: 0, reason: 'push-failed', status };
+  return { sent: 0, reason: gone ? 'gone' : 'no-subscription' };
 }
 
 async function alertOwnerCredit(opts) {

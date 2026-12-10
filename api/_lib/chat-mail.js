@@ -421,7 +421,7 @@ async function dailyDigest(opts) {
       try { const rec = await lookUser(k); if (rec && rec.deleted && !rec.movedTo) gone.add(k); } catch (e) { logThumb('chat-mail:user-check', e); }
     }));
     if (gone.size) items = items.filter((x) => x.g || !gone.has(String(x.k || x.u).toLowerCase()));
-    if (!items.length) { await kv.kvPipeline([['DEL', DAY_PREFIX + days[i]]]); out.days.push({ day: days[i], count: 0, users: 0, ok: true, reason: 'deleted-accounts' }); continue; }
+    if (!items.length) { try { await kv.kvPipeline([['DEL', DAY_PREFIX + days[i]]]); } catch (e) { logThumb('chat-mail:day-del', e); } out.days.push({ day: days[i], count: 0, users: 0, ok: true, reason: 'deleted-accounts' }); continue; } // v-mail-why: عطب الحذف لا يوقف بقيّة الأيّام
     /* الترتيب بوقت الدور لا بوقت الحفظ (حفظ الدور ينتظر حجز صوره) */
     items.sort((x, y) => (Number(x.t) || 0) - (Number(y.t) || 0));
     const dropped = Number(got && got[i * 2 + 1]) || 0;
@@ -467,15 +467,15 @@ async function dailyDigest(opts) {
     const res = {};
     let ok = attachments.length
       ? await send(to, subject, buildMail(days[i], items, dropped, esc, pics), { attachments, timeoutMs: MAIL_IMG_TIMEOUT_MS, result: res })
-      : await send(to, subject, buildMail(days[i], items, dropped, esc, pics));
-    let withPics = attachments.length > 0;
+      : await send(to, subject, buildMail(days[i], items, dropped, esc, pics), { result: res });
+    let withPics = attachments.length > 0, why = res;
     if (!ok && attachments.length) {
       /* المزوّد رفض المرفقات رفضًا صريحًا (4xx): الإيميل نفسه بلا صور وبسطر يقول ذلك، فاليوم لا يضيع. مهلة أو عطب شبكة: لا يُعرف أوصل أم لا —
          إعادة فوريّة بلا صور قد تكرّر إيميلًا وصل بصوره (المراجعة الثانية)، فاليوم لجرد الغد بصوره؛ إلّا أقدم يوم: نصًّا بلا صور */
       const definite = res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429;
       if (!definite && i > 0) { out.days.push({ day: days[i], count: items.length, users, ok: false, reason: 'send-unsure' }); continue; }
-      withPics = false;
-      ok = await send(to, subject, buildMail(days[i], items, dropped, esc, { cid: new Map(), bad, failed: 'send' }));
+      withPics = false; why = {};
+      ok = await send(to, subject, buildMail(days[i], items, dropped, esc, { cid: new Map(), bad, failed: 'send' }), { result: why });
     }
     if (ok) {
       /* المعرّفات وحصص المستخدمين، ثمّ ما بقي تحت بادئة اليوم: مصغّرة كُتبت بعد حذف حساب صاحبها، أو حصّة دور مقصوص (المراجعة الثانية) */
@@ -488,10 +488,14 @@ async function dailyDigest(opts) {
           for (const pre of [IMG_PREFIX + days[i] + '/', IMG_USER_PREFIX + days[i] + '/']) for (const k of (await kv.kvList(pre)) || []) if (!seen.has(k) && String(k).startsWith(pre)) { seen.add(k); dels.push(['DEL', k]); }
         }
       } catch (e) { logThumb('chat-mail:day-sweep', e); /* الباقي ينتهي وحده خلال ٤ أيّام */ }
-      await kv.kvPipeline(dels);
+      /* v-mail-why: الحذف بعد إرسال ناجح كان خارج أيّ try — عطب Upstash هنا يرمي من dailyDigest فلا يُرسل الأمس في هذا الجرد. الإيميل وصل:
+         يُعدّ مُرسلًا ويكمل للأيّام التالية؛ أسوأ الحال يتكرّر إيميل هذا اليوم في جرد الغد. */
+      try { await kv.kvPipeline(dels); } catch (e) { logThumb('chat-mail:day-del', e); }
       out.sent++;
     }
-    out.days.push(Object.assign({ day: days[i], count: items.length, users, ok: !!ok }, ids.length ? { images: withPics && ok ? attachments.length : 0 } : {}));
+    /* v-mail-why: يوم رفضه المزوّد يحمل رمزه وسببه (sendMail يخفي العناوين) فتعرضه لوحة المالك بدل «✗» وحده */
+    const fail = ok ? {} : Object.assign({}, why.status ? { status: why.status } : {}, why.why || why.error ? { why: String(why.why || why.error).slice(0, 160) } : {});
+    out.days.push(Object.assign({ day: days[i], count: items.length, users, ok: !!ok }, ids.length ? { images: withPics && ok ? attachments.length : 0 } : {}, fail));
   }
   if (!out.days.length) out.reason = 'empty';
   return out;
