@@ -135,6 +135,7 @@
     // ——— دراما ومنوّعات وأفلام (بثّ حرّ FTA — يُفحَص CORS/الحياة يوميًّا فيُخفى ما لا يعمل على أندرويد)
     { n: 'MBC 1', c: 'sa', g: 'general', h: 'mbc1' },
     { n: 'MBC 4', c: 'sa', g: 'general', h: 'mbc4' },
+    { n: 'MBC 5', c: 'sa', g: 'general', h: 'mbc5' }, /* v-tv-fta */
     { n: 'MBC دراما', c: 'sa', g: 'drama', h: 'mbcDrama' },
     { n: 'MBC+ دراما', c: 'sa', g: 'drama', h: 'mbcPlusDrama' },
     { n: 'MBC بوليوود', c: 'sa', g: 'movies', h: 'mbcBollywood' },
@@ -256,20 +257,37 @@
     { n: 'الحرة', h: 'alhurra', c: 'intl', g: 'news' },
     { n: 'بي بي سي عربي', h: 'bbcnewsarabic', c: 'intl', g: 'news' },
     { n: 'CGTN Arabic', h: 'cgtnarabic', c: 'intl', g: 'news' },
-    { n: 'ناشونال جيوغرافيك أبوظبي', h: 'NatGeoAD', c: 'intl', g: 'general' },
+    { n: 'ناشونال جيوغرافيك أبوظبي', h: 'NatGeoAD', c: 'ae', g: 'general' },
     { n: 'CNA (سنغافورة)', h: 'channelnewsasia', c: 'intl', g: 'news' },
     { n: 'Africanews', h: 'africanews', c: 'intl', g: 'news' },
     // ——— توسعة الإمارات (قنوات دبي وأبوظبي — الاحتياط منصتها الرسمية)
     { n: 'سما دبي', h: 'samadubaitv', c: 'ae', g: 'general', u: 'https://awaan.ae/live' },
     { n: 'دبي ريسينغ', h: 'dubairacing', c: 'ae', g: 'sports', u: 'https://awaan.ae/live' },
     { n: 'نور دبي', h: 'noordubaitv', c: 'ae', g: 'general', u: 'https://awaan.ae/live' },
-    { n: 'دبي ون (المنصة)', u: 'https://awaan.ae/live', c: 'ae', g: 'general' },
-    { n: 'دبي زمان (المنصة)', u: 'https://awaan.ae/live', c: 'ae', g: 'general' },
+    { n: 'دبي ون', h: 'dubaiOne', c: 'ae', g: 'general', u: 'https://awaan.ae/live' },
+    { n: 'دبي زمان', h: 'dubaiZaman', c: 'ae', g: 'general', u: 'https://awaan.ae/live' },
     { n: 'قناة أبوظبي', h: 'AbuDhabiTV', c: 'ae', g: 'general', u: 'https://www.adtv.ae/live' },
-    { n: 'الإمارات (المنصة)', u: 'https://www.adtv.ae/live', c: 'ae', g: 'general' },
-    { n: 'ماجد للأطفال (المنصة)', u: 'https://www.adtv.ae/live', c: 'ae', g: 'kids' },
+    { n: 'قناة الإمارات', h: 'alEmaratTV', c: 'ae', g: 'general', u: 'https://www.adtv.ae/live' },
+    { n: 'ماجد للأطفال', h: 'majidTV', c: 'ae', g: 'kids', u: 'https://www.adtv.ae/live' },
     { n: 'الظفرة', h: 'AlDhafraTV', c: 'ae', g: 'general' },
     { n: 'عجمان', h: 'AjmanTV', c: 'ae', g: 'general' },
+    /* v-tv-fta (المالك ١٠ ديسمبر: «قنوات mbc والقنوات الرياضيه الي في الإمارات وقنوات الإمارات كامله… فقط
+       القنوات المفتوحه»): القنوات المفتوحة التي لها رابط رسميّ (CDN القناة أو منصّتها) — لا مدفوع ولا مسرّب ولا
+       ما أُزيل ببلاغ حقوق (MBC أكشن). ما لا يردّ عند الفاحص اليوميّ يُخفى تلقائيًّا، والمحجوب خارج الخليج يبقى. */
+    { n: 'دبي الرياضية 2', h: 'dubaiSports2', c: 'ae', g: 'sports' },
+    { n: 'دبي الرياضية 3', h: 'dubaiSports3', c: 'ae', g: 'sports' },
+    { n: 'دبي ريسينغ 2', h: 'dubaiRacing2', c: 'ae', g: 'sports' },
+    { n: 'دبي ريسينغ 3', h: 'dubaiRacing3', c: 'ae', g: 'sports' },
+    { n: 'أبوظبي الرياضية 2', h: 'adSports2', c: 'ae', g: 'sports' },
+    { n: 'ياس', h: 'yasTV', c: 'ae', g: 'sports' },
+    { n: 'بينونة', h: 'baynounahTV', c: 'ae', g: 'general' },
+    { n: 'الشلال', h: 'alShallal', c: 'ae', g: 'general' },
+    { n: 'الشرق الوثائقية', h: 'asharqDocumentary', c: 'ae', g: 'general' },
+    { n: 'الشرق ديسكفري', h: 'asharqDiscovery', c: 'ae', g: 'general' },
+    { n: 'زي ألوان', h: 'zeeAlwan', c: 'ae', g: 'drama' },
+    { n: 'المشهد', h: 'alMashhad', c: 'ae', g: 'news' },
+    { n: 'MBC فارسي', h: 'mbcPersia', c: 'sa', g: 'general' },
+    { n: 'MBC العراق', h: 'mbcIraq', c: 'iq', g: 'general' },
     // ——— توسعة السعودية
     { n: 'السعودية', h: 'SaudiChannelOne', c: 'sa', g: 'general' },
     { n: 'SBC', h: 'sbc_sa', c: 'sa', g: 'general' },
@@ -787,11 +805,25 @@
     "سما دبي": "Sama Dubai",
     "دبي ريسينغ": "Dubai Racing",
     "نور دبي": "Noor Dubai",
-    "دبي ون (المنصة)": "Dubai One",
-    "دبي زمان (المنصة)": "Dubai Zaman",
+    "دبي ون": "Dubai One",
+    "دبي زمان": "Dubai Zaman",
     "قناة أبوظبي": "Abu Dhabi TV",
-    "الإمارات (المنصة)": "Emarat TV",
-    "ماجد للأطفال (المنصة)": "Majid Kids TV",
+    "قناة الإمارات": "Emarat TV",
+    "ماجد للأطفال": "Majid Kids TV",
+    "دبي الرياضية 2": "Dubai Sports 2",
+    "دبي الرياضية 3": "Dubai Sports 3",
+    "دبي ريسينغ 2": "Dubai Racing 2",
+    "دبي ريسينغ 3": "Dubai Racing 3",
+    "أبوظبي الرياضية 2": "Abu Dhabi Sports 2",
+    "ياس": "Yas TV",
+    "بينونة": "Baynounah TV",
+    "الشلال": "Al Shallal TV",
+    "الشرق الوثائقية": "Asharq Documentary",
+    "الشرق ديسكفري": "Asharq Discovery",
+    "زي ألوان": "Zee Alwan",
+    "المشهد": "Al Mashhad",
+    "MBC فارسي": "MBC Persia",
+    "MBC العراق": "MBC Iraq",
     "الظفرة": "Al Dhafra TV",
     "عجمان": "Ajman TV",
     "الوسطى": "Al Wousta TV",
@@ -1059,6 +1091,15 @@
     mb.textContent = '📅 ' + tvT('tvMatches', 'جدول المباريات', 'Match schedule');
     mb.onclick = function(){ S.country = '__matches'; S.cat = 'all'; renderChips(); renderGrid(); };
     cw.appendChild(mb);
+    /* v-tv-fta (المالك: «قنوات mbc… شي خاص لي»): كلّ قنوات MBC الشغّالة من كلّ الدول بنقرة — اسم علامة لا يُترجَم. */
+    if(TV_CH.some(function(ch){ return tvIsMbc(ch) && chVisible(ch); })){
+      var mcb = document.createElement('button');
+      mcb.type = 'button';
+      mcb.style.cssText = chipCss(S.country === '__mbc');
+      mcb.textContent = '📺 MBC';
+      mcb.onclick = function(){ S.country = '__mbc'; S.cat = 'all'; renderChips(); renderGrid(); };
+      cw.appendChild(mcb);
+    }
     Object.keys(TV_COUNTRIES).forEach(function(code){
       /* v-tv-hls: دولة بلا أي قناة ظاهرة (كلها ميتة) لا يظهر زرها — كانت
        * تفتح شبكة فاضية (مصر ٠ من ١٣ في فحص اليوم). */
@@ -1179,13 +1220,14 @@
 
   var TV_CAT_RANK = { sports: 0, general: 1, drama: 2, movies: 3, music: 4, news: 5, biz: 6, kids: 7, religion: 8 };
   function tvCatRank(ch){ var r = TV_CAT_RANK[ch.g]; return r === undefined ? 9 : r; }
+  function tvIsMbc(ch){ return /^MBC/.test(ch.n); }
 
   function renderGrid(){
     var el = shell();
     var grid = el.querySelector('#tvGrid');
     grid.innerHTML = '';
     var q = S.q.toLowerCase();
-    if(!q && S.cat === 'all' && S.country !== '__sports' && S.country !== '__drama' && S.country !== '__matches') renderPlatforms(grid);
+    if(!q && S.cat === 'all' && S.country !== '__sports' && S.country !== '__drama' && S.country !== '__matches' && S.country !== '__mbc') renderPlatforms(grid);
     if(!q && S.country === '__matches'){ renderMatches(grid, el); return; }
     var list;
     if(!q && S.country === '__sports'){
@@ -1224,6 +1266,15 @@
       list.sort(function(a, b){
         if(ORDER[a.g] !== ORDER[b.g]) return ORDER[a.g] - ORDER[b.g];
         return a.n < b.n ? -1 : 1;
+      });
+    } else if(!q && S.country === '__mbc'){
+      /* v-tv-fta: الاسم المكرّر (MBC مصر بمعرّفين) يظهر مرّة واحدة. */
+      var seenM = {};
+      list = TV_CH.filter(function(ch){
+        if(!tvIsMbc(ch) || !chVisible(ch) || seenM[ch.n]) return false;
+        if(S.cat !== 'all' && ch.g !== S.cat) return false;
+        seenM[ch.n] = 1;
+        return true;
       });
     } else {
       list = TV_CH.filter(function(ch){
