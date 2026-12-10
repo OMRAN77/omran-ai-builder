@@ -1438,7 +1438,12 @@ window.__VIDEO_TRENDS = {"trends":[{"key":"pixarstory","em":"🎬","photo":"opt"
     return ratio === '720:1280' ? { w: 720, h: 1280 } : { w: 1280, h: 720 };
   }
 
-  function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight){
+  /* v-sig-rtl (٩ ديسمبر): لوحة الرسم المنفصلة اتّجاهها ltr، فالنصّ المختلط يُرتَّب معكوسًا — «صُنع بواسطة om ai» كانت تُقرأ
+     «om ai صُنع بواسطة» وتوقيع «اسمي AI» «AI اسمي». الاتّجاه من أوّل حرف في النصّ (قاعدة dir=auto) — لا من أيّ حرف عربيّ فيه،
+     وإلّا انقلبت «Made by: <اسم عربيّ>» في الواجهات غير العربيّة (المراجعة المستقلّة) */
+  function canvasDir(t){ const m = String(t || '').match(/\p{L}/u); return m && /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(m[0]) ? 'rtl' : 'ltr'; }
+  /* maxLines (v-sig-rtl): عنوان المقدّمة هو وصف المستخدم كاملًا — وصف ٢٨٠ حرفًا كان يخرج من إطار 16:9؛ يُقصّ بـ«…» */
+  function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines){
     const words = String(text).split(/\s+/);
     let line = '';
     const lines = [];
@@ -1452,6 +1457,12 @@ window.__VIDEO_TRENDS = {"trends":[{"key":"pixarstory","em":"🎬","photo":"opt"
       }
     }
     if(line) lines.push(line);
+    if(maxLines && lines.length > maxLines){
+      lines.length = maxLines;
+      let last = lines[maxLines - 1];
+      while(last && ctx.measureText(last + '…').width > maxWidth) last = last.replace(/\s*\S+$/, '');
+      lines[maxLines - 1] = (last || lines[maxLines - 1].slice(0, 12)) + '…';
+    }
     const startY = y - ((lines.length - 1) * lineHeight) / 2;
     lines.forEach((l, i) => ctx.fillText(l, x, startY + i * lineHeight));
   }
@@ -1511,12 +1522,14 @@ window.__VIDEO_TRENDS = {"trends":[{"key":"pixarstory","em":"🎬","photo":"opt"
           ctx.fillStyle = '#fff';
           ctx.textAlign = 'center';
           ctx.font = 'bold ' + Math.round(w * 0.045) + 'px ' + CANVAS_FONT;
-          wrapCanvasText(ctx, title, w / 2, h / 2, w * 0.8, Math.round(w * 0.06));
+          ctx.direction = canvasDir(title);
+          wrapCanvasText(ctx, title, w / 2, h / 2, w * 0.8, Math.round(w * 0.06), 3);
         }
         if(signature){
           ctx.fillStyle = 'rgba(255,255,255,0.85)';
           ctx.textAlign = 'center';
           ctx.font = Math.round(w * 0.028) + 'px ' + CANVAS_FONT;
+          ctx.direction = canvasDir(signature);
           ctx.fillText(signature, w / 2, h - h * 0.08);
         }
         raf = requestAnimationFrame(draw);
@@ -1541,6 +1554,7 @@ window.__VIDEO_TRENDS = {"trends":[{"key":"pixarstory","em":"🎬","photo":"opt"
       ctx.font = Math.round(barH * 0.5) + 'px ' + CANVAS_FONT;
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'right';
+      ctx.direction = canvasDir(signature); /* v-sig-rtl */
       const textW = ctx.measureText(signature).width + 24;
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.fillRect(canvas.width - textW - 10, barH * 0.15, textW, barH * 0.7);
@@ -1618,7 +1632,22 @@ window.__VIDEO_TRENDS = {"trends":[{"key":"pixarstory","em":"🎬","photo":"opt"
   /* v-video-modes-by-result: «مقدّمة وخاتمة بتوقيعك» — ما كان وضع «الدمج» يفعله بعد لقطة المحرّك الأساسيّ صار يعمل على لقطة
      أيّ محرّك ذكاء (رابط أو Blob): مقدّمة كانفا بالعنوان + اللقطة (+ علامة التوقيع) + خاتمة كانفا + تعليق صوتيّ اختياريّ.
      صوت اللقطة نفسها (سريع بصوت / سينمائيّ) يبقى: يُؤخّر ثانيتَي المقدّمة ويُدمج؛ لقطة بلا مسار صوت تخرج صامتة كما كانت. */
+  /* v-wrap-safe (٩ ديسمبر): فشل القوالب (ffmpeg، الذاكرة، جلب اللقطة) كان يرمي «❌ خطأ» فيضيع فيديو مدفوع جاهز —
+     الآن تظهر اللقطة نفسها بلا مقدّمة وخاتمة. */
   async function wrapWithCanvas(mainSrc, text, ratio, signature, wantNarration, narrationVal){
+    try{ return await wrapWithCanvasRun(mainSrc, text, ratio, signature, wantNarration, narrationVal); }
+    catch(e){
+      __swallow(e, 'video:wrap');
+      const u = (typeof Blob !== 'undefined' && mainSrc instanceof Blob) ? URL.createObjectURL(mainSrc) : mainSrc;
+      setStatus(bT('✅ تم الانتهاء!','✅ Done!'));
+      resultEl.src = u;
+      resultEl.style.display = 'block';
+      downloadEl.href = u;
+      downloadEl.style.display = 'block';
+      autoSaveVideo(u);
+    }
+  }
+  async function wrapWithCanvasRun(mainSrc, text, ratio, signature, wantNarration, narrationVal){
     setStatus(bT('🎨 جاري إنشاء المقدمة...','🎨 Building intro...'));
     const introBlob = await recordCanvasClip({ title: text, signature: '', seconds: 2, ratio });
     setStatus(bT('🎨 جاري إنشاء الخاتمة...','🎨 Building outro...'));
@@ -1635,16 +1664,16 @@ window.__VIDEO_TRENDS = {"trends":[{"key":"pixarstory","em":"🎬","photo":"opt"
     await ffmpeg.writeFile('outro.webm', await fetchFile(outroBlob));
     await ffmpeg.writeFile('main.mp4', await fetchFile(mainSrc));
 
-    let mainForConcat = 'main.mp4';
+    /* v-sig-place (٩ ديسمبر): العلامة كانت تُلصق على اللقطة بمقاسها الأصليّ قبل تحجيمها، وعرضها من النسبة المختارة — مخرج
+       ١٩٢٠×١٠٨٠ يضعها وسط الأسفل، و٩٦٠×١٢٨٠ بنسبة 16:9 يُخفيها كلّها. الآن تُلصق بعد التحجيم داخل رسم الدمج نفسه، فعرضها = عرض
+       الإطار دائمًا وزاويتها أسفل اليمين، وبلا ترميز إضافيّ للّقطة كلّها.
+       v-video-first-frame باقٍ: بلا shortest — صورة wm.png إطار واحد يتكرّر (eof_action=repeat) وطول اللقطة طولها. */
+    let wm = false;
     if(signature){
       setStatus(bT('✍️ جاري إضافة توقيعك على الفيديو...','✍️ Adding your signature watermark...'));
       const wmBlob = await makeWatermarkPng(signature, ratio);
       await ffmpeg.writeFile('wm.png', await fetchFile(wmBlob));
-      /* v-video-first-frame (فيديو المالك ٣٫٩ث: مقدّمة + إطار واحد من الفيديو + خاتمة): «shortest=1» مع صورة ثابتة
-         (wm.png إطار واحد) يُنهي الناتج عند أقصر الدخلين — فيُقصّ فيديو الذكاء كلّه إلى إطار واحد (قيس: ١٢٠ ← ١).
-         بلا shortest يتكرّر آخر إطار للتوقيع (eof_action=repeat) طوال الفيديو، والطول طول الفيديو نفسه. */
-      await ffmpeg.exec(['-i', 'main.mp4', '-i', 'wm.png', '-filter_complex', 'overlay=0:H-h', '-c:a', 'copy', 'main_wm.mp4']);
-      mainForConcat = 'main_wm.mp4';
+      wm = true;
     }
 
     setStatus(bT('🔗 جاري دمج القوالب مع فيديو الذكاء الاصطناعي...','🔗 Merging template + AI video...'));
@@ -1652,15 +1681,16 @@ window.__VIDEO_TRENDS = {"trends":[{"key":"pixarstory","em":"🎬","photo":"opt"
     /* v-video-identity-pose (فحص الهويّة ٣ نوفمبر): scale=W:H كان يمطّ مقطع الذكاء إلى ١٢٨٠×٧٢٠ أو ٧٢٠×١٢٨٠ بالضبط — ومخرج «فيديو سريع»
        بصورة بنسبة الصورة نفسها (3:4، مربّعة…) فيطول الوجه أو يعرض. الآن بنسبته داخل الإطار وحواشٍ سوداء، والقالبان كما كانا. */
     const fit = (i, o) => '[' + i + ':v]scale=' + w + ':' + h + ':force_original_aspect_ratio=decrease:force_divisible_by=2,pad=' + w + ':' + h + ':(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[' + o + '];';
-    await ffmpeg.exec([
-      '-i', 'intro.webm', '-i', mainForConcat, '-i', 'outro.webm',
+    const rcCat = await ffmpeg.exec([
+      '-i', 'intro.webm', '-i', 'main.mp4', '-i', 'outro.webm'].concat(wm ? ['-i', 'wm.png'] : []).concat([
       '-filter_complex',
       fit(0, 'v0') +
-      fit(1, 'v1') +
+      (wm ? fit(1, 'v1s') + '[v1s][3:v]overlay=0:H-h,format=yuv420p[v1];' : fit(1, 'v1')) +
       fit(2, 'v2') +
       '[v0][v1][v2]concat=n=3:v=1:a=0[outv]',
       '-map', '[outv]', 'final.mp4',
-    ]);
+    ]));
+    if(rcCat !== 0) throw new Error('wrap concat ' + rcCat); /* v-wrap-safe: يظهر الفيديو بلا قوالب لا ملفّ تالف */
     let finalName = 'final.mp4';
     try{
       const rc = await ffmpeg.exec(['-i', 'final.mp4', '-i', 'main.mp4', '-filter_complex', '[1:a]adelay=2000|2000[a]', '-map', '0:v:0', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', 'final_a.mp4']);
@@ -2925,11 +2955,13 @@ window.__VIDEO_TRENDS = {"trends":[{"key":"pixarstory","em":"🎬","photo":"opt"
         let vres = null;
         for(let k = 0; k < 3 && !(vres && vres.ok); k++){
           if(k) await new Promise((r) => setTimeout(r, 2000 * k));
-          try{ vres = await fetch(proxyVideoUrl(videoUrl)); }catch(de){ vres = null; __swallow(de, 'video:veo-dl'); }
+          /* v-cinema-backup-play (٩ ديسمبر): رابط الاحتياط مطلق (veo-status) فيمرّ بالبروكسي — fetch بلا ترويسة كان ٤٠١ ثلاث مرّات،
+             ثمّ المشغّل على رابط البروكسي نفسه بلا جلسة: «تم الانتهاء!» فوق مشغّل فارغ بعد خصم ١٧٥. الجلب بالجلسة كبقيّة الأوضاع */
+          try{ vres = await proxyFetch(videoUrl); }catch(de){ vres = null; __swallow(de, 'video:veo-dl'); }
         }
         if(!vres || !vres.ok){
           setStatus(bT('✅ تم الانتهاء!','✅ Done!'));
-          resultEl.src = proxyVideoUrl(videoUrl);
+          resultEl.src = videoUrl; /* v-cinema-backup-play: الرابط الخامّ كـ«سريع» وRunway — رابط خادمنا (/) يحمل الكوكي بنفسه */
           resultEl.style.display = 'block';
           downloadEl.href = proxyVideoUrl(videoUrl);
           downloadEl.style.display = 'block';
@@ -12366,7 +12398,6 @@ function stud2ErrText(e, prefix, fbKey){
     { id: 'vdMind', src: '/assets/videos/scenes/mind-clean.webp?v=1', w: 692, h: 384, bg: '#2d231f', tube: { x: 227, y: 36, w: 236, h: 254, blend: 'screen', gap: [209, 253] }, flow: '#f5cfc5', bar: { x: 289.7, y: 214.8, w: 110.9, h: 6.9, grad: ['#e6866e', '#ea8e76'] } },
     { id: 'vdDna', src: '/assets/videos/scenes/dna-clean.webp?v=1', w: 673, h: 384, bg: '#3e4b49', tube: { x: 227, y: 36, w: 236, h: 254, blend: 'screen', gap: [208, 252] }, flow: '#d0faf5', bar: { x: 291.7, y: 214.3, w: 105.9, h: 7.4, grad: ['#8af2e5', '#b0fbed'] } },
     { id: 'vdHeritage', src: '/assets/videos/scenes/heritage-clean.webp?v=1', w: 673, h: 384, bg: '#3e4845', tube: { x: 226, y: 36, w: 236, h: 254, blend: 'screen', gap: [208, 252] }, flow: '#cdf8f3', bar: { x: 291.2, y: 214.3, w: 105.9, h: 6.9, grad: ['#83ede1', '#d3f8e3'] } },
-    { id: 'vdBrief', src: '/assets/videos/scenes/brief-clean.webp?v=1', w: 673, h: 384, bg: '#394544', tube: { x: 226, y: 36, w: 236, h: 254, blend: 'screen', gap: [208, 252] }, flow: '#cff6f5', bar: { x: 291.7, y: 214.3, w: 104.9, h: 6.9, grad: ['#88e8e5', '#def3e7'] } }
   ];
   var TREND_SCENES = [
     { id: 'vtStory', src: '/assets/videos/scenes/trend-story-clean.webp?v=1', w: 692, h: 384, bg: '#2e2e33', tube: { x: 228, y: 36, w: 236, h: 254, blend: 'screen' }, flow: '#e5f6ff', sprite: true, font: VD_FONT, ring: { cx: 443.4, cy: 92.4, hole: 21.2, img: { src: '/assets/videos/scenes/trend-story-r1.webp?v=1', x: 425.5, y: 72, w: 35.5, h: 40.5 } }, num: { x: 444.8, y: 95.6, size: 8.8, dw: 5, pw: 7 }, ink: '#f0f4f6' },
@@ -12381,6 +12412,8 @@ function stud2ErrText(e, prefix, fbKey){
     { id: 'dcCafe', src: '/assets/decor/scenes/cafe.webp?v=1', w: 676, h: 386, bg: '#29221e', tube: { x: 228, y: 34, w: 226, h: 250, blend: 'screen' }, flow: '#e5f6ff', sprite: true, font: VD_FONT, ring: { cx: 342.9, cy: 79.6, hole: 32.3, img: { src: '/assets/decor/scenes/cafe-r1.webp?v=1', x: 313.5, y: 50, w: 59, h: 59 } }, num: { x: 343.4, y: 85, size: 14.1, dw: 7.7, pw: 10.7 }, ink: '#ebe7dc' }
   ];
   /* @vd-scenes:end */
+  /* v-genw-order (٩ ديسمبر): ‎brief-clean.webp‎ (vdBrief) خرج من القائمة — شاشته فيها شعارات Apple وGoogle وMicrosoft وTesla والعملات
+     وحروف مخربطة، وكانت مخفيّة فقط لأنّ البطاقة لم تكن تظهر. الملفّ باقٍ (قرار المالك في الوسائط)؛ لا يُعاد عند توليد القائمة. */
   KINDS.vmaker.scenes = VIDEO_SCENES; KINDS.vmaker.sceneKey = 'aiapp_vd_scene';
   KINDS.vtrend.scenes = TREND_SCENES; KINDS.vtrend.sceneKey = 'aiapp_vt_scene';
   KINDS.decor.scenes = DECOR_SCENES; KINDS.decor.sceneKey = 'aiapp_dc_scene';
@@ -12861,6 +12894,9 @@ function stud2ErrText(e, prefix, fbKey){
     setTimeout(function(){ scheduled = false; scan(); }, 60);
   }
 
+  /* v-genw-order: هذا الجزء في الحزمة المؤجّلة (v-late-2) فمراقبه يُنادى بعد مراقب app-36 الذي يقصّ الإيموجي — يقرأ النصّ الخامّ
+     من داخل ذلك المراقب قبل القصّ. مراقبه الخاصّ باقٍ لما لا يراه app-36 (خارج body). */
+  (window.__omPreClean = window.__omPreClean || []).push(sample);
   if(typeof MutationObserver !== 'undefined' && document.documentElement){
     try{
       new MutationObserver(function(){ sample(); schedule(); }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });

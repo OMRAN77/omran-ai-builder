@@ -43,7 +43,7 @@ function webpSize(file) {
 }
 
 test('١. ثلاث مجموعات لا تختلط: صانع الفيديو ١٤، الترندات ٤، الديكور ٤ — كلّ مجموعة في مجلّدها وبمعرّفاتها', () => {
-  assert.equal(VIDEO.length, 14); assert.equal(TREND.length, 4); assert.equal(DECOR.length, 4);
+  assert.equal(VIDEO.length, 13); /* v-genw-order: vdBrief خرج (شعارات علامات) */ assert.equal(TREND.length, 4); assert.equal(DECOR.length, 4);
   for (const sc of VIDEO) { assert.match(sc.id, /^vd[A-Z0-9]/, sc.id); assert.ok(sc.src.startsWith('/assets/videos/scenes/'), sc.id + ': ' + sc.src); assert.ok(!/trend-/.test(sc.src), sc.id); }
   for (const sc of TREND) { assert.match(sc.id, /^vt[A-Z]/, sc.id); assert.ok(sc.src.startsWith('/assets/videos/scenes/trend-'), sc.id + ': ' + sc.src); }
   for (const sc of DECOR) { assert.match(sc.id, /^dc[A-Z]/, sc.id); assert.ok(sc.src.startsWith('/assets/decor/scenes/'), sc.id + ': ' + sc.src); }
@@ -78,7 +78,7 @@ test('٢. الصور في المستودع: موضَّحة، بنسبة إحدا
 test('٣. كلّ صورة بعدّادها هي: ما رُسم فيها يُرسم حيًّا — ولا شيء من عندنا', () => {
   const shape = (sc) => (sc.ring ? 'R' : '') + (sc.num ? 'N' : '') + (sc.bar ? 'B' : '') + (sc.more ? '+' + sc.more.length : '') || '-';
   // صانع الفيديو: أربعة بحلقة ورقم وشريط (الرئيسيّتان و«التصميم» و«الشبكة»)، وعشرة بشريط فقط
-  assert.equal(VIDEO.map(shape).join(' '), 'RNB RNB B B RNB RNB B B B B B B B B');
+  assert.equal(VIDEO.map(shape).join(' '), 'RNB RNB B B RNB RNB B B B B B B B');
   // الترندات: اثنان بحلقة اللوحة الجانبيّة الصغيرة، واثنان بشريط
   assert.equal(TREND.map(shape).join(' '), 'RN RN B B');
   // الديكور: غرفة النوم بلا عدّاد في صورتها، المعيشة بحلقتَي لوحتَيها، المطبخ والمقهى بحلقة

@@ -872,7 +872,12 @@
     return ratio === '720:1280' ? { w: 720, h: 1280 } : { w: 1280, h: 720 };
   }
 
-  function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight){
+  /* v-sig-rtl (٩ ديسمبر): لوحة الرسم المنفصلة اتّجاهها ltr، فالنصّ المختلط يُرتَّب معكوسًا — «صُنع بواسطة om ai» كانت تُقرأ
+     «om ai صُنع بواسطة» وتوقيع «اسمي AI» «AI اسمي». الاتّجاه من أوّل حرف في النصّ (قاعدة dir=auto) — لا من أيّ حرف عربيّ فيه،
+     وإلّا انقلبت «Made by: <اسم عربيّ>» في الواجهات غير العربيّة (المراجعة المستقلّة) */
+  function canvasDir(t){ const m = String(t || '').match(/\p{L}/u); return m && /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(m[0]) ? 'rtl' : 'ltr'; }
+  /* maxLines (v-sig-rtl): عنوان المقدّمة هو وصف المستخدم كاملًا — وصف ٢٨٠ حرفًا كان يخرج من إطار 16:9؛ يُقصّ بـ«…» */
+  function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines){
     const words = String(text).split(/\s+/);
     let line = '';
     const lines = [];
@@ -886,6 +891,12 @@
       }
     }
     if(line) lines.push(line);
+    if(maxLines && lines.length > maxLines){
+      lines.length = maxLines;
+      let last = lines[maxLines - 1];
+      while(last && ctx.measureText(last + '…').width > maxWidth) last = last.replace(/\s*\S+$/, '');
+      lines[maxLines - 1] = (last || lines[maxLines - 1].slice(0, 12)) + '…';
+    }
     const startY = y - ((lines.length - 1) * lineHeight) / 2;
     lines.forEach((l, i) => ctx.fillText(l, x, startY + i * lineHeight));
   }
@@ -945,12 +956,14 @@
           ctx.fillStyle = '#fff';
           ctx.textAlign = 'center';
           ctx.font = 'bold ' + Math.round(w * 0.045) + 'px ' + CANVAS_FONT;
-          wrapCanvasText(ctx, title, w / 2, h / 2, w * 0.8, Math.round(w * 0.06));
+          ctx.direction = canvasDir(title);
+          wrapCanvasText(ctx, title, w / 2, h / 2, w * 0.8, Math.round(w * 0.06), 3);
         }
         if(signature){
           ctx.fillStyle = 'rgba(255,255,255,0.85)';
           ctx.textAlign = 'center';
           ctx.font = Math.round(w * 0.028) + 'px ' + CANVAS_FONT;
+          ctx.direction = canvasDir(signature);
           ctx.fillText(signature, w / 2, h - h * 0.08);
         }
         raf = requestAnimationFrame(draw);
@@ -975,6 +988,7 @@
       ctx.font = Math.round(barH * 0.5) + 'px ' + CANVAS_FONT;
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'right';
+      ctx.direction = canvasDir(signature); /* v-sig-rtl */
       const textW = ctx.measureText(signature).width + 24;
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.fillRect(canvas.width - textW - 10, barH * 0.15, textW, barH * 0.7);
@@ -1052,7 +1066,22 @@
   /* v-video-modes-by-result: «مقدّمة وخاتمة بتوقيعك» — ما كان وضع «الدمج» يفعله بعد لقطة المحرّك الأساسيّ صار يعمل على لقطة
      أيّ محرّك ذكاء (رابط أو Blob): مقدّمة كانفا بالعنوان + اللقطة (+ علامة التوقيع) + خاتمة كانفا + تعليق صوتيّ اختياريّ.
      صوت اللقطة نفسها (سريع بصوت / سينمائيّ) يبقى: يُؤخّر ثانيتَي المقدّمة ويُدمج؛ لقطة بلا مسار صوت تخرج صامتة كما كانت. */
+  /* v-wrap-safe (٩ ديسمبر): فشل القوالب (ffmpeg، الذاكرة، جلب اللقطة) كان يرمي «❌ خطأ» فيضيع فيديو مدفوع جاهز —
+     الآن تظهر اللقطة نفسها بلا مقدّمة وخاتمة. */
   async function wrapWithCanvas(mainSrc, text, ratio, signature, wantNarration, narrationVal){
+    try{ return await wrapWithCanvasRun(mainSrc, text, ratio, signature, wantNarration, narrationVal); }
+    catch(e){
+      __swallow(e, 'video:wrap');
+      const u = (typeof Blob !== 'undefined' && mainSrc instanceof Blob) ? URL.createObjectURL(mainSrc) : mainSrc;
+      setStatus(bT('✅ تم الانتهاء!','✅ Done!'));
+      resultEl.src = u;
+      resultEl.style.display = 'block';
+      downloadEl.href = u;
+      downloadEl.style.display = 'block';
+      autoSaveVideo(u);
+    }
+  }
+  async function wrapWithCanvasRun(mainSrc, text, ratio, signature, wantNarration, narrationVal){
     setStatus(bT('🎨 جاري إنشاء المقدمة...','🎨 Building intro...'));
     const introBlob = await recordCanvasClip({ title: text, signature: '', seconds: 2, ratio });
     setStatus(bT('🎨 جاري إنشاء الخاتمة...','🎨 Building outro...'));
@@ -1069,16 +1098,16 @@
     await ffmpeg.writeFile('outro.webm', await fetchFile(outroBlob));
     await ffmpeg.writeFile('main.mp4', await fetchFile(mainSrc));
 
-    let mainForConcat = 'main.mp4';
+    /* v-sig-place (٩ ديسمبر): العلامة كانت تُلصق على اللقطة بمقاسها الأصليّ قبل تحجيمها، وعرضها من النسبة المختارة — مخرج
+       ١٩٢٠×١٠٨٠ يضعها وسط الأسفل، و٩٦٠×١٢٨٠ بنسبة 16:9 يُخفيها كلّها. الآن تُلصق بعد التحجيم داخل رسم الدمج نفسه، فعرضها = عرض
+       الإطار دائمًا وزاويتها أسفل اليمين، وبلا ترميز إضافيّ للّقطة كلّها.
+       v-video-first-frame باقٍ: بلا shortest — صورة wm.png إطار واحد يتكرّر (eof_action=repeat) وطول اللقطة طولها. */
+    let wm = false;
     if(signature){
       setStatus(bT('✍️ جاري إضافة توقيعك على الفيديو...','✍️ Adding your signature watermark...'));
       const wmBlob = await makeWatermarkPng(signature, ratio);
       await ffmpeg.writeFile('wm.png', await fetchFile(wmBlob));
-      /* v-video-first-frame (فيديو المالك ٣٫٩ث: مقدّمة + إطار واحد من الفيديو + خاتمة): «shortest=1» مع صورة ثابتة
-         (wm.png إطار واحد) يُنهي الناتج عند أقصر الدخلين — فيُقصّ فيديو الذكاء كلّه إلى إطار واحد (قيس: ١٢٠ ← ١).
-         بلا shortest يتكرّر آخر إطار للتوقيع (eof_action=repeat) طوال الفيديو، والطول طول الفيديو نفسه. */
-      await ffmpeg.exec(['-i', 'main.mp4', '-i', 'wm.png', '-filter_complex', 'overlay=0:H-h', '-c:a', 'copy', 'main_wm.mp4']);
-      mainForConcat = 'main_wm.mp4';
+      wm = true;
     }
 
     setStatus(bT('🔗 جاري دمج القوالب مع فيديو الذكاء الاصطناعي...','🔗 Merging template + AI video...'));
@@ -1086,15 +1115,16 @@
     /* v-video-identity-pose (فحص الهويّة ٣ نوفمبر): scale=W:H كان يمطّ مقطع الذكاء إلى ١٢٨٠×٧٢٠ أو ٧٢٠×١٢٨٠ بالضبط — ومخرج «فيديو سريع»
        بصورة بنسبة الصورة نفسها (3:4، مربّعة…) فيطول الوجه أو يعرض. الآن بنسبته داخل الإطار وحواشٍ سوداء، والقالبان كما كانا. */
     const fit = (i, o) => '[' + i + ':v]scale=' + w + ':' + h + ':force_original_aspect_ratio=decrease:force_divisible_by=2,pad=' + w + ':' + h + ':(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[' + o + '];';
-    await ffmpeg.exec([
-      '-i', 'intro.webm', '-i', mainForConcat, '-i', 'outro.webm',
+    const rcCat = await ffmpeg.exec([
+      '-i', 'intro.webm', '-i', 'main.mp4', '-i', 'outro.webm'].concat(wm ? ['-i', 'wm.png'] : []).concat([
       '-filter_complex',
       fit(0, 'v0') +
-      fit(1, 'v1') +
+      (wm ? fit(1, 'v1s') + '[v1s][3:v]overlay=0:H-h,format=yuv420p[v1];' : fit(1, 'v1')) +
       fit(2, 'v2') +
       '[v0][v1][v2]concat=n=3:v=1:a=0[outv]',
       '-map', '[outv]', 'final.mp4',
-    ]);
+    ]));
+    if(rcCat !== 0) throw new Error('wrap concat ' + rcCat); /* v-wrap-safe: يظهر الفيديو بلا قوالب لا ملفّ تالف */
     let finalName = 'final.mp4';
     try{
       const rc = await ffmpeg.exec(['-i', 'final.mp4', '-i', 'main.mp4', '-filter_complex', '[1:a]adelay=2000|2000[a]', '-map', '0:v:0', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', 'final_a.mp4']);
@@ -2359,11 +2389,13 @@
         let vres = null;
         for(let k = 0; k < 3 && !(vres && vres.ok); k++){
           if(k) await new Promise((r) => setTimeout(r, 2000 * k));
-          try{ vres = await fetch(proxyVideoUrl(videoUrl)); }catch(de){ vres = null; __swallow(de, 'video:veo-dl'); }
+          /* v-cinema-backup-play (٩ ديسمبر): رابط الاحتياط مطلق (veo-status) فيمرّ بالبروكسي — fetch بلا ترويسة كان ٤٠١ ثلاث مرّات،
+             ثمّ المشغّل على رابط البروكسي نفسه بلا جلسة: «تم الانتهاء!» فوق مشغّل فارغ بعد خصم ١٧٥. الجلب بالجلسة كبقيّة الأوضاع */
+          try{ vres = await proxyFetch(videoUrl); }catch(de){ vres = null; __swallow(de, 'video:veo-dl'); }
         }
         if(!vres || !vres.ok){
           setStatus(bT('✅ تم الانتهاء!','✅ Done!'));
-          resultEl.src = proxyVideoUrl(videoUrl);
+          resultEl.src = videoUrl; /* v-cinema-backup-play: الرابط الخامّ كـ«سريع» وRunway — رابط خادمنا (/) يحمل الكوكي بنفسه */
           resultEl.style.display = 'block';
           downloadEl.href = proxyVideoUrl(videoUrl);
           downloadEl.style.display = 'block';

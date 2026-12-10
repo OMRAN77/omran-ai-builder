@@ -126,7 +126,9 @@ test('٥. الالتفاف بعد نجاح كلّ محرّك ذكاء (الاق�
   const hybrid = extractBlock(VIDEO, 'async function runHybrid(');
   assert.ok(hybrid.indexOf('createSceneWithRetry(') > 0 && hybrid.indexOf('await wrapWithCanvas(mainUrl,') > hybrid.indexOf('createSceneWithRetry('));
   assert.ok(!hybrid.includes('recordCanvasClip('), 'المقدّمة والخاتمة انتقلتا إلى wrapWithCanvas');
-  const wrap = extractBlock(VIDEO, 'async function wrapWithCanvas(');
+  /* v-wrap-safe (٩ ديسمبر): wrapWithCanvas غلاف يُظهر اللقطة عند الفشل، والعمل في wrapWithCanvasRun */
+  assert.ok(extractBlock(VIDEO, 'async function wrapWithCanvas(').includes('return await wrapWithCanvasRun(mainSrc, text, ratio, signature, wantNarration, narrationVal);'));
+  const wrap = extractBlock(VIDEO, 'async function wrapWithCanvasRun(');
   assert.equal((wrap.match(/recordCanvasClip\(/g) || []).length, 2, 'مقدّمة وخاتمة');
   assert.ok(wrap.includes("await ffmpeg.writeFile('main.mp4', await fetchFile(mainSrc));"));
   assert.ok(wrap.includes('makeWatermarkPng(signature, ratio)') && wrap.includes("'[v0][v1][v2]concat=n=3:v=1:a=0[outv]'"));

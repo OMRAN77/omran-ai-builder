@@ -32502,6 +32502,9 @@ window.addEventListener('appinstalled', () => {
     let started = false;
     const click = () => {
       try {
+        /* v-open-late (٩ ديسمبر): v-fast-boot نقل أدوات الفيديو والاستوديوهات إلى app.late.js — b.click() قبل جاهزيّتها يقع على زرّ
+           بلا معالج (app-98-late لا يمسك إلّا نقرات المستخدم)، فكانت صفحات /tools/video تفتح الرئيسيّة بلا الأداة */
+        if(window.__omLateReady === false){ window.addEventListener('om:late-ready', click, { once: true }); return; }
         const b = document.getElementById(id);
         const paused = (typeof OMRAN_PAUSED_TOOLS !== 'undefined' && Array.isArray(OMRAN_PAUSED_TOOLS)) ? OMRAN_PAUSED_TOOLS : [];
         if(!b || paused.indexOf(id) >= 0 || getComputedStyle(b).display === 'none') return;
@@ -40658,6 +40661,12 @@ if(document.readyState === 'loading'){
      فالتنظيف داخله = لا إطار بالإيموجي أبدًا، في كلّ نصّ يُكتب بإيموجي لا هذا الزرّ وحده. */
   var queue = [];
   function flush(){ var q = queue; queue = []; q.forEach(walk); }
+  /* v-genw-order (المالك ٩ ديسمبر «الفيديوات ماتشتغل»): بطاقة انتظار التوليد تعرف الانشغال من إيموجي سطر الحالة («🚀 جاري…»)،
+     ومراقبها كان يُنشأ قبل هذا فيقرأ النصّ الخامّ أوّلًا. v-late-2 نقل app-34 إلى الحزمة المؤجّلة فصار مراقبها بعد هذا — والمراقبون
+     يُنادَون بترتيب إنشائهم — فلا ترى إلّا النصّ المنظَّف: لا بطاقة في صانع الفيديو والأنماط والأزياء والاستوديو والديكور منذ ١ ديسمبر.
+     من يحتاج النصّ قبل التنظيف يسجّل قارئه هنا، فيُنادى قبل flush أيًّا كان ترتيب التحميل. */
+  var preClean = window.__omPreClean = window.__omPreClean || [];
+  function readRaw(){ for(var i = 0; i < preClean.length; i++){ try{ preClean[i](); }catch(e){ __swallow(e, 'clean-ui:pre-clean'); } } }
   function schedule(n){ queue.push(n); }
   function start(){
     if(!document.body) return;
@@ -40669,6 +40678,7 @@ if(document.readyState === 'loading'){
           else if(m.type === 'characterData') schedule(m.target);
           else if(m.type === 'attributes') schedule(m.target);
         });
+        readRaw(); /* v-genw-order: قبل أن يُقصّ الإيموجي */
         flush(); /* قبل الرسم */
       }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title', 'aria-label'] });
     }catch(e){ __swallow(e, 'clean-ui:observer'); }
