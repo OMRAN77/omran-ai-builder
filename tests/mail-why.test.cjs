@@ -242,7 +242,7 @@ test('٧ — email-sweep يحفظ نتيجة آخر جرد فعليّ: الأع�
     assert.deepEqual((await call()).j, { ok: true, ran: true });
     const last = kv.store.get(sweep.LAST_KEY);
     assert.ok(last && /^\d{4}-\d\d-\d\dT/.test(last.at));
-    assert.deepEqual(last.chats, { sent: 1, reason: undefined, days: [{ day: '2026-12-09', count: 12, ok: true, reason: undefined }, { day: '2026-12-08', count: 3, ok: false, reason: 'thumb-read' }] });
+    assert.deepEqual(last.chats, { sent: 1, reason: undefined, days: [{ day: '2026-12-09', count: 12, ok: true, reason: undefined, status: undefined, why: undefined }, { day: '2026-12-08', count: 3, ok: false, reason: 'thumb-read', status: undefined, why: undefined }] });
     assert.deepEqual(last.inbox, { sent: 0, reason: 'empty', days: undefined });
     /* الجرد المكرّر خلال القفل لا يكتب فوق النتيجة */
     kv.store.set(sweep.LAST_KEY, 'kept');
@@ -278,7 +278,7 @@ test('٨ — chat-mail: عطب الحذف بعد إرسال ناجح لا يوق
   assert.ok(logged.some((l) => l.startsWith('chat-mail:day-del')), 'العطب مسجَّل');
 });
 
-test('٩ — زرّ «جرّب البريد والإشعار»: الزرّ والنداء والنصوص الـ٢١ بالـ١٤ لغة ووسما التحميل', () => {
+test('٩ — زرّ «جرّب البريد والإشعار»: الزرّ والنداء والنصوص الـ٢٢ بالـ١٤ لغة ووسما التحميل', () => {
   const ps = read('js/partials-settings.js');
   assert.match(ps, /id="adminMailCheckBtn" onclick="mailPushCheck\(\)"[^>]*data-i18n="ownerMailCheck"/);
   /* الوسمان ارتفعا عن آخر قيمة قبل هذا الزرّ (الرقم يُقرأ من الملفّ لا يُثبَّت — سقّاطة البنية) */
@@ -287,7 +287,7 @@ test('٩ — زرّ «جرّب البريد والإشعار»: الزرّ وا�
   const v = read('js/app-11-video.js');
   assert.ok(v.includes("fetch('/api/system?action=health&mailtest=1&token='"));
   assert.ok(read('js/app.late.js').includes('window.mailPushCheck = async function'), 'في الحزمة المؤجّلة مع بقيّة أدوات المالك');
-  const KEYS = ['ownerMailCheck', 'ownerMailRunning', 'ownerMailFail', 'ownerMailTooMany', 'ownerMailSent', 'ownerMailRefused', 'ownerMailNoAnswer', 'ownerMailMissing', 'ownerMailHintSender', 'ownerMailHintKey', 'ownerMailHintQuota', 'ownerMailHintDomain', 'ownerMailOff', 'ownerPushSent', 'ownerPushNone', 'ownerPushGone', 'ownerPushFailed', 'ownerDigestNever', 'ownerDigestLast', 'ownerDigestEmpty', 'ownerDigestOff'];
+  const KEYS = ['ownerMailCheck', 'ownerMailRunning', 'ownerMailFail', 'ownerMailTooMany', 'ownerMailSent', 'ownerMailRefused', 'ownerMailNoAnswer', 'ownerMailMissing', 'ownerMailHintSender', 'ownerMailHintKey', 'ownerMailHintQuota', 'ownerMailHintDomain', 'ownerMailOff', 'ownerPushSent', 'ownerPushNone', 'ownerPushGone', 'ownerPushFailed', 'ownerDigestNever', 'ownerDigestLast', 'ownerDigestEmpty', 'ownerDigestOff', 'ownerMailTemp'];
   for (const k of KEYS.slice(1)) assert.ok(v.includes("'" + k + "'"), 'مستعمل: ' + k); // ownerMailCheck نصّ الزرّ نفسه (data-i18n أعلاه)
   /* القاموس الحقيقيّ: ar وen من app-03، والاثنتا عشرة من i18n/*.js */
   /* app-03 فيه كود غير القاموس: التعريف وإضافات Object.assign(I18N وحدها (نمط auth-a11y) */
@@ -362,4 +362,66 @@ test('١٠ — نتيجة الزرّ: لكلّ ردّ معناه (مرسل ال�
   t = await l.run();
   assert.match(t, /ownerMailFail \(403\)/);
   assert.match(l.ctx.url, /mailtest=1&token=om-cookie$/);
+});
+
+test('١١ — المراجعة العدائيّة: لا يُحذف اشتراك تجدّد أثناء الطلب، ويوم الجرد المرفوض يحمل سببه، و٤٢٩ العابر ليس «حصّة»، ولا ضغطة ثانية أثناء الأولى', async () => {
+  /* (أ) 410 للاشتراك القديم بعد أن سجّل التطبيق جهازًا جديدًا في السجلّ نفسه: الجديد يبقى */
+  const alert = require(rp('api/_lib/_owner-alert.js'));
+  const SUB = 'db/push-subs/omran.json';
+  const kv = fakeKv({ [SUB]: { endpoint: 'https://push.example/old' } });
+  const wp = { setVapidDetails() {}, async sendNotification() { kv.store.set(SUB, { endpoint: 'https://push.example/new' }); const e = new Error('gone'); e.statusCode = 410; throw e; } };
+  assert.equal((await alert.pushToOwners({ title: 't' }, { env: { VAPID_PUBLIC_KEY: 'p', VAPID_PRIVATE_KEY: 'q' }, kv, webpush: wp, owners: ['omran'] })).reason, 'gone');
+  assert.deepEqual(kv.store.get(SUB), { endpoint: 'https://push.example/new' }, 'الاشتراك الجديد باقٍ');
+  assert.ok(!kv.ops.includes('DEL ' + SUB));
+
+  /* (ب) يوم بلا صور رفضه المزوّد: الرمز والسبب في نتيجة الجرد، وcompactRun يحفظهما (السبب ≤١٦٠) */
+  const CM = require(rp('api/_lib/chat-mail.js'));
+  const now = Date.UTC(2026, 11, 10, 3, 23);
+  const y = CM.uaeDay(now - 86400000), y2 = CM.uaeDay(now - 2 * 86400000);
+  const lists = { [y2]: [JSON.stringify({ t: now - 2 * 86400000, u: 'sara', q: 'أوّل' })], [y]: [JSON.stringify({ t: now - 86400000, u: 'zayed77', q: 'الأمس' })] };
+  const kv2 = { kvPipeline: async (cmds) => cmds.map((c) => (c[0] === 'LRANGE' ? (lists[String(c[1]).slice(CM.DAY_PREFIX.length)] || []) : null)) };
+  const WHY = 'validation_error: You can only send testing emails to your own email address (o***@gmail.com). ' + 'x'.repeat(200);
+  let n = 0;
+  const out = await CM.dailyDigest({ env: { OWNER_NOTIFY_EMAIL: 'o@x.com', RESEND_API_KEY: 'k' }, kv: kv2, now, getUser: async () => null,
+    sendMail: async (to, subject, html, o) => { n++; if (n === 1) { o.result.status = 403; o.result.why = WHY; } else o.result.error = 'TimeoutError'; return false; } });
+  assert.equal(out.sent, 0);
+  const d1 = out.days.find((x) => x.day === y2), d2 = out.days.find((x) => x.day === y);
+  assert.equal(d1.status, 403); assert.equal(d1.why, WHY.slice(0, 160));
+  assert.equal(d2.status, undefined); assert.equal(d2.why, 'TimeoutError', 'مهلة: لا رمز، والسبب اسم الخطأ');
+  const c = require(rp('api/_lib/email-sweep.js')).compactRun({ at: 'x', chats: out, inbox: null });
+  assert.equal(c.chats.days.find((x) => x.day === y2).status, 403);
+  assert.ok(c.chats.days.find((x) => x.day === y2).why.startsWith('validation_error: You can only send testing emails'));
+  assert.ok(!JSON.stringify(c).includes('zayed77') && !JSON.stringify(c).includes('الأمس'), 'لا اسم ولا نصّ');
+
+  /* (ج) ٤٢٩ حدّ الطلبات و٥xx: «عابر — جرّب بعد دقيقة»، لا «لا يصل أيّ إيميل» ولا نصيحة الباقة؛ و٤٢٩ «quota» يبقى حصّة */
+  const base = (mail, last) => ({ body: { ok: true, keys: { chatMail: true, ownerLive: true }, sender: 'resend.dev', mail, push: { sent: 1, reason: 'ok' }, last: last || null } });
+  let t = await loadCheck(base({ ok: false, status: 429, why: 'rate_limit_exceeded: Too many requests. You can only make 2 requests per second.' })).run();
+  assert.match(t, /ownerMailTemp\{"status":429\}/); assert.match(t, /rate_limit_exceeded/);
+  assert.doesNotMatch(t, /ownerMailRefused|ownerMailHintQuota|ownerMailHintSender/);
+  t = await loadCheck(base({ ok: false, status: 503, why: 'application_error: Something went wrong' })).run();
+  assert.match(t, /ownerMailTemp\{"status":503\}/); assert.doesNotMatch(t, /ownerMailRefused/);
+  t = await loadCheck(base({ ok: false, status: 429, why: 'monthly_quota_exceeded: You have reached your monthly email sending quota' })).run();
+  assert.match(t, /ownerMailRefused\{"status":429\}/); assert.match(t, /ownerMailHintQuota/); assert.doesNotMatch(t, /ownerMailTemp/);
+  /* سبب يوم الجرد المرفوض يظهر بجانب ✗ */
+  t = await loadCheck(base({ ok: true, status: 200, to: 'x' }, { at: '2026-12-10T03:24:00.000Z', chats: { sent: 0, days: [{ day: '2026-12-09', count: 9, ok: false, status: 403, why: 'validation_error: testing emails' }] } })).run();
+  assert.match(t, /2026-12-09: 9 ✗ \(403 validation_error: testing emails\)/);
+
+  /* (د) ضغطتان متتاليتان: نداء واحد، والزرّ معطّل حتّى يعود الردّ ثمّ يعود */
+  const src = read('js/app-11-video.js');
+  const a = src.indexOf('  window.mailPushCheck = async function(){'), b = src.indexOf('  /* v-media-purge:', a);
+  const box = { textContent: '' }, btn = { disabled: false };
+  let release, fetches = 0;
+  const ctx = {
+    window: {}, document: { getElementById: (id) => (id === 'adminHealthBox' ? box : id === 'adminMailCheckBtn' ? btn : null) },
+    ownerToken: () => 'om', fetch: () => { fetches++; return new Promise((r) => { release = () => r({ ok: true, status: 200, json: async () => base({ ok: true, status: 200, to: 'x' }).body }); }); },
+    oT: (k, p) => k + (p ? JSON.stringify(p) : ''), oLtr: (s) => String(s), oShow() {}, oErr: (e) => String(e && e.message || e), Date,
+  };
+  vm.runInNewContext(src.slice(a, b), ctx);
+  const first = ctx.window.mailPushCheck();
+  await ctx.window.mailPushCheck();
+  assert.equal(fetches, 1, 'الضغطة الثانية لا ترسل'); assert.equal(btn.disabled, true, 'الزرّ معطّل أثناء الفحص');
+  release(); await first;
+  assert.equal(btn.disabled, false, 'ويعود بعده'); assert.match(box.textContent, /ownerMailSent/);
+  const third = ctx.window.mailPushCheck(); release(); await third;
+  assert.equal(fetches, 2, 'ضغطة بعد انتهاء الأولى تعمل');
 });

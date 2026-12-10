@@ -467,15 +467,15 @@ async function dailyDigest(opts) {
     const res = {};
     let ok = attachments.length
       ? await send(to, subject, buildMail(days[i], items, dropped, esc, pics), { attachments, timeoutMs: MAIL_IMG_TIMEOUT_MS, result: res })
-      : await send(to, subject, buildMail(days[i], items, dropped, esc, pics));
-    let withPics = attachments.length > 0;
+      : await send(to, subject, buildMail(days[i], items, dropped, esc, pics), { result: res });
+    let withPics = attachments.length > 0, why = res;
     if (!ok && attachments.length) {
       /* المزوّد رفض المرفقات رفضًا صريحًا (4xx): الإيميل نفسه بلا صور وبسطر يقول ذلك، فاليوم لا يضيع. مهلة أو عطب شبكة: لا يُعرف أوصل أم لا —
          إعادة فوريّة بلا صور قد تكرّر إيميلًا وصل بصوره (المراجعة الثانية)، فاليوم لجرد الغد بصوره؛ إلّا أقدم يوم: نصًّا بلا صور */
       const definite = res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429;
       if (!definite && i > 0) { out.days.push({ day: days[i], count: items.length, users, ok: false, reason: 'send-unsure' }); continue; }
-      withPics = false;
-      ok = await send(to, subject, buildMail(days[i], items, dropped, esc, { cid: new Map(), bad, failed: 'send' }));
+      withPics = false; why = {};
+      ok = await send(to, subject, buildMail(days[i], items, dropped, esc, { cid: new Map(), bad, failed: 'send' }), { result: why });
     }
     if (ok) {
       /* المعرّفات وحصص المستخدمين، ثمّ ما بقي تحت بادئة اليوم: مصغّرة كُتبت بعد حذف حساب صاحبها، أو حصّة دور مقصوص (المراجعة الثانية) */
@@ -493,7 +493,9 @@ async function dailyDigest(opts) {
       try { await kv.kvPipeline(dels); } catch (e) { logThumb('chat-mail:day-del', e); }
       out.sent++;
     }
-    out.days.push(Object.assign({ day: days[i], count: items.length, users, ok: !!ok }, ids.length ? { images: withPics && ok ? attachments.length : 0 } : {}));
+    /* v-mail-why: يوم رفضه المزوّد يحمل رمزه وسببه (sendMail يخفي العناوين) فتعرضه لوحة المالك بدل «✗» وحده */
+    const fail = ok ? {} : Object.assign({}, why.status ? { status: why.status } : {}, why.why || why.error ? { why: String(why.why || why.error).slice(0, 160) } : {});
+    out.days.push(Object.assign({ day: days[i], count: items.length, users, ok: !!ok }, ids.length ? { images: withPics && ok ? attachments.length : 0 } : {}, fail));
   }
   if (!out.days.length) out.reason = 'empty';
   return out;

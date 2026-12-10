@@ -10,7 +10,7 @@ const LAST_KEY = 'db/email-sweep/last';
 
 /* v-mail-why: ملخّص صغير لنتيجة الجرد — الأعداد والأسباب وحدها، بلا نصّ محادثة ولا اسم مستخدم */
 function compactRun(last) {
-  const day = (d) => ({ day: String((d && d.day) || '').slice(0, 10), count: Number(d && d.count) || 0, ok: !!(d && d.ok), reason: d && d.reason ? String(d.reason).slice(0, 40) : undefined });
+  const day = (d) => ({ day: String((d && d.day) || '').slice(0, 10), count: Number(d && d.count) || 0, ok: !!(d && d.ok), reason: d && d.reason ? String(d.reason).slice(0, 40) : undefined, status: Number(d && d.status) || undefined, why: d && d.why ? String(d.why).slice(0, 160) : undefined });
   const part = (r) => {
     if (!r || typeof r !== 'object') return null;
     if (r.error) return { error: String(r.error).slice(0, 160) };

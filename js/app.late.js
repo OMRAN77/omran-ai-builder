@@ -962,7 +962,11 @@ window.__VIDEO_TRENDS = {"trends":[{"key":"pixarstory","em":"🎬","photo":"opt"
   /* v-mail-why (المالك ١٠ ديسمبر: «المحادثات ماوصلت على الايميل ولا اي شي»): إيميل تجربة وإشعار تجربة الآن، وردّ مزوّد البريد نفسه
      (الرمز والسبب) مع ما يعنيه، ونتيجة آخر جرد يوميّ — بدل أن يسكت البريد ولا يُعرف أين انقطع. الخادم: mail-check.js. */
   window.mailPushCheck = async function(){
-    const box = document.getElementById('adminHealthBox');
+    /* كلّ ضغطة إيميل حقيقيّ وإشعار حقيقيّ وواحدة من ستّ في الساعة، والردّ قد يتأخّر ٢٠ ث: لا ضغطة ثانية حتّى يعود الأوّل */
+    if(window.__omMailBusy) return;
+    window.__omMailBusy = true;
+    const box = document.getElementById('adminHealthBox'), btn = document.getElementById('adminMailCheckBtn');
+    if(btn) btn.disabled = true;
     if(box) box.textContent = oT('ownerMailRunning');
     oShow(box);
     try{
@@ -977,12 +981,15 @@ window.__VIDEO_TRENDS = {"trends":[{"key":"pixarstory","em":"🎬","photo":"opt"
       else if(m.ok) lines.push('✅ ' + oT('ownerMailSent', { to: oLtr(m.to || '') }));
       else if(!m.status) lines.push('⚠️ ' + oT('ownerMailNoAnswer') + (m.error ? ' ' + oLtr('(' + m.error + ')') : ''));
       else {
-        lines.push('❌ ' + oT('ownerMailRefused', { status: m.status }));
+        /* ٤٢٩ بلا «quota» (حدّ الطلبات في الثانية) و٥xx: عابر عند المزوّد — لا «لا يصل أيّ إيميل» ولا نصيحة ترقية باقة */
+        const temp = !/quota/i.test(why) && (m.status === 429 || m.status >= 500);
+        lines.push(temp ? '⚠️ ' + oT('ownerMailTemp', { status: m.status }) : '❌ ' + oT('ownerMailRefused', { status: m.status }));
         if(why) lines.push('   ' + oLtr(why));
         /* المعنى من الرمز والنصّ: مرسل الاختبار يصل صاحب الحساب وحده · مفتاح غلط · حصّة · نطاق غير موثّق */
-        if(m.status === 403 && (/testing emails|own email|verify a domain/i.test(why) || (d.sender === 'resend.dev' && !/api key/i.test(why)))) lines.push('↳ ' + oT('ownerMailHintSender', { to: oLtr('OWNER_NOTIFY_EMAIL'), from: oLtr('MAIL_FROM') }));
+        if(temp){ /* السطر أعلاه يكفي */ }
+        else if(m.status === 403 && (/testing emails|own email|verify a domain/i.test(why) || (d.sender === 'resend.dev' && !/api key/i.test(why)))) lines.push('↳ ' + oT('ownerMailHintSender', { to: oLtr('OWNER_NOTIFY_EMAIL'), from: oLtr('MAIL_FROM') }));
         else if(m.status === 401 || /api.?key/i.test(why)) lines.push('↳ ' + oT('ownerMailHintKey', { name: oLtr('RESEND_API_KEY') }));
-        else if(m.status === 429 || /quota/i.test(why)) lines.push('↳ ' + oT('ownerMailHintQuota', { name: oLtr('USER_MSG_MAIL_DAY_CAP') }));
+        else if(/quota/i.test(why)) lines.push('↳ ' + oT('ownerMailHintQuota', { name: oLtr('USER_MSG_MAIL_DAY_CAP') }));
         else if(/domain/i.test(why)) lines.push('↳ ' + oT('ownerMailHintDomain', { name: oLtr('MAIL_FROM') }));
       }
       if(k.chatMail === false) lines.push('↳ ' + oT('ownerMailOff', { name: oLtr('CHAT_MAIL=off') }));
@@ -999,10 +1006,11 @@ window.__VIDEO_TRENDS = {"trends":[{"key":"pixarstory","em":"🎬","photo":"opt"
       else if(c.reason === 'empty') lines.push('🗓️ ' + oT('ownerDigestEmpty', { at: oLtr(at) }));
       else {
         lines.push('🗓️ ' + oT('ownerDigestLast', { at: oLtr(at), n: c.sent || 0 }));
-        (c.days || []).forEach(function(x){ lines.push('   · ' + oLtr(x.day + ': ' + x.count + ' ' + (x.ok ? '✓' : '✗' + (x.reason ? ' (' + x.reason + ')' : '')))); });
+        (c.days || []).forEach(function(x){ const r = [x.reason, x.status, x.why].filter(Boolean).join(' '); lines.push('   · ' + oLtr(x.day + ': ' + x.count + ' ' + (x.ok ? '✓' : '✗' + (r ? ' (' + r + ')' : '')))); });
       }
       if(box) box.textContent = lines.join('\n');
     }catch(e){ if(box) box.textContent = '❌ ' + oT('ownerMailFail') + ': ' + oErr(e); }
+    finally{ window.__omMailBusy = false; if(btn) btn.disabled = false; }
   };
   /* v-media-purge: «تنظيف التطبيق» عند المالك — يحذف روابط المشاركة الأقدم من ٧ أيّام (الخادم يتحقّق من المالك). */
   window.purgeOldMedia = async function(){

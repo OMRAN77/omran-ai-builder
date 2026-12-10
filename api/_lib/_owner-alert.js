@@ -48,7 +48,8 @@ async function pushToOwners(payload, opts) {
       const code = Number(e && e.statusCode) || 0;
       if (code === 404 || code === 410) {
         gone++;
-        try { if (typeof kv.kvDel === 'function') await kv.kvDel(subPath(u)); } catch (e2) { typeof require === 'function' && require('./_swallow.js').swallow(e2, '_lib/_owner-alert:gone-del'); /* يبقى ويُحذف في المرّة القادمة */ }
+        /* لا يُحذف اشتراك سُجّل خلال الطلب (التطبيق يعيد تسجيل جهاز المالك عند كلّ فتح، والسجلّ واحد لكلّ مستخدم) — كما في حذف push-subscribe */
+        try { if (typeof kv.kvDel === 'function') { const cur = await kv.kvGetJSON(subPath(u)); if (cur && cur.endpoint === sub.endpoint) await kv.kvDel(subPath(u)); } } catch (e2) { typeof require === 'function' && require('./_swallow.js').swallow(e2, '_lib/_owner-alert:gone-del'); /* يبقى ويُحذف في المرّة القادمة */ }
       } else { failed++; status = status || code; }
       typeof require === 'function' && require('./_swallow.js').swallow(e, '_lib/_owner-alert:44'); /* نتابع للمالك التالي */
     }
