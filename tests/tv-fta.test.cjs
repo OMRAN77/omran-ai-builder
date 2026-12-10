@@ -33,21 +33,16 @@ const urlsOf = (ch) => [].concat(ch.m || (ch.h && byHandle[ch.h]) || []);
 const playable = (ch) => urlsOf(ch).length > 0;
 
 const NEW = [
-  ['تلفزيون دبي', 'dubai_tv', 'ae', 'general'], ['سما دبي', 'samadubaitv', 'ae', 'general'], ['دبي ون', 'dubaiOne', 'ae', 'general'],
-  ['نور دبي', 'noordubaitv', 'ae', 'general'], ['دبي زمان', 'dubaiZaman', 'ae', 'general'],
-  ['دبي الرياضية', 'DubaiSportsTV', 'ae', 'sports'], ['دبي الرياضية 2', 'dubaiSports2', 'ae', 'sports'], ['دبي الرياضية 3', 'dubaiSports3', 'ae', 'sports'],
-  ['دبي ريسينغ', 'dubairacing', 'ae', 'sports'], ['دبي ريسينغ 2', 'dubaiRacing2', 'ae', 'sports'], ['دبي ريسينغ 3', 'dubaiRacing3', 'ae', 'sports'],
   ['قناة أبوظبي', 'AbuDhabiTV', 'ae', 'general'], ['قناة الإمارات', 'alEmaratTV', 'ae', 'general'],
   ['أبوظبي الرياضية', 'ADSportsTV', 'ae', 'sports'], ['أبوظبي الرياضية 2', 'adSports2', 'ae', 'sports'], ['ياس', 'yasTV', 'ae', 'sports'],
   ['بينونة', 'baynounahTV', 'ae', 'general'], ['ماجد للأطفال', 'majidTV', 'ae', 'kids'], ['ناشونال جيوغرافيك أبوظبي', 'NatGeoAD', 'ae', 'general'],
-  ['الظفرة', 'AlDhafraTV', 'ae', 'general'], ['الشلال', 'alShallal', 'ae', 'general'],
-  ['الشرق الوثائقية', 'asharqDocumentary', 'ae', 'general'], ['الشرق ديسكفري', 'asharqDiscovery', 'ae', 'general'],
-  ['زي ألوان', 'zeeAlwan', 'ae', 'drama'], ['المشهد', 'alMashhad', 'ae', 'news'],
+  ['الشلال', 'alShallal', 'ae', 'general'], ['الشرق الوثائقية', 'asharqDocumentary', 'ae', 'general'], ['الشرق ديسكفري', 'asharqDiscovery', 'ae', 'general'],
+  ['المشهد', 'alMashhad', 'ae', 'news'],
   ['MBC 5', 'mbc5', 'sa', 'general'], ['MBC فارسي', 'mbcPersia', 'sa', 'general'], ['MBC العراق', 'mbcIraq', 'iq', 'general'],
 ];
 
 test('١. القنوات المفتوحة الجديدة: في الدليل بمعرّفها وبلدها وقسمها، ولكلٍّ رابط https، واسم لاتينيّ لعربيّ الاسم', () => {
-  assert.equal(NEW.length, 28);
+  assert.equal(NEW.length, 15);
   NEW.forEach(([n, h, c, g]) => {
     const rows = TV_CH.filter((ch) => ch.h === h);
     assert.equal(rows.length, 1, h + ' صفّ واحد');
@@ -57,7 +52,7 @@ test('١. القنوات المفتوحة الجديدة: في الدليل بم
     us.forEach((u) => assert.match(u, /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}\//, u));
     if (/[ء-ي]/.test(n) && !/^MBC \d/.test(n)) assert.ok(TV_EN[n], 'اسم لاتينيّ: ' + n);
   });
-  assert.ok(!TV_CH.some((ch) => /\(المنصة\)/.test(ch.n)), 'صفوف «(المنصة)» صارت قنوات تُشغَّل داخل التطبيق');
+  assert.ok(!TV_CH.some((ch) => /^(الإمارات|ماجد للأطفال) \(المنصة\)/.test(ch.n)), 'صفّا أبوظبي «(المنصة)» صارا قناتين تُشغَّلان داخل التطبيق');
 });
 
 test('٢. لا مدفوع ولا مُزال ببلاغ حقوق ولا IP خام — في الدليل كلّه وروابطه كلّها', async () => {
@@ -77,13 +72,19 @@ test('٢. لا مدفوع ولا مُزال ببلاغ حقوق ولا IP خام
   });
 });
 
-test('٣. تبويب الإمارات: كلّ قناة لها مصدر تشغيل إلّا ما لا رابط رسميّ عامّ له', () => {
+test('٣. تبويب الإمارات: كلّ قناة لها مصدر تشغيل إلّا ما لا مضيف رسميّ حيّ له — والمضيف المحذوف لا يعود', () => {
   const ae = TV_CH.filter((ch) => ch.c === 'ae');
   const none = ae.filter((ch) => !playable(ch)).map((ch) => ch.n + '|' + (ch.h || '')).sort();
-  assert.deepEqual(none, ['الشرق بلومبرغ|AsharqBusiness', 'عجمان|AjmanTV'], 'الباقيان: لا رابط رسميّ، وصفّ عجمان المكرّر');
+  /* فحص ١٠ ديسمبر الحقيقيّ: مضيفات مجموعة دبي ENOTFOUND (انتقلت إلى Dubai+) والظفرة ٤٠٤ — لا رابط لها حتّى يظهر مضيف رسميّ جديد. */
+  assert.deepEqual(none, ['تلفزيون دبي|dubai_tv', 'دبي الرياضية|DubaiSportsTV', 'سما دبي|samadubaitv', 'دبي ريسينغ|dubairacing', 'نور دبي|noordubaitv',
+    'دبي ون (المنصة)|', 'دبي زمان (المنصة)|', 'الظفرة|AlDhafraTV', 'الشرق بلومبرغ|AsharqBusiness', 'عجمان|AjmanTV'].sort());
+  Object.keys(byHandle).forEach((h) => [].concat(byHandle[h]).forEach((u) => {
+    assert.ok(!/\/\/dmi[a-z]+\.cdn\.(mgmlcdn|mangomolo)\.com\//.test(u), 'مضيف دبي المحذوف: ' + h);
+    assert.ok(!/weyyak-live\.akamaized\.net|dacast-com\.akamaized\.net\/23cf2e00/.test(u), 'رابط ٤٠٤: ' + h);
+  }));
   const sports = ae.filter((ch) => ch.g === 'sports' && playable(ch)).map((ch) => ch.n).sort();
-  assert.deepEqual(sports, ['أبوظبي الرياضية', 'أبوظبي الرياضية 2', 'الشارقة الرياضية', 'دبي الرياضية', 'دبي الرياضية 2', 'دبي الرياضية 3', 'دبي ريسينغ', 'دبي ريسينغ 2', 'دبي ريسينغ 3', 'ياس'].sort());
-  assert.ok(ae.filter(playable).length >= 40, 'قنوات الإمارات الشغّالة المصدر: ' + ae.filter(playable).length);
+  assert.deepEqual(sports, ['أبوظبي الرياضية', 'أبوظبي الرياضية 2', 'الشارقة الرياضية', 'ياس'].sort());
+  assert.equal(ae.filter(playable).length, 27, 'قنوات الإمارات ذات المصدر (كانت ١٥)');
 });
 
 test('٤. زرّ MBC: قنوات MBC ذات البثّ من كلّ الدول، مرّة لكلّ اسم، وبلا صفّ المنصّة', () => {
