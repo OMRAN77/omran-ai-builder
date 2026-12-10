@@ -6,6 +6,18 @@ const { logError } = require('./log-error.js');
 
 const LOCK_KEY = 'db/email-sweep/lock';
 const LOCK_SEC = 20 * 60 * 60;
+const LAST_KEY = 'db/email-sweep/last';
+
+/* v-mail-why: ملخّص صغير لنتيجة الجرد — الأعداد والأسباب وحدها، بلا نصّ محادثة ولا اسم مستخدم */
+function compactRun(last) {
+  const day = (d) => ({ day: String((d && d.day) || '').slice(0, 10), count: Number(d && d.count) || 0, ok: !!(d && d.ok), reason: d && d.reason ? String(d.reason).slice(0, 40) : undefined });
+  const part = (r) => {
+    if (!r || typeof r !== 'object') return null;
+    if (r.error) return { error: String(r.error).slice(0, 160) };
+    return { sent: Number(r.sent) || 0, reason: r.reason ? String(r.reason).slice(0, 40) : undefined, days: Array.isArray(r.days) ? r.days.slice(0, 5).map(day) : undefined };
+  };
+  return { at: last.at, chats: part(last.chats), inbox: part(last.inbox) };
+}
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -25,10 +37,14 @@ module.exports = async (req, res) => {
     /* v-chat-mail-img: الإيميلان اليوميّان أوّلًا ثمّ جرد البريد بما بقي من ٣٠٠ ث (maxDuration). كان الجرد أوّلًا بـ٢٤٠ ث، فلا يتّسع رفع
        إيميل الصور (٣٠ ث لليوم) ويُقتل المثيل بين الإرسال والحذف فيتكرّر الإيميل أو يخرج أقدم يوم من النافذة (المراجعة الثانية). */
     const t0 = Date.now();
+    const last = { at: new Date(t0).toISOString(), chats: null, inbox: null };
     // v-chat-mail: إيميل يوميّ بمحادثات المستخدمين أمس كاملة (المالك ٤ نوفمبر «الدردشه… تتحول كله على الايميل»)
-    try { console.log('[email-sweep] chats ' + JSON.stringify(await require('./chat-mail.js').dailyDigest({ deadline: t0 + 150000 }))); } catch (e) { logError('email-sweep:chats', e); }
+    try { last.chats = await require('./chat-mail.js').dailyDigest({ deadline: t0 + 150000 }); console.log('[email-sweep] chats ' + JSON.stringify(last.chats)); } catch (e) { last.chats = { error: String((e && e.message) || e).slice(0, 160) }; logError('email-sweep:chats', e); }
     // v-owner-inbox: الإيميل اليوميّ المجمّع لبلاغات المستخدمين — ما جدّ منذ آخر إرسال، وإلّا لا شيء
-    try { console.log('[email-sweep] inbox ' + JSON.stringify(await require('./owner-inbox.js').dailyDigest())); } catch (e) { logError('email-sweep:inbox', e); }
+    try { last.inbox = await require('./owner-inbox.js').dailyDigest(); console.log('[email-sweep] inbox ' + JSON.stringify(last.inbox)); } catch (e) { last.inbox = { error: String((e && e.message) || e).slice(0, 160) }; logError('email-sweep:inbox', e); }
+    /* v-mail-why: نتيجة آخر جرد فعليّ محفوظة (أرسل كم يومًا، أو فارغ، أو مطفأ، أو فشل ولماذا) — زرّ «جرّب البريد» في لوحة المالك يقرؤها.
+       كانت في سجلّ Vercel وحده، فلا يُعرف أجرى الجرد أصلًا أم لم يجد محادثات أم رُفض الإرسال. */
+    try { await require('./kv.js').kvPutJSON(LAST_KEY, compactRun(last)); } catch (e) { logError('email-sweep:last', e); }
     const tally = await require('./auth.js').sweepUnverifiedEmails(Date.now(), Math.max(30000, Math.min(240000, t0 + 280000 - Date.now())));
     console.log('[email-sweep] ' + JSON.stringify(tally));
   } catch (e) {
@@ -38,3 +54,5 @@ module.exports = async (req, res) => {
   }
   res.status(200).json({ ok: true, ran: true });
 };
+module.exports.LAST_KEY = LAST_KEY;
+module.exports.compactRun = compactRun;

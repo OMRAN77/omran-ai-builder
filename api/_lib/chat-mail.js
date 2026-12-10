@@ -421,7 +421,7 @@ async function dailyDigest(opts) {
       try { const rec = await lookUser(k); if (rec && rec.deleted && !rec.movedTo) gone.add(k); } catch (e) { logThumb('chat-mail:user-check', e); }
     }));
     if (gone.size) items = items.filter((x) => x.g || !gone.has(String(x.k || x.u).toLowerCase()));
-    if (!items.length) { await kv.kvPipeline([['DEL', DAY_PREFIX + days[i]]]); out.days.push({ day: days[i], count: 0, users: 0, ok: true, reason: 'deleted-accounts' }); continue; }
+    if (!items.length) { try { await kv.kvPipeline([['DEL', DAY_PREFIX + days[i]]]); } catch (e) { logThumb('chat-mail:day-del', e); } out.days.push({ day: days[i], count: 0, users: 0, ok: true, reason: 'deleted-accounts' }); continue; } // v-mail-why: عطب الحذف لا يوقف بقيّة الأيّام
     /* الترتيب بوقت الدور لا بوقت الحفظ (حفظ الدور ينتظر حجز صوره) */
     items.sort((x, y) => (Number(x.t) || 0) - (Number(y.t) || 0));
     const dropped = Number(got && got[i * 2 + 1]) || 0;
@@ -488,7 +488,9 @@ async function dailyDigest(opts) {
           for (const pre of [IMG_PREFIX + days[i] + '/', IMG_USER_PREFIX + days[i] + '/']) for (const k of (await kv.kvList(pre)) || []) if (!seen.has(k) && String(k).startsWith(pre)) { seen.add(k); dels.push(['DEL', k]); }
         }
       } catch (e) { logThumb('chat-mail:day-sweep', e); /* الباقي ينتهي وحده خلال ٤ أيّام */ }
-      await kv.kvPipeline(dels);
+      /* v-mail-why: الحذف بعد إرسال ناجح كان خارج أيّ try — عطب Upstash هنا يرمي من dailyDigest فلا يُرسل الأمس في هذا الجرد. الإيميل وصل:
+         يُعدّ مُرسلًا ويكمل للأيّام التالية؛ أسوأ الحال يتكرّر إيميل هذا اليوم في جرد الغد. */
+      try { await kv.kvPipeline(dels); } catch (e) { logThumb('chat-mail:day-del', e); }
       out.sent++;
     }
     out.days.push(Object.assign({ day: days[i], count: items.length, users, ok: !!ok }, ids.length ? { images: withPics && ok ? attachments.length : 0 } : {}));

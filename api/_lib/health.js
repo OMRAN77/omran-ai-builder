@@ -68,7 +68,7 @@ module.exports = async (req, res) => {
      ويحذف روابط مشاركة المستخدمين ويقرأ تكلفة كلّ حساب وأكبر مفاتيح القاعدة. الآن المفتاح للفحص وحده؛ المسح والحذف والتقارير
      لجلسة المالك (لوحته ترسل ?token= أصلًا — app-11-video.js). */
   const __q = req.query || {};
-  if ((__q.clear === 'errors' || __q.clear === '1' || __q.purge === 'media' || __q.usage === '1' || __q.costs === '1') && !isOwnerSession(req)) {
+  if ((__q.clear === 'errors' || __q.clear === '1' || __q.purge === 'media' || __q.usage === '1' || __q.costs === '1' || __q.mailtest === '1') && !isOwnerSession(req)) {
     res.status(403).json({ error: 'owner_session_required' });
     return;
   }
@@ -82,6 +82,16 @@ module.exports = async (req, res) => {
       res.status(200).json({ ok: true, cleared: true });
     } catch (e) {
       res.status(500).json({ ok: false, error: 'clear_failed' });
+    }
+    return;
+  }
+
+  // v-mail-why: «جرّب البريد والإشعار» — إيميل تجربة وإشعار تجربة للمالك وردّ Resend نفسه ونتيجة آخر جرد يوميّ (جلسة المالك وحدها، أعلاه). ...&mailtest=1
+  if (__q.mailtest === '1') {
+    try {
+      res.status(200).json(await require('./mail-check.js').run());
+    } catch (e) {
+      res.status(500).json({ ok: false, error: 'mailtest_failed', message: String((e && e.message) || e).slice(0, 200) });
     }
     return;
   }

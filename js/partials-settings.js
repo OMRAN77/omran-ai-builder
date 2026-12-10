@@ -760,6 +760,7 @@
       </div>
       <div style="display:flex; gap:8px; margin-top:8px;">
         <button type="button" id="adminCostsBtn" onclick="subscriberCostsCheck()" style="flex:1; padding:8px 10px; border-radius:var(--r-2); border:1px solid var(--accent); background:var(--panel2); color:var(--text); font-size:12px; cursor:pointer;" data-i18n="ownerCosts">💵 تكلفة المشتركين هذا الشهر</button>
+        <button type="button" id="adminMailCheckBtn" onclick="mailPushCheck()" style="flex:1; padding:8px 10px; border-radius:var(--r-2); border:1px solid var(--accent); background:var(--panel2); color:var(--text); font-size:12px; cursor:pointer;" data-i18n="ownerMailCheck">📧 جرّب البريد والإشعار</button>
       </div>
       <div id="adminHealthBox" style="margin-top:10px; font-size:12.5px; line-height:1.9; background:var(--panel2); border-radius:var(--r-2); padding:12px 14px; white-space:pre-wrap;"><span data-i18n="ownerHealthHint">اضغط "افحص الآن" لتشغيل الفحص...</span></div>
     </div>
