@@ -9774,6 +9774,13 @@ function stud2ErrText(e, prefix, fbKey){
   var TV_STATUS = null;
   var TV_SPORTS_FRESH = [];
   var TV_MATCHES = [];
+  /* v-tv-noref: تحميل واحد يشاركه فتح القسم وأوّل ضغطة تشغيل؛ بعد انتهائه يُفرَّغ فتعيد ضغطة لاحقة المحاولة إن فشل. */
+  var TV_STATUS_P = null;
+  var TV_STATUS_T0 = 0;
+  function statusP(){
+    if(!TV_STATUS_P){ TV_STATUS_T0 = Date.now(); TV_STATUS_P = loadStatus().then(function(){ TV_STATUS_P = null; }); }
+    return TV_STATUS_P;
+  }
   function loadStatus(){
     return fetch('/tv-status.json', { cache: 'no-store' })
       .then(function(r){ return r.ok ? r.json() : null; })
@@ -9831,6 +9838,29 @@ function stud2ErrText(e, prefix, fbKey){
     if(dw && TV_DEEP_DEAD[dw]) return false;
     if(dw && !TV_NATIVE_HLS && TV_DEEP_NOCORS[dw]) return false;
     return true;
+  }
+  /* v-tv-noref (المالك ١١ ديسمبر: «ولا قناه mbc تشتغل كلهم انحذفو»): خادم MBC (شاهد) يردّ ٤٠٣ على أيّ طلب يحمل عنوان صفحة
+   * غير صفحته (Referer) ويقبل الطلب نفسه بلا عنوان — والمتصفّح يرسله دائمًا، فكلّ قناة MBC فشلت ثمّ اختفت بطاقتها. الفاحص
+   * يعلّم هذه الروابط `noref`؛ والمشغّل يطلبها بلا Referer: سياسة الصفحة تُبدَّل بوسم meta مدّة تشغيلها فقط ثمّ تُعاد لسياسة
+   * الموقع (vercel.json). لا رمز يُستخرج ولا عنوان يُزوَّر — المتصفّح لا يذكر من أين جاء الطلب، كأيّ مشغّل خارج المتصفّح. */
+  var TV_REF_SITE = 'strict-origin-when-cross-origin';
+  function tvNoRef(u){
+    var ss = null;
+    try{ ss = window.__tvStreamsStatus || null; }catch(e){ ss = null; }
+    return !!(ss && ss[u] && ss[u].noref);
+  }
+  function tvRefPolicy(noref){
+    try{
+      var m = document.getElementById('tvRefMeta');
+      if(!m && !noref) return;             // لم نبدّل شيئًا — الصفحة لا تُمسّ
+      if(m && m.getAttribute('content') === (noref ? 'no-referrer' : TV_REF_SITE)) return;
+      if(m && m.parentNode) m.parentNode.removeChild(m); // وسم جديد لا تعديل قديم: الإدراج هو ما يطبّق السياسة
+      m = document.createElement('meta');
+      m.id = 'tvRefMeta';
+      m.setAttribute('name', 'referrer');
+      m.setAttribute('content', noref ? 'no-referrer' : TV_REF_SITE);
+      document.head.appendChild(m);
+    }catch(e){ __swallow(e, 'tv:ref'); }
   }
   function mOf(ch, strict){
     var raw = ch.m || (ch.h && TV_M3U && TV_M3U.byHandle && TV_M3U.byHandle[ch.h]) || null;
@@ -9894,7 +9924,7 @@ function stud2ErrText(e, prefix, fbKey){
       '</div>';
     document.body.appendChild(el);
     el.querySelector('#tvClose').onclick = closeTv;
-    el.querySelector('#tvBack').onclick = stopPlayer;
+    el.querySelector('#tvBack').onclick = stopByUser;
     el.querySelector('#tvSearch').oninput = function(){ S.q = this.value.trim(); renderGrid(); };
     return el;
   }
@@ -10198,6 +10228,7 @@ function stud2ErrText(e, prefix, fbKey){
       var v = el.querySelector('#tvVideo');
       var failed = false;
       var timer = setTimeout(fail, 18000); // مهلة أطول للبثّ البطيء قبل الاستسلام
+      tvRefPolicy(tvNoRef(url));           /* v-tv-noref: قبل أوّل طلب للرابط — الأصيل وhls.js كلاهما يتبع سياسة الصفحة */
       function ready(){ if(timer){ clearTimeout(timer); timer = null; } }
       function fail(){
         if(failed) return;
@@ -10294,6 +10325,7 @@ function stud2ErrText(e, prefix, fbKey){
       var v = el.querySelector('#tvVideo');
       if(v){ try{ v.pause(); }catch(e){ __swallow(e, 'tv:vid-pause'); } v.removeAttribute('src'); try{ v.load(); }catch(e){ __swallow(e, 'tv:vid-load'); } v.style.display = 'none'; }
     }
+    tvRefPolicy(false);                    /* v-tv-noref: بعد إيقاف المشغّل — خارج التشغيل سياسة الموقع كما هي */
   }
 
   /* v-tv-hls-check: رسالة على البطاقة بدل قذف المستخدم خارج التطبيق */
@@ -10305,7 +10337,19 @@ function stud2ErrText(e, prefix, fbKey){
   }
 
   /* v-direct-tv: تشغيل مباشر فقط — لا يوتيوب ولا تحويل خارجي. */
+  /* v-tv-noref: علامة noref في tv-status.json (١٩٠ ك.ب) وروابط البثّ في tv-streams.json (٤٥ ك.ب) — البطاقة تصير قابلة للضغط قبل
+   * وصول العلامات، فيخرج طلب MBC بـReferer ويُرفض. أوّل تشغيل ينتظر الحالة، وآخر ضغطة هي التي تُشغَّل. المهلة ٣ ثوانٍ من بدء
+   * **تحميل الحالة** لا من كلّ ضغطة: تحميل معلّق على شبكة ضعيفة لا يؤخّر كلّ ضغطة ٣ ثوانٍ ولا تعيد الضغطات المتتابعة العدّ. */
+  var tvPlayTok = 0;
   function playChannel(ch, card){
+    var tok = ++tvPlayTok;
+    if(TV_STATUS !== null){ playChannelNow(ch, card); return; }
+    var sp = statusP();
+    var left = Math.max(0, 3000 - (Date.now() - TV_STATUS_T0));
+    Promise.race([sp, new Promise(function(res){ setTimeout(res, left); })])
+      .then(function(){ if(tok === tvPlayTok) playChannelNow(ch, card); });
+  }
+  function playChannelNow(ch, card){
     clearChannelFailures(ch);
     var mu = mOf(ch);
     if(!mu || !mu.length){ stopPlayer(); cardOff(card); return; }
@@ -10318,6 +10362,9 @@ function stud2ErrText(e, prefix, fbKey){
   }
 
 
+  /* v-tv-noref: الرجوع والإغلاق (بيد المستخدم) يلغيان ضغطة تنتظر الحالة. ليس داخل stopPlayer: مسارات فشل قناة أقدم تمرّ منه،
+   * فكانت تلغي ضغطة أحدث ما زالت تنتظر. */
+  function stopByUser(){ tvPlayTok++; stopPlayer(); }
   function stopPlayer(){
     var el = shell();
     stopHls();                             /* v-tv-hls */
@@ -10333,7 +10380,7 @@ function stud2ErrText(e, prefix, fbKey){
     renderGrid();
     el.style.display = 'flex';
     if(TV_STATUS === null){
-      loadStatus().then(function(){ if(el.style.display === 'flex'){ renderChips(); renderGrid(); } });
+      statusP().then(function(){ if(el.style.display === 'flex'){ renderChips(); renderGrid(); } });
     }
     if(TV_M3U === null){
       /* v-tv-hls: روابط البث المباشر — تصل وتُحدَّث الشبكة والأزرار */
@@ -10341,7 +10388,7 @@ function stud2ErrText(e, prefix, fbKey){
     }
   }
   function closeTv(){
-    stopPlayer();
+    stopByUser();
     var el = document.getElementById('omranTvShell');
     if(el) el.style.display = 'none';
   }

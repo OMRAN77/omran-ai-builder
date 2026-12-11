@@ -74,3 +74,25 @@ export function ymd(ms) {
   const d = new Date(ms);
   return d.getUTCFullYear() + String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0');
 }
+
+/* v-tv-noref (المالك ١١ ديسمبر: «ولا قناه mbc تشتغل كلهم انحذفو»): الفاحص كان يطلب الرابط بلا Referer فيردّ ٢٠٠، والمتصفّح يرسل
+ * Referer دائمًا (سياسة الموقع strict-origin-when-cross-origin = أصل الصفحة) فيردّ خادم MBC (شاهد) ٤٠٣ «ACCESS DENIED» — ١٢ قناة
+ * «شغّالة» في الفحص ولا واحدة تشتغل عند المالك. الآن الفاحص يطلب كما يطلب المتصفّح؛ وإن رُفض الطلب (٤٠٣/٤٠١) أعاده مرّة بلا
+ * Referer: نجح = الرابط يشتغل لمن لا يرسل عنوان صفحته (`state.noref`) والعميل يشغّله كذلك؛ رُفض في الحالين = كما كان. */
+export const TV_ORIGIN = 'https://omran-ai-builder.vercel.app';
+export async function browserGet(fetchFn, url, state, ua, timeoutMs) {
+  const base = { 'User-Agent': ua, Origin: TV_ORIGIN };
+  const go = (noref) => fetchFn(url, {
+    headers: noref ? base : Object.assign({ Referer: TV_ORIGIN + '/' }, base),
+    redirect: 'follow',
+    signal: AbortSignal.timeout(timeoutMs || 9000),
+  });
+  if (state && state.noref) return go(true); // حُسم في خطوة سابقة من الرابط نفسه (الفهرس) — القوائم والمقاطع على المنوال نفسه
+  const r = await go(false);
+  if (r.status !== 403 && r.status !== 401) return r;
+  try { await r.body?.cancel(); } catch { /* الجسم لا يلزم */ }
+  let r2;
+  try { r2 = await go(true); } catch { return r; } // فشل شبكيّ في الإعادة لا يمحو ردّ الرفض الأوّل (رمزه وعلامة الحجب الجغرافيّ)
+  if (r2.ok && state) state.noref = true;
+  return r2;
+}

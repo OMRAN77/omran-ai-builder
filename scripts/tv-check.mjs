@@ -5,6 +5,7 @@
  */
 import { writeFile, readFile } from 'node:fs/promises';
 import { buildSports, parseEspn, windowMatches, ymd, MATCH_LEAGUES, MATCH_DAYS } from './tv-lib.mjs';
+import { browserGet } from './tv-lib.mjs'; // v-tv-noref: الطلب كما يرسله المتصفّح (مع Referer)، وبلا Referer إن رُفض
 
 const HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
@@ -18,7 +19,6 @@ const HEADERS = {
 /* v-tv-deep (المالك ٢٣ سبتمبر: «أكثر القنوات الرياضيّة ما تشتغل»): تشخيص فقط — لا يغيّر ok/cors/geo
  * ولا ما يعرضه العميل. الفهرس قد يمرّ والتشغيل يفشل: نتبع الرابط إلى قائمة الجودة ثمّ أوّل مقطع
  * فيديو (ومفتاح التشفير إن وُجد) ونسجّل CORS في كلّ خطوة، والسبب الأوّل للفشل في deep.why. */
-const ORIGIN = 'https://omran-ai-builder.vercel.app';
 function corsOk(r) {
   const a = r.headers.get('access-control-allow-origin') || '';
   return a === '*' || a.includes('omran-ai-builder.vercel.app');
@@ -35,26 +35,22 @@ function nextUri(text, base, tag) {
   }
   return null;
 }
-async function hop(url, wantText) {
-  const r = await fetch(url, {
-    headers: { 'User-Agent': HEADERS['User-Agent'], Origin: ORIGIN },
-    redirect: 'follow',
-    signal: AbortSignal.timeout(9000),
-  });
+async function hop(url, wantText, ref) {
+  const r = await browserGet(fetch, url, ref, HEADERS['User-Agent']);
   const out = { code: r.status, cors: corsOk(r), url: r.url || url, text: '' };
   if (wantText && r.ok) out.text = await r.text();
   else { try { await r.body?.cancel(); } catch { /* الجسم لا يلزم */ } }
   return out;
 }
 const ok2xx = (c) => c >= 200 && c < 300;
-async function deepProbe(text, base) {
+async function deepProbe(text, base, ref) {
   const d = { why: '' };
   try {
     let media = text, mediaUrl = base;
     if (text.includes('#EXT-X-STREAM-INF')) {
       const vu = nextUri(text, base, '#EXT-X-STREAM-INF');
       if (!vu) { d.why = 'no-variant'; return d; }
-      const v = await hop(vu, true);
+      const v = await hop(vu, true, ref);
       d.variant = v.code; d.variantCors = v.cors;
       if (!ok2xx(v.code) || !v.text.includes('#EXTM3U')) { d.why = 'variant-dead'; return d; }
       if (!v.cors) { d.why = 'variant-nocors'; return d; }
@@ -64,14 +60,14 @@ async function deepProbe(text, base) {
     if (media.includes('#EXT-X-ENDLIST')) d.ended = true;
     const km = media.match(/#EXT-X-KEY:[^\n]*METHOD=AES-128[^\n]*URI="([^"]+)"/i);
     if (km) {
-      const k = await hop(new URL(km[1], mediaUrl).href, false);
+      const k = await hop(new URL(km[1], mediaUrl).href, false, ref);
       d.key = k.code; d.keyCors = k.cors;
       if (!ok2xx(k.code)) { d.why = 'key-dead'; return d; }
       if (!k.cors) { d.why = 'key-nocors'; return d; }
     }
     const su = nextUri(media, mediaUrl, '#EXTINF');
     if (!su) { d.why = 'no-segments'; return d; }
-    const s = await hop(su, false);
+    const s = await hop(su, false, ref);
     d.seg = s.code; d.segCors = s.cors;
     if (!ok2xx(s.code)) { d.why = 'seg-dead'; return d; }
     if (!s.cors) { d.why = 'seg-nocors'; return d; }
@@ -83,7 +79,7 @@ const deepCounts = {};
 let freshSports = [];
 
 const streamsStatus = {};
-let mOk = 0, mCors = 0;
+let mOk = 0, mCors = 0, mNoRef = 0;
 try {
   const tvs = JSON.parse(await readFile('tv-streams.json', 'utf8'));
   const urls = new Set();
@@ -106,11 +102,8 @@ try {
       const u = all[idx++];
       const st = { ok: false, cors: false };
       try {
-        const r = await fetch(u, {
-          headers: { 'User-Agent': HEADERS['User-Agent'], Origin: 'https://omran-ai-builder.vercel.app' },
-          redirect: 'follow',
-          signal: AbortSignal.timeout(9000),
-        });
+        const ref = { noref: false };
+        const r = await browserGet(fetch, u, ref, HEADERS['User-Agent']);
         st.code = r.status;
         if (r.ok) {
           const body = await r.text();
@@ -119,7 +112,8 @@ try {
           const acao = r.headers.get('access-control-allow-origin') || '';
           st.cors = acao === '*' || acao.includes('omran-ai-builder.vercel.app');
           if (st.ok) {
-            st.deep = await deepProbe(body, r.url || u);
+            st.deep = await deepProbe(body, r.url || u, ref);
+            if (ref.noref) { st.noref = true; mNoRef++; } // v-tv-noref: يشتغل بلا Referer وحده — العميل يشغّله كذلك
             deepCounts[st.deep.why] = (deepCounts[st.deep.why] || 0) + 1;
           }
         }
@@ -138,6 +132,7 @@ try {
   }
   await Promise.all(Array.from({ length: CONC }, worker));
   console.log('روابط شغالة: ' + mOk + ' — منها صالحة للمتصفح (CORS): ' + mCors);
+  console.log('منها ترفض عنوان الصفحة (Referer) وتشتغل بدونه: ' + mNoRef);
   console.log('الفحص العميق (حتّى أوّل مقطع فيديو): ' + JSON.stringify(deepCounts));
 } catch (e) { console.log('فحص الروابط تخطى: ' + (e && e.message)); }
 
@@ -175,7 +170,7 @@ try {
 
 const out = {
   checkedAt: new Date().toISOString(),
-  counts: { streamsOk: mOk, streamsCors: mCors, streamsDeep: deepCounts, sportsFresh: sportsOut.length, matches: matches.length },
+  counts: { streamsOk: mOk, streamsCors: mCors, streamsNoRef: mNoRef, streamsDeep: deepCounts, sportsFresh: sportsOut.length, matches: matches.length },
   streams: streamsStatus,
   sports: sportsOut,
   matches,
