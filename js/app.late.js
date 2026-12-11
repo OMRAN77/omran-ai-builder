@@ -9832,6 +9832,29 @@ function stud2ErrText(e, prefix, fbKey){
     if(dw && !TV_NATIVE_HLS && TV_DEEP_NOCORS[dw]) return false;
     return true;
   }
+  /* v-tv-noref (المالك ١١ ديسمبر: «ولا قناه mbc تشتغل كلهم انحذفو»): خادم MBC (شاهد) يردّ ٤٠٣ على أيّ طلب يحمل عنوان صفحة
+   * غير صفحته (Referer) ويقبل الطلب نفسه بلا عنوان — والمتصفّح يرسله دائمًا، فكلّ قناة MBC فشلت ثمّ اختفت بطاقتها. الفاحص
+   * يعلّم هذه الروابط `noref`؛ والمشغّل يطلبها بلا Referer: سياسة الصفحة تُبدَّل بوسم meta مدّة تشغيلها فقط ثمّ تُعاد لسياسة
+   * الموقع (vercel.json). لا رمز يُستخرج ولا عنوان يُزوَّر — المتصفّح لا يذكر من أين جاء الطلب، كأيّ مشغّل خارج المتصفّح. */
+  var TV_REF_SITE = 'strict-origin-when-cross-origin';
+  function tvNoRef(u){
+    var ss = null;
+    try{ ss = window.__tvStreamsStatus || null; }catch(e){ ss = null; }
+    return !!(ss && ss[u] && ss[u].noref);
+  }
+  function tvRefPolicy(noref){
+    try{
+      var m = document.getElementById('tvRefMeta');
+      if(!m && !noref) return;             // لم نبدّل شيئًا — الصفحة لا تُمسّ
+      if(m && m.getAttribute('content') === (noref ? 'no-referrer' : TV_REF_SITE)) return;
+      if(m && m.parentNode) m.parentNode.removeChild(m); // وسم جديد لا تعديل قديم: الإدراج هو ما يطبّق السياسة
+      m = document.createElement('meta');
+      m.id = 'tvRefMeta';
+      m.setAttribute('name', 'referrer');
+      m.setAttribute('content', noref ? 'no-referrer' : TV_REF_SITE);
+      document.head.appendChild(m);
+    }catch(e){ __swallow(e, 'tv:ref'); }
+  }
   function mOf(ch, strict){
     var raw = ch.m || (ch.h && TV_M3U && TV_M3U.byHandle && TV_M3U.byHandle[ch.h]) || null;
     if(!raw) return null;
@@ -10198,6 +10221,7 @@ function stud2ErrText(e, prefix, fbKey){
       var v = el.querySelector('#tvVideo');
       var failed = false;
       var timer = setTimeout(fail, 18000); // مهلة أطول للبثّ البطيء قبل الاستسلام
+      tvRefPolicy(tvNoRef(url));           /* v-tv-noref: قبل أوّل طلب للرابط — الأصيل وhls.js كلاهما يتبع سياسة الصفحة */
       function ready(){ if(timer){ clearTimeout(timer); timer = null; } }
       function fail(){
         if(failed) return;
@@ -10294,6 +10318,7 @@ function stud2ErrText(e, prefix, fbKey){
       var v = el.querySelector('#tvVideo');
       if(v){ try{ v.pause(); }catch(e){ __swallow(e, 'tv:vid-pause'); } v.removeAttribute('src'); try{ v.load(); }catch(e){ __swallow(e, 'tv:vid-load'); } v.style.display = 'none'; }
     }
+    tvRefPolicy(false);                    /* v-tv-noref: بعد إيقاف المشغّل — خارج التشغيل سياسة الموقع كما هي */
   }
 
   /* v-tv-hls-check: رسالة على البطاقة بدل قذف المستخدم خارج التطبيق */
