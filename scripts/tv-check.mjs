@@ -1,184 +1,89 @@
-/* فاحص قنوات التلفزيون — يشتغل على GitHub Actions يوميًّا.
- * v-tv-no-youtube (المالك ٢٣ سبتمبر: «مااريد شي اسمه يوتيوب — اريد شغل مباشر»): التطبيق يشغّل البثّ المباشر
- * داخله فقط (HLS)، فحُذف قسم يوتيوب كاملًا (حلّ المعرّفات والبحث وكشف «الحيّ» — ميّت منذ ٤ سبتمبر ويأكل
- * ~١٠ دقائق). الباقي: فحص روابط البثّ عميقًا، قائمة الرياضة الطازجة، وجدول المباريات ← tv-status.json.
- */
+/* مسبار مؤقّت (فرع مسبار فقط — لا يُدمج): تشغيل روابط MBC في Chrome حقيقيّ بالمشغّل المدمج وبـhls.js. */
 import { writeFile, readFile } from 'node:fs/promises';
-import { buildSports, parseEspn, windowMatches, ymd, MATCH_LEAGUES, MATCH_DAYS } from './tv-lib.mjs';
-
-const HEADERS = {
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
-};
-
-/* v-tv-hls-check (شكوى المالك: «أكثر القنوات ما تشتغل يحوّل على جوجل»):
- * روابط البث المباشر تُفحص من هنا — وصولًا (#EXTM3U) وCORS للمتصفح: مشغّل
- * المتصفح (hls.js) يحتاج Access-Control-Allow-Origin، وأغلب روابط الفهرس
- * تعمل في تطبيقات التلفزيون لا المتصفح. العميل يعتمد النتيجة: cors:false
- * تُتجاهل على غير سفاري، وok:false تُتجاهل كليًا. */
-/* v-tv-deep (المالك ٢٣ سبتمبر: «أكثر القنوات الرياضيّة ما تشتغل»): تشخيص فقط — لا يغيّر ok/cors/geo
- * ولا ما يعرضه العميل. الفهرس قد يمرّ والتشغيل يفشل: نتبع الرابط إلى قائمة الجودة ثمّ أوّل مقطع
- * فيديو (ومفتاح التشفير إن وُجد) ونسجّل CORS في كلّ خطوة، والسبب الأوّل للفشل في deep.why. */
+import { execSync } from 'node:child_process';
+const out = { probeAt: new Date().toISOString(), node: process.version, manifests: {}, play: [], errors: [] };
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const ORIGIN = 'https://omran-ai-builder.vercel.app';
-function corsOk(r) {
-  const a = r.headers.get('access-control-allow-origin') || '';
-  return a === '*' || a.includes('omran-ai-builder.vercel.app');
+const tvs = JSON.parse(await readFile('tv-streams.json', 'utf8'));
+const bh = tvs.byHandle || {};
+const targets = [];
+for (const [h, v] of Object.entries(bh)) if (/mbc/i.test(h)) targets.push({ h, u: (Array.isArray(v) ? v : [v])[0] });
+for (const [h, i] of [['AlArabiya', 0], ['AlArabiya', 2], ['skynewsarabia', 0], ['sharjahtv', 0], ['cnbcarabia', 0], ['asharqnews', 0], ['aljazeera', 0], ['spacetoon', 0]]) {
+  const v = bh[h]; if (v && v[i]) targets.push({ h: h + '#' + i, u: v[i], ctl: true });
 }
-function nextUri(text, base, tag) {
-  const lines = text.split(/\r?\n/);
-  for (let i = 0; i < lines.length; i++) {
-    if (!lines[i].startsWith(tag)) continue;
-    for (let j = i + 1; j < lines.length; j++) {
-      const l = lines[j].trim();
-      if (!l || l.startsWith('#')) continue;
-      try { return new URL(l, base).href; } catch { return null; }
-    }
-  }
-  return null;
-}
-async function hop(url, wantText) {
-  const r = await fetch(url, {
-    headers: { 'User-Agent': HEADERS['User-Agent'], Origin: ORIGIN },
-    redirect: 'follow',
-    signal: AbortSignal.timeout(9000),
-  });
-  const out = { code: r.status, cors: corsOk(r), url: r.url || url, text: '' };
-  if (wantText && r.ok) out.text = await r.text();
-  else { try { await r.body?.cancel(); } catch { /* الجسم لا يلزم */ } }
-  return out;
-}
-const ok2xx = (c) => c >= 200 && c < 300;
-async function deepProbe(text, base) {
-  const d = { why: '' };
-  try {
-    let media = text, mediaUrl = base;
-    if (text.includes('#EXT-X-STREAM-INF')) {
-      const vu = nextUri(text, base, '#EXT-X-STREAM-INF');
-      if (!vu) { d.why = 'no-variant'; return d; }
-      const v = await hop(vu, true);
-      d.variant = v.code; d.variantCors = v.cors;
-      if (!ok2xx(v.code) || !v.text.includes('#EXTM3U')) { d.why = 'variant-dead'; return d; }
-      if (!v.cors) { d.why = 'variant-nocors'; return d; }
-      media = v.text; mediaUrl = v.url;
-    }
-    if (/#EXT-X-KEY:[^\n]*METHOD=(SAMPLE-AES|ISO-23001-7)/i.test(media) || /KEYFORMAT="(com\.widevine|com\.microsoft|com\.apple)/i.test(media)) { d.why = 'drm'; return d; }
-    if (media.includes('#EXT-X-ENDLIST')) d.ended = true;
-    const km = media.match(/#EXT-X-KEY:[^\n]*METHOD=AES-128[^\n]*URI="([^"]+)"/i);
-    if (km) {
-      const k = await hop(new URL(km[1], mediaUrl).href, false);
-      d.key = k.code; d.keyCors = k.cors;
-      if (!ok2xx(k.code)) { d.why = 'key-dead'; return d; }
-      if (!k.cors) { d.why = 'key-nocors'; return d; }
-    }
-    const su = nextUri(media, mediaUrl, '#EXTINF');
-    if (!su) { d.why = 'no-segments'; return d; }
-    const s = await hop(su, false);
-    d.seg = s.code; d.segCors = s.cors;
-    if (!ok2xx(s.code)) { d.why = 'seg-dead'; return d; }
-    if (!s.cors) { d.why = 'seg-nocors'; return d; }
-    d.why = d.ended ? 'ended' : 'ok';
-  } catch { d.why = d.why || 'timeout'; }
-  return d;
-}
-const deepCounts = {};
-let freshSports = [];
-
-const streamsStatus = {};
-let mOk = 0, mCors = 0;
-try {
-  const tvs = JSON.parse(await readFile('tv-streams.json', 'utf8'));
-  const urls = new Set();
-  Object.values(tvs.byHandle || {}).forEach((v) => (Array.isArray(v) ? v : [v]).forEach((u) => urls.add(u)));
-  (tvs.sports || []).forEach((s) => (Array.isArray(s.m) ? s.m : [s.m]).forEach((u) => urls.add(u)));
-  /* v-tv-sports-fresh: قائمة الرياضة الطازجة من الفهرس العامّ — روابطها تُفحص مع البقيّة. */
-  try {
-    const api = async (f) => (await fetch('https://iptv-org.github.io/api/' + f, { signal: AbortSignal.timeout(60000) })).json();
-    const [chs, sts, blk] = await Promise.all([api('channels.json'), api('streams.json'), api('blocklist.json')]);
-    freshSports = buildSports(chs, sts, blk);
-    freshSports.forEach((e) => e.m.forEach((u) => urls.add(u)));
-    console.log('قائمة رياضة طازجة: ' + freshSports.length + ' قناة من الفهرس');
-  } catch (e) { console.log('قائمة الرياضة الطازجة تخطّت: ' + (e && e.message)); }
-  const all = [...urls];
-  console.log('\nفحص ' + all.length + ' رابط بث مباشر...');
-  const CONC = 12;
-  let idx = 0;
-  async function worker() {
-    while (idx < all.length) {
-      const u = all[idx++];
-      const st = { ok: false, cors: false };
-      try {
-        const r = await fetch(u, {
-          headers: { 'User-Agent': HEADERS['User-Agent'], Origin: 'https://omran-ai-builder.vercel.app' },
-          redirect: 'follow',
-          signal: AbortSignal.timeout(9000),
-        });
-        st.code = r.status;
-        if (r.ok) {
-          const body = await r.text();
-          const head = body.slice(0, 4000);
-          st.ok = head.includes('#EXTM3U');
-          const acao = r.headers.get('access-control-allow-origin') || '';
-          st.cors = acao === '*' || acao.includes('omran-ai-builder.vercel.app');
-          if (st.ok) {
-            st.deep = await deepProbe(body, r.url || u);
-            deepCounts[st.deep.why] = (deepCounts[st.deep.why] || 0) + 1;
-          }
-        }
-        /* v-tv-geo: 403/451 من أمريكا ≠ رابط ميت — قنوات المنطقة (الكأس،
-         * الشارقة…) تمنع خارجها وتعمل عند مستخدمينا. تُعلَّم geo ولا تُخفى. */
-        if (!st.ok && (r.status === 403 || r.status === 451)) st.geo = true;
-      } catch (e) {
-        /* رابط ميت/بطيء — يبقى ok:false. v-tv-fta: نوع الفشل للتشخيص فقط (ENOTFOUND = مضيف أُزيل، TimeoutError = لا ردّ
-         * — قد يكون حجبًا شبكيًّا خارج المنطقة)؛ العميل لا يقرؤه. */
-        st.err = String((e && e.cause && e.cause.code) || (e && e.name) || 'err').slice(0, 40);
-      }
-      if (st.ok) mOk++;
-      if (st.ok && st.cors) mCors++;
-      streamsStatus[u] = st;
-    }
-  }
-  await Promise.all(Array.from({ length: CONC }, worker));
-  console.log('روابط شغالة: ' + mOk + ' — منها صالحة للمتصفح (CORS): ' + mCors);
-  console.log('الفحص العميق (حتّى أوّل مقطع فيديو): ' + JSON.stringify(deepCounts));
-} catch (e) { console.log('فحص الروابط تخطى: ' + (e && e.message)); }
-
-/* v-tv-sports-fresh: لا يُكتب إلّا رابط وصل فهرسه (أو محجوب جغرافيًّا) — العميل يحسم الباقي بـdeep. */
-const sportsOut = freshSports
-  .map((e) => ({ n: e.n, c: e.c, m: e.m.filter((u) => streamsStatus[u] && (streamsStatus[u].ok || streamsStatus[u].geo)) }))
-  .filter((e) => e.m.length);
-
-/* v-tv-matches: جدول المباريات من لوحة ESPN العامّة — الجولة الحاليّة لكلّ دوري (بلا تاريخ)
- * والأيّام الأربعة عشر القادمة يومًا يومًا. لقطة يوميّة، لا نتائج حيّة. (تجربة ٢٣ سبتمبر: «الجولة الحاليّة» = الجولة
- * المنتهية للتوّ، واليوم والغد فارغان منتصف الأسبوع — فالجدول يحتاج كلّ يوم من الأسبوع القادم.) */
-let matches = [];
-try {
-  const now = Date.now();
-  const days = [''].concat(Array.from({ length: MATCH_DAYS }, (_, i) => ymd(now + i * 864e5)));
-  const got = [];
-  for (const lg of MATCH_LEAGUES) {
-    for (const d of days) {
-      try {
-        const r = await fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + lg + '/scoreboard' + (d ? '?dates=' + d : ''), { signal: AbortSignal.timeout(15000) });
-        if (!r.ok) { console.log('مباريات ' + lg + ' ' + d + ': ' + r.status); continue; }
-        const j = await r.json();
-        const got1 = parseEspn(j, lg);
-        const evs = (j && j.events) || [];
-        const span = got1.length ? ' (' + got1[0].t.slice(0, 10) + ' … ' + got1[got1.length - 1].t.slice(0, 10) + ')' : '';
-        if (evs.length || !d) console.log('مباريات ' + lg + ' ' + (d || 'الجولة الحاليّة') + ': ' + evs.length + ' حدث ← ' + got1.length + ' مقروءة' + span);
-        if (evs.length && !got1.length) console.log('  عيّنة: ' + JSON.stringify(evs[0]).slice(0, 700));
-        got.push(...got1);
-      } catch (e) { console.log('مباريات ' + lg + ' ' + d + ' تخطّت: ' + (e && e.message)); }
-    }
-  }
-  matches = windowMatches(got, now);
-  console.log('جدول المباريات: ' + matches.length + ' مباراة');
-} catch (e) { console.log('جدول المباريات تخطّى: ' + (e && e.message)); }
-
-const out = {
-  checkedAt: new Date().toISOString(),
-  counts: { streamsOk: mOk, streamsCors: mCors, streamsDeep: deepCounts, sportsFresh: sportsOut.length, matches: matches.length },
-  streams: streamsStatus,
-  sports: sportsOut,
-  matches,
+const get = async (u, text) => {
+  const r = await fetch(u, { headers: { 'User-Agent': UA, Origin: ORIGIN, Referer: ORIGIN + '/' }, redirect: 'follow', signal: AbortSignal.timeout(12000) });
+  const hd = {}; for (const k of ['access-control-allow-origin', 'content-type', 'server', 'via', 'x-cache', 'cache-control', 'content-length']) { const x = r.headers.get(k); if (x) hd[k] = x; }
+  const o = { code: r.status, url: r.url, hd };
+  if (text) o.text = await r.text(); else { const b = Buffer.from(await r.arrayBuffer()); o.bytes = b.length; o.head = b.subarray(0, 16).toString('hex'); }
+  return o;
 };
+for (const t of targets) {
+  const m = { h: t.h };
+  try {
+    const a = await get(t.u, true);
+    m.code = a.code; m.hd = a.hd; m.master = a.text.slice(0, 2500);
+    const lines = a.text.split(/\r?\n/);
+    const vars = [];
+    for (let i = 0; i < lines.length; i++) if (lines[i].startsWith('#EXT-X-STREAM-INF')) { let j = i + 1; while (j < lines.length && (!lines[j].trim() || lines[j].startsWith('#'))) j++; if (lines[j]) vars.push(new URL(lines[j].trim(), a.url).href); }
+    m.variants = vars.length;
+    const mu = vars[0] || a.url;
+    const b = vars[0] ? await get(mu, true) : a;
+    m.vcode = b.code; m.vhd = b.hd; m.media = b.text.slice(0, 1200); m.mediaTail = b.text.slice(-500);
+    const ml = b.text.split(/\r?\n/);
+    const map = (b.text.match(/#EXT-X-MAP:URI="([^"]+)"/) || [])[1];
+    if (map) { const x = await get(new URL(map, b.url).href, false); m.map = { code: x.code, hd: x.hd, bytes: x.bytes, head: x.head }; }
+    let seg = null; for (let i = 0; i < ml.length; i++) if (ml[i].startsWith('#EXTINF')) { let j = i + 1; while (j < ml.length && (!ml[j].trim() || ml[j].startsWith('#'))) j++; seg = ml[j] && ml[j].trim(); }
+    if (seg) { const x = await get(new URL(seg, b.url).href, false); m.seg = { name: seg.slice(0, 120), code: x.code, hd: x.hd, bytes: x.bytes, head: x.head }; }
+  } catch (e) { m.err = String((e && e.cause && e.cause.code) || (e && e.message) || e).slice(0, 200); }
+  out.manifests[t.u] = m;
+}
 await writeFile('tv-status.json', JSON.stringify(out) + '\n');
-console.log('\nالخلاصة: ' + mOk + ' رابط شغّال، ' + sportsOut.length + ' قناة رياضيّة، ' + matches.length + ' مباراة في الجدول.');
+try {
+  execSync('npm i --no-save --no-audit --no-fund --prefix /tmp/pw playwright-core', { stdio: 'inherit' });
+  const { chromium } = await import('/tmp/pw/node_modules/playwright-core/index.mjs');
+  const hlsLib = await readFile('js/vendor/hls.min.js', 'utf8');
+  const browser = await chromium.launch({ ...(process.env.PROBE_EXE ? { executablePath: process.env.PROBE_EXE } : { channel: 'chrome' }), headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
+  out.chrome = browser.version();
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const cons = [];
+  page.on('console', (m) => { if (cons.length < 400) cons.push(m.type() + ': ' + m.text().slice(0, 300)); });
+  page.on('pageerror', (e) => cons.push('pageerror: ' + String(e).slice(0, 300)));
+  await page.route(ORIGIN + '/__probe.html', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><meta charset=utf-8><body><script src="/js/vendor/hls.min.js"></script></body>' }));
+  await page.route(ORIGIN + '/js/vendor/hls.min.js', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: hlsLib }));
+  await page.goto(ORIGIN + '/__probe.html');
+  out.env = await page.evaluate(() => { const v = document.createElement('video'); return { ua: navigator.userAgent, vendor: navigator.vendor, m3u: v.canPlayType('application/vnd.apple.mpegurl'), h264: v.canPlayType('video/mp4; codecs="avc1.42E01E,mp4a.40.2"'), hevc: v.canPlayType('video/mp4; codecs="hvc1.1.6.L93.B0"'), ac3: v.canPlayType('audio/mp4; codecs="ac-3"'), mse: !!window.MediaSource, hls: window.Hls && window.Hls.version, hlsOk: !!(window.Hls && window.Hls.isSupported()) }; });
+  const run = (url, mode) => page.evaluate(({ url, mode }) => new Promise((done) => {
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.style.width = '320px'; document.body.appendChild(v);
+    const r = { mode, ev: [], hlsErr: [], t0: Date.now() };
+    let hls = null, fin = false;
+    const end = (why) => { if (fin) return; fin = true; r.why = why; r.ms = Date.now() - r.t0; r.ct = v.currentTime; r.w = v.videoWidth; r.hgt = v.videoHeight; r.rs = v.readyState; r.ns = v.networkState;
+      r.verr = v.error ? { code: v.error.code, msg: String(v.error.message || '').slice(0, 200) } : null;
+      try { if (hls) hls.destroy(); } catch (e) { r.ev.push('destroy-throw'); }
+      try { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); } catch (e) { r.ev.push('cleanup-throw'); }
+      done(r); };
+    for (const n of ['loadedmetadata', 'canplay', 'playing', 'waiting', 'stalled', 'error', 'ended', 'emptied']) v.addEventListener(n, () => { if (r.ev.length < 30) r.ev.push(n + '@' + (Date.now() - r.t0)); if (n === 'error' && mode === 'native') setTimeout(() => end('video-error'), 200); });
+    const tick = setInterval(() => { if (v.currentTime > 2.5) { clearInterval(tick); end('played'); } }, 250);
+    setTimeout(() => { clearInterval(tick); end('timeout'); }, 25000);
+    if (mode === 'native') { v.preload = 'auto'; v.src = url; v.play().catch((e) => { r.playRej = String(e && e.name) + ': ' + String(e && e.message).slice(0, 160); }); return; }
+    hls = new window.Hls({ enableWorker: true, lowLatencyMode: false, maxBufferLength: 30, maxMaxBufferLength: 60, backBufferLength: 30, liveSyncDurationCount: 4, liveMaxLatencyDurationCount: 15, manifestLoadingTimeOut: 12000, manifestLoadingMaxRetry: 4, levelLoadingTimeOut: 12000, levelLoadingMaxRetry: 4, fragLoadingTimeOut: 20000, fragLoadingMaxRetry: 6 });
+    let rec = 0;
+    hls.on(window.Hls.Events.ERROR, (e, d) => { if (r.hlsErr.length < 12) r.hlsErr.push([d.type, d.details, !!d.fatal, d.response && d.response.code, String((d.error && d.error.message) || d.reason || '').slice(0, 140)]);
+      if (!d.fatal) return; if (d.type === window.Hls.ErrorTypes.NETWORK_ERROR && rec < 4) { rec++; hls.startLoad(); return; } if (d.type === window.Hls.ErrorTypes.MEDIA_ERROR && rec < 4) { rec++; hls.recoverMediaError(); return; } end('hls-fatal'); });
+    hls.on(window.Hls.Events.MEDIA_ATTACHED, () => hls.loadSource(url));
+    hls.on(window.Hls.Events.MANIFEST_PARSED, (e, d) => { r.levels = (d.levels || []).slice(0, 8).map((l) => [l.width, l.height, l.videoCodec, l.audioCodec, l.bitrate]); r.audioTracks = (d.audioTracks || []).length; v.play().catch((x) => { r.playRej = String(x && x.name) + ': ' + String(x && x.message).slice(0, 160); }); });
+    hls.attachMedia(v);
+  }), { url, mode });
+  for (const t of targets.slice(0, Number(process.env.PROBE_N) || 99)) for (const mode of ['native', 'hls']) {
+    const c0 = cons.length;
+    let r; try { r = await run(t.u, mode); } catch (e) { r = { mode, why: 'eval-throw', msg: String(e).slice(0, 200) }; }
+    r.h = t.h; r.ctl = !!t.ctl; r.cons = cons.slice(c0, c0 + 8);
+    out.play.push(r);
+    console.log(t.h, mode, r.why, r.ct, JSON.stringify(r.verr), JSON.stringify(r.hlsErr || []).slice(0, 300));
+    await writeFile('tv-status.json', JSON.stringify(out) + '\n');
+  }
+  await browser.close();
+} catch (e) { out.errors.push(String((e && e.stack) || e).slice(0, 1500)); }
+await writeFile('tv-status.json', JSON.stringify(out) + '\n');
+console.log('done', out.play.length, out.errors);
