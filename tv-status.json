@@ -1,1 +1,1137 @@
-{"e2eAt":"2026-12-11T16:57:16.401Z","runs":[{"label":"A-flags","name":"MBC 1","click":{"found":true,"chip":true,"n":12,"meta":"⚙︎ TV-12 · HLS أصلي · روابط:177 · 12 قناة تبثّ الآن"},"ms":5039,"playing":{"ct":3.45986,"w":512,"h":288,"paused":false,"src":"https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-1/15c","playerShown":true,"meta":"no-referrer","metas":1,"err":null},"after":{"meta":"strict-origin-when-cross-origin","metas":1,"shell":"flex","browse":"flex"},"cons":[]},{"label":"A-flags","name":"MBC 5","click":{"found":true,"chip":true,"n":12,"meta":"⚙︎ TV-12 · HLS أصلي · روابط:177 · 12 قناة تبثّ الآن"},"ms":5029,"playing":{"ct":3.491323,"w":512,"h":288,"paused":false,"src":"https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-5/ee6","playerShown":true,"meta":"no-referrer","metas":1,"err":null},"after":{"meta":"strict-origin-when-cross-origin","metas":1,"shell":"flex","browse":"flex"},"cons":[]},{"label":"A-flags","name":"MBC دراما","click":{"found":true,"chip":true,"n":12,"meta":"⚙︎ TV-12 · HLS أصلي · روابط:177 · 12 قناة تبثّ الآن"},"ms":4021,"playing":{"ct":3.440038,"w":512,"h":288,"paused":false,"src":"https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-drama","playerShown":true,"meta":"no-referrer","metas":1,"err":null},"after":{"meta":"strict-origin-when-cross-origin","metas":1,"shell":"flex","browse":"flex"},"cons":[]},{"label":"A-flags","name":"MBC مصر","click":{"found":true,"chip":true,"n":12,"meta":"⚙︎ TV-12 · HLS أصلي · روابط:177 · 12 قناة تبثّ الآن"},"ms":4526,"playing":{"ct":3.347034,"w":512,"h":288,"paused":false,"src":"https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-masr/","playerShown":true,"meta":"no-referrer","metas":1,"err":null},"after":{"meta":"strict-origin-when-cross-origin","metas":1,"shell":"flex","browse":"flex"},"cons":[]},{"label":"A-flags","name":"العربية","click":{"found":true,"chip":true,"n":20,"meta":"⚙︎ TV-12 · HLS أصلي · روابط:177 · 20 قناة تبثّ الآن"},"ms":4024,"playing":{"ct":3.441422,"w":426,"h":240,"paused":false,"src":"https://live.alarabiya.net/alarabiapublish/alarabiya.smil/pl","playerShown":true,"meta":"strict-origin-when-cross-origin","metas":1,"err":null},"after":{"meta":"strict-origin-when-cross-origin","metas":1,"shell":"flex","browse":"flex"},"cons":[]},{"label":"A-flags","name":"MBC 4","click":{"found":true,"chip":true,"n":12,"meta":"⚙︎ TV-12 · HLS أصلي · روابط:177 · 12 قناة تبثّ الآن"},"ms":4027,"playing":{"ct":3.438082,"w":512,"h":288,"paused":false,"src":"https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-4/24f","playerShown":true,"meta":"no-referrer","metas":1,"err":null},"after":{"meta":"strict-origin-when-cross-origin","metas":1,"shell":"flex","browse":"flex"},"cons":[]},{"label":"B-no-flags","name":"MBC 1","click":{"found":true,"chip":true,"n":12,"meta":"⚙︎ TV-12 · HLS أصلي · روابط:177 · 12 قناة تبثّ الآن"},"ms":4020,"playing":{"ct":0,"w":0,"h":0,"paused":true,"src":"https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-1/15c","playerShown":false,"meta":null,"metas":0,"err":null},"after":{"meta":null,"metas":0,"shell":"flex","browse":"flex"},"cons":["warning: [swallowed] tv:native-replay: The play() request was interrupted by a call to pause(). https://goo.gl/LdLk22"]},{"label":"B-no-flags","name":"العربية","click":{"found":true,"chip":true,"n":20,"meta":"⚙︎ TV-12 · HLS أصلي · روابط:177 · 20 قناة تبثّ الآن"},"ms":4021,"playing":{"ct":4.154507,"w":640,"h":360,"paused":false,"src":"https://live.alarabiya.net/alarabiapublish/alarabiya.smil/pl","playerShown":true,"meta":null,"metas":0,"err":null},"after":{"meta":null,"metas":0,"shell":"flex","browse":"flex"},"cons":[]}],"errors":[],"statusCheckedAt":"2026-12-11T16:38:10.596Z","counts":{"streamsOk":588,"streamsCors":485,"streamsNoRef":39,"streamsDeep":{"ok":462,"variant-dead":10,"seg-dead":11,"variant-nocors":90,"seg-nocors":4,"ended":3,"timeout":1,"drm":6,"key-nocors":1},"sportsFresh":219,"matches":104},"norefHosts":{"shd-gcp-live.edgenextcdn.net":19,"ktvhdsg.ekantipur.com:8443":1,"live-evg7.tv360.bitel.com.pe":1,"tv.angiangtv.vn":1,"live77cdn2.antenaplay.ro":6,"shd-amg-fast.edgenextcdn.net":3,"channels.trace.plus":1,"webtvstream.bhtelecom.ba":1,"live-evg8.tv360.bitel.com.pe":1,"live-evg10.tv360.bitel.com.pe":4,"shls-live-enc.edgenextcdn.net":1},"chrome":"158.0.8127.88"}
+{
+ "probe": "hdr-matrix-6",
+ "at": "2026-12-11T18:48:59.453Z",
+ "res": {
+  "ad_sports_1": {
+   "u": "https://admn-live-cdn-lb.starzplayarabia.com/out/v1/admn_tv_enc/abudhabi_sports_1/abudhabi_sports_1_hls_nd/index.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "MXP63-P7",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014940.7900bb3"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "MXP63-P7",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014940.7901c04"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "MXP63-P7",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014940.7902446"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "MXP63-P7",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014940.7902bc8"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "MXP63-P7",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014940.79032f4"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   }
+  },
+  "ad_sports_2": {
+   "u": "https://admn-live-cdn-lb.starzplayarabia.com/out/v1/admn_tv_enc/abudhabi_sports_2/abudhabi_sports_2_hls_nd/index.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P15",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014941.7903a44"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P15",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014941.7904d8a"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P15",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014941.79053e5"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P15",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014941.7905a0b"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P15",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014941.790601d"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   }
+  },
+  "yas": {
+   "u": "https://admn-live-cdn-lb.starzplayarabia.com/out/v1/admn_tv_enc/yas_1/yas_1_hls_nd/index.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "AMS1-P2",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014942.7906669"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "AMS1-P2",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014942.79079ec"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "AMS1-P2",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014942.7908652"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "AMS1-P2",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014942.7908d1b"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "AMS1-P2",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014942.7909420"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   }
+  },
+  "ad_tv": {
+   "u": "https://admn-live-cdn-lb.starzplayarabia.com/out/v1/admn_tv_enc/abudhabi_tv/abudhabi_tv_hls_nd/index.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P6",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014943.790a325"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P6",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014943.790b198"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P6",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014943.790b897"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P6",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014943.790bf68"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P6",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014944.790c575"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   }
+  },
+  "emarat": {
+   "u": "https://admn-live-cdn-lb.starzplayarabia.com/out/v1/admn_tv_enc/emarat_tv/emarat_tv_hls_nd/index.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "CDG50-P6",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014944.790cbba"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "CDG50-P6",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014944.790dd90"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "CDG50-P6",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014944.790e37c"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "CDG50-P6",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014944.790e95e"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "CDG50-P6",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014944.790ef62"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   }
+  },
+  "baynounah": {
+   "u": "https://admn-live-cdn-lb.starzplayarabia.com/out/v1/admn_tv_enc/baynounah/baynounah_hls_nd/index.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P15",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014945.790f587"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P15",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014945.79105af"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P15",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014945.7910cd4"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P15",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014945.7911464"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P15",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014945.7911b38"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   }
+  },
+  "majid": {
+   "u": "https://admn-live-cdn-lb.starzplayarabia.com/out/v1/admn_tv_enc/majid/majid_hls_nd/index.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P16",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014945.791214d"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P16",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014946.7913132"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P16",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014946.791379e"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P16",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014946.7913dfe"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "content-type": "application/json",
+     "access-control-allow-origin": "*",
+     "x-amz-cf-pop": "FRA56-P16",
+     "x-amzn-errortype": "AccessDeniedException",
+     "akamai-grn": "0.cded2c17.1797014946.79144c9"
+    },
+    "body": "{\"Context\":null,\"Message\":\"Access denied.\"}"
+   }
+  },
+  "dmi_zaman": {
+   "u": "https://dmi-live-a.akamaized.net/Content/Channel/dubaizaman/HLS/index.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.cced2c17.1797014946.6fa002b"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaizaman&#47"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.d5ed2c17.1797014946.3340d5ad"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaizaman&#47"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.cced2c17.1797014946.6fa0045"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaizaman&#47"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.d5ed2c17.1797014946.3340d5b6"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaizaman&#47"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.cced2c17.1797014947.6fa0255"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaizaman&#47"
+   }
+  },
+  "dmi_sama": {
+   "u": "https://dmi-live-a.akamaized.net/Content/Channel/samadubai/HLS/master.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.d5ed2c17.1797014947.3340d69c"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;samadubai&#47;"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.cced2c17.1797014947.6fa0470"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;samadubai&#47;"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.d5ed2c17.1797014947.3340d813"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;samadubai&#47;"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.cced2c17.1797014947.6fa04de"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;samadubai&#47;"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.d5ed2c17.1797014947.3340d863"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;samadubai&#47;"
+   }
+  },
+  "dmi_sports1": {
+   "u": "https://dmi-live-a.akamaized.net/Content/Channel/dubaisports1/HLS/index.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.cced2c17.1797014947.6fa05da"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaisports1&#"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.d5ed2c17.1797014947.3340d9eb"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaisports1&#"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.cced2c17.1797014947.6fa0729"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaisports1&#"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.d5ed2c17.1797014947.3340db4f"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaisports1&#"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.cced2c17.1797014947.6fa08d6"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaisports1&#"
+   }
+  },
+  "dmi_sports2": {
+   "u": "https://dmi-live-a.akamaized.net/Content/Channel/dubaisports2/HLS/index.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.d5ed2c17.1797014947.3340dc7c"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaisports2&#"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.cced2c17.1797014947.6fa0ab9"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaisports2&#"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.d5ed2c17.1797014947.3340dd2f"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaisports2&#"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.cced2c17.1797014947.6fa0b64"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaisports2&#"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.d5ed2c17.1797014947.3340dd7f"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaisports2&#"
+   }
+  },
+  "dmi_racing1": {
+   "u": "https://dmi-live-a.akamaized.net/Content/Channel/dubairacing1/HLS/index.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.cced2c17.1797014947.6fa0c82"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubairacing1&#"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.d5ed2c17.1797014947.3340de5b"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubairacing1&#"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.cced2c17.1797014947.6fa0cea"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubairacing1&#"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.d5ed2c17.1797014947.3340de9e"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubairacing1&#"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.cced2c17.1797014947.6fa0d28"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubairacing1&#"
+   }
+  },
+  "dmi_dubaitv": {
+   "u": "https://dmi-live-a.akamaized.net/Content/Channel/dubaitv/HLS/index.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.d5ed2c17.1797014947.3340dedc"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaitv&#47;HL"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.cced2c17.1797014947.6fa0d89"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaitv&#47;HL"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.d5ed2c17.1797014947.3340df1a"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaitv&#47;HL"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.cced2c17.1797014947.6fa0de3"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaitv&#47;HL"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "akamai-grn": "0.d5ed2c17.1797014947.3340df67"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;dmi&#45;live&#45;a&#46;akamaized&#46;net&#47;Content&#47;Channel&#47;dubaitv&#47;HL"
+   }
+  },
+  "dmi_b_zaman": {
+   "u": "https://dmi-live-b.akamaized.net/Content/Channel/dubaizaman/HLS/index.m3u8",
+   "none": {
+    "err": "ENOTFOUND"
+   },
+   "ua": {
+    "err": "ENOTFOUND"
+   },
+   "ua_origin": {
+    "err": "ENOTFOUND"
+   },
+   "ua_referer": {
+    "err": "ENOTFOUND"
+   },
+   "ua_origin_referer": {
+    "err": "ENOTFOUND"
+   }
+  },
+  "shj_sports2": {
+   "u": "https://svs.itworkscdn.net/smc4sports2live/sports2.smil/playlist.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;svs&#46;itworkscdn&#46;net&#47;smc4sports2live&#47;sports2&#46;smil&#47;playlist&#4"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;svs&#46;itworkscdn&#46;net&#47;smc4sports2live&#47;sports2&#46;smil&#47;playlist&#4"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;svs&#46;itworkscdn&#46;net&#47;smc4sports2live&#47;sports2&#46;smil&#47;playlist&#4"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;svs&#46;itworkscdn&#46;net&#47;smc4sports2live&#47;sports2&#46;smil&#47;playlist&#4"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;svs&#46;itworkscdn&#46;net&#47;smc4sports2live&#47;sports2&#46;smil&#47;playlist&#4"
+   }
+  },
+  "shj_sports2_kw": {
+   "u": "https://live.kwikmotion.com/smc4sports2live/sports2.smil/playlist.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;live&#46;kwikmotion&#46;com&#47;smc4sports2live&#47;sports2&#46;smil&#47;playlist&#"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;live&#46;kwikmotion&#46;com&#47;smc4sports2live&#47;sports2&#46;smil&#47;playlist&#"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;live&#46;kwikmotion&#46;com&#47;smc4sports2live&#47;sports2&#46;smil&#47;playlist&#"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;live&#46;kwikmotion&#46;com&#47;smc4sports2live&#47;sports2&#46;smil&#47;playlist&#"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;live&#46;kwikmotion&#46;com&#47;smc4sports2live&#47;sports2&#46;smil&#47;playlist&#"
+   }
+  },
+  "ksa_sports1": {
+   "u": "https://live.kwikmotion.com/ksasports1live/ksasports1.smil/playlist.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;live&#46;kwikmotion&#46;com&#47;ksasports1live&#47;ksasports1&#46;smil&#47;playlist"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;live&#46;kwikmotion&#46;com&#47;ksasports1live&#47;ksasports1&#46;smil&#47;playlist"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;live&#46;kwikmotion&#46;com&#47;ksasports1live&#47;ksasports1&#46;smil&#47;playlist"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;live&#46;kwikmotion&#46;com&#47;ksasports1live&#47;ksasports1&#46;smil&#47;playlist"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;live&#46;kwikmotion&#46;com&#47;ksasports1live&#47;ksasports1&#46;smil&#47;playlist"
+   }
+  },
+  "ksa_sports2": {
+   "u": "https://live.kwikmotion.com/ksasports2live/ksasports2.smil/playlist.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;live&#46;kwikmotion&#46;com&#47;ksasports2live&#47;ksasports2&#46;smil&#47;playlist"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;live&#46;kwikmotion&#46;com&#47;ksasports2live&#47;ksasports2&#46;smil&#47;playlist"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;live&#46;kwikmotion&#46;com&#47;ksasports2live&#47;ksasports2&#46;smil&#47;playlist"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;live&#46;kwikmotion&#46;com&#47;ksasports2live&#47;ksasports2&#46;smil&#47;playlist"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;live&#46;kwikmotion&#46;com&#47;ksasports2live&#47;ksasports2&#46;smil&#47;playlist"
+   }
+  },
+  "alkass1": {
+   "u": "https://liveeu-gcp.alkassdigital.net/alkass1-p/main.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "https://shoof.alkass.net"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;liveeu&#45;gcp&#46;alkassdigital&#46;net&#47;alkass1&#45;p&#47;main&#46;m3u8\" on th"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "https://shoof.alkass.net"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;liveeu&#45;gcp&#46;alkassdigital&#46;net&#47;alkass1&#45;p&#47;main&#46;m3u8\" on th"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "https://shoof.alkass.net"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;liveeu&#45;gcp&#46;alkassdigital&#46;net&#47;alkass1&#45;p&#47;main&#46;m3u8\" on th"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "https://shoof.alkass.net"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;liveeu&#45;gcp&#46;alkassdigital&#46;net&#47;alkass1&#45;p&#47;main&#46;m3u8\" on th"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "https://shoof.alkass.net"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;liveeu&#45;gcp&#46;alkassdigital&#46;net&#47;alkass1&#45;p&#47;main&#46;m3u8\" on th"
+   }
+  },
+  "alkass2": {
+   "u": "https://liveeu-gcp.alkassdigital.net/alkass2-p/main.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "https://shoof.alkass.net"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;liveeu&#45;gcp&#46;alkassdigital&#46;net&#47;alkass2&#45;p&#47;main&#46;m3u8\" on th"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "https://shoof.alkass.net"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;liveeu&#45;gcp&#46;alkassdigital&#46;net&#47;alkass2&#45;p&#47;main&#46;m3u8\" on th"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "https://shoof.alkass.net"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;liveeu&#45;gcp&#46;alkassdigital&#46;net&#47;alkass2&#45;p&#47;main&#46;m3u8\" on th"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "https://shoof.alkass.net"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;liveeu&#45;gcp&#46;alkassdigital&#46;net&#47;alkass2&#45;p&#47;main&#46;m3u8\" on th"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "https://shoof.alkass.net"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;liveeu&#45;gcp&#46;alkassdigital&#46;net&#47;alkass2&#45;p&#47;main&#46;m3u8\" on th"
+   }
+  },
+  "ctl_shj_sports1": {
+   "u": "https://svs.itworkscdn.net/smc4sportslive/smc4tv.smil/playlist.m3u8",
+   "none": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;svs&#46;itworkscdn&#46;net&#47;smc4sportslive&#47;smc4tv&#46;smil&#47;playlist&#46;"
+   },
+   "ua": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;svs&#46;itworkscdn&#46;net&#47;smc4sportslive&#47;smc4tv&#46;smil&#47;playlist&#46;"
+   },
+   "ua_origin": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;svs&#46;itworkscdn&#46;net&#47;smc4sportslive&#47;smc4tv&#46;smil&#47;playlist&#46;"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;svs&#46;itworkscdn&#46;net&#47;smc4sportslive&#47;smc4tv&#46;smil&#47;playlist&#46;"
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "server": "AkamaiGHost",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*"
+    },
+    "body": "<HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access \"http&#58;&#47;&#47;svs&#46;itworkscdn&#46;net&#47;smc4sportslive&#47;smc4tv&#46;smil&#47;playlist&#46;"
+   }
+  },
+  "ctl_mbc1": {
+   "u": "https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-1/15cf99af5de54063fdabfefe66adc075/index.m3u8",
+   "none": {
+    "s": 200,
+    "hd": {
+     "server": "Google-Edge-Cache",
+     "content-type": "application/x-mpegURL",
+     "access-control-allow-origin": "*",
+     "x-cache": "HIT from i2472931_c29262(cloudsvr)"
+    },
+    "body": "#EXTM3U #EXT-X-VERSION:3 #EXT-X-INDEPENDENT-SEGMENTS #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"default-audio\",NAME=\"audio1\",DEFAULT=NO,AUTOSELECT=YES,LANGUAGE=\"ar\",URI=\"manifest/audio1/192kbps/audio.m3u8\" #EXT-X-STREAM-INF:BANDW"
+   },
+   "ua": {
+    "s": 200,
+    "hd": {
+     "server": "Google-Edge-Cache",
+     "content-type": "application/x-mpegURL",
+     "access-control-allow-origin": "*",
+     "x-cache": "HIT from i2472931_c29262(cloudsvr)"
+    },
+    "body": "#EXTM3U #EXT-X-VERSION:3 #EXT-X-INDEPENDENT-SEGMENTS #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"default-audio\",NAME=\"audio1\",DEFAULT=NO,AUTOSELECT=YES,LANGUAGE=\"ar\",URI=\"manifest/audio1/192kbps/audio.m3u8\" #EXT-X-STREAM-INF:BANDW"
+   },
+   "ua_origin": {
+    "s": 200,
+    "hd": {
+     "server": "Google-Edge-Cache",
+     "content-type": "application/x-mpegURL",
+     "access-control-allow-origin": "*",
+     "x-cache": "HIT from i2472931_c29262(cloudsvr)"
+    },
+    "body": "#EXTM3U #EXT-X-VERSION:3 #EXT-X-INDEPENDENT-SEGMENTS #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"default-audio\",NAME=\"audio1\",DEFAULT=NO,AUTOSELECT=YES,LANGUAGE=\"ar\",URI=\"manifest/audio1/192kbps/audio.m3u8\" #EXT-X-STREAM-INF:BANDW"
+   },
+   "ua_referer": {
+    "s": 403,
+    "hd": {
+     "server": "web cache",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "x-cache": "MISS from i2472931_c29262(cloudsvr)"
+    },
+    "body": "<html><head><title>ERROR: ACCESS DENIED</title></head><body><center><h1>ERROR: ACCESS DENIED</h1></center><hr> <center>Fri, 11 Dec 2026 18:49:07 GMT i2472931_c29262</center></BODY></HTML> <!-- web cache --> "
+   },
+   "ua_origin_referer": {
+    "s": 403,
+    "hd": {
+     "server": "web cache",
+     "content-type": "text/html",
+     "access-control-allow-origin": "*",
+     "x-cache": "MISS from i2315725_c28719(cloudsvr)"
+    },
+    "body": "<html><head><title>ERROR: ACCESS DENIED</title></head><body><center><h1>ERROR: ACCESS DENIED</h1></center><hr> <center>Fri, 11 Dec 2026 18:49:08 GMT i2315725_c28719</center></BODY></HTML> <!-- web cache --> "
+   }
+  }
+ }
+}
