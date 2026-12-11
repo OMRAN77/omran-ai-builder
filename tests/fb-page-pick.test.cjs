@@ -3,7 +3,8 @@
 //  ثمّ «إنستغرام بروحه»). الربط كان يختار الصفحة وحده (ذات إنستغرام واسمها OM Ai أوّلًا) فلا تُبدَّل صفحة فيسبوك ولو مُنحت غيرها،
 //  وإنستغرام معلّق بتوكنها. يثبت: (١) الربط يحفظ الصفحات الممنوحة مشفَّرة والافتراضيّ كما كان؛ (٢) الحسابات تعرضها بلا توكن حين
 //  تزيد على واحدة؛ (٣) «meta-page» يبدّل صفحة فيسبوك وإنستغرام يبقى بحسابه وتوكن صفحته في النشر والمتابعة؛ (٤) الاختيار يبقى بعد
-//  إعادة الربط ويسقط للافتراضيّ إن سُحبت الصفحة؛ (٥) المالك وحده، ومعرّف من القائمة وحده؛ (٦) النصّ الجديد بالـ١٤ لغة.
+//  إعادة الربط ويسقط للافتراضيّ إن سُحبت الصفحة (ويُنسى)؛ (٥) المالك وحده، ومعرّف من القائمة وحده؛ (٦) فيديو يُعالَج يُتابَع بتوكن صفحته
+//  ولو بُدّلت الصفحة بعده؛ (٧) النصّ الجديد بالـ١٤ لغة.
 // الخادم بشبكة Meta وRedis محاكيين — لا ربط ولا نشر حقيقيّ.
 'use strict';
 const test = require('node:test');
@@ -162,6 +163,11 @@ test('٥. إعادة الربط تُبقي اختيار المالك لصفحة 
   rec = JSON.parse(require(rp('api/_lib/_emailCrypto.js')).decrypt(kv.get('socdir:meta')));
   assert.deepEqual([rec.page, 'igToken' in rec], [P1, false]);
   assert.deepEqual([(await call('meta-page', owner({ id: P2 }))).status, (await call('meta-page', owner({ id: P2 }))).body.error], [404, 'no_page'], 'ما سُحب لا يُختار');
+  // اختيار سُحبت صفحته يُنسى: ربط لاحق يمنح الصفحتين لا يرجّعها وحده (المالك لم يخترها من جديد)
+  assert.equal(kv.has('socdir:meta:fbpick'), false, 'الاختيار المسحوب مُسح');
+  await link([PAGE1, PAGE2]);
+  a = await call('accounts', owner());
+  assert.deepEqual([a.body.who.facebook, a.body.fbPages.map((x) => [x.id, x.cur])], ['OM Ai', [[P1, true], [P2, false]]]);
 });
 
 test('٦. صفحة النشر بلا إنستغرام والربط بلا أيّ إنستغرام: فيسبوك يعمل، وإنستغرام «يحتاج ربط» كما كان', async () => {
@@ -192,7 +198,36 @@ test('٧. ربط قديم بلا قائمة محفوظة (قبل هذه النس
   assert.deepEqual([(await call('meta-page', owner({ id: P2 }))).status, (await call('meta-page', owner({ id: P2 }))).body.error], [409, 'reauth'], 'بلا ربط أصلًا');
 });
 
-test('٨. النصّ الجديد بالـ١٤ لغة مترجمًا لا منسوخًا، والوسوم مرفوعة، واللوحة تنادي «meta-page»', () => {
+test('٨. تبديل الصفحة وفيديو فيسبوك ما زال يُعالَج: المتابعة بتوكن صفحته هو لا الصفحة الجديدة، والمهمّة تحمل معرّف الصفحة لا توكنها', async () => {
+  kv.clear();
+  await link([PAGE1, PAGE2]);
+  kv.set('socpub:file:' + VID('d'), 'https://v3.fal.media/files/om-4.mp4');
+  routes = { [GV + '/' + P1 + '/videos']: { status: 200, body: { id: 'FBV7' } } };
+  const pub = await call('publish', owner({ id: VID('d'), caption: 'نصّ', platforms: ['facebook'] }));
+  assert.equal(pub.status, 200);
+  const raw = [...kv.entries()].filter(([k]) => k.startsWith('socdir:req:')).map(([, v]) => v).join('\n');
+  assert.ok(raw.includes('"pg":"' + P1 + '"') && !/page-(one|two)-secret/.test(raw), 'سجلّ الطلب (نصّ صريح) فيه معرّف الصفحة بلا توكن');
+  assert.equal((await call('meta-page', owner({ id: P2 }))).status, 200);
+  routes = { [G + '/FBV7']: (u) => (new URL(u).searchParams.get('access_token') === T1
+    ? { status: 200, body: { status: { video_status: 'ready' }, permalink_url: '/watch/?v=7' } }
+    : { status: 400, body: { error: { code: 100, message: 'Unsupported get request' } } }) };
+  calls.length = 0;
+  const s = await call('status', owner({ request: pub.body.request }));
+  assert.deepEqual(s.body.results.map((x) => [x.platform, x.state]), [['facebook', 'ok']], 'لا يعلق «ينتظر» بتوكن صفحة أخرى');
+  assert.deepEqual(calls.filter((c) => c.url.includes('/FBV7')).map((c) => params(c).get('access_token')), [T1]);
+  leaks(s.body);
+  // صفحة المهمّة سُحبت من القائمة (ربط جديد بلاها): يُسأل بالتوكن الحاليّ — لا رمي
+  kv.set('socpub:file:' + VID('e'), 'https://v3.fal.media/files/om-5.mp4');
+  routes = { [GV + '/' + P2 + '/videos']: { status: 200, body: { id: 'FBV8' } } };
+  const pub2 = await call('publish', owner({ id: VID('e'), caption: 'نصّ', platforms: ['facebook'] }));
+  await link([PAGE1]);
+  routes = { [G + '/FBV8']: { status: 200, body: { status: { video_status: 'processing' } } } };
+  calls.length = 0;
+  const s2 = await call('status', owner({ request: pub2.body.request }));
+  assert.deepEqual([s2.status, s2.body.results.map((x) => x.state), calls.filter((c) => c.url.includes('/FBV8')).map((c) => params(c).get('access_token'))], [200, ['wait'], [T1]]);
+});
+
+test('٩. النصّ الجديد بالـ١٤ لغة مترجمًا لا منسوخًا، والوسوم مرفوعة، واللوحة تنادي «meta-page»', () => {
   const base = { $: () => null, document: { getElementById: () => null, querySelector: () => null }, window: {}, localStorage: { getItem: () => null } }; base.window = base;
   vm.runInNewContext(read('js/app-03-i18n-data.js'), base);
   const seen = new Set();

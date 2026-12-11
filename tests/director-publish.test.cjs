@@ -1495,8 +1495,10 @@ test('٢٨. v-fb-page-pick: اسم حساب فيسبوك يفتح قائمة ا�
   const ev = { preventDefault() {}, stopPropagation() {} };
   assert.equal(pick(), undefined, 'القائمة مغلقة حتّى يُضغط الاسم');
   // الضغط على اسم فيسبوك: قائمة لا ربط — لا تبويب ولا سؤال خادم
+  assert.equal(whoEl(label('facebook')).attrs['aria-expanded'], 'false');
   whoEl(label('facebook')).onclick(ev); await flush();
   assert.deepEqual([p.ctx.opened.length, p.api.filter((a) => a.op === 'meta-connect').length], [0, 0], 'أكثر من صفحة: لا يُفتح الربط');
+  assert.deepEqual([whoEl(label('facebook')).attrs['aria-expanded'], whoEl(label('instagram')).attrs['aria-expanded']], ['true', undefined], 'القارئ يعرف أنّ القائمة فُتحت — لفيسبوك وحده');
   const btns = () => pick().children.filter((c) => c.tagName === 'button');
   assert.deepEqual([pick().attrs.role, pick().attrs['aria-label']], ['group', 'Facebook']);
   assert.deepEqual(btns().map((b) => [b.textContent, b.className, b.attrs['aria-pressed'] || '', b.disabled, b.type]), [
@@ -1516,8 +1518,26 @@ test('٢٨. v-fb-page-pick: اسم حساب فيسبوك يفتح قائمة ا�
   whoEl(label('facebook')).onclick(ev); await flush();
   p.replies['meta-page'] = { ok: false, error: 'no_page' };
   btns()[0].onclick(); await flush(); await flush();
-  assert.match(p.els.vdPubMsg.textContent, /^vdPubFail \(no_page/);
+  assert.match(p.els.vdPubMsg.textContent, /^vdPubReauth \{"p":"Facebook"\} \(no_page/, 'ليس «ما قدر ينشر»: التبديل ليس نشرًا');
   assert.deepEqual(btns().map((b) => b.disabled), [false, true, false], 'الحاليّة وحدها مقفلة بعد الفشل');
+  // فيديو فيسبوك ما زال يُعالَج، أو رفع النشر جارٍ: الصفحة لا تُبدَّل تحته (المتابعة بتوكن صفحته) — و«غيّر الحساب» يبقى
+  const mp0 = p.api.filter((a) => a.op === 'meta-page').length;
+  p.ctx.PB.sent.facebook = 'wait'; p.ctx.pbPlats();
+  assert.deepEqual(btns().map((b) => b.disabled), [true, true, false]);
+  btns()[0].onclick(); await flush();
+  delete p.ctx.PB.sent.facebook; p.ctx.PB.busy = true; p.ctx.pbPlats();
+  assert.deepEqual(btns().map((b) => b.disabled), [true, true, false]);
+  btns()[0].onclick(); await flush();
+  assert.equal(p.api.filter((a) => a.op === 'meta-page').length, mp0, 'لا طلب تبديل ونشر فيسبوك جارٍ');
+  p.ctx.PB.busy = false; p.ctx.pbPlats();
+  // نشر انتهى ورسالته قائمة، وانقطع طلب التبديل: نتيجة النشر لا تُغطّى
+  p.ctx.PB.rows = { facebook: { platform: 'facebook', state: 'ok' } }; p.els.vdPubMsg.textContent = 'vdPubDone';
+  p.replies['meta-page'] = () => Promise.reject(new Error('net'));
+  btns()[0].onclick(); await flush(); await flush();
+  assert.deepEqual([p.els.vdPubMsg.textContent, btns().map((b) => b.disabled)], ['vdPubDone', [false, true, false]]);
+  p.ctx.PB.rows = {}; p.els.vdPubMsg.textContent = '';
+  btns()[0].onclick(); await flush(); await flush();
+  assert.match(p.els.vdPubMsg.textContent, /^vdPubFail \(/, 'بلا نشر قائم: انقطاع الطلب يُقال');
   // «غيّر الحساب» آخر القائمة: يشرح أنّ النشر للصفحات ثمّ يفتح الربط في تبويب، وتُغلق القائمة
   btns()[2].onclick(); await flush(); await flush();
   assert.deepEqual([pick(), p.ctx.opened.length, p.api.filter((a) => a.op === 'meta-connect').length, p.ctx.opened[0].location.href], [undefined, 1, 1, 'https://www.facebook.com/v23.0/dialog/oauth?x=1']);
@@ -1535,6 +1555,21 @@ test('٢٨. v-fb-page-pick: اسم حساب فيسبوك يفتح قائمة ا�
   assert.equal(q.els.vdPubMsg.textContent, 'vdPubFbPages', 'يُقال أوّلًا: النشر التلقائيّ للصفحات، اختر صفحاتك عند فيسبوك');
   await flush(); await flush();
   assert.deepEqual([q.ctx.opened.length, q.api.filter((a) => a.op === 'meta-connect').length, q.els.vdPubPlats.children.some((c) => c.className === 'vmk-pub-pick')], [1, 1, false]);
+  // رجع من نافذة فيسبوك وما زالت صفحة واحدة: الشرح باقٍ (كان يُمسح لحظة الرجوع فلا يُقرأ أبدًا)
+  q.ctx.PB_BACK = '';
+  q.ctx.listeners.focus(); await flush(); await flush();
+  assert.deepEqual([q.els.vdPubMsg.textContent, q.els.vdPubPlats.children.some((c) => c.className === 'vmk-pub-pick')], ['vdPubFbPages', false]);
+  // ربط ثانٍ منح صفحتين: القائمة تُفتح له وحدها عند الرجوع، والشرح يزول (أدّى غرضه)
+  whoEl(q.els.vdPubPlats.children.find((c) => c.tagName === 'label' && c.children[0].value === 'facebook')).onclick(ev); await flush(); await flush();
+  q.replies.accounts = Object.assign({}, q.replies.accounts, { fbPages: [{ id: '111', name: 'OM Ai', cur: true }, { id: '222', name: 'Omran Ai Alshamsi', cur: false }] });
+  q.ctx.listeners.focus(); await flush(); await flush();
+  const qPick = q.els.vdPubPlats.children.find((c) => c.className === 'vmk-pub-pick');
+  assert.deepEqual([q.els.vdPubMsg.textContent, !!qPick, qPick && qPick.children.filter((c) => c.tagName === 'button').map((b) => b.textContent)], ['', true, ['OM Ai', 'Omran Ai Alshamsi', 'vdPubSwitch']]);
+  // سؤال لاحق لا يعيد فتح قائمة أغلقها المالك، وفيديو جديد يمسح الشرح المعلّق
+  whoEl(q.els.vdPubPlats.children.find((c) => c.tagName === 'label' && c.children[0].value === 'facebook')).onclick(ev); await flush();
+  q.ctx.pbLoad(); await flush(); await flush();
+  assert.equal(q.els.vdPubPlats.children.some((c) => c.className === 'vmk-pub-pick'), false);
+  q.ctx.PB.fbHint = true; q.ctx.pbNewVideo(); assert.equal(q.ctx.PB.fbHint, false);
   // أثناء نشر قائم: الشرح لا يغطّي رسالة النشر، والربط يُفتح
   q.ctx.PB.busy = true; q.els.vdPubMsg.textContent = 'vdPubUp';
   whoEl(fb).onclick(ev); await flush(); await flush();

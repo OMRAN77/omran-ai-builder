@@ -178,6 +178,7 @@ async function callback(req, res) {
     await kvSetRaw(CRED, require('./_emailCrypto.js').encrypt(JSON.stringify(rec)));
     const list = pages.slice(0, 25).map((x) => ({ id: String(x.id), name: String(x.name || ''), token: x.access_token, ig: igOf(x) || '', igName: (x.instagram_business_account && x.instagram_business_account.username) || '' }));
     await kvSetRaw(PAGES, require('./_emailCrypto.js').encrypt(JSON.stringify(list)));
+    if (want && String(pick.id) !== want) await kvDel(FBPICK); // اختيار سُحبت صفحته يُنسى: لا يرجع وحده في ربط لاحق والمالك لم يختره من جديد
     await kvDel(BAD); await kvDel(CHECK);
     for (const p of DIRECT) await kvDel(badKey(p));
     if (miss.length) { logErr('callback', 'scope ' + miss[0]); await kvSetRaw(badKey('instagram'), 'fail-scope-' + miss[0]); return await back('fail-scope-' + miss[0]); }
@@ -279,7 +280,7 @@ async function start(p, c, cap, file) {
   const bad = (r) => { const e = (r.j && r.j.error) || {}; logErr('graph ' + p, errOf(r) + ' trace=' + String(e.fbtrace_id || '') + ' ' + String(e.type || '') + ' ' + String(e.message || '').replace(/EAA[\w-]{6,}/g, '<token>')); return { state: 'fail', error: errOf(r), code: e.code }; };
   if (p === 'facebook') {
     const r = await graph('POST', GV() + '/' + c.page + '/videos', { file_url: file, title: cap.yt, description: cap.cap, access_token: c.token });
-    return r.ok && r.j.id ? { state: 'wait', id: String(r.j.id) } : bad(r);
+    return r.ok && r.j.id ? { state: 'wait', id: String(r.j.id), pg: String(c.page) } : bad(r); // v-fb-page-pick: الصفحة مع المهمّة (معرّف لا توكن) — متابعتها بتوكن صفحتها ولو بُدّلت بعدها
   }
   const r = await graph('POST', G() + '/' + c.ig + '/media', { media_type: 'REELS', video_url: file, caption: cap.cap, share_to_feed: 'true', access_token: igTok(c) });
   return r.ok && r.j.id ? { state: 'wait', box: String(r.j.id) } : bad(r);
@@ -350,7 +351,8 @@ async function publish(res, body, d) {
 /** يسأل عن منشور منصّة واحدة ويحدّث حالته؛ إنستغرام الجاهز يُنشر هنا مرّة واحدة. */
 async function poll(p, j, c) {
   if (p === 'facebook') {
-    const r = await graph('GET', G() + '/' + j.id, { fields: 'status,permalink_url', access_token: c.token });
+    const own = j.pg && String(j.pg) !== String(c.page) ? (await savedPages()).find((x) => String(x.id) === String(j.pg)) : null; // فيديو رُفع على صفحة ثمّ بدّل المالك الصفحة: يُسأل عنه بتوكن صفحته
+    const r = await graph('GET', G() + '/' + j.id, { fields: 'status,permalink_url', access_token: (own && own.token) || c.token });
     if (!r.ok) return r.j.error && r.j.error.code === 190 ? Object.assign(j, { state: 'fail', error: errOf(r), code: 190 }) : j;
     const s = String((r.j.status && r.j.status.video_status) || '').toLowerCase();
     const url = r.j.permalink_url ? (String(r.j.permalink_url).startsWith('http') ? r.j.permalink_url : 'https://www.facebook.com' + r.j.permalink_url) : '';
