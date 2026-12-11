@@ -135,6 +135,7 @@
     // ——— دراما ومنوّعات وأفلام (بثّ حرّ FTA — يُفحَص CORS/الحياة يوميًّا فيُخفى ما لا يعمل على أندرويد)
     { n: 'MBC 1', c: 'sa', g: 'general', h: 'mbc1' },
     { n: 'MBC 4', c: 'sa', g: 'general', h: 'mbc4' },
+    { n: 'MBC 5', c: 'sa', g: 'general', h: 'mbc5' }, /* v-tv-fta */
     { n: 'MBC دراما', c: 'sa', g: 'drama', h: 'mbcDrama' },
     { n: 'MBC+ دراما', c: 'sa', g: 'drama', h: 'mbcPlusDrama' },
     { n: 'MBC بوليوود', c: 'sa', g: 'movies', h: 'mbcBollywood' },
@@ -270,6 +271,17 @@
     { n: 'ماجد للأطفال (المنصة)', u: 'https://www.adtv.ae/live', c: 'ae', g: 'kids' },
     { n: 'الظفرة', h: 'AlDhafraTV', c: 'ae', g: 'general' },
     { n: 'عجمان', h: 'AjmanTV', c: 'ae', g: 'general' },
+    /* v-tv-fta (المالك ١٠–١١ ديسمبر: «قنوات mbc والقنوات الرياضيه الي في الإمارات وقنوات الإمارات كامله… فقط
+       القنوات المفتوحه» ثمّ «كل القنوات الرياضية كل قنوات دبي كل قنوات الامارات»): لا يدخل إلّا بثّ رسميّ عامّ ردّ ٢٠٠ عند
+       الفاحص الحقيقيّ. مجموعة دبي (Dubai+) وأبوظبي (ستارزبلاي) والكأس والسعودية الرياضية مقفولة اليوم برمز جلسة من
+       منصّاتها (٤٠٣ بلا الرمز) — تشغيلها خارج منصّتها التفاف على القفل، فطريقها زرّ المنصّة الرسميّة لا مشغّلنا. */
+    { n: 'الشلال', h: 'alShallal', c: 'ae', g: 'general' },
+    { n: 'الشارقة للقرآن الكريم', h: 'sharjahQuran', c: 'ae', g: 'religion' },
+    { n: 'الشرق الوثائقية', h: 'asharqDocumentary', c: 'ae', g: 'general' },
+    { n: 'الشرق ديسكفري', h: 'asharqDiscovery', c: 'ae', g: 'general' },
+    { n: 'المشهد', h: 'alMashhad', c: 'ae', g: 'news' },
+    { n: 'MBC فارسي', h: 'mbcPersia', c: 'sa', g: 'general' },
+    { n: 'MBC العراق', h: 'mbcIraq', c: 'iq', g: 'general' },
     // ——— توسعة السعودية
     { n: 'السعودية', h: 'SaudiChannelOne', c: 'sa', g: 'general' },
     { n: 'SBC', h: 'sbc_sa', c: 'sa', g: 'general' },
@@ -726,8 +738,8 @@
    * القيمة: قنوات الاشتراك والقنوات التي لا تبث يوتيوب (دراما MBC، دبي ون...) */
   var TV_PLATFORMS = [
     { n: 'شاهد', d: 'كل قنوات MBC مباشر', u: 'https://shahid.mbc.net/ar/live', i: '🎬' },
-    { n: 'عوان', d: 'كل قنوات دبي مباشر', u: 'https://awaan.ae/live', i: '🏙️' },
-    { n: 'ADtv', d: 'قنوات أبوظبي وماجد', u: 'https://www.adtv.ae/live', i: '🦅' },
+    { n: 'دبي+', d: 'كل قنوات دبي مباشر', u: 'https://www.dubaiplus.net/', i: '🏙️' }, /* v-tv-fta: عوان صارت Dubai+ (يناير ٢٠٢٦) */
+    { n: 'ADtv', d: 'قنوات أبوظبي وماجد', u: 'https://www.starzplay.com', i: '🦅' }, /* v-tv-fta: تطبيق ADtv أُغلق ٣٠ نوفمبر ٢٠٢٥ وقنواته مجّانًا على ستارزبلاي */
     { n: 'TOD', d: 'beIN باشتراكك', u: 'https://www.tod.tv', i: '⚽' },
     { n: 'روتانا+', d: 'قنوات روتانا', u: 'https://rotanaplus.net', i: '🎵' },
     { n: 'نتفلكس', d: 'باشتراكك', u: 'https://www.netflix.com', i: '🍿' },
@@ -792,6 +804,13 @@
     "قناة أبوظبي": "Abu Dhabi TV",
     "الإمارات (المنصة)": "Emarat TV",
     "ماجد للأطفال (المنصة)": "Majid Kids TV",
+    "الشلال": "Al Shallal TV",
+    "الشارقة للقرآن الكريم": "Sharjah Quran TV",
+    "الشرق الوثائقية": "Asharq Documentary",
+    "الشرق ديسكفري": "Asharq Discovery",
+    "المشهد": "Al Mashhad",
+    "MBC فارسي": "MBC Persia",
+    "MBC العراق": "MBC Iraq",
     "الظفرة": "Al Dhafra TV",
     "عجمان": "Ajman TV",
     "الوسطى": "Al Wousta TV",
@@ -814,7 +833,7 @@
     "قناة التناصح الفضائية": "Tanasuh TV",
     "تلفزيون المسار": "Al Masar TV",
     "شاهد": "Shahid",
-    "عوان": "Awaan",
+    "دبي+": "Dubai+",
     "روتانا+": "Rotana+",
     "نتفلكس": "Netflix",
     "ستارزبلاي": "STARZPLAY",
@@ -1059,6 +1078,15 @@
     mb.textContent = '📅 ' + tvT('tvMatches', 'جدول المباريات', 'Match schedule');
     mb.onclick = function(){ S.country = '__matches'; S.cat = 'all'; renderChips(); renderGrid(); };
     cw.appendChild(mb);
+    /* v-tv-fta (المالك: «قنوات mbc… شي خاص لي»): كلّ قنوات MBC الشغّالة من كلّ الدول بنقرة — اسم علامة لا يُترجَم. */
+    if(TV_CH.some(function(ch){ return tvIsMbc(ch) && chVisible(ch); })){
+      var mcb = document.createElement('button');
+      mcb.type = 'button';
+      mcb.style.cssText = chipCss(S.country === '__mbc');
+      mcb.textContent = '📺 MBC';
+      mcb.onclick = function(){ S.country = '__mbc'; S.cat = 'all'; renderChips(); renderGrid(); };
+      cw.appendChild(mcb);
+    }
     Object.keys(TV_COUNTRIES).forEach(function(code){
       /* v-tv-hls: دولة بلا أي قناة ظاهرة (كلها ميتة) لا يظهر زرها — كانت
        * تفتح شبكة فاضية (مصر ٠ من ١٣ في فحص اليوم). */
@@ -1179,13 +1207,14 @@
 
   var TV_CAT_RANK = { sports: 0, general: 1, drama: 2, movies: 3, music: 4, news: 5, biz: 6, kids: 7, religion: 8 };
   function tvCatRank(ch){ var r = TV_CAT_RANK[ch.g]; return r === undefined ? 9 : r; }
+  function tvIsMbc(ch){ return /^MBC/.test(ch.n); }
 
   function renderGrid(){
     var el = shell();
     var grid = el.querySelector('#tvGrid');
     grid.innerHTML = '';
     var q = S.q.toLowerCase();
-    if(!q && S.cat === 'all' && S.country !== '__sports' && S.country !== '__drama' && S.country !== '__matches') renderPlatforms(grid);
+    if(!q && S.cat === 'all' && S.country !== '__sports' && S.country !== '__drama' && S.country !== '__matches' && S.country !== '__mbc') renderPlatforms(grid);
     if(!q && S.country === '__matches'){ renderMatches(grid, el); return; }
     var list;
     if(!q && S.country === '__sports'){
@@ -1224,6 +1253,15 @@
       list.sort(function(a, b){
         if(ORDER[a.g] !== ORDER[b.g]) return ORDER[a.g] - ORDER[b.g];
         return a.n < b.n ? -1 : 1;
+      });
+    } else if(!q && S.country === '__mbc'){
+      /* v-tv-fta: الاسم المكرّر (MBC مصر بمعرّفين) يظهر مرّة واحدة. */
+      var seenM = {};
+      list = TV_CH.filter(function(ch){
+        if(!tvIsMbc(ch) || !chVisible(ch) || seenM[ch.n]) return false;
+        if(S.cat !== 'all' && ch.g !== S.cat) return false;
+        seenM[ch.n] = 1;
+        return true;
       });
     } else {
       list = TV_CH.filter(function(ch){

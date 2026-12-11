@@ -126,7 +126,11 @@ try {
         /* v-tv-geo: 403/451 من أمريكا ≠ رابط ميت — قنوات المنطقة (الكأس،
          * الشارقة…) تمنع خارجها وتعمل عند مستخدمينا. تُعلَّم geo ولا تُخفى. */
         if (!st.ok && (r.status === 403 || r.status === 451)) st.geo = true;
-      } catch { /* رابط ميت/بطيء — يبقى ok:false */ }
+      } catch (e) {
+        /* رابط ميت/بطيء — يبقى ok:false. v-tv-fta: نوع الفشل للتشخيص فقط (ENOTFOUND = مضيف أُزيل، TimeoutError = لا ردّ
+         * — قد يكون حجبًا شبكيًّا خارج المنطقة)؛ العميل لا يقرؤه. */
+        st.err = String((e && e.cause && e.cause.code) || (e && e.name) || 'err').slice(0, 40);
+      }
       if (st.ok) mOk++;
       if (st.ok && st.cors) mCors++;
       streamsStatus[u] = st;
