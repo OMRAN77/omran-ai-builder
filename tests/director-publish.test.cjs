@@ -1550,6 +1550,16 @@ test('٢٨. v-fb-page-pick: اسم حساب فيسبوك يفتح قائمة ا�
   // إنستغرام ويوتيوب: الاسم يفتح الربط كما كان (لا قائمة)
   whoEl(label('youtube')).onclick(ev); await flush(); await flush();
   assert.deepEqual([pick(), p.api.filter((a) => a.op === 'net-connect').length], [undefined, 1]);
+  // v-fb-two-pages: الحدّ خمس صفحات مختارة — السادسة مقفلة ولا طلب (الخادم يرفض السادسة بـbad_id، فلا تُعرض ضغطة تفشل)
+  const six = panel();
+  six.ctx.location = { href: '', search: '' };
+  six.ctx.PB_BACK = '';
+  six.replies.accounts = { ok: true, on: ['facebook'], reauth: [], connect: [], why: '', whyBy: {}, who: { facebook: 'P1' }, relink: ['facebook'], fbPages: ['111', '222', '333', '444', '555', '666'].map((id, i) => ({ id, name: 'P' + id, cur: i < 5 })) };
+  six.ctx.pbLoad(); await flush(); await flush();
+  six.els.vdPubPlats.children.find((c) => c.tagName === 'label' && c.children[0].value === 'facebook').children.find((c) => /(^| )vmk-pub-who( |$)/.test(c.className)).onclick(ev); await flush();
+  const sixB = six.els.vdPubPlats.children.find((c) => c.className === 'vmk-pub-pick').children.filter((c) => c.tagName === 'button');
+  assert.deepEqual(sixB.map((b) => b.disabled), [false, false, false, false, false, true, false], 'خمس مختارة تُطفأ، والسادسة مقفلة، و«غيّر الحساب» حيّ');
+  assert.equal(six.api.filter((a) => a.op === 'meta-page').length, 0);
   // صفحة واحدة (أو خادم أقدم بلا fbPages): الاسم يشرح ثمّ يفتح الربط — لا قائمة فارغة
   const q = panel();
   q.ctx.location = { href: '', search: '' };

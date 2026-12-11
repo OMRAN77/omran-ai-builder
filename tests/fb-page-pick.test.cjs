@@ -413,3 +413,27 @@ test('١٣. تبديل الصفحات وفيديوان يُعالَجان: كل�
   const s1 = await call('status', owner({ request: one.body.request }));
   assert.deepEqual([s1.body.results, /"subs"/.test(kv.get('socdir:req:' + one.body.request) || '')], [[{ platform: 'facebook', state: 'ok', url: 'https://www.facebook.com/watch/?v=H', error: '' }], false]);
 });
+
+test('١٤. توكن الصفحة الأولى انتهى عند الرفع والثانية قبلت: الفشل الأخير يعلّم «يحتاج ربط» — إلّا إن ربط المالك من جديد قبله، فالربط الجديد لا يُقلب', async () => {
+  const BAD = 'socdir:meta:reauth';
+  const dead = { status: 400, body: { error: { code: 190, message: 'Session expired' } } };
+  const broke = { status: 200, body: { status: { video_status: 'error' } } };
+  const run = async (c, relink) => {
+    kv.clear();
+    await link([PAGE1, PAGE2]);
+    await call('meta-page', owner({ ids: [P1, P2] }));
+    kv.set('socpub:file:' + VID(c), 'https://v3.fal.media/files/om-' + c + '.mp4');
+    routes = { [GV + '/' + P1 + '/videos']: dead, [GV + '/' + P2 + '/videos']: { status: 200, body: { id: 'FBZ' } } };
+    const pub = await call('publish', owner({ id: VID(c), caption: 'نصّ', platforms: ['facebook'] }));
+    assert.deepEqual([pub.status, kv.has(BAD)], [200, false], 'صفحة ما زالت تُعالَج: لا علم بعد');
+    if (relink) { await new Promise((r) => setTimeout(r, 5)); await link([PAGE1, PAGE2]); }
+    routes = { [G + '/FBZ']: broke };
+    const s = await call('status', owner({ request: pub.body.request }));
+    assert.deepEqual([s.body.results[0].state, s.body.results[0].pages.map((x) => [x.state, x.error])], ['fail', [['fail', 'e190'], ['fail', 'e-error']]]);
+    return call('accounts', owner());
+  };
+  const stale = await run('7', false);
+  assert.deepEqual([kv.has(BAD), stale.body.on, stale.body.reauth], [true, [], ['instagram', 'facebook']], 'بلا ربط جديد: التوكن منتهٍ فعلًا فيُطلب الربط');
+  const fresh = await run('8', true);
+  assert.deepEqual([kv.has(BAD), fresh.body.on, fresh.body.reauth], [false, ['instagram', 'facebook'], []], 'ربط جديد بعد الرفع: رمز التوكن القديم لا يطلب ربطًا ثالثًا');
+});

@@ -420,7 +420,7 @@ async function step(reqId, rec, d) {
     if (j.state === 'wait' && (c || isNet)) {
       const before = JSON.stringify(j);
       j = await (isNet ? net.poll(p, j, reqId, d, ctx) : poll(p, j, c)).catch((e) => { logErr('poll ' + p, e); return j; });
-      if (j.code === 190) await kvSetRaw(BAD, '1');
+      if (j.code === 190 && !(Array.isArray(j.subs) && c && rec.at && c.at > rec.at)) await kvSetRaw(BAD, '1'); // v-fb-two-pages: رمز صفحة فشلت قبل ربط جديد لا يعلّم الربط الجديد «يحتاج ربط»
       if (j.state === 'fail' && (await kvGetRaw(sentKey(rec.vid, p))) === reqId) await kvDel(sentKey(rec.vid, p));
       if (JSON.stringify(j) !== before) { rec.jobs[p] = j; changed = true; if (isNet) await kvSetRaw(jobKey(reqId, p), JSON.stringify(j), SENT_TTL); }
     }
