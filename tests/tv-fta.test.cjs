@@ -5,7 +5,8 @@
 // يثبت: (١) القنوات المفتوحة الجديدة في الدليل بمعرّف له رابط https رسميّ ردّ ٢٠٠ عند الفاحص؛ (٢) لا مدفوع ولا مُزال
 // ببلاغ حقوق ولا رابط IP خام؛ (٣) ما بلا مصدر في تبويب الإمارات مسمًّى واحدًا واحدًا، والمضيف المحذوف أو المقفول
 // برمز جلسة (دبي، أبوظبي، الكأس، السعودية الرياضية) لا يدخل؛ (٤) زرّ MBC يجمع قنوات MBC الشغّالة بلا تكرار؛
-// (٥) الفاحص يخفي الميت ويسجّل نوع الفشل؛ (٦) زرّا منصّتي دبي وأبوظبي يفتحان المنصّة الحاليّة لا المغلقة.
+// (٥) الفاحص يخفي الميت ويسجّل نوع الفشل؛ (٦) زرّا منصّتي دبي وأبوظبي يفتحان المنصّة الحاليّة لا المغلقة؛
+// (٧) القنوات الرياضيّة المجّانيّة الـ١٦ المضافة لـ«رياضة العالم» باسمها وروابطها.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -36,12 +37,12 @@ const playable = (ch) => urlsOf(ch).length > 0;
 const NEW = [
   ['الشلال', 'alShallal', 'ae', 'general'], ['الشارقة للقرآن الكريم', 'sharjahQuran', 'ae', 'religion'],
   ['الشرق الوثائقية', 'asharqDocumentary', 'ae', 'general'], ['الشرق ديسكفري', 'asharqDiscovery', 'ae', 'general'],
-  ['الشرق بلومبرغ', 'AsharqBusiness', 'ae', 'biz'], ['المشهد', 'alMashhad', 'ae', 'news'],
+  ['المشهد', 'alMashhad', 'ae', 'news'],
   ['MBC 5', 'mbc5', 'sa', 'general'], ['MBC فارسي', 'mbcPersia', 'sa', 'general'], ['MBC العراق', 'mbcIraq', 'iq', 'general'],
 ];
 
 test('١. القنوات المفتوحة الجديدة: في الدليل بمعرّفها وبلدها وقسمها، ولكلٍّ رابط https، واسم لاتينيّ لعربيّ الاسم', () => {
-  assert.equal(NEW.length, 9);
+  assert.equal(NEW.length, 8);
   NEW.forEach(([n, h, c, g]) => {
     const rows = TV_CH.filter((ch) => ch.h === h);
     assert.equal(rows.length, 1, h + ' صفّ واحد');
@@ -77,13 +78,17 @@ test('٣. تبويب الإمارات: ما بلا مصدر مسمًّى واح�
      ستارزبلاي ٤٠٣ «Access denied» (النسخ العامّة تحمل md5/expires)؛ الظفرة ٤٠٤ أو مقطع ميت. */
   assert.deepEqual(none, ['تلفزيون دبي|dubai_tv', 'دبي الرياضية|DubaiSportsTV', 'سما دبي|samadubaitv', 'دبي ريسينغ|dubairacing', 'نور دبي|noordubaitv',
     'دبي ون (المنصة)|', 'دبي زمان (المنصة)|', 'أبوظبي الرياضية|ADSportsTV', 'قناة أبوظبي|AbuDhabiTV', 'الإمارات (المنصة)|', 'ماجد للأطفال (المنصة)|',
-    'الظفرة|AlDhafraTV', 'عجمان|AjmanTV'].sort());
+    'الظفرة|AlDhafraTV', 'عجمان|AjmanTV', 'الشرق بلومبرغ|AsharqBusiness'].sort());
+  /* مسار bloomberarlive هو بثّ «الشرق للأخبار» نفسه (احتياطها الثالث في الدليل) لا «الشرق بلومبرغ» — لا يُنسب لها. */
+  assert.ok(!byHandle.AsharqBusiness, 'الشرق بلومبرغ بلا رابط مؤكَّد الهويّة');
   const LOCKED = /\/\/dmi[a-z]*\.(cdn\.)?(mgmlcdn|mangomolo)\.com\/|dmi-live-a\.akamaized\.net|starzplayarabia\.com|cdb\.cdn\.orange\.com|alkassdigital\.net|\/ksasports\d|weyyak-live\.akamaized\.net|dacast-com\.akamaized\.net/;
   Object.keys(byHandle).forEach((h) => [].concat(byHandle[h]).forEach((u) => {
     assert.ok(!LOCKED.test(u), 'مضيف محذوف أو مقفول برمز: ' + h + ' ' + u);
     assert.ok(!/[?&](hdnt[sl]|md5|expires?)=/i.test(u), 'رمز جلسة منتهي الصلاحيّة في الرابط: ' + h);
   }));
-  assert.equal(ae.filter(playable).length, 21, 'قنوات الإمارات ذات المصدر (كانت ١٥)');
+  assert.equal(ae.filter(playable).length, 20, 'قنوات الإمارات ذات المصدر (كانت ١٥)');
+  /* playlist_dvr يتعثّر أحيانًا بمقطع قديم ٤٠٤ (فحصا ٠١:٤١ و٠٢:٢٣) — لكلٍّ من قناتَي الشرق احتياطيّ playlist.m3u8 مؤكَّد. */
+  ['asharqDocumentary', 'asharqDiscovery'].forEach((h) => assert.ok(byHandle[h].length === 2 && /\/playlist\.m3u8$/.test(byHandle[h][1]), h + ' له احتياطيّ'));
 });
 
 test('٤. زرّ MBC: قنوات MBC ذات البثّ من كلّ الدول، مرّة لكلّ اسم، وبلا صفّ المنصّة', () => {
@@ -120,4 +125,26 @@ test('٦. زرّا منصّتي دبي وأبوظبي: Dubai+ بدل عوان، 
   assert.ok(src.includes("{ n: 'ADtv', d: 'قنوات أبوظبي وماجد', u: 'https://www.starzplay.com', i: '🦅' }"));
   assert.ok(!/u: 'https:\/\/(www\.)?adtv\.ae\/live', i:/.test(src) && !src.includes("u: 'https://awaan.ae/live', i:"), 'لا زرّ منصّة على موقع مغلق');
   assert.equal(TV_EN['دبي+'], 'Dubai+');
+});
+
+test('٧. رياضة العالم: القنوات الرياضيّة المجّانيّة (FAST) التي لم يكن الفهرس يراها — باسمها وروابطها، لا مدفوع ولا رمز', async () => {
+  const sports = JSON.parse(read('tv-streams.json')).sports;
+  const { PAID_RE } = await import('../scripts/tv-lib.mjs');
+  /* فحص ١١ ديسمبر الحقيقيّ (فرع المسبار): كلّ رابط هنا ردّ ٢٠٠ مع CORS ومقطع فيديو. قنوات بثّ مجّانيّ بإعلانات من منصّات
+     التوزيع الرسميّة — غابت عن القائمة الطازجة لأنّ الفهرس لا يصنّفها «sports» أو لا يعطيها معرّفًا. */
+  const FAST = ['TOP Barça', 'UFC', 'MotoGP', 'NASCAR', "Women's Sports Network", 'FOX Sports FAST', 'GolfPass', 'Roku Sports Channel',
+    'Yahoo Sports Network', 'MSG SportsZone', 'Speed Sport 1', 'Motorvision TV', 'Horse & Country', 'World Billiards TV', 'TNA Wrestling', 'INTER 24/7'];
+  /* Motorvision: بثّ المنصّة المجّانيّ وحده — رابط de.m3u لا يُميَّز عن القناة الألمانيّة المدفوعة. */
+  assert.deepEqual(sports.find((s) => s.n === 'Motorvision TV').m, ['https://mvg-mv-xumo.otteravision.com/mvg/mv/mv.m3u8']);
+  FAST.forEach((n) => {
+    const rows = sports.filter((s) => s.n === n);
+    assert.equal(rows.length, 1, n + ' مرّة واحدة');
+    assert.ok(!PAID_RE.test(n), n + ' ليس اسمًا مدفوعًا');
+    assert.ok(rows[0].m.length >= 1 && rows[0].c, n);
+    rows[0].m.forEach((u) => {
+      assert.ok(u.startsWith('https://') && !/^https:\/\/\d{1,3}(\.\d{1,3}){3}/.test(u), n + ' https بلا IP خام');
+      assert.ok(!/[?&](hdnt[sl]|md5|expires?|token)=/i.test(u), n + ' بلا رمز جلسة');
+    });
+  });
+  assert.equal(sports.length, 167, 'الثابتة ١٥١ + ١٦');
 });
