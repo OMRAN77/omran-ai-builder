@@ -9112,7 +9112,7 @@ function stud2ErrText(e, prefix, fbKey){
     { n: 'الحرة', h: 'alhurra', c: 'intl', g: 'news' },
     { n: 'بي بي سي عربي', h: 'bbcnewsarabic', c: 'intl', g: 'news' },
     { n: 'CGTN Arabic', h: 'cgtnarabic', c: 'intl', g: 'news' },
-    { n: 'ناشونال جيوغرافيك أبوظبي', h: 'NatGeoAD', c: 'ae', g: 'general' },
+    { n: 'ناشونال جيوغرافيك أبوظبي', h: 'NatGeoAD', c: 'intl', g: 'general' },
     { n: 'CNA (سنغافورة)', h: 'channelnewsasia', c: 'intl', g: 'news' },
     { n: 'Africanews', h: 'africanews', c: 'intl', g: 'news' },
     // ——— توسعة الإمارات (قنوات دبي وأبوظبي — الاحتياط منصتها الرسمية)
@@ -9122,18 +9122,16 @@ function stud2ErrText(e, prefix, fbKey){
     { n: 'دبي ون (المنصة)', u: 'https://awaan.ae/live', c: 'ae', g: 'general' },
     { n: 'دبي زمان (المنصة)', u: 'https://awaan.ae/live', c: 'ae', g: 'general' },
     { n: 'قناة أبوظبي', h: 'AbuDhabiTV', c: 'ae', g: 'general', u: 'https://www.adtv.ae/live' },
-    { n: 'قناة الإمارات', h: 'alEmaratTV', c: 'ae', g: 'general', u: 'https://www.adtv.ae/live' },
-    { n: 'ماجد للأطفال', h: 'majidTV', c: 'ae', g: 'kids', u: 'https://www.adtv.ae/live' },
+    { n: 'الإمارات (المنصة)', u: 'https://www.adtv.ae/live', c: 'ae', g: 'general' },
+    { n: 'ماجد للأطفال (المنصة)', u: 'https://www.adtv.ae/live', c: 'ae', g: 'kids' },
     { n: 'الظفرة', h: 'AlDhafraTV', c: 'ae', g: 'general' },
     { n: 'عجمان', h: 'AjmanTV', c: 'ae', g: 'general' },
-    /* v-tv-fta (المالك ١٠ ديسمبر: «قنوات mbc والقنوات الرياضيه الي في الإمارات وقنوات الإمارات كامله… فقط
-       القنوات المفتوحه»): القنوات المفتوحة التي لها رابط رسميّ (CDN القناة أو منصّتها) — لا مدفوع ولا مسرّب ولا
-       ما أُزيل ببلاغ حقوق (MBC أكشن). ما لا يردّ عند الفاحص اليوميّ يُخفى تلقائيًّا، والمحجوب خارج الخليج يبقى.
-       مجموعة دبي بلا رابط: مضيفاتها القديمة حُذفت مع انتقالها إلى Dubai+ (ENOTFOUND في فحص ١٠ ديسمبر). */
-    { n: 'أبوظبي الرياضية 2', h: 'adSports2', c: 'ae', g: 'sports' },
-    { n: 'ياس', h: 'yasTV', c: 'ae', g: 'sports' },
-    { n: 'بينونة', h: 'baynounahTV', c: 'ae', g: 'general' },
+    /* v-tv-fta (المالك ١٠–١١ ديسمبر: «قنوات mbc والقنوات الرياضيه الي في الإمارات وقنوات الإمارات كامله… فقط
+       القنوات المفتوحه» ثمّ «كل القنوات الرياضية كل قنوات دبي كل قنوات الامارات»): لا يدخل إلّا بثّ رسميّ عامّ ردّ ٢٠٠ عند
+       الفاحص الحقيقيّ. مجموعة دبي (Dubai+) وأبوظبي (ستارزبلاي) والكأس والسعودية الرياضية مقفولة اليوم برمز جلسة من
+       منصّاتها (٤٠٣ بلا الرمز) — تشغيلها خارج منصّتها التفاف على القفل، فطريقها زرّ المنصّة الرسميّة لا مشغّلنا. */
     { n: 'الشلال', h: 'alShallal', c: 'ae', g: 'general' },
+    { n: 'الشارقة للقرآن الكريم', h: 'sharjahQuran', c: 'ae', g: 'religion' },
     { n: 'الشرق الوثائقية', h: 'asharqDocumentary', c: 'ae', g: 'general' },
     { n: 'الشرق ديسكفري', h: 'asharqDiscovery', c: 'ae', g: 'general' },
     { n: 'المشهد', h: 'alMashhad', c: 'ae', g: 'news' },
@@ -9595,8 +9593,8 @@ function stud2ErrText(e, prefix, fbKey){
    * القيمة: قنوات الاشتراك والقنوات التي لا تبث يوتيوب (دراما MBC، دبي ون...) */
   var TV_PLATFORMS = [
     { n: 'شاهد', d: 'كل قنوات MBC مباشر', u: 'https://shahid.mbc.net/ar/live', i: '🎬' },
-    { n: 'عوان', d: 'كل قنوات دبي مباشر', u: 'https://awaan.ae/live', i: '🏙️' },
-    { n: 'ADtv', d: 'قنوات أبوظبي وماجد', u: 'https://www.adtv.ae/live', i: '🦅' },
+    { n: 'دبي+', d: 'كل قنوات دبي مباشر', u: 'https://www.dubaiplus.net/', i: '🏙️' }, /* v-tv-fta: عوان صارت Dubai+ (يناير ٢٠٢٦) */
+    { n: 'ADtv', d: 'قنوات أبوظبي وماجد', u: 'https://www.starzplay.com', i: '🦅' }, /* v-tv-fta: تطبيق ADtv أُغلق ٣٠ نوفمبر ٢٠٢٥ وقنواته مجّانًا على ستارزبلاي */
     { n: 'TOD', d: 'beIN باشتراكك', u: 'https://www.tod.tv', i: '⚽' },
     { n: 'روتانا+', d: 'قنوات روتانا', u: 'https://rotanaplus.net', i: '🎵' },
     { n: 'نتفلكس', d: 'باشتراكك', u: 'https://www.netflix.com', i: '🍿' },
@@ -9659,12 +9657,10 @@ function stud2ErrText(e, prefix, fbKey){
     "دبي ون (المنصة)": "Dubai One",
     "دبي زمان (المنصة)": "Dubai Zaman",
     "قناة أبوظبي": "Abu Dhabi TV",
-    "قناة الإمارات": "Emarat TV",
-    "ماجد للأطفال": "Majid Kids TV",
-    "أبوظبي الرياضية 2": "Abu Dhabi Sports 2",
-    "ياس": "Yas TV",
-    "بينونة": "Baynounah TV",
+    "الإمارات (المنصة)": "Emarat TV",
+    "ماجد للأطفال (المنصة)": "Majid Kids TV",
     "الشلال": "Al Shallal TV",
+    "الشارقة للقرآن الكريم": "Sharjah Quran TV",
     "الشرق الوثائقية": "Asharq Documentary",
     "الشرق ديسكفري": "Asharq Discovery",
     "المشهد": "Al Mashhad",
@@ -9692,7 +9688,7 @@ function stud2ErrText(e, prefix, fbKey){
     "قناة التناصح الفضائية": "Tanasuh TV",
     "تلفزيون المسار": "Al Masar TV",
     "شاهد": "Shahid",
-    "عوان": "Awaan",
+    "دبي+": "Dubai+",
     "روتانا+": "Rotana+",
     "نتفلكس": "Netflix",
     "ستارزبلاي": "STARZPLAY",

@@ -1,10 +1,11 @@
 // tests/tv-fta.test.cjs — v-tv-fta
 // (المالك ١٠ ديسمبر: «قنوات mbc والقنوات الرياضيه الي في الإمارات وقنوات الإمارات كامله يعني فقط القنوات المفتوحه»،
 // ثمّ لقطات تطبيق فيه Sky Sport وM+ LaLiga وOSN: «سوها نفس تطبيق درما لايف»).
-// يثبت: (١) القنوات المفتوحة الجديدة في الدليل بمعرّف له رابط https رسميّ؛ (٢) لا مدفوع ولا مُزال ببلاغ حقوق
-// ولا رابط IP خام؛ (٣) قنوات الإمارات كلّها لها مصدر تشغيل إلّا ما لا رابط رسميّ له؛ (٤) زرّ MBC يجمع قنوات
-// MBC الشغّالة بلا تكرار وبلا منصّات؛ (٥) الفاحص اليوميّ يخفي الميت ويُبقي المحجوب جغرافيًّا (فالروابط غير
-// المؤكَّدة لا تُفرض على أحد).
+// ثمّ ١١ ديسمبر: «سولي اياهم كل القنوات الرياضية كل قنوات دبي كل قنوات الامارات».
+// يثبت: (١) القنوات المفتوحة الجديدة في الدليل بمعرّف له رابط https رسميّ ردّ ٢٠٠ عند الفاحص؛ (٢) لا مدفوع ولا مُزال
+// ببلاغ حقوق ولا رابط IP خام؛ (٣) ما بلا مصدر في تبويب الإمارات مسمًّى واحدًا واحدًا، والمضيف المحذوف أو المقفول
+// برمز جلسة (دبي، أبوظبي، الكأس، السعودية الرياضية) لا يدخل؛ (٤) زرّ MBC يجمع قنوات MBC الشغّالة بلا تكرار؛
+// (٥) الفاحص يخفي الميت ويسجّل نوع الفشل؛ (٦) زرّا منصّتي دبي وأبوظبي يفتحان المنصّة الحاليّة لا المغلقة.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -33,16 +34,14 @@ const urlsOf = (ch) => [].concat(ch.m || (ch.h && byHandle[ch.h]) || []);
 const playable = (ch) => urlsOf(ch).length > 0;
 
 const NEW = [
-  ['قناة أبوظبي', 'AbuDhabiTV', 'ae', 'general'], ['قناة الإمارات', 'alEmaratTV', 'ae', 'general'],
-  ['أبوظبي الرياضية', 'ADSportsTV', 'ae', 'sports'], ['أبوظبي الرياضية 2', 'adSports2', 'ae', 'sports'], ['ياس', 'yasTV', 'ae', 'sports'],
-  ['بينونة', 'baynounahTV', 'ae', 'general'], ['ماجد للأطفال', 'majidTV', 'ae', 'kids'], ['ناشونال جيوغرافيك أبوظبي', 'NatGeoAD', 'ae', 'general'],
-  ['الشلال', 'alShallal', 'ae', 'general'], ['الشرق الوثائقية', 'asharqDocumentary', 'ae', 'general'], ['الشرق ديسكفري', 'asharqDiscovery', 'ae', 'general'],
-  ['المشهد', 'alMashhad', 'ae', 'news'],
+  ['الشلال', 'alShallal', 'ae', 'general'], ['الشارقة للقرآن الكريم', 'sharjahQuran', 'ae', 'religion'],
+  ['الشرق الوثائقية', 'asharqDocumentary', 'ae', 'general'], ['الشرق ديسكفري', 'asharqDiscovery', 'ae', 'general'],
+  ['الشرق بلومبرغ', 'AsharqBusiness', 'ae', 'biz'], ['المشهد', 'alMashhad', 'ae', 'news'],
   ['MBC 5', 'mbc5', 'sa', 'general'], ['MBC فارسي', 'mbcPersia', 'sa', 'general'], ['MBC العراق', 'mbcIraq', 'iq', 'general'],
 ];
 
 test('١. القنوات المفتوحة الجديدة: في الدليل بمعرّفها وبلدها وقسمها، ولكلٍّ رابط https، واسم لاتينيّ لعربيّ الاسم', () => {
-  assert.equal(NEW.length, 15);
+  assert.equal(NEW.length, 9);
   NEW.forEach(([n, h, c, g]) => {
     const rows = TV_CH.filter((ch) => ch.h === h);
     assert.equal(rows.length, 1, h + ' صفّ واحد');
@@ -52,7 +51,6 @@ test('١. القنوات المفتوحة الجديدة: في الدليل بم
     us.forEach((u) => assert.match(u, /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}\//, u));
     if (/[ء-ي]/.test(n) && !/^MBC \d/.test(n)) assert.ok(TV_EN[n], 'اسم لاتينيّ: ' + n);
   });
-  assert.ok(!TV_CH.some((ch) => /^(الإمارات|ماجد للأطفال) \(المنصة\)/.test(ch.n)), 'صفّا أبوظبي «(المنصة)» صارا قناتين تُشغَّلان داخل التطبيق');
 });
 
 test('٢. لا مدفوع ولا مُزال ببلاغ حقوق ولا IP خام — في الدليل كلّه وروابطه كلّها', async () => {
@@ -72,19 +70,20 @@ test('٢. لا مدفوع ولا مُزال ببلاغ حقوق ولا IP خام
   });
 });
 
-test('٣. تبويب الإمارات: كلّ قناة لها مصدر تشغيل إلّا ما لا مضيف رسميّ حيّ له — والمضيف المحذوف لا يعود', () => {
+test('٣. تبويب الإمارات: ما بلا مصدر مسمًّى واحدًا واحدًا — والمضيف المحذوف أو المقفول برمز جلسة لا يدخل', () => {
   const ae = TV_CH.filter((ch) => ch.c === 'ae');
   const none = ae.filter((ch) => !playable(ch)).map((ch) => ch.n + '|' + (ch.h || '')).sort();
-  /* فحص ١٠ ديسمبر الحقيقيّ: مضيفات مجموعة دبي ENOTFOUND (انتقلت إلى Dubai+) والظفرة ٤٠٤ — لا رابط لها حتّى يظهر مضيف رسميّ جديد. */
+  /* فحوص ١٠–١١ ديسمبر الحقيقيّة: مضيفات دبي القديمة كلّها ENOTFOUND وبثّها الجديد (Dubai+) ٤٠٣ بلا رمز؛ أبوظبي على
+     ستارزبلاي ٤٠٣ «Access denied» (النسخ العامّة تحمل md5/expires)؛ الظفرة ٤٠٤ أو مقطع ميت. */
   assert.deepEqual(none, ['تلفزيون دبي|dubai_tv', 'دبي الرياضية|DubaiSportsTV', 'سما دبي|samadubaitv', 'دبي ريسينغ|dubairacing', 'نور دبي|noordubaitv',
-    'دبي ون (المنصة)|', 'دبي زمان (المنصة)|', 'الظفرة|AlDhafraTV', 'الشرق بلومبرغ|AsharqBusiness', 'عجمان|AjmanTV'].sort());
+    'دبي ون (المنصة)|', 'دبي زمان (المنصة)|', 'أبوظبي الرياضية|ADSportsTV', 'قناة أبوظبي|AbuDhabiTV', 'الإمارات (المنصة)|', 'ماجد للأطفال (المنصة)|',
+    'الظفرة|AlDhafraTV', 'عجمان|AjmanTV'].sort());
+  const LOCKED = /\/\/dmi[a-z]*\.(cdn\.)?(mgmlcdn|mangomolo)\.com\/|dmi-live-a\.akamaized\.net|starzplayarabia\.com|cdb\.cdn\.orange\.com|alkassdigital\.net|\/ksasports\d|weyyak-live\.akamaized\.net|dacast-com\.akamaized\.net/;
   Object.keys(byHandle).forEach((h) => [].concat(byHandle[h]).forEach((u) => {
-    assert.ok(!/\/\/dmi[a-z]+\.cdn\.(mgmlcdn|mangomolo)\.com\//.test(u), 'مضيف دبي المحذوف: ' + h);
-    assert.ok(!/weyyak-live\.akamaized\.net|dacast-com\.akamaized\.net\/23cf2e00/.test(u), 'رابط ٤٠٤: ' + h);
+    assert.ok(!LOCKED.test(u), 'مضيف محذوف أو مقفول برمز: ' + h + ' ' + u);
+    assert.ok(!/[?&](hdnt[sl]|md5|expires?)=/i.test(u), 'رمز جلسة منتهي الصلاحيّة في الرابط: ' + h);
   }));
-  const sports = ae.filter((ch) => ch.g === 'sports' && playable(ch)).map((ch) => ch.n).sort();
-  assert.deepEqual(sports, ['أبوظبي الرياضية', 'أبوظبي الرياضية 2', 'الشارقة الرياضية', 'ياس'].sort());
-  assert.equal(ae.filter(playable).length, 27, 'قنوات الإمارات ذات المصدر (كانت ١٥)');
+  assert.equal(ae.filter(playable).length, 21, 'قنوات الإمارات ذات المصدر (كانت ١٥)');
 });
 
 test('٤. زرّ MBC: قنوات MBC ذات البثّ من كلّ الدول، مرّة لكلّ اسم، وبلا صفّ المنصّة', () => {
@@ -114,4 +113,11 @@ test('٥. الروابط غير المؤكَّدة يحسمها الفاحص ا�
   assert.ok(!/\.err\b/.test(src.slice(src.indexOf('function streamUsable('), src.indexOf('function mOf('))), 'العميل لا يقرأ err');
   assert.ok(src.includes('if(ss[u].geo) return !strict || !!TV_ARAB_CC[cc];') && src.includes('if(ss[u].ok === false) return false;'));
   assert.ok(src.includes('function chVisible(ch){ return !TV_M3U || !!mOf(ch); }'));
+});
+
+test('٦. زرّا منصّتي دبي وأبوظبي: Dubai+ بدل عوان، وستارزبلاي بدل تطبيق ADtv المغلق', () => {
+  assert.ok(src.includes("{ n: 'دبي+', d: 'كل قنوات دبي مباشر', u: 'https://www.dubaiplus.net/', i: '🏙️' }"));
+  assert.ok(src.includes("{ n: 'ADtv', d: 'قنوات أبوظبي وماجد', u: 'https://www.starzplay.com', i: '🦅' }"));
+  assert.ok(!/u: 'https:\/\/(www\.)?adtv\.ae\/live', i:/.test(src) && !src.includes("u: 'https://awaan.ae/live', i:"), 'لا زرّ منصّة على موقع مغلق');
+  assert.equal(TV_EN['دبي+'], 'Dubai+');
 });
