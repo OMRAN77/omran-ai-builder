@@ -404,6 +404,7 @@ module.exports = async (req, res) => {
       // ردّ الطريق القديم يُلتقط بدل أن يُرسل، فيُضمّ إلى المباشر في ردّ واحد
       const cap = () => ({ code: 200, body: null, status(c) { this.code = c; return this; }, json(o) { this.body = o; return this; }, setHeader() {} });
       if (op === 'meta-connect' && direct.configured()) return await direct.connect(res, user);
+      if (op === 'meta-page' && direct.configured()) return await direct.pickPage(res, body); // v-fb-page-pick: المالك وحده (البوت خارج BOT_OPS)
       if (op === 'net-connect') return await direct.net.connect(res, user, String(body.platform || '').toLowerCase());
       if (op === 'accounts') return await direct.accounts(res, key ? async () => { const r = cap(); await accounts(r, key); return r.body && r.body.ok ? r.body : null; } : null);
       if (op === 'publish') {

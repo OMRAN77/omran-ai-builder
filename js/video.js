@@ -657,9 +657,9 @@
     PB.loading=true; if(!PB.plats){ if(!pbKeep()) pbMsg(''); pbPlats(); } syncDirector();
     pbApi('accounts').then(function(d){
       PB.loading=false; var keep=pbKeep(); /* رسالة رفع أو نشر قائم أو منتهٍ لا تُمسح */
-      if(d&&d.ok){ PB.plats=d.on||[]; PB.reauth=d.reauth||[]; PB.connect=d.connect||[]; PB.why=String(d.why||''); PB.whyBy=d.whyBy||{}; PB.who=d.who||{}; PB.relink=d.relink||[]; if(!keep) pbMsg(PB.plats.length?'':L('vdPubNoAcc'),!PB.plats.length); }
+      if(d&&d.ok){ PB.plats=d.on||[]; PB.reauth=d.reauth||[]; PB.connect=d.connect||[]; PB.why=String(d.why||''); PB.whyBy=d.whyBy||{}; PB.who=d.who||{}; PB.relink=d.relink||[]; PB.fbPages=Array.isArray(d.fbPages)?d.fbPages:[]; if(!keep) pbMsg(PB.plats.length?'':L('vdPubNoAcc'),!PB.plats.length); }
       if(d&&d.ok&&PB_BACK){ var bk=PB_BACK, now=PB.backNow; PB_BACK=''; PB.backNow=false; var bp=/^(linkedin|youtube|tiktok|x|threads)-/.exec(bk); if(!/(^|-)ok$/.test(bk)&&(!keep||now)) pbMsg(drT('vdPubReauth',{p:bp?PB_NAMES[bp[1]]:'Instagram / Facebook'}),true,bp?bk.slice(bp[0].length):bk); } /* الربط ما اكتمل: يقولها مرّة مع رمز السبب */
-      else if(!keep) pbMsg(pbErr(d),true,pbWhy(d)); /* القائمة السابقة تبقى؛ وبلا قائمة يعيد الفتح التالي السؤال (مفتاح أُضيف بعدها) */
+      else if(!(d&&d.ok)&&!keep) pbMsg(pbErr(d),true,pbWhy(d)); /* v-fb-page-pick: «else» كانت تتبع شرط الرجوع من الربط فتكتب «ما قدر ينشر» بعد كلّ سؤال ناجح ·  القائمة السابقة تبقى؛ وبلا قائمة يعيد الفتح التالي السؤال (مفتاح أُضيف بعدها) */
       pbPlats(); syncDirector(); pbAgain();
     }).catch(function(e){ PB.loading=false; if(!pbKeep()) pbMsg(L('vdPubFail'),true,String((e&&e.message)||e)); pbPlats(); syncDirector(); pbAgain(); });
   }
@@ -668,7 +668,7 @@
   function pbWho(el,p,swap){ var w=String((PB.who||{})[p]||''); if(!w&&!swap) return; var sm=document.createElement('small'); sm.className='vmk-pub-who'; sm.textContent=w||L('vdPubSwitch');
     /* v-socpub-switch: الموصول الذي يربطه التطبيق — الاسم نفسه (أو «غيّر الحساب» بلا اسم) يفتح ربطه من جديد فيُختار حساب آخر؛ لا يقلب خانة المنصّة (داخل label)، والربط في تبويب جديد (pbConnect) فلا يُقطع نشر ولا متابعته */
     if(swap){ sm.className+=' is-swap'; sm.setAttribute('role','button'); sm.tabIndex=0; sm.title=L('vdPubSwitch'); sm.setAttribute('aria-label',(w?w+' — ':'')+L('vdPubSwitch'));
-      var go=function(e){ if(e){ e.preventDefault(); e.stopPropagation(); } pbConnect(p); };
+      var go=function(e){ if(e){ e.preventDefault(); e.stopPropagation(); } if(p==='facebook') pbFbPick(); else pbConnect(p); };
       sm.onclick=go; sm.onkeydown=function(e){ if(e&&(e.key==='Enter'||e.key===' ')) go(e); }; }
     el.appendChild(sm); }
   function pbKeep(){ return PB.busy||Object.keys(PB.reqs).length>0||Object.keys(PB.rows).length>0; }
@@ -690,6 +690,38 @@
       if((PB.connect||[]).indexOf(p)>=0){ s.setAttribute('role','button'); s.tabIndex=0; s.style.cursor='pointer'; s.style.textDecoration='underline'; s.onclick=function(){ pbConnect(p); }; }
       box.appendChild(s);
     });
+    pbFbBox(box);
+  }
+  /* v-fb-page-pick (المالك ١١ ديسمبر: فيسبوك على صفحة OM Ai و«أبغى النشر يصير من…» حسابه الآخر، و«إنستغرام بروحه»): اسم حساب فيسبوك يفتح
+     قائمة الصفحات التي منحها للتطبيق (أسماؤها بيانات) ليختار صفحة النشر — إنستغرام لا يتغيّر. صفحة واحدة أو لا قائمة: يُقال له أنّ النشر
+     التلقائيّ للصفحات وحدها ثمّ يُفتح الربط ليمنح صفحاته كلّها. آخر القائمة «غيّر الحساب» (النصّ القائم) للربط من جديد. */
+  function pbFbPick(){
+    if((PB.fbPages||[]).length>1){ PB.fbOpen=!PB.fbOpen; pbPlats(); return; }
+    if(!pbKeep()) pbMsg(L('vdPubFbPages'));
+    pbConnect('facebook');
+  }
+  function pbFbBox(box){
+    var list=PB.fbPages||[]; if(!PB.fbOpen||list.length<2||(PB.plats||[]).indexOf('facebook')<0) return;
+    var w=document.createElement('div'); w.className='vmk-pub-pick'; w.setAttribute('role','group'); w.setAttribute('aria-label',PB_NAMES.facebook);
+    w.appendChild(pbLogo('facebook'));
+    list.forEach(function(pg){
+      var b=document.createElement('button'); b.type='button'; b.className='vmk-pub-pick-b'+(pg.cur?' is-cur':''); b.textContent=String(pg.name||pg.id||'');
+      b.setAttribute('aria-pressed',pg.cur?'true':'false'); b.disabled=!!pg.cur||!!PB.fbBusy;
+      b.onclick=function(){ pbFbSet(String(pg.id||'')); };
+      w.appendChild(b);
+    });
+    var r=document.createElement('button'); r.type='button'; r.className='vmk-pub-pick-b is-relink'; r.textContent=L('vdPubSwitch'); r.disabled=!!PB.fbBusy;
+    r.onclick=function(){ PB.fbOpen=false; pbPlats(); if(!pbKeep()) pbMsg(L('vdPubFbPages')); pbConnect('facebook'); };
+    w.appendChild(r); box.appendChild(w);
+  }
+  function pbFbSet(pid){
+    if(PB.fbBusy||!pid) return; /* ضغطة ثانية والطلب في الطريق: لا تبديلان */
+    PB.fbBusy=true; pbPlats();
+    pbApi('meta-page',{id:pid}).then(function(d){
+      PB.fbBusy=false;
+      if(d&&d.ok){ PB.fbOpen=false; if(PB.loading) PB.again=true; else pbLoad(); }
+      else { pbPlats(); pbMsg(pbErr(d),true,pbWhy(d)); }
+    }).catch(function(e){ PB.fbBusy=false; pbPlats(); pbMsg(L('vdPubFail'),true,String((e&&e.message)||e)); });
   }
   /* v-social-net: كلّ منصّة تفتح ربطها — Meta لإنستغرام وفيسبوك، والباقي بمنصّته؛ لا يُتبع إلّا رابط https على الموقع الذي سمّاه الخادم لصفحة ربطها */
   function pbConnect(p){

@@ -555,7 +555,7 @@ test('١٢. النصوص الستّة والعشرون بالـ١٤ لغة بل�
   assert.ok(!['ar', 'en'].some((lg) => [...seenSw].includes(base.I18N[lg].vdPubSwitch)), 'ولا نسخة من العربيّ أو الإنجليزيّ');
   const v = read('js/video.js');
   /* المفاتيح = كلّ نصّ 'vdPub…' في الكود ما عدا معرّفات العناصر (id('…') و'#…') — L(r.state==='ok'?'vdPubOk':…) يُعدّ */
-  const used = new Set([...v.matchAll(/(?<!id\()'(vdPub\w+)'/g)].map((m) => m[1]).filter((k) => !/^vdPubSnap/.test(k))); // v-pub-snap: نصّاه في كتلتهما (tests/pub-snap.test.cjs)
+  const used = new Set([...v.matchAll(/(?<!id\()'(vdPub\w+)'/g)].map((m) => m[1]).filter((k) => !/^vdPubSnap|^vdPubFbPages$/.test(k))); // v-pub-snap: نصّاه في كتلتهما (tests/pub-snap.test.cjs) · v-fb-page-pick: نصّه في كتلته (tests/fb-page-pick.test.cjs)
   for (const k of used) assert.ok(KEYS.includes(k), 'غير معرَّف: ' + k);
   for (const k of KEYS) assert.ok(used.has(k), 'غير مستعمل: ' + k);
   const tag = read('js/app-04-i18n-state.js').match(/\.js\?v=(\d+)';[^\n]* v-director-publish \((\d+)\): [^\n]*\*\//);
@@ -1477,4 +1477,71 @@ test('٢٧. v-socpub-switch: الموصول الذي يربطه التطبيق �
   const css = fs.readFileSync(path.join(root, 'css/modules.css'), 'utf8');
   assert.match(css, /(?:^|\n)html:not\(\.mobile-ui\) #videoMakerModal \.vmk-pub-who\.is-swap\{[^}]*cursor:pointer[^}]*text-decoration:underline dotted/);
   assert.match(css, /(?:^|\n)html\.mobile-ui #videoMakerModal \.vmk-pub-who\{display:none\}/, 'الجوّال كما كان');
+});
+
+test('٢٨. v-fb-page-pick: اسم حساب فيسبوك يفتح قائمة الصفحات الممنوحة ليختار المالك صفحة النشر — وصفحة واحدة تفتح الربط مع شرحه، وإنستغرام لا يُمسّ', async () => {
+  const p = panel();
+  p.ctx.location = { href: '', search: '' };
+  const two = [{ id: '111', name: 'OM Ai', cur: true }, { id: '222', name: 'Omran Ai Alshamsi', cur: false }];
+  p.replies.accounts = { ok: true, on: ['instagram', 'facebook', 'youtube'], reauth: [], connect: [], why: '', whyBy: {}, who: { instagram: '@omranaibuilder', facebook: 'OM Ai', youtube: 'Omran AI' }, relink: ['instagram', 'facebook', 'youtube'], fbPages: two };
+  p.replies['meta-connect'] = { ok: true, url: 'https://www.facebook.com/v23.0/dialog/oauth?x=1', host: 'www.facebook.com' };
+  p.replies['net-connect'] = (b) => ({ ok: true, url: 'https://accounts.google.com/o/oauth2/v2/auth?p=' + b.platform, host: 'accounts.google.com' });
+  p.ctx.PB_BACK = ''; // كما في الصفحة: بلا رجوع من ربط (الشريحة لا تحمل تعريفه)
+  p.ctx.pbLoad(); await flush(); await flush();
+  assert.equal(p.els.vdPubMsg.textContent, '', 'سؤال ناجح لا يكتب «ما قدر ينشر» — else كانت معلّقة بشرط الرجوع من الربط');
+  const whoEl = (el) => el.children.find((c) => /(^| )vmk-pub-who( |$)/.test(c.className));
+  const label = (v) => p.els.vdPubPlats.children.find((c) => c.tagName === 'label' && c.children[0].value === v);
+  const pick = () => p.els.vdPubPlats.children.find((c) => c.className === 'vmk-pub-pick');
+  const ev = { preventDefault() {}, stopPropagation() {} };
+  assert.equal(pick(), undefined, 'القائمة مغلقة حتّى يُضغط الاسم');
+  // الضغط على اسم فيسبوك: قائمة لا ربط — لا تبويب ولا سؤال خادم
+  whoEl(label('facebook')).onclick(ev); await flush();
+  assert.deepEqual([p.ctx.opened.length, p.api.filter((a) => a.op === 'meta-connect').length], [0, 0], 'أكثر من صفحة: لا يُفتح الربط');
+  const btns = () => pick().children.filter((c) => c.tagName === 'button');
+  assert.deepEqual([pick().attrs.role, pick().attrs['aria-label']], ['group', 'Facebook']);
+  assert.deepEqual(btns().map((b) => [b.textContent, b.className, b.attrs['aria-pressed'] || '', b.disabled, b.type]), [
+    ['OM Ai', 'vmk-pub-pick-b is-cur', 'true', true, 'button'], ['Omran Ai Alshamsi', 'vmk-pub-pick-b', 'false', false, 'button'], ['vdPubSwitch', 'vmk-pub-pick-b is-relink', '', false, 'button']],
+    'أسماء الصفحات بيانات، والحاليّة معلَّمة ومقفلة، وآخرها «غيّر الحساب»');
+  // اختيار الصفحة الثانية: طلب واحد بمعرّفها (ضغطتان = طلب)، ثمّ تُغلق القائمة وتُسأل الحسابات من جديد
+  let release; p.replies['meta-page'] = () => new Promise((r) => { release = r; });
+  const acc0 = p.api.filter((a) => a.op === 'accounts').length;
+  btns()[1].onclick(); btns()[1].onclick(); await flush();
+  assert.deepEqual(p.api.filter((a) => a.op === 'meta-page').map((a) => a.body.id), ['222'], 'ضغطة ثانية والطلب في الطريق: لا طلب ثانٍ');
+  assert.ok(btns().every((b) => b.disabled), 'الأزرار مقفلة أثناء التبديل');
+  p.replies.accounts = Object.assign({}, p.replies.accounts, { who: { instagram: '@omranaibuilder', facebook: 'Omran Ai Alshamsi', youtube: 'Omran AI' }, fbPages: two.map((x) => ({ id: x.id, name: x.name, cur: x.id === '222' })) });
+  release({ ok: true, page: 'Omran Ai Alshamsi' }); await flush(); await flush(); await flush();
+  assert.equal(p.api.filter((a) => a.op === 'accounts').length, acc0 + 1, 'الحسابات تُسأل بعد التبديل');
+  assert.deepEqual([pick(), whoEl(label('facebook')).textContent, whoEl(label('instagram')).textContent], [undefined, 'Omran Ai Alshamsi', '@omranaibuilder'], 'فيسبوك بالصفحة الجديدة، وإنستغرام كما هو');
+  // فشل التبديل: يُقال بسببه والقائمة تبقى مفتوحة بأزرار حيّة
+  whoEl(label('facebook')).onclick(ev); await flush();
+  p.replies['meta-page'] = { ok: false, error: 'no_page' };
+  btns()[0].onclick(); await flush(); await flush();
+  assert.match(p.els.vdPubMsg.textContent, /^vdPubFail \(no_page/);
+  assert.deepEqual(btns().map((b) => b.disabled), [false, true, false], 'الحاليّة وحدها مقفلة بعد الفشل');
+  // «غيّر الحساب» آخر القائمة: يشرح أنّ النشر للصفحات ثمّ يفتح الربط في تبويب، وتُغلق القائمة
+  btns()[2].onclick(); await flush(); await flush();
+  assert.deepEqual([pick(), p.ctx.opened.length, p.api.filter((a) => a.op === 'meta-connect').length, p.ctx.opened[0].location.href], [undefined, 1, 1, 'https://www.facebook.com/v23.0/dialog/oauth?x=1']);
+  // إنستغرام ويوتيوب: الاسم يفتح الربط كما كان (لا قائمة)
+  whoEl(label('youtube')).onclick(ev); await flush(); await flush();
+  assert.deepEqual([pick(), p.api.filter((a) => a.op === 'net-connect').length], [undefined, 1]);
+  // صفحة واحدة (أو خادم أقدم بلا fbPages): الاسم يشرح ثمّ يفتح الربط — لا قائمة فارغة
+  const q = panel();
+  q.ctx.location = { href: '', search: '' };
+  q.replies.accounts = { ok: true, on: ['facebook'], reauth: [], connect: [], why: '', whyBy: {}, who: { facebook: 'OM Ai' }, relink: ['facebook'] };
+  q.replies['meta-connect'] = { ok: true, url: 'https://www.facebook.com/v23.0/dialog/oauth?x=2', host: 'www.facebook.com' };
+  q.ctx.pbLoad(); await flush(); await flush();
+  const fb = q.els.vdPubPlats.children.find((c) => c.tagName === 'label' && c.children[0].value === 'facebook');
+  whoEl(fb).onclick(ev);
+  assert.equal(q.els.vdPubMsg.textContent, 'vdPubFbPages', 'يُقال أوّلًا: النشر التلقائيّ للصفحات، اختر صفحاتك عند فيسبوك');
+  await flush(); await flush();
+  assert.deepEqual([q.ctx.opened.length, q.api.filter((a) => a.op === 'meta-connect').length, q.els.vdPubPlats.children.some((c) => c.className === 'vmk-pub-pick')], [1, 1, false]);
+  // أثناء نشر قائم: الشرح لا يغطّي رسالة النشر، والربط يُفتح
+  q.ctx.PB.busy = true; q.els.vdPubMsg.textContent = 'vdPubUp';
+  whoEl(fb).onclick(ev); await flush(); await flush();
+  assert.deepEqual([q.els.vdPubMsg.textContent, q.ctx.opened.length], ['vdPubUp', 2]);
+  q.ctx.PB.busy = false;
+  // الجوّال كما كان: القائمة محصورة بالحاسوب
+  const css = fs.readFileSync(path.join(root, 'css/modules.css'), 'utf8');
+  assert.match(css, /(?:^|\n)html:not\(\.mobile-ui\) #videoMakerModal \.vmk-pub-pick\{[^}]*flex-basis:100%/);
+  assert.match(css, /(?:^|\n)html\.mobile-ui #videoMakerModal \.vmk-pub-pick\{display:none\}/);
 });
