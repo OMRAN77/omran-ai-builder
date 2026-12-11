@@ -1503,19 +1503,25 @@ test('٢٨. v-fb-page-pick: اسم حساب فيسبوك يفتح قائمة ا�
   assert.deepEqual([pick().attrs.role, pick().attrs['aria-label']], ['group', 'Facebook']);
   assert.deepEqual(btns().map((b) => [b.textContent, b.className, b.attrs['aria-pressed'] || '', b.disabled, b.type]), [
     ['OM Ai', 'vmk-pub-pick-b is-cur', 'true', true, 'button'], ['Omran Ai Alshamsi', 'vmk-pub-pick-b', 'false', false, 'button'], ['vdPubSwitch', 'vmk-pub-pick-b is-relink', '', false, 'button']],
-    'أسماء الصفحات بيانات، والحاليّة معلَّمة ومقفلة، وآخرها «غيّر الحساب»');
-  // اختيار الصفحة الثانية: طلب واحد بمعرّفها (ضغطتان = طلب)، ثمّ تُغلق القائمة وتُسأل الحسابات من جديد
+    'أسماء الصفحات بيانات، والمختارة معلَّمة (والوحيدة لا تُطفأ)، وآخرها «غيّر الحساب»');
+  // v-fb-two-pages: تشغيل الصفحة الثانية = الصفحتان معًا — طلب واحد بالمعرّفين (ضغطتان = طلب)، والقائمة تبقى مفتوحة وتُسأل الحسابات من جديد
   let release; p.replies['meta-page'] = () => new Promise((r) => { release = r; });
   const acc0 = p.api.filter((a) => a.op === 'accounts').length;
   btns()[1].onclick(); btns()[1].onclick(); await flush();
-  assert.deepEqual(p.api.filter((a) => a.op === 'meta-page').map((a) => a.body.id), ['222'], 'ضغطة ثانية والطلب في الطريق: لا طلب ثانٍ');
+  assert.deepEqual(p.api.filter((a) => a.op === 'meta-page').map((a) => a.body.ids), [['111', '222']], 'ضغطة ثانية والطلب في الطريق: لا طلب ثانٍ');
   assert.ok(btns().every((b) => b.disabled), 'الأزرار مقفلة أثناء التبديل');
-  p.replies.accounts = Object.assign({}, p.replies.accounts, { who: { instagram: '@omranaibuilder', facebook: 'Omran Ai Alshamsi', youtube: 'Omran AI' }, fbPages: two.map((x) => ({ id: x.id, name: x.name, cur: x.id === '222' })) });
-  release({ ok: true, page: 'Omran Ai Alshamsi' }); await flush(); await flush(); await flush();
+  p.replies.accounts = Object.assign({}, p.replies.accounts, { who: { instagram: '@omranaibuilder', facebook: 'OM Ai + Omran Ai Alshamsi', youtube: 'Omran AI' }, fbPages: two.map((x) => ({ id: x.id, name: x.name, cur: true })) });
+  release({ ok: true, page: 'OM Ai + Omran Ai Alshamsi' }); await flush(); await flush(); await flush();
   assert.equal(p.api.filter((a) => a.op === 'accounts').length, acc0 + 1, 'الحسابات تُسأل بعد التبديل');
-  assert.deepEqual([pick(), whoEl(label('facebook')).textContent, whoEl(label('instagram')).textContent], [undefined, 'Omran Ai Alshamsi', '@omranaibuilder'], 'فيسبوك بالصفحة الجديدة، وإنستغرام كما هو');
+  assert.deepEqual([whoEl(label('facebook')).textContent, whoEl(label('instagram')).textContent], ['OM Ai + Omran Ai Alshamsi', '@omranaibuilder'], 'فيسبوك بالصفحتين، وإنستغرام كما هو');
+  assert.deepEqual(btns().map((b) => [b.textContent, b.attrs['aria-pressed'] || '', b.disabled]), [['OM Ai', 'true', false], ['Omran Ai Alshamsi', 'true', false], ['vdPubSwitch', '', false]], 'القائمة باقية، والصفحتان مختارتان وكلٌّ تُطفأ');
+  // إطفاء الأولى: تبقى الثانية وحدها (طلب بمعرّفها)، والوحيدة تُقفل
+  p.replies['meta-page'] = { ok: true, page: 'Omran Ai Alshamsi' };
+  p.replies.accounts = Object.assign({}, p.replies.accounts, { who: { instagram: '@omranaibuilder', facebook: 'Omran Ai Alshamsi', youtube: 'Omran AI' }, fbPages: two.map((x) => ({ id: x.id, name: x.name, cur: x.id === '222' })) });
+  btns()[0].onclick(); await flush(); await flush(); await flush();
+  assert.deepEqual(p.api.filter((a) => a.op === 'meta-page').map((a) => a.body.ids).pop(), ['222']);
+  assert.deepEqual([whoEl(label('facebook')).textContent, btns().map((b) => [b.textContent, b.disabled])], ['Omran Ai Alshamsi', [['OM Ai', false], ['Omran Ai Alshamsi', true], ['vdPubSwitch', false]]]);
   // فشل التبديل: يُقال بسببه والقائمة تبقى مفتوحة بأزرار حيّة
-  whoEl(label('facebook')).onclick(ev); await flush();
   p.replies['meta-page'] = { ok: false, error: 'no_page' };
   btns()[0].onclick(); await flush(); await flush();
   assert.match(p.els.vdPubMsg.textContent, /^vdPubReauth \{"p":"Facebook"\} \(no_page/, 'ليس «ما قدر ينشر»: التبديل ليس نشرًا');
@@ -1598,6 +1604,16 @@ test('٢٨. v-fb-page-pick: اسم حساب فيسبوك يفتح قائمة ا�
   whoEl(fb).onclick(ev); await flush(); await flush();
   assert.deepEqual([q.els.vdPubMsg.textContent, q.ctx.opened.length], ['vdPubUp', 2]);
   q.ctx.PB.busy = false;
+  // v-fb-two-pages: نتيجة فيسبوك على صفحتين — سطر لكلّ صفحة باسمها وحالتها ورابطها، ولا رابط عامّ مكرَّر؛ ورابط غير https لا يُربط
+  const flat = (el) => (el.children || []).map((c) => (c.tagName ? '<' + c.tagName + (c.className ? '.' + c.className : '') + '>' + (c.href ? '[' + c.href + ']' : '') + (c.textContent || '') + flat(c) : String(c.textContent || c.data || c.nodeValue || ''))).join('');
+  p.ctx.pbRes([{ platform: 'facebook', state: 'ok', url: 'https://www.facebook.com/watch/?v=1', error: '', pages: [
+    { name: 'OM Ai', state: 'ok', url: 'https://www.facebook.com/watch/?v=1', error: '' }, { name: 'Omran Ai Alshamsi', state: 'fail', url: 'javascript:alert(1)', error: 'e200' }, { name: 'Third', state: 'wait', url: '', error: '' }] },
+    { platform: 'youtube', state: 'ok', url: 'https://youtu.be/x', error: '' }]);
+  const resTxt = flat(p.els.vdPubRes);
+  assert.ok(resTxt.includes('<small.vmk-pub-pg is-ok>') && resTxt.includes('<bdi>OM Ai · vdPubOk <a>[https://www.facebook.com/watch/?v=1]vdPubOpen'), resTxt);
+  assert.ok(resTxt.includes('<small.vmk-pub-pg is-fail>') && resTxt.includes('<bdi>Omran Ai Alshamsi · vdPubNo (e200)') && resTxt.includes('<small.vmk-pub-pg is-wait>') && resTxt.includes('<bdi>Third · vdPubWait'), resTxt);
+  assert.deepEqual([(resTxt.match(/\[https:\/\/www\.facebook\.com/g) || []).length, /javascript:/.test(resTxt), (resTxt.match(/\[https:\/\/youtu\.be/g) || []).length], [1, false, 1], 'رابط واحد لكلّ صفحة نزلت، ويوتيوب كما كان');
+  p.ctx.pbRes([]);
   // الجوّال كما كان: القائمة محصورة بالحاسوب
   const css = fs.readFileSync(path.join(root, 'css/modules.css'), 'utf8');
   assert.match(css, /(?:^|\n)html:not\(\.mobile-ui\) #videoMakerModal \.vmk-pub-pick\{[^}]*flex-basis:100%/);

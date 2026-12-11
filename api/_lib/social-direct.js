@@ -30,6 +30,21 @@ const CHECK = 'socdir:meta:check'; // فحص سرّ التطبيق (عشر دق�
 const PAGES = 'socdir:meta:pages';
 const FBPICK = 'socdir:meta:fbpick';
 const igTok = (c) => c.igToken || c.token; // توكن صفحة إنستغرام حين تختلف عن صفحة النشر في فيسبوك
+/* v-fb-two-pages (المالك ١١ ديسمبر: «ابغاه ينزل على الصفحتين مع بعض»): صفحات النشر في فيسبوك — الأولى في السجلّ كما كانت (page/token)،
+   والباقي في fbx (معرّف واسم وتوكن، داخل السجلّ المشفَّر). صفحة واحدة = السلوك القديم حرفيًّا. */
+const FB_MAX = 5;
+const fbTargets = (c) => [{ pg: String(c.page), name: String(c.pageName || ''), token: c.token }]
+  .concat((Array.isArray(c.fbx) ? c.fbx : []).filter((x) => x && x.id && x.token && String(x.id) !== String(c.page)).map((x) => ({ pg: String(x.id), name: String(x.name || ''), token: x.token })));
+/** حالة فيسبوك من صفحاته: تنتظر ما دامت صفحة تنتظر؛ «نزل» إن نزل على صفحة واحدة على الأقلّ (والتفصيل لكلّ صفحة في subs)؛ وفشل إن فشلت كلّها. */
+function fbSum(j) {
+  const subs = j.subs || [];
+  delete j.code;
+  if (subs.some((s) => s.state === 'wait')) return Object.assign(j, { state: 'wait' });
+  const ok = subs.find((s) => s.state === 'ok');
+  if (ok) return Object.assign(j, { state: 'ok', url: ok.url || '', error: '' });
+  const f = subs[0] || {};
+  return Object.assign(j, { state: 'fail', error: String(f.error || 'retry') }, f.code != null ? { code: f.code } : {}); // الرمز من الصفحة الأولى (توكن السجلّ): به تُعلَّم «يحتاج ربط»
+}
 /* v-meta-publish-reason: خطأ صلاحيّة (١٠ أو ٢٠٠–٢٩٩) من نشر منصّة واحدة يعلّمها وحدها «تحتاج ربطًا» برمزه — لا يوقف الأخرى.
    ١٩٠ و١٠٢ (التوكن ميّت أو الجلسة منتهية) يصيبان الاثنتين لأنّ التوكن واحد فيبقيان BAD العامّ. والعلم يموت بعد يوم فلا يعلق للأبد. */
 const badKey = (p) => 'socdir:meta:bad:' + p;
@@ -165,11 +180,13 @@ async function callback(req, res) {
     const igPg = pages.find((x) => igOf(x) && om(x)) || pages.find(igOf) || null;
     const def = igPg || pages.find(om) || pages[0];
     if (!def) return await back('no_page');
-    const want = String((await kvGetRaw(FBPICK).catch(() => null)) || '');
-    const pick = (want && pages.find((x) => String(x.id) === want)) || def;
+    const want = String((await kvGetRaw(FBPICK).catch(() => null)) || '').split(',').filter((x) => /^\d{3,32}$/.test(x)); // v-fb-two-pages: أكثر من صفحة
+    const kept = want.map((w) => pages.find((x) => String(x.id) === w)).filter(Boolean);
+    const pick = kept[0] || def;
     const igName = (igPg && igPg.instagram_business_account && igPg.instagram_business_account.username) || '';
     const rec = { page: pick.id, pageName: pick.name || '', token: pick.access_token, ig: igOf(igPg) || '', igName, at: Date.now() };
     if (igPg && String(igPg.id) !== String(pick.id)) rec.igToken = igPg.access_token;
+    if (kept.length > 1) rec.fbx = kept.slice(1, FB_MAX).map((x) => ({ id: String(x.id), name: String(x.name || ''), token: x.access_token }));
     /* v-meta-publish-reason: ربط «ناجح» ينقصه إذن النشر يبقى ✓ ثمّ يفشل كلّ نشر — يُرفض هنا باسم الإذن الناقص (لا يُعرف = لا يُمنع).
        v-meta-ig-scope-split: إذن إنستغرام وحده الناقص لا يُسقط فيسبوك — يُخزَّن الربط وتُعلَّم إنستغرام «يحتاج ربط» باسم الإذن (بلا انتهاء حتّى إعادة الربط) */
     const miss = env('META_CONFIG_ID') ? [] : await missingScopes(user, rec); // مع config_id الأذونات من التهيئة لا من scope — لا يُفحص بما لم نطلبه
@@ -178,7 +195,7 @@ async function callback(req, res) {
     await kvSetRaw(CRED, require('./_emailCrypto.js').encrypt(JSON.stringify(rec)));
     const list = pages.slice(0, 25).map((x) => ({ id: String(x.id), name: String(x.name || ''), token: x.access_token, ig: igOf(x) || '', igName: (x.instagram_business_account && x.instagram_business_account.username) || '' }));
     await kvSetRaw(PAGES, require('./_emailCrypto.js').encrypt(JSON.stringify(list)));
-    if (want && String(pick.id) !== want) await kvDel(FBPICK); // اختيار سُحبت صفحته يُنسى: لا يرجع وحده في ربط لاحق والمالك لم يختره من جديد
+    if (want.length && kept.length !== want.length) { if (kept.length) await kvSetRaw(FBPICK, kept.map((x) => String(x.id)).join(',')); else await kvDel(FBPICK); } // اختيار سُحبت صفحته يُنسى: لا يرجع وحده في ربط لاحق والمالك لم يختره من جديد
     await kvDel(BAD); await kvDel(CHECK);
     for (const p of DIRECT) await kvDel(badKey(p));
     if (miss.length) { logErr('callback', 'scope ' + miss[0]); await kvSetRaw(badKey('instagram'), 'fail-scope-' + miss[0]); return await back('fail-scope-' + miss[0]); }
@@ -225,13 +242,14 @@ async function accounts(res, upAccounts) {
   for (const [p, w] of Object.entries(n.who || {})) if (n.on.includes(p) || connect.includes(p)) who[p] = w;
   const c = m.rec || null;
   if (c && c.ig && net.whoText(c.igName)) who.instagram = '@' + net.whoText(c.igName);
-  if (c && c.page && net.whoText(c.pageName)) who.facebook = net.whoText(c.pageName);
+  if (c && c.page) { const fbNames = fbTargets(c).map((t) => net.whoText(t.name)).filter(Boolean).join(' + '); if (fbNames) who.facebook = fbNames; } // v-fb-two-pages: كلّ صفحات النشر
   // v-socpub-switch (المالك ٣ ديسمبر: «اليوتيوب… حسابي الشخصي مش حساب OM»): الموصول الذي يربطه التطبيق بنفسه يُعاد ربطه بحساب آخر من اللوحة
   const relink = on.filter((p) => mine.includes(p));
   const out = { ok: true, on, reauth, connect, why, whyBy, who, relink };
   /* v-fb-page-pick: أكثر من صفحة ممنوحة ← اللوحة تعرضها ليختار المالك صفحة النشر (اسم ومعرّف، بلا توكن). صفحة واحدة: لا قائمة، والاسم يفتح الربط كما كان. */
   if (configured() && c && c.page) {
-    const pgs = (await savedPages()).map((x) => ({ id: String(x.id), name: net.whoText(x.name) || String(x.id), cur: String(x.id) === String(c.page) }));
+    const sel = fbTargets(c).map((t) => t.pg);
+    const pgs = (await savedPages()).map((x) => ({ id: String(x.id), name: net.whoText(x.name) || String(x.id), cur: sel.includes(String(x.id)) }));
     if (pgs.length > 1 && pgs.some((x) => x.cur)) out.fbPages = pgs;
   }
   return res.status(200).json(out);
@@ -239,24 +257,29 @@ async function accounts(res, upAccounts) {
 
 /** v-fb-page-pick: يبدّل صفحة فيسبوك التي يُنشر عليها إلى صفحة من الممنوحة المحفوظة؛ إنستغرام يبقى بحسابه وتوكن صفحته. المالك وحده (الموجّه يمنع غيره). */
 async function pickPage(res, body) {
-  const id = String((body && body.id) || '');
-  if (!/^\d{3,32}$/.test(id)) return fail(res, 400, 'bad_id');
+  /* v-fb-two-pages: ids = كلّ صفحات النشر (الأولى أساس السجلّ)؛ id وحده = صفحة واحدة كما كان (لوحة أقدم). */
+  const raw = Array.isArray(body && body.ids) ? body.ids : [body && body.id];
+  const ids = [...new Set(raw.map((x) => String(x == null ? '' : x)))];
+  if (!ids.length || ids.length > FB_MAX || ids.some((x) => !/^\d{3,32}$/.test(x))) return fail(res, 400, 'bad_id');
   const c = await creds();
   if (!c || !c.page) return fail(res, 409, 'reauth', { platforms: ['facebook'] });
   const list = await savedPages();
-  const pg = list.find((x) => String(x.id) === id);
-  if (!pg) return fail(res, 404, 'no_page'); // ليست من الممنوحة في آخر ربط: المالك يعيد الربط ويختارها عند فيسبوك
+  const pgs = ids.map((id) => list.find((x) => String(x.id) === id));
+  if (pgs.some((x) => !x)) return fail(res, 404, 'no_page'); // ليست من الممنوحة في آخر ربط: المالك يعيد الربط ويختارها عند فيسبوك
+  const pg = pgs[0];
   const rec = Object.assign({}, c, { page: String(pg.id), pageName: String(pg.name || ''), token: pg.token, at: Date.now() });
-  delete rec.igToken;
+  delete rec.igToken; delete rec.fbx;
+  if (pgs.length > 1) rec.fbx = pgs.slice(1).map((x) => ({ id: String(x.id), name: String(x.name || ''), token: x.token }));
   if (c.ig) {
     const igPg = list.find((x) => x.ig && String(x.ig) === String(c.ig));
     const tok = igPg ? igPg.token : igTok(c); // صفحة إنستغرام من القائمة، وإلّا توكنه الحاليّ كما هو
     if (tok !== rec.token) rec.igToken = tok;
   }
   await kvSetRaw(CRED, require('./_emailCrypto.js').encrypt(JSON.stringify(rec)));
-  await kvSetRaw(FBPICK, String(pg.id)); // يبقى بعد إعادة الربط (callback يقرؤه)
+  await kvSetRaw(FBPICK, ids.join(',')); // يبقى بعد إعادة الربط (callback يقرؤه)
   await kvDel(badKey('facebook')); // رفض صلاحيّة سُجّل على الصفحة السابقة لا يخصّ الجديدة
-  return res.status(200).json({ ok: true, page: net.whoText(pg.name) || String(pg.id) });
+  const names = pgs.map((x) => net.whoText(x.name) || String(x.id));
+  return res.status(200).json({ ok: true, page: names.join(' + '), pages: names });
 }
 
 /** لماذا منصّات Meta غير مربوطة: سرّ التطبيق يُفحص (رمز تطبيق = المعرّف|السرّ) ويُخزَّن عشر دقائق، ثمّ آخر نتيجة رجوع، ثمّ توكن منتهٍ. رموز لا نصوص. */
@@ -279,8 +302,14 @@ async function start(p, c, cap, file) {
   /* v-meta-publish-reason: ردّ الرفض كان يُختصر إلى رمزه والرسالة تضيع — فلا يُعرف من سجلّ الخادم لماذا فشل النشر. الآن رمزه ونوعه ورسالته ومعرّف تتبّعه في السجلّ (لا في ردّ اللوحة) */
   const bad = (r) => { const e = (r.j && r.j.error) || {}; logErr('graph ' + p, errOf(r) + ' trace=' + String(e.fbtrace_id || '') + ' ' + String(e.type || '') + ' ' + String(e.message || '').replace(/EAA[\w-]{6,}/g, '<token>')); return { state: 'fail', error: errOf(r), code: e.code }; };
   if (p === 'facebook') {
-    const r = await graph('POST', GV() + '/' + c.page + '/videos', { file_url: file, title: cap.yt, description: cap.cap, access_token: c.token });
-    return r.ok && r.j.id ? { state: 'wait', id: String(r.j.id), pg: String(c.page) } : bad(r); // v-fb-page-pick: الصفحة مع المهمّة (معرّف لا توكن) — متابعتها بتوكن صفحتها ولو بُدّلت بعدها
+    const one = async (t) => { const r = await graph('POST', GV() + '/' + t.pg + '/videos', { file_url: file, title: cap.yt, description: cap.cap, access_token: t.token });
+      return r.ok && r.j.id ? { state: 'wait', id: String(r.j.id), pg: t.pg } : bad(r); }; // v-fb-page-pick: الصفحة مع المهمّة (معرّف لا توكن) — متابعتها بتوكن صفحتها ولو بُدّلت بعدها
+    const ts = fbTargets(c);
+    if (ts.length < 2) return one(ts[0]);
+    // v-fb-two-pages: فيديو لكلّ صفحة مختارة، بالتوازي — فشل صفحة لا يمنع الأخرى
+    const subs = await Promise.all(ts.map((t) => one(t).catch((e) => { logErr('start facebook ' + t.pg, e); return { state: 'fail', error: 'retry' }; })));
+    subs.forEach((s, i) => { s.pg = ts[i].pg; s.name = ts[i].name; });
+    return fbSum({ subs });
   }
   const r = await graph('POST', G() + '/' + c.ig + '/media', { media_type: 'REELS', video_url: file, caption: cap.cap, share_to_feed: 'true', access_token: igTok(c) });
   return r.ok && r.j.id ? { state: 'wait', box: String(r.j.id) } : bad(r);
@@ -350,8 +379,12 @@ async function publish(res, body, d) {
 
 /** يسأل عن منشور منصّة واحدة ويحدّث حالته؛ إنستغرام الجاهز يُنشر هنا مرّة واحدة. */
 async function poll(p, j, c) {
+  if (p === 'facebook' && Array.isArray(j.subs)) { // v-fb-two-pages: كلّ صفحة تُسأل عن فيديوها بتوكنها، والحالة مجموعها
+    for (const s of j.subs) if (s.state === 'wait') await poll('facebook', s, c).catch((e) => { logErr('poll facebook ' + s.pg, e); });
+    return fbSum(j);
+  }
   if (p === 'facebook') {
-    const own = j.pg && String(j.pg) !== String(c.page) ? (await savedPages()).find((x) => String(x.id) === String(j.pg)) : null; // فيديو رُفع على صفحة ثمّ بدّل المالك الصفحة: يُسأل عنه بتوكن صفحته
+    const own = j.pg && String(j.pg) !== String(c.page) ? fbTargets(c).concat((await savedPages()).map((x) => ({ pg: String(x.id), token: x.token }))).find((x) => x.pg === String(j.pg)) : null; // فيديو رُفع على صفحة ثمّ بدّل المالك الصفحة: يُسأل عنه بتوكن صفحته
     const r = await graph('GET', G() + '/' + j.id, { fields: 'status,permalink_url', access_token: (own && own.token) || c.token });
     if (!r.ok) return r.j.error && r.j.error.code === 190 ? Object.assign(j, { state: 'fail', error: errOf(r) }, own && own.token ? {} : { code: 190 }) : j; // توكن صفحة سابقة انتهى: المهمّة تفشل وحدها — علم «يحتاج ربط» العامّ للتوكن الحاليّ فقط
     const s = String((r.j.status && r.j.status.video_status) || '').toLowerCase();
@@ -391,7 +424,9 @@ async function step(reqId, rec, d) {
       if (j.state === 'fail' && (await kvGetRaw(sentKey(rec.vid, p))) === reqId) await kvDel(sentKey(rec.vid, p));
       if (JSON.stringify(j) !== before) { rec.jobs[p] = j; changed = true; if (isNet) await kvSetRaw(jobKey(reqId, p), JSON.stringify(j), SENT_TTL); }
     }
-    return { platform: p, state: j.state, url: j.url || '', error: j.state === 'wait' ? '' : String(j.error || '') }; // ok قد تحمل ملاحظة: private · inbox
+    const row = { platform: p, state: j.state, url: j.url || '', error: j.state === 'wait' ? '' : String(j.error || '') }; // ok قد تحمل ملاحظة: private · inbox
+    if (p === 'facebook' && Array.isArray(j.subs)) row.pages = j.subs.map((s) => ({ name: net.whoText(s.name) || String(s.pg || ''), state: s.state, url: s.url || '', error: s.state === 'wait' ? '' : String(s.error || '') })); // v-fb-two-pages: نتيجة كلّ صفحة باسمها ورابطها
+    return row;
   }));
   return { results, changed };
 }

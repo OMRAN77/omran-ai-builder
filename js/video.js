@@ -708,22 +708,25 @@
     var list=PB.fbPages||[]; if(!PB.fbOpen||list.length<2||(PB.plats||[]).indexOf('facebook')<0) return;
     var w=document.createElement('div'); w.className='vmk-pub-pick'; w.setAttribute('role','group'); w.setAttribute('aria-label',PB_NAMES.facebook);
     w.appendChild(pbLogo('facebook'));
+    /* v-fb-two-pages (المالك ١١ ديسمبر: «ابغاه ينزل على الصفحتين مع بعض»): كلّ صفحة تُشغَّل وتُطفأ وحدها — المختارة مملوءة (بلا رمز: القسم بلا أيقونات)، والنشر ينزل على
+       كلّ المختارات. الأخيرة المختارة لا تُطفأ (فيسبوك بلا صفحة = شِل علامته من فوق)، والحدّ خمس. */
+    var sel=list.filter(function(x){ return x.cur; }).map(function(x){ return String(x.id||''); });
     list.forEach(function(pg){
-      var b=document.createElement('button'); b.type='button'; b.className='vmk-pub-pick-b'+(pg.cur?' is-cur':''); b.textContent=String(pg.name||pg.id||'');
-      b.setAttribute('aria-pressed',pg.cur?'true':'false'); b.disabled=!!pg.cur||pbFbHold();
-      b.onclick=function(){ pbFbSet(String(pg.id||'')); };
+      var pid=String(pg.id||''), b=document.createElement('button'); b.type='button'; b.className='vmk-pub-pick-b'+(pg.cur?' is-cur':''); b.textContent=String(pg.name||pg.id||'');
+      b.setAttribute('aria-pressed',pg.cur?'true':'false'); b.disabled=pbFbHold()||(pg.cur?sel.length<2:sel.length>=5);
+      b.onclick=function(){ pbFbSet(list.map(function(x){ return String(x.id||''); }).filter(function(x){ return x===pid?!pg.cur:sel.indexOf(x)>=0; })); };
       w.appendChild(b);
     });
     var r=document.createElement('button'); r.type='button'; r.className='vmk-pub-pick-b is-relink'; r.textContent=L('vdPubSwitch'); r.disabled=!!PB.fbBusy;
     r.onclick=function(){ PB.fbOpen=false; pbPlats(); if(!pbKeep()) pbMsg(L('vdPubFbPages')); PB.fbAsk=true; pbConnect('facebook'); };
     w.appendChild(r); box.appendChild(w);
   }
-  function pbFbSet(pid){
-    if(pbFbHold()||!pid) return; /* ضغطة ثانية والطلب في الطريق: لا تبديلان — ولا تبديل ونشر فيسبوك جارٍ */
+  function pbFbSet(ids){
+    if(pbFbHold()||!ids||!ids.length) return; /* ضغطة ثانية والطلب في الطريق: لا تبديلان — ولا تبديل ونشر فيسبوك جارٍ */
     PB.fbBusy=true; PB.fbHint=false; pbPlats();
-    pbApi('meta-page',{id:pid}).then(function(d){
+    pbApi('meta-page',{ids:ids}).then(function(d){
       PB.fbBusy=false;
-      if(d&&d.ok){ PB.fbOpen=false; if(PB.loading) PB.again=true; else pbLoad(); }
+      if(d&&d.ok){ if(PB.loading) PB.again=true; else pbLoad(); } /* v-fb-two-pages: القائمة تبقى مفتوحة — يشغّل صفحة ثانية أو يطفئ الأولى؛ تُغلق بضغط الاسم */
       else { pbPlats(); var ne=String((d&&d.error)||''); if(ne==='no_page'||ne==='reauth') pbMsg(drT('vdPubReauth',{p:PB_NAMES.facebook}),true,pbWhy(d)); /* الصفحة ما عادت ممنوحة: ربط من جديد — لا «ما قدر ينشر» */ else if(!pbKeep()) pbMsg(pbErr(d),true,pbWhy(d)); } /* غيره (شبكة): لا يغطّي نتيجة نشر قائمة */
     }).catch(function(e){ PB.fbBusy=false; pbPlats(); if(!pbKeep()) pbMsg(L('vdPubFail'),true,String((e&&e.message)||e)); });
   }
@@ -780,8 +783,16 @@
       var li=document.createElement('li'); li.className='is-'+r.state;
       var b=document.createElement('b'); b.appendChild(pbLogo(r.platform)); b.appendChild(document.createTextNode(PB_NAMES[r.platform]||r.platform)); li.appendChild(b);
       var s=document.createElement('span'); s.textContent=L(r.state==='ok'?'vdPubOk':(r.state==='fail'?'vdPubNo':'vdPubWait')); li.appendChild(s);
-      if(r.url){ var a=document.createElement('a'); a.href=r.url; a.target='_blank'; a.rel='noopener'; a.textContent=L('vdPubOpen'); li.appendChild(a); }
+      var pgs=Array.isArray(r.pages)?r.pages:[]; /* v-fb-two-pages: فيسبوك على أكثر من صفحة — سطر لكلّ صفحة باسمها (بيانات) وحالتها ورابطها */
+      if(r.url&&!pgs.length){ var a=document.createElement('a'); a.href=r.url; a.target='_blank'; a.rel='noopener'; a.textContent=L('vdPubOpen'); li.appendChild(a); }
       if(r.error){ var sm=document.createElement('small'); sm.dir='auto'; sm.textContent=r.error; li.appendChild(sm); }
+      pgs.forEach(function(g){
+        var d=document.createElement('small'); d.className='vmk-pub-pg is-'+String(g.state||''); /* السطر باتّجاه الواجهة تحت «Facebook»، والاسم (بيانات) معزول الاتّجاه */
+        var nm=document.createElement('bdi'); nm.textContent=String(g.name||''); d.appendChild(nm);
+        d.appendChild(document.createTextNode(' · '+L(g.state==='ok'?'vdPubOk':(g.state==='fail'?'vdPubNo':'vdPubWait'))+(g.error?' ('+String(g.error)+')':'')));
+        if(g.url&&/^https:\/\//.test(String(g.url))){ var ga=document.createElement('a'); ga.href=g.url; ga.target='_blank'; ga.rel='noopener'; ga.textContent=L('vdPubOpen'); d.appendChild(document.createTextNode(' ')); d.appendChild(ga); }
+        li.appendChild(d);
+      });
       ul.appendChild(li);
     });
   }

@@ -31,6 +31,6 @@ test('الواجهة: مثال الوضع الأوّل نموذجٌ في قسم�
   assert.ok(js.includes("keys=['videoIdea'+c]"));
   assert.ok(js.includes('setVal(pe,tx)'));
   const h = read('index.html');
-  assert.ok(h.includes('src="/js/video.js?v=480"') && h.includes('modules.css?v=704'));
+  assert.ok(h.includes('src="/js/video.js?v=481"') && h.includes('modules.css?v=705'));
   assert.ok(read('js/app-04-i18n-state.js').includes(".js?v=815'"));
 });
