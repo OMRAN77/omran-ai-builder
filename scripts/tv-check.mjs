@@ -17,7 +17,7 @@ const URLS = {
   alkass1: 'https://liveeu-gcp.alkassdigital.net/alkass1-p/main.m3u8',
   alkass2: 'https://liveeu-gcp.alkassdigital.net/alkass2-p/main.m3u8',
   ctl_shj_sports1: 'https://svs.itworkscdn.net/smc4sportslive/smc4tv.smil/playlist.m3u8',
-  ctl_mbc1: 'https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-1-na/90e09c0c28db26435799b4a14892a167/index.m3u8',
+  ctl_mbc1: 'https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-1/15cf99af5de54063fdabfefe66adc075/index.m3u8',
 };
 const VARIANTS = {
   none: {},
