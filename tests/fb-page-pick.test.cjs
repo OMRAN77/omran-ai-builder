@@ -225,6 +225,18 @@ test('٨. تبديل الصفحة وفيديو فيسبوك ما زال يُعا
   calls.length = 0;
   const s2 = await call('status', owner({ request: pub2.body.request }));
   assert.deepEqual([s2.status, s2.body.results.map((x) => x.state), calls.filter((c) => c.url.includes('/FBV8')).map((c) => params(c).get('access_token'))], [200, ['wait'], [T1]]);
+  // توكن الصفحة السابقة وحده انتهى (١٩٠) والفيديو يُعالَج: مهمّته تفشل وحدها — لا يُعلَّم الربط الحاليّ «يحتاج ربط» وتوكنه سليم
+  kv.clear();
+  await link([PAGE1, PAGE2]);
+  kv.set('socpub:file:' + VID('f'), 'https://v3.fal.media/files/om-6.mp4');
+  routes = { [GV + '/' + P1 + '/videos']: { status: 200, body: { id: 'FBV9' } } };
+  const pub3 = await call('publish', owner({ id: VID('f'), caption: 'نصّ', platforms: ['facebook'] }));
+  await call('meta-page', owner({ id: P2 }));
+  routes = { [G + '/FBV9']: { status: 400, body: { error: { code: 190, error_subcode: 492, message: 'no role' } } } };
+  const s3 = await call('status', owner({ request: pub3.body.request }));
+  assert.deepEqual(s3.body.results.map((x) => [x.platform, x.state]), [['facebook', 'fail']]);
+  const a3 = await call('accounts', owner());
+  assert.deepEqual([a3.body.on, a3.body.reauth], [['instagram', 'facebook'], []], 'الربط الحاليّ سليم: لا «يحتاج ربط»');
 });
 
 test('٩. النصّ الجديد بالـ١٤ لغة مترجمًا لا منسوخًا، والوسوم مرفوعة، واللوحة تنادي «meta-page»', () => {
@@ -245,6 +257,7 @@ test('٩. النصّ الجديد بالـ١٤ لغة مترجمًا لا منس
   const v = read('js/video.js');
   assert.ok(v.includes("if(p==='facebook') pbFbPick(); else pbConnect(p);"), 'اسم فيسبوك يفتح الاختيار');
   assert.ok(v.includes("pbApi('meta-page',{id:pid})"));
+  assert.ok(v.includes("}finally{ PB.busy=false; if(PB.fbOpen) pbPlats();"), 'أزرار الصفحات المقفلة أثناء النشر تُعاد رسمها حين ينتهي');
   assert.ok(v.includes("PB.fbPages=Array.isArray(d.fbPages)?d.fbPages:[];"));
   const tagV = Number((read('index.html').match(/\/js\/video\.js\?v=(\d+)/) || [])[1]), tagC = Number((read('index.html').match(/css\/modules\.css\?v=(\d+)/) || [])[1]);
   const tagL = Number((read('js/app-04-i18n-state.js').match(/'\.js\?v=(\d+)'/) || [])[1]);

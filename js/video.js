@@ -658,7 +658,7 @@
     pbApi('accounts').then(function(d){
       PB.loading=false; var keep=pbKeep(); /* رسالة رفع أو نشر قائم أو منتهٍ لا تُمسح */
       if(d&&d.ok){ PB.plats=d.on||[]; PB.reauth=d.reauth||[]; PB.connect=d.connect||[]; PB.why=String(d.why||''); PB.whyBy=d.whyBy||{}; PB.who=d.who||{}; PB.relink=d.relink||[]; PB.fbPages=Array.isArray(d.fbPages)?d.fbPages:[]; if(PB.fbHint&&PB.fbPages.length>1){ PB.fbHint=false; PB.fbOpen=true; } /* v-fb-page-pick: رجع من الربط بأكثر من صفحة — القائمة تُفتح له */ if(!keep) pbMsg(PB.plats.length?(PB.fbHint?L('vdPubFbPages'):''):L('vdPubNoAcc'),!PB.plats.length); /* وبصفحة واحدة يبقى الشرح: كان يُمسح لحظة رجوعه من نافذة فيسبوك */ }
-      if(d&&d.ok&&PB_BACK){ var bk=PB_BACK, now=PB.backNow; PB_BACK=''; PB.backNow=false; var bp=/^(linkedin|youtube|tiktok|x|threads)-/.exec(bk); if(!/(^|-)ok$/.test(bk)&&(!keep||now)) pbMsg(drT('vdPubReauth',{p:bp?PB_NAMES[bp[1]]:'Instagram / Facebook'}),true,bp?bk.slice(bp[0].length):bk); } /* الربط ما اكتمل: يقولها مرّة مع رمز السبب */
+      if(d&&d.ok&&PB_BACK){ var bk=PB_BACK, now=PB.backNow; PB_BACK=''; PB.backNow=false; var bp=/^(linkedin|youtube|tiktok|x|threads)-/.exec(bk); if(!/(^|-)ok$/.test(bk)) PB.fbHint=false; if(!/(^|-)ok$/.test(bk)&&(!keep||now)) pbMsg(drT('vdPubReauth',{p:bp?PB_NAMES[bp[1]]:'Instagram / Facebook'}),true,bp?bk.slice(bp[0].length):bk); } /* الربط ما اكتمل: يقولها مرّة مع رمز السبب */
       else if(!(d&&d.ok)&&!keep) pbMsg(pbErr(d),true,pbWhy(d)); /* v-fb-page-pick: «else» كانت تتبع شرط الرجوع من الربط فتكتب «ما قدر ينشر» بعد كلّ سؤال ناجح ·  القائمة السابقة تبقى؛ وبلا قائمة يعيد الفتح التالي السؤال (مفتاح أُضيف بعدها) */
       pbPlats(); syncDirector(); pbAgain();
     }).catch(function(e){ PB.loading=false; if(!pbKeep()) pbMsg(L('vdPubFail'),true,String((e&&e.message)||e)); pbPlats(); syncDirector(); pbAgain(); });
@@ -697,8 +697,8 @@
      التلقائيّ للصفحات وحدها ثمّ يُفتح الربط ليمنح صفحاته كلّها. آخر القائمة «غيّر الحساب» (النصّ القائم) للربط من جديد. */
   function pbFbPick(){
     if((PB.fbPages||[]).length>1){ PB.fbOpen=!PB.fbOpen; PB.fbHint=false; pbPlats(); pbFbFocus(PB.fbOpen); return; }
-    PB.fbHint=true; if(!pbKeep()) pbMsg(L('vdPubFbPages'));
-    pbConnect('facebook');
+    if(!pbKeep()) pbMsg(L('vdPubFbPages'));
+    PB.fbAsk=true; pbConnect('facebook');
   }
   /* pbPlats تعيد بناء الصفّ فيضيع تركيز لوحة المفاتيح: يرجع لأوّل صفحة تُختار أو لاسم فيسبوك */
   function pbFbFocus(open){ var bx=id('vdPubPlats'); if(!bx||!bx.querySelector) return; var f=open?bx.querySelector('.vmk-pub-pick-b:not(:disabled)'):null; if(!f){ var i=bx.querySelector('input[value="facebook"]'); f=i&&i.parentNode&&i.parentNode.querySelector?i.parentNode.querySelector('.vmk-pub-who'):null; } if(f&&f.focus){ try{ f.focus(); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:fb-focus'); } } }
@@ -715,7 +715,7 @@
       w.appendChild(b);
     });
     var r=document.createElement('button'); r.type='button'; r.className='vmk-pub-pick-b is-relink'; r.textContent=L('vdPubSwitch'); r.disabled=!!PB.fbBusy;
-    r.onclick=function(){ PB.fbOpen=false; PB.fbHint=true; pbPlats(); if(!pbKeep()) pbMsg(L('vdPubFbPages')); pbConnect('facebook'); };
+    r.onclick=function(){ PB.fbOpen=false; pbPlats(); if(!pbKeep()) pbMsg(L('vdPubFbPages')); PB.fbAsk=true; pbConnect('facebook'); };
     w.appendChild(r); box.appendChild(w);
   }
   function pbFbSet(pid){
@@ -729,6 +729,7 @@
   }
   /* v-social-net: كلّ منصّة تفتح ربطها — Meta لإنستغرام وفيسبوك، والباقي بمنصّته؛ لا يُتبع إلّا رابط https على الموقع الذي سمّاه الخادم لصفحة ربطها */
   function pbConnect(p){
+    var fbAsk=!!PB.fbAsk; PB.fbAsk=false; /* v-fb-page-pick: طلب الشرح لهذا النداء وحده */
     if(PB.linking) return; /* ضغطة ثانية والرابط في الطريق: لا تبويب ثانٍ */
     var meta=(p==='instagram'||p==='facebook');
     /* v-socpub-switch (مراجعة مستقلّة): الربط في الصفحة نفسها كان يضيّع الفيديو (blob في الذاكرة) ونصّه، ويقطع متابعة نشر جارٍ — ونشر لينكد إن وX
@@ -739,7 +740,7 @@
     if(tab){ try{ w=window.open('about:blank','_blank'); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:link-open'); } if(!w){ pbMsg(L('vdPubFail'),true,'popup'); return; } try{ w.opener=null; }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:link-opener'); } }
     var shut=function(){ if(w) try{ w.close(); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:link-close'); } };
     PB.linking=true;
-    pbApi(meta?'meta-connect':'net-connect',meta?{}:{platform:p}).then(function(d){ PB.linking=false; var u=String((d&&d.url)||''), h=String((d&&d.host)||''); if(d&&d.ok&&/^[a-z0-9.-]+$/.test(h)&&u.indexOf('https://'+h+'/')===0){ if(w){ PB.linkAt=Date.now(); w.location.href=u; } else location.href=u; } else { shut(); pbMsg(pbErr(d),true,pbWhy(d)); } })
+    pbApi(meta?'meta-connect':'net-connect',meta?{}:{platform:p}).then(function(d){ PB.linking=false; var u=String((d&&d.url)||''), h=String((d&&d.host)||''); if(d&&d.ok&&/^[a-z0-9.-]+$/.test(h)&&u.indexOf('https://'+h+'/')===0){ if(w){ PB.linkAt=Date.now(); PB.fbHint=fbAsk&&p==='facebook'; /* v-fb-page-pick: الشرح ينتظر رجوع ربط فيسبوك هذا وحده — لا ربطًا لم يُفتح ولا منصّة أخرى */ w.location.href=u; } else location.href=u; } else { shut(); pbMsg(pbErr(d),true,pbWhy(d)); } })
       .catch(function(e){ PB.linking=false; shut(); pbMsg(L('vdPubFail'),true,String((e&&e.message)||e)); });
   }
   /* v-socpub-switch: رجوع الربط من التبويب الآخر — صفحة الرجوع تكتب نتيجتها (localStorage يصل تبويبات الموقع كلّها)، فيسأل هذا التبويب الحسابات
@@ -786,6 +787,7 @@
   }
   async function pbGo(){
     if(PB.busy||EC.busy||ER.busy||!drOwner()||!DR.out){ pbNote('skip',(PB.busy?'busy ':'')+(EC.busy?'endcard ':'')+(ER.busy?'erase ':'')+(DR.out?'':'novideo')); return; } /* v-director-endcard: لا نشر أثناء إضافة الباركود (يُرفع الأصل بدلها) — ولا أثناء مسح الكتابة (v-director-erase) */
+    PB.fbHint=false; /* ضغط «انشر»: شرح ربط فيسبوك أدّى غرضه — لا يرجع فوق رسائل النشر */
     var capEl=id('vdPubCap'), cap=String((capEl||{}).value||'').trim();
     var picked=[].map.call((id('vdPubPlats')||document).querySelectorAll('input:checked'),function(c){ return c.value; }).filter(function(p){ return !PB.sent[p]; });
     if(!cap){ pbNote('nocap'); pbMsg(L('vdPubNeedCap'),true); if(capEl) capEl.focus(); return; }
@@ -835,7 +837,7 @@
       pbNote('fail',pbWhy(e)||String((e&&e.message)||e));
       pbMsg(pbErr(e),true,pbWhy(e)||String((e&&e.message)||e));
       try{ __swallow(e,'director:publish'); }catch(x){ typeof __swallow === 'function' && __swallow(x, 'video:714'); /* guard-ok — لا مسجّل */ }
-    }finally{ PB.busy=false; syncDirector(); }
+    }finally{ PB.busy=false; if(PB.fbOpen) pbPlats(); /* أزرار الصفحات قُفلت والنشر جارٍ: تُفتح حين ينتهي */ syncDirector(); }
   }
   /* v-director-publish-guard: كلّ طلب نشر يُتابَع حتّى تقول منصّاته كلمتها — نشرٌ ثانٍ (منصّة أخرى أو إعادة ما فشل) لا يقطع متابعة
      الأوّل (كانت منصّاته تبقى «ينتظر» معطّلة للأبد)، والنتيجة صفّ لكلّ منصّة من أيّ طلب. مؤقّت واحد يسأل عن المعلَّق كلّه. */

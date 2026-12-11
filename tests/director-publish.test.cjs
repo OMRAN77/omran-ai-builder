@@ -1570,6 +1570,29 @@ test('٢٨. v-fb-page-pick: اسم حساب فيسبوك يفتح قائمة ا�
   q.ctx.pbLoad(); await flush(); await flush();
   assert.equal(q.els.vdPubPlats.children.some((c) => c.className === 'vmk-pub-pick'), false);
   q.ctx.PB.fbHint = true; q.ctx.pbNewVideo(); assert.equal(q.ctx.PB.fbHint, false);
+  // الشرح ينتظر ربط فيسبوك فُتح فعلًا وحده: نافذة محجوبة أو رفض الخادم لا يتركانه معلّقًا، وربط منصّة أخرى يمسحه
+  const z = panel();
+  z.ctx.location = { href: '', search: '' }; z.ctx.PB_BACK = '';
+  z.replies.accounts = { ok: true, on: ['facebook', 'youtube'], reauth: [], connect: [], why: '', whyBy: {}, who: { facebook: 'OM Ai', youtube: 'Omran AI' }, relink: ['facebook', 'youtube'] };
+  z.replies['net-connect'] = (b) => ({ ok: true, url: 'https://accounts.google.com/o/oauth2/v2/auth?p=' + b.platform, host: 'accounts.google.com' });
+  z.ctx.pbLoad(); await flush(); await flush();
+  const zWho = (v) => whoEl(z.els.vdPubPlats.children.find((c) => c.tagName === 'label' && c.children[0].value === v));
+  z.ctx.blockPopup = true; zWho('facebook').onclick(ev); await flush(); await flush();
+  assert.deepEqual([z.els.vdPubMsg.textContent, !!z.ctx.PB.fbHint, !!z.ctx.PB.fbAsk], ['vdPubFail (popup)', false, false], 'نافذة محجوبة: لا شرح معلّق');
+  z.ctx.blockPopup = false; z.replies['meta-connect'] = { ok: false, error: 'no_key' };
+  zWho('facebook').onclick(ev); await flush(); await flush();
+  assert.deepEqual([!!z.ctx.PB.fbHint, !!z.ctx.PB.fbAsk], [false, false], 'الخادم رفض فتح الربط: لا شرح معلّق');
+  z.replies['meta-connect'] = { ok: true, url: 'https://www.facebook.com/v23.0/dialog/oauth?x=3', host: 'www.facebook.com' };
+  zWho('facebook').onclick(ev); await flush(); await flush();
+  assert.equal(z.ctx.PB.fbHint, true, 'تبويب فيسبوك فُتح: الشرح ينتظر الرجوع');
+  z.ctx.listeners.storage({ key: 'aiapp_socpub_back', newValue: 'fail-denied|1' }); await flush(); await flush();
+  assert.deepEqual([/^vdPubReauth /.test(z.els.vdPubMsg.textContent), z.ctx.PB.fbHint], [true, false], 'ربط فشل: خطؤه يُقال والشرح يسقط معه');
+  zWho('facebook').onclick(ev); await flush(); await flush();
+  assert.equal(z.ctx.PB.fbHint, true);
+  zWho('youtube').onclick(ev); await flush(); await flush();
+  assert.equal(z.ctx.PB.fbHint, false, 'ربط يوتيوب بعده: شرح فيسبوك لا يظهر عند رجوعه');
+  z.ctx.listeners.storage({ key: 'aiapp_socpub_back', newValue: 'youtube-ok|2' }); await flush(); await flush();
+  assert.equal(z.els.vdPubMsg.textContent, '');
   // أثناء نشر قائم: الشرح لا يغطّي رسالة النشر، والربط يُفتح
   q.ctx.PB.busy = true; q.els.vdPubMsg.textContent = 'vdPubUp';
   whoEl(fb).onclick(ev); await flush(); await flush();

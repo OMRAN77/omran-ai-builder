@@ -353,7 +353,7 @@ async function poll(p, j, c) {
   if (p === 'facebook') {
     const own = j.pg && String(j.pg) !== String(c.page) ? (await savedPages()).find((x) => String(x.id) === String(j.pg)) : null; // فيديو رُفع على صفحة ثمّ بدّل المالك الصفحة: يُسأل عنه بتوكن صفحته
     const r = await graph('GET', G() + '/' + j.id, { fields: 'status,permalink_url', access_token: (own && own.token) || c.token });
-    if (!r.ok) return r.j.error && r.j.error.code === 190 ? Object.assign(j, { state: 'fail', error: errOf(r), code: 190 }) : j;
+    if (!r.ok) return r.j.error && r.j.error.code === 190 ? Object.assign(j, { state: 'fail', error: errOf(r) }, own && own.token ? {} : { code: 190 }) : j; // توكن صفحة سابقة انتهى: المهمّة تفشل وحدها — علم «يحتاج ربط» العامّ للتوكن الحاليّ فقط
     const s = String((r.j.status && r.j.status.video_status) || '').toLowerCase();
     const url = r.j.permalink_url ? (String(r.j.permalink_url).startsWith('http') ? r.j.permalink_url : 'https://www.facebook.com' + r.j.permalink_url) : '';
     if (s === 'ready') return Object.assign(j, { state: 'ok', url });
