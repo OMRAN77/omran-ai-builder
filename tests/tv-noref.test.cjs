@@ -174,7 +174,7 @@ function world() {
     document: { head, getElementById: (id) => (id === 'omranTvShell' ? shellEl : (head.children.find((n) => n.id === id) || null)), createElement: mk },
     shell: () => shellEl, tvChName: (n) => n, tvT: (k, a) => a, tvDir: () => 'rtl', applyTvLang() {}, renderChips() {}, renderGrid() {}, S: {},
   };
-  vm.runInNewContext(code + '\nthis.api = { playChannel, stopPlayer, openTv, mOf };', ctx);
+  vm.runInNewContext(code + '\nthis.api = { playChannel, stopPlayer, stopByUser, openTv, mOf };', ctx);
   return { api: ctx.api, log, pending, fetches,
     tick(ms) { now += ms; timers.filter((x) => !x.done && x.at <= now).sort((a, b) => a.at - b.at).forEach((x) => { x.done = true; x.fn(); }); },
     flush: async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); } };
@@ -222,7 +222,34 @@ test('٧. الروابط تصل قبل العلامات: ضغطة MBC تنتظر
   assert.deepEqual(srcs(w), [MBC_U + ' @no-referrer']);
   w = world(); w.api.openTv(); await w.flush();
   w.pending['/tv-streams.json'].res(STREAMS); await w.flush();
-  w.api.playChannel(MBC, card); w.api.stopPlayer(); await w.flush();
+  w.api.playChannel(MBC, card); w.api.stopByUser(); await w.flush();
   w.pending['/tv-status.json'].res(STATUS); await w.flush(); w.tick(4000); await w.flush();
   assert.deepEqual(srcs(w), [], 'الرجوع أثناء الانتظار يلغي التشغيل');
+  const all = read('js/app-25-tv.js');
+  assert.ok(all.includes("el.querySelector('#tvBack').onclick = stopByUser;") && /function closeTv\(\)\{\s+stopByUser\(\);/.test(all), 'زرّ الرجوع والإغلاق يلغيان المنتظِرة');
+});
+
+test('٨. تحميل الحالة معلّق على شبكة ضعيفة: المهلة من بدء التحميل لا من كلّ ضغطة — وفشل قناة أقدم لا يلغي ضغطة أحدث تنتظر', async () => {
+  // أ) الحالة معلّقة منذ ١٠ ثوانٍ: الضغطة تُشغَّل فورًا، والضغطات المتتابعة لا تعيد العدّ
+  let w = world(); w.api.openTv(); await w.flush();
+  w.pending['/tv-streams.json'].res(STREAMS); await w.flush();
+  w.tick(10000);
+  w.api.playChannel(ARB, card); w.tick(0); await w.flush();
+  assert.deepEqual(srcs(w), [ARB_U + ' @site'], 'لا ٣ ثوانٍ ميتة لكلّ ضغطة');
+  assert.equal(w.fetches.filter((u) => u === '/tv-status.json').length, 1);
+  // ب) ضغطة كلّ ثانيتين من بدء التحميل: التشغيل عند الثانية الثالثة من التحميل لا بعد توقّف الضغط
+  w = world(); w.api.openTv(); await w.flush();
+  w.pending['/tv-streams.json'].res(STREAMS); await w.flush();
+  w.api.playChannel(ARB, card); w.tick(2000); await w.flush();
+  w.api.playChannel(ARB, card); w.tick(999); await w.flush();
+  assert.deepEqual(srcs(w), []);
+  w.tick(2); await w.flush();
+  assert.deepEqual(srcs(w), [ARB_U + ' @site'], 'الضغطة الثانية تُشغَّل عند ٣ ثوانٍ من بدء التحميل');
+  // ج) قناة أقدم تفشل (بلا رابط صالح → stopPlayer) وضغطة أحدث تنتظر الحالة: الأحدث تُشغَّل
+  w = world(); w.api.openTv(); await w.flush();
+  w.pending['/tv-streams.json'].res(STREAMS); await w.flush();
+  w.api.playChannel(MBC, card); await w.flush();
+  w.api.stopPlayer();                       // كما تفعل مسارات الفشل (tryNext/بلا رابط) — ليس رجوعًا من المستخدم
+  w.pending['/tv-status.json'].res(STATUS); await w.flush();
+  assert.deepEqual(srcs(w), [MBC_U + ' @no-referrer'], 'إيقاف داخليّ لا يلغي ضغطة تنتظر');
 });
