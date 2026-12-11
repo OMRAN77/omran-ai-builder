@@ -1,6 +1,6 @@
 {
   "regions": [
-    "dxb1"
+    "bom1"
   ],
   "headers": [
     {
@@ -130,7 +130,7 @@
   "functions": {
     "api/*.js": {
       "regions": [
-        "dxb1"
+        "bom1"
       ],
       "maxDuration": 300,
       "includeFiles": "node_modules/@jsquash/webp/**"
