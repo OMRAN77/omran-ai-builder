@@ -18,7 +18,7 @@ const get = async (u, text) => {
   if (text) o.text = await r.text(); else { const b = Buffer.from(await r.arrayBuffer()); o.bytes = b.length; o.head = b.subarray(0, 16).toString('hex'); }
   return o;
 };
-for (const t of targets) {
+for (const t of []) {
   const m = { h: t.h };
   try {
     const a = await get(t.u, true);
@@ -42,7 +42,7 @@ out.matrix = [];
 const combos = { none: {}, ua: { 'User-Agent': UA }, uaOrigin: { 'User-Agent': UA, Origin: ORIGIN }, uaReferer: { 'User-Agent': UA, Referer: ORIGIN + '/' }, uaOriginReferer: { 'User-Agent': UA, Origin: ORIGIN, Referer: ORIGIN + '/' },
   browserLike: { 'User-Agent': UA, Origin: ORIGIN, Referer: ORIGIN + '/', 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty', Accept: '*/*', 'Accept-Language': 'en-US,en;q=0.9' },
   browserNoRef: { 'User-Agent': UA, Origin: ORIGIN, 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty', Accept: '*/*', 'Accept-Language': 'en-US,en;q=0.9' } };
-for (const t of targets.filter((x) => ['mbc1', 'mbc5', 'mbcMasr', 'AlArabiya#2', 'AlArabiya#0'].includes(x.h))) for (const round of [1, 2]) for (const [name, headers] of Object.entries(combos)) {
+for (const t of []) for (const round of [1, 2]) for (const [name, headers] of Object.entries(combos)) {
   try { const r = await fetch(t.u, { headers, redirect: 'follow', signal: AbortSignal.timeout(12000) }); const body = await r.text(); out.matrix.push([t.h, round, name, r.status, body.includes('#EXTM3U'), r.headers.get('access-control-allow-origin'), body.slice(0, 60).replace(/\s+/g, ' ')]); }
   catch (e) { out.matrix.push([t.h, round, name, 'err', String((e && e.cause && e.cause.code) || e).slice(0, 80)]); }
 }
@@ -58,7 +58,7 @@ try {
   const cons = [];
   page.on('console', (m) => { if (cons.length < 400) cons.push(m.type() + ': ' + m.text().slice(0, 300)); });
   page.on('pageerror', (e) => cons.push('pageerror: ' + String(e).slice(0, 300)));
-  await page.route(ORIGIN + '/__probe.html', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><meta charset=utf-8><body><script src="/js/vendor/hls.min.js"></script></body>' }));
+  await page.route(ORIGIN + '/__probe.html', (r) => r.fulfill({ status: 200, contentType: 'text/html', headers: { 'Referrer-Policy': 'strict-origin-when-cross-origin' }, body: '<!doctype html><meta charset=utf-8><body><script src="/js/vendor/hls.min.js"></script></body>' }));
   await page.route(ORIGIN + '/__probe2.html', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><meta charset=utf-8><meta name="referrer" content="no-referrer"><body><script src="/js/vendor/hls.min.js"></script></body>' }));
   await page.route(ORIGIN + '/js/vendor/hls.min.js', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: hlsLib }));
   await page.goto(ORIGIN + '/__probe.html');
@@ -84,15 +84,27 @@ try {
     hls.on(window.Hls.Events.MANIFEST_PARSED, (e, d) => { r.levels = (d.levels || []).slice(0, 8).map((l) => [l.width, l.height, l.videoCodec, l.audioCodec, l.bitrate]); r.audioTracks = (d.audioTracks || []).length; v.play().catch((x) => { r.playRej = String(x && x.name) + ': ' + String(x && x.message).slice(0, 160); }); });
     hls.attachMedia(v);
   }), { url, mode });
-  const pick = targets.filter((x) => ['mbc1', 'mbc5', 'AlArabiya#2', 'AlArabiya#0'].includes(x.h));
-  for (const pg of ['/__probe.html', '/__probe2.html']) { await page.goto(ORIGIN + pg); for (const t of pick) for (const mode of ['native', 'hls']) {
-    const c0 = cons.length;
-    let r; try { r = await run(t.u, mode); } catch (e) { r = { mode, why: 'eval-throw', msg: String(e).slice(0, 200) }; }
-    r.h = t.h; r.ctl = !!t.ctl; r.pg = pg; r.cons = cons.slice(c0, c0 + 8);
-    out.play.push(r);
-    console.log(t.h, mode, r.why, r.ct, JSON.stringify(r.verr), JSON.stringify(r.hlsErr || []).slice(0, 300));
-    await writeFile('tv-status.json', JSON.stringify(out) + '\n');
-  } }
+  const U = (h) => targets.find((x) => x.h === h).u;
+  const setRef = (pol, how) => page.evaluate(({ pol, how }) => {
+    let m = document.getElementById('tvRefMeta');
+    if (how === 'attr' && m) { m.setAttribute('content', pol); return 'attr'; }
+    if (m) m.remove();
+    m = document.createElement('meta'); m.id = 'tvRefMeta'; m.name = 'referrer'; m.content = pol; document.head.appendChild(m); return 'new';
+  }, { pol, how });
+  const step = async (label, h, mode) => { const c0 = cons.length; let r; try { r = await run(U(h), mode); } catch (e) { r = { mode, why: 'eval-throw', msg: String(e).slice(0, 200) }; }
+    r.h = h; r.label = label; r.cons = cons.slice(c0, c0 + 4); out.play.push(r); console.log(label, h, mode, r.why, r.ct); await writeFile('tv-status.json', JSON.stringify(out) + '\n'); };
+  await page.goto(ORIGIN + '/__probe.html');
+  await step('1-default', 'mbc1', 'hls'); await step('1-default', 'mbc1', 'native');
+  await setRef('no-referrer', 'new');
+  await step('2-meta-noref', 'mbc1', 'hls'); await step('2-meta-noref', 'mbc1', 'native'); await step('2-meta-noref', 'mbc5', 'hls'); await step('2-meta-noref', 'AlArabiya#0', 'hls'); await step('2-meta-noref', 'asharqnews#0', 'hls'); await step('2-meta-noref', 'aljazeera#0', 'hls');
+  await setRef('strict-origin-when-cross-origin', 'new');
+  await step('3-restored-new', 'mbc1', 'hls'); await step('3-restored-new', 'AlArabiya#0', 'hls');
+  await setRef('no-referrer', 'attr');
+  await step('4-attr-noref', 'mbc1', 'hls'); await step('4-attr-noref', 'mbc1', 'native');
+  await setRef('strict-origin-when-cross-origin', 'attr');
+  await step('5-attr-restored', 'mbc1', 'hls');
+  await page.evaluate(() => { const m = document.getElementById('tvRefMeta'); if (m) m.remove(); });
+  await step('6-removed', 'mbc1', 'hls');
   await browser.close();
 } catch (e) { out.errors.push(String((e && e.stack) || e).slice(0, 1500)); }
 await writeFile('tv-status.json', JSON.stringify(out) + '\n');
