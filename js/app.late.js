@@ -9774,6 +9774,12 @@ function stud2ErrText(e, prefix, fbKey){
   var TV_STATUS = null;
   var TV_SPORTS_FRESH = [];
   var TV_MATCHES = [];
+  /* v-tv-noref: تحميل واحد يشاركه فتح القسم وأوّل ضغطة تشغيل؛ بعد انتهائه يُفرَّغ فتعيد ضغطة لاحقة المحاولة إن فشل. */
+  var TV_STATUS_P = null;
+  function statusP(){
+    if(!TV_STATUS_P) TV_STATUS_P = loadStatus().then(function(){ TV_STATUS_P = null; });
+    return TV_STATUS_P;
+  }
   function loadStatus(){
     return fetch('/tv-status.json', { cache: 'no-store' })
       .then(function(r){ return r.ok ? r.json() : null; })
@@ -10330,7 +10336,16 @@ function stud2ErrText(e, prefix, fbKey){
   }
 
   /* v-direct-tv: تشغيل مباشر فقط — لا يوتيوب ولا تحويل خارجي. */
+  /* v-tv-noref: علامة noref في tv-status.json (١٩٠ ك.ب) وروابط البثّ في tv-streams.json (٤٥ ك.ب) — البطاقة تصير قابلة للضغط قبل
+   * وصول العلامات، فيخرج طلب MBC بـReferer ويُرفض. أوّل تشغيل ينتظر الحالة (٣ ثوانٍ على الأكثر)، وآخر ضغطة هي التي تُشغَّل. */
+  var tvPlayTok = 0;
   function playChannel(ch, card){
+    var tok = ++tvPlayTok;
+    if(TV_STATUS !== null){ playChannelNow(ch, card); return; }
+    Promise.race([statusP(), new Promise(function(res){ setTimeout(res, 3000); })])
+      .then(function(){ if(tok === tvPlayTok) playChannelNow(ch, card); });
+  }
+  function playChannelNow(ch, card){
     clearChannelFailures(ch);
     var mu = mOf(ch);
     if(!mu || !mu.length){ stopPlayer(); cardOff(card); return; }
@@ -10345,6 +10360,7 @@ function stud2ErrText(e, prefix, fbKey){
 
   function stopPlayer(){
     var el = shell();
+    tvPlayTok++;                           /* v-tv-noref: ضغطة تنتظر الحالة لا تُشغَّل بعد الرجوع أو الإغلاق */
     stopHls();                             /* v-tv-hls */
     el.querySelector('#tvPlayerWrap').style.display = 'none';
     el.querySelector('#tvBrowse').style.display = 'flex';
@@ -10358,7 +10374,7 @@ function stud2ErrText(e, prefix, fbKey){
     renderGrid();
     el.style.display = 'flex';
     if(TV_STATUS === null){
-      loadStatus().then(function(){ if(el.style.display === 'flex'){ renderChips(); renderGrid(); } });
+      statusP().then(function(){ if(el.style.display === 'flex'){ renderChips(); renderGrid(); } });
     }
     if(TV_M3U === null){
       /* v-tv-hls: روابط البث المباشر — تصل وتُحدَّث الشبكة والأزرار */

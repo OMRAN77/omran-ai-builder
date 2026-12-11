@@ -91,7 +91,8 @@ export async function browserGet(fetchFn, url, state, ua, timeoutMs) {
   const r = await go(false);
   if (r.status !== 403 && r.status !== 401) return r;
   try { await r.body?.cancel(); } catch { /* الجسم لا يلزم */ }
-  const r2 = await go(true);
+  let r2;
+  try { r2 = await go(true); } catch { return r; } // فشل شبكيّ في الإعادة لا يمحو ردّ الرفض الأوّل (رمزه وعلامة الحجب الجغرافيّ)
   if (r2.ok && state) state.noref = true;
   return r2;
 }

@@ -56,6 +56,12 @@ test('٣. مرفوض في الحالين يبقى مرفوضًا بلا علام
   x = fakeFetch(() => 401); st = { noref: false };
   r = await browserGet(x.f, 'https://locked.example/b.m3u8', st, 'UA');
   assert.deepEqual([r.status, st.noref, x.calls.length], [401, false, 2]);
+  // الإعادة نفسها تنقطع (مهلة/قطع): الردّ الأوّل يبقى — رمزه وعلامة الحجب الجغرافيّ لا يضيعان
+  let n = 0; const calls = [];
+  const flaky = async (url, o) => { calls.push(o.headers); if (n++) throw Object.assign(new Error('socket'), { name: 'TimeoutError' }); return { status: 403, ok: false, url, body: { cancel: async () => {} }, headers: { get: () => null } }; };
+  st = { noref: false };
+  r = await browserGet(flaky, 'https://geo.example/a.m3u8', st, 'UA');
+  assert.deepEqual([r.status, st.noref, calls.length], [403, false, 2], 'انقطاع الإعادة لا يصير «لا ردّ»');
   for (const code of [404, 500, 451]) {
     x = fakeFetch(() => code); st = { noref: false };
     r = await browserGet(x.f, 'https://dead.example/a.m3u8', st, 'UA');
@@ -75,6 +81,8 @@ test('٤. الفاحص: كلّ طلب بثّ يمرّ من browserGet (الفه�
   const flag = s.indexOf('if (ref.noref) { st.noref = true; mNoRef++; }');
   const geo = s.indexOf('st.geo = true');
   assert.ok(ok > 0 && flag > ok && flag < geo, 'العلامة داخل فرع الرابط الشغّال');
+  const deep = s.indexOf('st.deep = await deepProbe(body, r.url || u, ref);');
+  assert.ok(deep > 0 && flag > deep, 'العلامة تُكتب بعد الفحص العميق — رفض Referer عند القائمة أو المقطع يعلّم الرابط أيضًا');
   assert.ok(s.includes('streamsNoRef: mNoRef'));
 });
 
@@ -142,4 +150,79 @@ test('٦. السياسة تُضبط قبل أوّل طلب للرابط (الأ�
   assert.ok(play.includes('stopHls();'), 'فشل الرابط يوقف المشغّل فتعود السياسة قبل البديل');
   const late = read('js/app.late.js');
   assert.ok(late.includes('tvRefPolicy(tvNoRef(url));') && late.includes("var TV_REF_SITE = 'strict-origin-when-cross-origin';"), 'npm run bundle');
+});
+
+/** المشغّل الحقيقيّ (التحميل والتشغيل والإيقاف) في عالم وهميّ: fetch يُحسم يدويًّا، والفيديو يسجّل سياسة الصفحة لحظة ضبط src. */
+function world() {
+  const src = read('js/app-25-tv.js');
+  const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i > 0 && j > i, 'cut ' + a); return src.slice(i, j); };
+  const code = cut('var TV_STATUS = null;', '/* v659: رقم البثّ') + cut('var hlsLibP = null;', 'function closeTv(){');
+  const log = []; const timers = []; let now = 0; let policy = 'site';
+  const head = { children: [], appendChild(n) { n.parentNode = head; head.children.push(n); if (n.attrs.name === 'referrer') policy = n.attrs.content; }, removeChild(n) { head.children.splice(head.children.indexOf(n), 1); n.parentNode = null; } };
+  const mk = (tag) => ({ tag, id: '', attrs: {}, style: {}, parentNode: null, setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }, removeAttribute(k) { delete this.attrs[k]; }, canPlayType() { return 'maybe'; } });
+  const video = mk('video');
+  Object.defineProperty(video, 'src', { set(u) { log.push(u + ' @' + policy); }, get() { return ''; } });
+  video.play = () => new Promise(() => {}); video.pause = () => {}; video.load = () => {};
+  const parts = { '#tvVideo': video, '#tvNowName': mk('span'), '#tvBrowse': mk('div'), '#tvPlayerWrap': mk('div') };
+  const shellEl = { style: { display: 'none' }, querySelector: (q) => parts[q] };
+  const pending = {}; const fetches = [];
+  const ctx = {
+    window: { __tvStreamsStatus: null }, console: { warn() {}, log() {} }, Date: { now: () => now + 1e12 }, Promise, Object, Array, Error,
+    __swallow: (e, k) => log.push('swallow ' + k + ' ' + e),
+    setTimeout: (fn, ms) => { const t = { fn, at: now + (ms || 0), done: false }; timers.push(t); return t; }, clearTimeout: (t) => { if (t) t.done = true; },
+    fetch: (u) => { fetches.push(u); return new Promise((res, rej) => { pending[u] = { res: (d) => res({ ok: true, json: async () => d }), rej }; }); },
+    document: { head, getElementById: (id) => (id === 'omranTvShell' ? shellEl : (head.children.find((n) => n.id === id) || null)), createElement: mk },
+    shell: () => shellEl, tvChName: (n) => n, tvT: (k, a) => a, tvDir: () => 'rtl', applyTvLang() {}, renderChips() {}, renderGrid() {}, S: {},
+  };
+  vm.runInNewContext(code + '\nthis.api = { playChannel, stopPlayer, openTv, mOf };', ctx);
+  return { api: ctx.api, log, pending, fetches,
+    tick(ms) { now += ms; timers.filter((x) => !x.done && x.at <= now).sort((a, b) => a.at - b.at).forEach((x) => { x.done = true; x.fn(); }); },
+    flush: async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); } };
+}
+const MBC_U = 'https://shd.example/live/mbc-1/index.m3u8', ARB_U = 'https://ok.example/alarabiya.m3u8';
+const STREAMS = { byHandle: { mbc1: [MBC_U], arb: [ARB_U] } };
+const STATUS = { streams: { [MBC_U]: { ok: true, cors: true, noref: true, deep: { why: 'ok' } }, [ARB_U]: { ok: true, cors: true, deep: { why: 'ok' } } } };
+const MBC = { n: 'MBC 1', c: 'sa', g: 'general', h: 'mbc1' }, ARB = { n: 'العربية', c: 'ae', g: 'news', h: 'arb' };
+const card = { innerHTML: '' };
+const srcs = (w) => w.log.filter((l) => l.startsWith('https://'));
+
+test('٧. الروابط تصل قبل العلامات: ضغطة MBC تنتظر الحالة فيخرج أوّل طلب بلا Referer — ولا تعلق إن تأخّرت أو فشلت', async () => {
+  // أ) الروابط وصلت والحالة ما زالت تُحمَّل: لا طلب حتّى تصل، ثمّ بلا Referer
+  let w = world(); w.api.openTv(); await w.flush();
+  w.pending['/tv-streams.json'].res(STREAMS); await w.flush();
+  assert.ok(w.api.mOf(MBC), 'البطاقة قابلة للضغط قبل وصول الحالة');
+  w.api.playChannel(MBC, card); await w.flush();
+  assert.deepEqual(srcs(w), [], 'لا طلب بسياسة الموقع والعلامات لم تصل');
+  w.pending['/tv-status.json'].res(STATUS); await w.flush();
+  assert.deepEqual(srcs(w), [MBC_U + ' @no-referrer']);
+  assert.equal(w.fetches.filter((u) => u === '/tv-status.json').length, 1, 'تحميل واحد يشاركه الفتح والضغطة');
+  // بعد وصولها: القناة العاديّة فورًا وبسياسة الموقع
+  w.api.stopPlayer(); w.log.length = 0;
+  w.api.playChannel(ARB, card); await w.flush();
+  assert.deepEqual(srcs(w), [ARB_U + ' @strict-origin-when-cross-origin']);
+  // ب) الحالة لا تردّ: بعد ٣ ثوانٍ يُشغَّل على أيّ حال (لا شاشة معلّقة)
+  w = world(); w.api.openTv(); await w.flush();
+  w.pending['/tv-streams.json'].res(STREAMS); await w.flush();
+  w.api.playChannel(ARB, card); await w.flush();
+  assert.deepEqual(srcs(w), []);
+  w.tick(2999); await w.flush(); assert.deepEqual(srcs(w), []);
+  w.tick(2); await w.flush(); assert.deepEqual(srcs(w), [ARB_U + ' @site']);
+  // ج) فشل تحميل الحالة: الضغطة تُشغَّل، والضغطة التالية تعيد التحميل فتصل العلامات
+  w = world(); w.api.openTv(); await w.flush();
+  w.pending['/tv-streams.json'].res(STREAMS); w.pending['/tv-status.json'].rej(new TypeError('Failed to fetch')); await w.flush();
+  w.api.playChannel(MBC, card); await w.flush();
+  assert.equal(w.fetches.filter((u) => u === '/tv-status.json').length, 2, 'الضغطة تعيد محاولة التحميل الفاشل');
+  w.pending['/tv-status.json'].res(STATUS); await w.flush();
+  assert.deepEqual(srcs(w), [MBC_U + ' @no-referrer']);
+  // د) ضغطتان أثناء الانتظار: الأخيرة وحدها تُشغَّل؛ وضغطة ثمّ رجوع: لا شيء يُشغَّل
+  w = world(); w.api.openTv(); await w.flush();
+  w.pending['/tv-streams.json'].res(STREAMS); await w.flush();
+  w.api.playChannel(ARB, card); w.api.playChannel(MBC, card); await w.flush();
+  w.pending['/tv-status.json'].res(STATUS); await w.flush();
+  assert.deepEqual(srcs(w), [MBC_U + ' @no-referrer']);
+  w = world(); w.api.openTv(); await w.flush();
+  w.pending['/tv-streams.json'].res(STREAMS); await w.flush();
+  w.api.playChannel(MBC, card); w.api.stopPlayer(); await w.flush();
+  w.pending['/tv-status.json'].res(STATUS); await w.flush(); w.tick(4000); await w.flush();
+  assert.deepEqual(srcs(w), [], 'الرجوع أثناء الانتظار يلغي التشغيل');
 });
