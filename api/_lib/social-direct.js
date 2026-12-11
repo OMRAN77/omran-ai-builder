@@ -8,6 +8,7 @@
      accounts     ← المربوط مباشرة، ومعه ما بقي عند الوسيط إن وُجد مفتاحه؛ وغير المربوط «يحتاج إعادة ربط» وقابل للضغط (connect).
      publish      ← فيسبوك: فيديو الصفحة من الرابط العامّ؛ إنستغرام: حاوية ريلز ثمّ نشرها حين تجهز. منصّة لكلّ فيديو مرّة.
      status       ← طلب «sd-…»: يسأل Meta عن كلّ منصّة، وينشر حاوية إنستغرام الجاهزة مرّة واحدة (قفل)، ويضمّ ما أُرسل للوسيط.
+     meta-page    ← v-fb-page-pick: المالك يختار صفحة فيسبوك التي يُنشر عليها من الصفحات الممنوحة؛ إنستغرام يبقى بحسابه وتوكن صفحته.
    لا اسم مزوّد ولا رابط ولا توكن في أيّ ردّ أو سجلّ؛ الأخطاء رموز (e190…). المفاتيح تُقرأ داخل الدوالّ لا في نطاق الوحدة. */
 const crypto = require('node:crypto');
 const { kvGetRaw, kvSetRaw, kvSetIfAbsent, kvDel } = require('./kv.js');
@@ -23,6 +24,12 @@ const CRED = 'socdir:meta';
 const BAD = 'socdir:meta:reauth';
 const LAST = 'socdir:meta:last'; // آخر نتيجة رجوع من Meta
 const CHECK = 'socdir:meta:check'; // فحص سرّ التطبيق (عشر دقائق)
+/* v-fb-page-pick (المالك ١١ ديسمبر: فيسبوك مربوط على OM Ai و«أبغى النشر يصير من… Omran Ai Alshamsi» و«إنستغرام بروحه»):
+   الربط كان يختار الصفحة وحده (ذات إنستغرام واسمها OM Ai أوّلًا) فلا تُبدَّل صفحة فيسبوك ولو مُنحت غيرها، وإنستغرام معلّق بتوكنها.
+   الآن: الصفحات الممنوحة تُحفظ مشفَّرة (PAGES)، واختيار المالك (FBPICK) يبقى بعد إعادة الربط، وإنستغرام بتوكن صفحته هو (igToken). */
+const PAGES = 'socdir:meta:pages';
+const FBPICK = 'socdir:meta:fbpick';
+const igTok = (c) => c.igToken || c.token; // توكن صفحة إنستغرام حين تختلف عن صفحة النشر في فيسبوك
 /* v-meta-publish-reason: خطأ صلاحيّة (١٠ أو ٢٠٠–٢٩٩) من نشر منصّة واحدة يعلّمها وحدها «تحتاج ربطًا» برمزه — لا يوقف الأخرى.
    ١٩٠ و١٠٢ (التوكن ميّت أو الجلسة منتهية) يصيبان الاثنتين لأنّ التوكن واحد فيبقيان BAD العامّ. والعلم يموت بعد يوم فلا يعلق للأبد. */
 const badKey = (p) => 'socdir:meta:bad:' + p;
@@ -66,6 +73,15 @@ async function creds() {
   const raw = await kvGetRaw(CRED);
   if (!raw) return null;
   return readJSON(require('./_emailCrypto.js').decrypt(raw));
+}
+
+/** v-fb-page-pick: الصفحات التي منحها المالك في آخر ربط (معرّف، اسم، توكن، إنستغرام) — مشفَّرة كالربط نفسه؛ [] قبل أوّل ربط بعد هذه النسخة. */
+async function savedPages() {
+  const raw = await kvGetRaw(PAGES).catch(() => null);
+  if (!raw) return [];
+  let o = null;
+  try { o = JSON.parse(require('./_emailCrypto.js').decrypt(raw)); } catch (e) { o = null; } // قائمة تالفة = لا قائمة: المالك يعيد الربط
+  return Array.isArray(o) ? o.filter((x) => x && x.id && x.token) : [];
 }
 
 /** ما الموصول مباشرة: on، وما يحتاج ربطًا: reauth + connect (اللوحة تجعله قابلًا للضغط). */
@@ -145,15 +161,24 @@ async function callback(req, res) {
     }
     const om = (x) => /om\s*ai/i.test((x && x.name) || '');
     const igOf = (x) => x && x.instagram_business_account && x.instagram_business_account.id;
-    const pick = pages.find((x) => igOf(x) && om(x)) || pages.find(igOf) || pages.find(om) || pages[0];
-    if (!pick) return await back('no_page');
-    const rec = { page: pick.id, pageName: pick.name || '', token: pick.access_token, ig: igOf(pick) || '', igName: (pick.instagram_business_account && pick.instagram_business_account.username) || '', at: Date.now() };
+    /* v-fb-page-pick: إنستغرام من الصفحة التي تحمله (كما كان)، وصفحة فيسبوك اختيار المالك المحفوظ إن بقيت ممنوحة — وإلّا الافتراضيّ القديم نفسه. */
+    const igPg = pages.find((x) => igOf(x) && om(x)) || pages.find(igOf) || null;
+    const def = igPg || pages.find(om) || pages[0];
+    if (!def) return await back('no_page');
+    const want = String((await kvGetRaw(FBPICK).catch(() => null)) || '');
+    const pick = (want && pages.find((x) => String(x.id) === want)) || def;
+    const igName = (igPg && igPg.instagram_business_account && igPg.instagram_business_account.username) || '';
+    const rec = { page: pick.id, pageName: pick.name || '', token: pick.access_token, ig: igOf(igPg) || '', igName, at: Date.now() };
+    if (igPg && String(igPg.id) !== String(pick.id)) rec.igToken = igPg.access_token;
     /* v-meta-publish-reason: ربط «ناجح» ينقصه إذن النشر يبقى ✓ ثمّ يفشل كلّ نشر — يُرفض هنا باسم الإذن الناقص (لا يُعرف = لا يُمنع).
        v-meta-ig-scope-split: إذن إنستغرام وحده الناقص لا يُسقط فيسبوك — يُخزَّن الربط وتُعلَّم إنستغرام «يحتاج ربط» باسم الإذن (بلا انتهاء حتّى إعادة الربط) */
     const miss = env('META_CONFIG_ID') ? [] : await missingScopes(user, rec); // مع config_id الأذونات من التهيئة لا من scope — لا يُفحص بما لم نطلبه
     const fbMiss = miss.find((x) => NEED_SCOPES.includes(x));
     if (fbMiss) { logErr('callback', 'scope ' + fbMiss); return await back('fail-scope-' + fbMiss); }
     await kvSetRaw(CRED, require('./_emailCrypto.js').encrypt(JSON.stringify(rec)));
+    const list = pages.slice(0, 25).map((x) => ({ id: String(x.id), name: String(x.name || ''), token: x.access_token, ig: igOf(x) || '', igName: (x.instagram_business_account && x.instagram_business_account.username) || '' }));
+    await kvSetRaw(PAGES, require('./_emailCrypto.js').encrypt(JSON.stringify(list)));
+    if (want && String(pick.id) !== want) await kvDel(FBPICK); // اختيار سُحبت صفحته يُنسى: لا يرجع وحده في ربط لاحق والمالك لم يختره من جديد
     await kvDel(BAD); await kvDel(CHECK);
     for (const p of DIRECT) await kvDel(badKey(p));
     if (miss.length) { logErr('callback', 'scope ' + miss[0]); await kvSetRaw(badKey('instagram'), 'fail-scope-' + miss[0]); return await back('fail-scope-' + miss[0]); }
@@ -203,7 +228,35 @@ async function accounts(res, upAccounts) {
   if (c && c.page && net.whoText(c.pageName)) who.facebook = net.whoText(c.pageName);
   // v-socpub-switch (المالك ٣ ديسمبر: «اليوتيوب… حسابي الشخصي مش حساب OM»): الموصول الذي يربطه التطبيق بنفسه يُعاد ربطه بحساب آخر من اللوحة
   const relink = on.filter((p) => mine.includes(p));
-  return res.status(200).json({ ok: true, on, reauth, connect, why, whyBy, who, relink });
+  const out = { ok: true, on, reauth, connect, why, whyBy, who, relink };
+  /* v-fb-page-pick: أكثر من صفحة ممنوحة ← اللوحة تعرضها ليختار المالك صفحة النشر (اسم ومعرّف، بلا توكن). صفحة واحدة: لا قائمة، والاسم يفتح الربط كما كان. */
+  if (configured() && c && c.page) {
+    const pgs = (await savedPages()).map((x) => ({ id: String(x.id), name: net.whoText(x.name) || String(x.id), cur: String(x.id) === String(c.page) }));
+    if (pgs.length > 1 && pgs.some((x) => x.cur)) out.fbPages = pgs;
+  }
+  return res.status(200).json(out);
+}
+
+/** v-fb-page-pick: يبدّل صفحة فيسبوك التي يُنشر عليها إلى صفحة من الممنوحة المحفوظة؛ إنستغرام يبقى بحسابه وتوكن صفحته. المالك وحده (الموجّه يمنع غيره). */
+async function pickPage(res, body) {
+  const id = String((body && body.id) || '');
+  if (!/^\d{3,32}$/.test(id)) return fail(res, 400, 'bad_id');
+  const c = await creds();
+  if (!c || !c.page) return fail(res, 409, 'reauth', { platforms: ['facebook'] });
+  const list = await savedPages();
+  const pg = list.find((x) => String(x.id) === id);
+  if (!pg) return fail(res, 404, 'no_page'); // ليست من الممنوحة في آخر ربط: المالك يعيد الربط ويختارها عند فيسبوك
+  const rec = Object.assign({}, c, { page: String(pg.id), pageName: String(pg.name || ''), token: pg.token, at: Date.now() });
+  delete rec.igToken;
+  if (c.ig) {
+    const igPg = list.find((x) => x.ig && String(x.ig) === String(c.ig));
+    const tok = igPg ? igPg.token : igTok(c); // صفحة إنستغرام من القائمة، وإلّا توكنه الحاليّ كما هو
+    if (tok !== rec.token) rec.igToken = tok;
+  }
+  await kvSetRaw(CRED, require('./_emailCrypto.js').encrypt(JSON.stringify(rec)));
+  await kvSetRaw(FBPICK, String(pg.id)); // يبقى بعد إعادة الربط (callback يقرؤه)
+  await kvDel(badKey('facebook')); // رفض صلاحيّة سُجّل على الصفحة السابقة لا يخصّ الجديدة
+  return res.status(200).json({ ok: true, page: net.whoText(pg.name) || String(pg.id) });
 }
 
 /** لماذا منصّات Meta غير مربوطة: سرّ التطبيق يُفحص (رمز تطبيق = المعرّف|السرّ) ويُخزَّن عشر دقائق، ثمّ آخر نتيجة رجوع، ثمّ توكن منتهٍ. رموز لا نصوص. */
@@ -227,9 +280,9 @@ async function start(p, c, cap, file) {
   const bad = (r) => { const e = (r.j && r.j.error) || {}; logErr('graph ' + p, errOf(r) + ' trace=' + String(e.fbtrace_id || '') + ' ' + String(e.type || '') + ' ' + String(e.message || '').replace(/EAA[\w-]{6,}/g, '<token>')); return { state: 'fail', error: errOf(r), code: e.code }; };
   if (p === 'facebook') {
     const r = await graph('POST', GV() + '/' + c.page + '/videos', { file_url: file, title: cap.yt, description: cap.cap, access_token: c.token });
-    return r.ok && r.j.id ? { state: 'wait', id: String(r.j.id) } : bad(r);
+    return r.ok && r.j.id ? { state: 'wait', id: String(r.j.id), pg: String(c.page) } : bad(r); // v-fb-page-pick: الصفحة مع المهمّة (معرّف لا توكن) — متابعتها بتوكن صفحتها ولو بُدّلت بعدها
   }
-  const r = await graph('POST', G() + '/' + c.ig + '/media', { media_type: 'REELS', video_url: file, caption: cap.cap, share_to_feed: 'true', access_token: c.token });
+  const r = await graph('POST', G() + '/' + c.ig + '/media', { media_type: 'REELS', video_url: file, caption: cap.cap, share_to_feed: 'true', access_token: igTok(c) });
   return r.ok && r.j.id ? { state: 'wait', box: String(r.j.id) } : bad(r);
 }
 
@@ -298,8 +351,9 @@ async function publish(res, body, d) {
 /** يسأل عن منشور منصّة واحدة ويحدّث حالته؛ إنستغرام الجاهز يُنشر هنا مرّة واحدة. */
 async function poll(p, j, c) {
   if (p === 'facebook') {
-    const r = await graph('GET', G() + '/' + j.id, { fields: 'status,permalink_url', access_token: c.token });
-    if (!r.ok) return r.j.error && r.j.error.code === 190 ? Object.assign(j, { state: 'fail', error: errOf(r), code: 190 }) : j;
+    const own = j.pg && String(j.pg) !== String(c.page) ? (await savedPages()).find((x) => String(x.id) === String(j.pg)) : null; // فيديو رُفع على صفحة ثمّ بدّل المالك الصفحة: يُسأل عنه بتوكن صفحته
+    const r = await graph('GET', G() + '/' + j.id, { fields: 'status,permalink_url', access_token: (own && own.token) || c.token });
+    if (!r.ok) return r.j.error && r.j.error.code === 190 ? Object.assign(j, { state: 'fail', error: errOf(r) }, own && own.token ? {} : { code: 190 }) : j; // توكن صفحة سابقة انتهى: المهمّة تفشل وحدها — علم «يحتاج ربط» العامّ للتوكن الحاليّ فقط
     const s = String((r.j.status && r.j.status.video_status) || '').toLowerCase();
     const url = r.j.permalink_url ? (String(r.j.permalink_url).startsWith('http') ? r.j.permalink_url : 'https://www.facebook.com' + r.j.permalink_url) : '';
     if (s === 'ready') return Object.assign(j, { state: 'ok', url });
@@ -307,18 +361,18 @@ async function poll(p, j, c) {
     return j;
   }
   if (!j.media) {
-    const r = await graph('GET', G() + '/' + j.box, { fields: 'status_code', access_token: c.token });
+    const r = await graph('GET', G() + '/' + j.box, { fields: 'status_code', access_token: igTok(c) });
     if (!r.ok) return r.j.error && r.j.error.code === 190 ? Object.assign(j, { state: 'fail', error: errOf(r), code: 190 }) : j;
     const s = String(r.j.status_code || '').toUpperCase();
     if (s === 'ERROR' || s === 'EXPIRED') return Object.assign(j, { state: 'fail', error: 'e-' + s.toLowerCase() });
     if (s === 'PUBLISHED') return Object.assign(j, { state: 'ok', url: '' });
     if (s !== 'FINISHED') return j;
     if (!(await kvSetIfAbsent(lockKey(j.box), '1', LOCK_TTL))) return j; // سؤال آخر ينشرها الآن
-    const pub = await graph('POST', G() + '/' + c.ig + '/media_publish', { creation_id: j.box, access_token: c.token });
+    const pub = await graph('POST', G() + '/' + c.ig + '/media_publish', { creation_id: j.box, access_token: igTok(c) });
     if (!pub.ok || !pub.j.id) return j; // القفل يموت بعد دقيقتين فيعيد السؤال التالي
     j.media = String(pub.j.id);
   }
-  const m = await graph('GET', G() + '/' + j.media, { fields: 'permalink', access_token: c.token });
+  const m = await graph('GET', G() + '/' + j.media, { fields: 'permalink', access_token: igTok(c) });
   return Object.assign(j, { state: 'ok', url: (m.ok && typeof m.j.permalink === 'string' && m.j.permalink.startsWith('https://')) ? m.j.permalink : '' });
 }
 
@@ -362,4 +416,4 @@ async function status(res, body, d) {
   return res.status(200).json({ ok: true, state: wait ? 'wait' : 'done', results });
 }
 
-module.exports = { configured, active, isReq, connect, callback, accounts, publish, status, metaState, DIRECT, SCOPES, redirectUri, net, _seam };
+module.exports = { configured, active, isReq, connect, callback, accounts, pickPage, publish, status, metaState, DIRECT, SCOPES, redirectUri, net, _seam };
