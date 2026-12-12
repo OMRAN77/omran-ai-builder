@@ -32325,10 +32325,13 @@ window.addEventListener('appinstalled', () => {
    والخطوتان زرّان أساسيّان — .btn العاديّ في الوضع الأسود نصّ بلا صندوق. */
 (function(){
   // المالك ٦ نوفمبر: المجموعة om-ai-testers (أيّ أحد ينضمّ) مضافة لمسار Alpha المغلق، والتطبيق في بلي com.omran.aibuilder
-  const PLAY_TEST = { group: 'https://groups.google.com/g/om-ai-testers', optIn: 'https://play.google.com/apps/testing/com.omran.aibuilder' };
+  /* v-groups-ban (المالك ١٢ ديسمبر بلقطة: «Banned content warning — om ai testers has been identified as containing spam, malware…»):
+     جوجل حظرت المجموعة، فالبطاقة كانت تودّي الناس لتحذير «برمجيّات خبيثة» باسم التطبيق. متوقّفة لين ترجع المجموعة بعد طلب المراجعة —
+     للإرجاع احذف «paused: true» (ومثله صنف paused في android.html). */
+  const PLAY_TEST = { paused: true, group: 'https://groups.google.com/g/om-ai-testers', optIn: 'https://play.google.com/apps/testing/com.omran.aibuilder' };
   const SEEN = 'aiapp_play_invite_x', SESSION = 'aiapp_play_invite_s';
   try {
-    if(!PLAY_TEST.group || !PLAY_TEST.optIn) return;
+    if(PLAY_TEST.paused || !PLAY_TEST.group || !PLAY_TEST.optIn) return;
     const ua = navigator.userAgent || '';
     if(!/Android/i.test(ua) || /HUAWEI|HarmonyOS|HONOR|HuaweiBrowser|HMSCore/i.test(ua) || /;\s*wv\)/.test(ua)) return;
     if(localStorage.getItem(SEEN) === '1' || sessionStorage.getItem(SESSION) === '1') return;
