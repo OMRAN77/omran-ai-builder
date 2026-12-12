@@ -78,7 +78,9 @@ test('٣. تبويب الإمارات: ما بلا مصدر مسمًّى واح�
      ستارزبلاي ٤٠٣ «Access denied» (النسخ العامّة تحمل md5/expires)؛ الظفرة ٤٠٤ أو مقطع ميت. */
   assert.deepEqual(none, ['تلفزيون دبي|dubai_tv', 'دبي الرياضية|DubaiSportsTV', 'سما دبي|samadubaitv', 'دبي ريسينغ|dubairacing', 'نور دبي|noordubaitv',
     'دبي ون (المنصة)|', 'دبي زمان (المنصة)|', 'أبوظبي الرياضية|ADSportsTV', 'قناة أبوظبي|AbuDhabiTV', 'الإمارات (المنصة)|', 'ماجد للأطفال (المنصة)|',
-    'الظفرة|AlDhafraTV', 'عجمان|AjmanTV', 'الشرق بلومبرغ|AsharqBusiness'].sort());
+    'الظفرة|AlDhafraTV', 'عجمان|AjmanTV', 'الشرق بلومبرغ|AsharqBusiness',
+    /* v-tv-region-lock (١٢ ديسمبر): ٤٠٣ من جهاز المالك داخل الإمارات — قفل لا حجب جغرافيّ. */
+    'الشارقة الرياضية|sharjahSports', 'الفجيرة|fujairahTV'].sort());
   /* مسار bloomberarlive هو بثّ «الشرق للأخبار» نفسه (احتياطها الثالث في الدليل) لا «الشرق بلومبرغ» — لا يُنسب لها. */
   assert.ok(!byHandle.AsharqBusiness, 'الشرق بلومبرغ بلا رابط مؤكَّد الهويّة');
   const LOCKED = /\/\/dmi[a-z]*\.(cdn\.)?(mgmlcdn|mangomolo)\.com\/|dmi-live-a\.akamaized\.net|starzplayarabia\.com|cdb\.cdn\.orange\.com|alkassdigital\.net|\/ksasports\d|weyyak-live\.akamaized\.net|dacast-com\.akamaized\.net/;
@@ -86,7 +88,7 @@ test('٣. تبويب الإمارات: ما بلا مصدر مسمًّى واح�
     assert.ok(!LOCKED.test(u), 'مضيف محذوف أو مقفول برمز: ' + h + ' ' + u);
     assert.ok(!/[?&](hdnt[sl]|md5|expires?)=/i.test(u), 'رمز جلسة منتهي الصلاحيّة في الرابط: ' + h);
   }));
-  assert.equal(ae.filter(playable).length, 20, 'قنوات الإمارات ذات المصدر (كانت ١٥)');
+  assert.equal(ae.filter(playable).length, 18, 'قنوات الإمارات ذات المصدر (كانت ١٥ ثمّ ٢٠؛ v-tv-region-lock أخرجت الشارقة الرياضية والفجيرة)');
   /* playlist_dvr يتعثّر أحيانًا بمقطع قديم ٤٠٤ (فحصا ٠١:٤١ و٠٢:٢٣) — لكلٍّ من قناتَي الشرق احتياطيّ playlist.m3u8 مؤكَّد. */
   ['asharqDocumentary', 'asharqDiscovery'].forEach((h) => assert.ok(byHandle[h].length === 2 && /\/playlist\.m3u8$/.test(byHandle[h][1]), h + ' له احتياطيّ'));
 });
@@ -113,7 +115,8 @@ test('٤. زرّ MBC: قنوات MBC ذات البثّ من كلّ الدول، 
 test('٥. الروابط غير المؤكَّدة يحسمها الفاحص اليوميّ: الميت يُخفى والمحجوب خارج المنطقة يبقى', () => {
   const chk = read('scripts/tv-check.mjs');
   assert.ok(chk.includes("Object.values(tvs.byHandle || {}).forEach((v) => (Array.isArray(v) ? v : [v]).forEach((u) => urls.add(u)));"), 'كلّ روابط byHandle تُفحص');
-  assert.ok(chk.includes('if (!st.ok && (r.status === 403 || r.status === 451)) st.geo = true;'));
+  /* v-tv-region-lock: ٤٠٣/٤٥١ حجب إلّا على مضيف ثبت قفله من داخل الإمارات (tests/tv-region-lock.test.cjs) */
+  assert.ok(chk.includes('if (!st.ok && isGeoBlock(u, r.status)) st.geo = true;'));
   assert.ok(chk.includes("st.err = String((e && e.cause && e.cause.code) || (e && e.name) || 'err').slice(0, 40);"), 'نوع الفشل يُسجَّل للتشخيص (مضيف أُزيل أم لا ردّ)');
   assert.ok(!/\.err\b/.test(src.slice(src.indexOf('function streamUsable('), src.indexOf('function mOf('))), 'العميل لا يقرأ err');
   assert.ok(src.includes('if(ss[u].geo) return !strict || !!TV_ARAB_CC[cc];') && src.includes('if(ss[u].ok === false) return false;'));
