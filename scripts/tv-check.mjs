@@ -1,45 +1,68 @@
-/* مسبار مؤقّت ٦ (لا يُدمج): مصفوفة ترويسات لروابط ردّت ٤٠٣ أمس — هل الرفض بسبب Origin/Referer أم قفل برمز؟ */
-import { writeFileSync } from 'node:fs';
-const SITE = 'https://omran-ai-builder.vercel.app';
+/* مسبار مؤقّت ٨ (فرع مسبار فقط — لا يُدمج): هل تقبل منصّتا دبي+ وستارزبلاي العرض داخل إطار (iframe) في صفحة أخرى؟
+ * ترويسات X-Frame-Options/CSP frame-ancestors، ثمّ Chrome حقيقيّ: الصفحة وحدها وداخل إطار. لا رموز تُستخرج. */
+import { writeFile } from 'node:fs/promises';
+import http from 'node:http';
+import { execSync } from 'node:child_process';
+const PAGES = [
+  'https://www.dubaiplus.net/', 'https://www.dubaiplus.net/web/epg', 'https://www.dubaiplus.net/web/epg?channel=702096936067',
+  'https://starzplay.com/en/live', 'https://starzplay.com/en/live?category=live-tv', 'https://starzplay.com/en/admn',
+  'https://www.starzplay.com/ar/live', 'https://www.adtv.ae/live', 'https://awaan.ae/live', 'https://www.admn.ae/',
+];
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
-const AD = (n) => `https://admn-live-cdn-lb.starzplayarabia.com/out/v1/admn_tv_enc/${n}/${n}_hls_nd/index.m3u8`;
-const DMI = (n, f) => `https://dmi-live-a.akamaized.net/Content/Channel/${n}/HLS/${f || 'index'}.m3u8`;
-const URLS = {
-  ad_sports_1: AD('abudhabi_sports_1'), ad_sports_2: AD('abudhabi_sports_2'), yas: AD('yas_1'),
-  ad_tv: AD('abudhabi_tv'), emarat: AD('emarat_tv'), baynounah: AD('baynounah'), majid: AD('majid'),
-  dmi_zaman: DMI('dubaizaman'), dmi_sama: DMI('samadubai', 'master'),
-  dmi_sports1: DMI('dubaisports1'), dmi_sports2: DMI('dubaisports2'), dmi_racing1: DMI('dubairacing1'), dmi_dubaitv: DMI('dubaitv'),
-  dmi_b_zaman: 'https://dmi-live-b.akamaized.net/Content/Channel/dubaizaman/HLS/index.m3u8',
-  shj_sports2: 'https://svs.itworkscdn.net/smc4sports2live/sports2.smil/playlist.m3u8',
-  shj_sports2_kw: 'https://live.kwikmotion.com/smc4sports2live/sports2.smil/playlist.m3u8',
-  ksa_sports1: 'https://live.kwikmotion.com/ksasports1live/ksasports1.smil/playlist.m3u8',
-  ksa_sports2: 'https://live.kwikmotion.com/ksasports2live/ksasports2.smil/playlist.m3u8',
-  alkass1: 'https://liveeu-gcp.alkassdigital.net/alkass1-p/main.m3u8',
-  alkass2: 'https://liveeu-gcp.alkassdigital.net/alkass2-p/main.m3u8',
-  ctl_shj_sports1: 'https://svs.itworkscdn.net/smc4sportslive/smc4tv.smil/playlist.m3u8',
-  ctl_mbc1: 'https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-1/15cf99af5de54063fdabfefe66adc075/index.m3u8',
-};
-const VARIANTS = {
-  none: {},
-  ua: { 'User-Agent': UA },
-  ua_origin: { 'User-Agent': UA, Origin: SITE },
-  ua_referer: { 'User-Agent': UA, Referer: SITE + '/' },
-  ua_origin_referer: { 'User-Agent': UA, Origin: SITE, Referer: SITE + '/' },
-};
-const KEEP = ['server', 'content-type', 'access-control-allow-origin', 'x-cache', 'via', 'x-amz-cf-pop', 'x-amzn-errortype', 'www-authenticate', 'x-reference-error', 'akamai-grn'];
-async function one(u, h) {
+const out = { probe: 'embed-8', at: new Date().toISOString(), hdr: {}, chrome: {}, errors: [] };
+const save = () => writeFile('tv-status.json', JSON.stringify(out) + '\n');
+for (const u of PAGES) {
   try {
-    const r = await fetch(u, { headers: h, redirect: 'follow', signal: AbortSignal.timeout(12000) });
-    const t = (await r.text()).slice(0, 220).replace(/\s+/g, ' ');
-    const hd = {}; for (const k of KEEP) { const v = r.headers.get(k); if (v) hd[k] = v.slice(0, 120); }
-    return { s: r.status, final: r.url !== u ? r.url.slice(0, 160) : undefined, hd, body: t };
-  } catch (e) { return { err: String((e && e.cause && e.cause.code) || (e && e.name) || e) }; }
+    const r = await fetch(u, { headers: { 'User-Agent': UA, 'Accept-Language': 'ar,en' }, redirect: 'follow', signal: AbortSignal.timeout(15000) });
+    const body = await r.text();
+    const csp = r.headers.get('content-security-policy') || '';
+    const fa = (csp.match(/frame-ancestors[^;]*/i) || [''])[0];
+    out.hdr[u] = { s: r.status, final: r.url, xfo: r.headers.get('x-frame-options'), frameAncestors: fa.slice(0, 200), server: r.headers.get('server'),
+      title: (body.match(/<title[^>]*>([^<]*)/i) || [, ''])[1].trim().slice(0, 120), len: body.length,
+      hints: ['login', 'sign in', 'subscribe', 'embed', 'geo', 'not available', 'm3u8', 'mpd', 'drm', 'widevine'].filter((k) => body.toLowerCase().includes(k)) };
+  } catch (e) { out.hdr[u] = { err: String((e && e.cause && e.cause.code) || (e && e.name) || e) }; }
 }
-const out = { probe: 'hdr-matrix-6', at: new Date().toISOString(), res: {} };
-for (const [k, u] of Object.entries(URLS)) {
-  out.res[k] = { u };
-  for (const [vn, h] of Object.entries(VARIANTS)) out.res[k][vn] = await one(u, h);
-  const r = out.res[k];
-  console.log(k, Object.keys(VARIANTS).map((v) => v + '=' + (r[v].s || r[v].err)).join(' '));
-}
-writeFileSync('tv-status.json', JSON.stringify(out, null, 1));
+await save();
+const srv = http.createServer((req, res) => {
+  const src = new URL(req.url, 'http://x').searchParams.get('src') || '';
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  res.end('<!doctype html><body style="margin:0"><iframe id="f" src="' + src.replace(/"/g, '') + '" style="width:1200px;height:800px;border:0" allow="autoplay; encrypted-media; fullscreen"></iframe></body>');
+});
+await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+const base = 'http://127.0.0.1:' + srv.address().port;
+try {
+  execSync('npm i --no-save --no-audit --no-fund --prefix /tmp/pw playwright-core', { stdio: 'inherit' });
+  const { chromium } = await import('/tmp/pw/node_modules/playwright-core/index.mjs');
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
+  out.chromeVersion = browser.version();
+  for (const u of PAGES.filter((x) => out.hdr[x] && out.hdr[x].s && out.hdr[x].s < 400)) {
+    const rec = { direct: {}, framed: {} };
+    for (const mode of ['direct', 'framed']) {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ar-AE', timezoneId: 'Asia/Dubai', userAgent: UA });
+      const page = await ctx.newPage();
+      const cons = []; const media = [];
+      page.on('console', (m) => { const t = m.text(); if (cons.length < 25 && /frame|refused|ancestor|x-frame|geo|region|login|error/i.test(t)) cons.push(t.slice(0, 200)); });
+      page.on('response', (r) => { const ru = r.url(); if (/\.(m3u8|mpd)(\?|$)/i.test(ru) && media.length < 15) media.push({ host: ru.split('/')[2], s: r.status(), kind: ru.includes('.mpd') ? 'dash' : 'hls', token: /[?&](hdnt[sl]|token|md5|expires|exp|sig)=/i.test(ru) }); });
+      try {
+        await page.goto(mode === 'direct' ? u : base + '/?src=' + encodeURIComponent(u), { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await page.waitForTimeout(15000);
+        const fr = page.frames().map((f) => f.url()).slice(0, 6);
+        let text = '';
+        const target = mode === 'direct' ? page.mainFrame() : page.frames().find((f) => f !== page.mainFrame() && /^https:/.test(f.url()));
+        if (target) {
+          try { text = (await target.evaluate(() => document.body ? document.body.innerText : '')).replace(/\s+/g, ' ').slice(0, 600); } catch (e) { text = 'eval-err ' + String(e).slice(0, 80); }
+        }
+        const vids = target ? await target.evaluate(() => [...document.querySelectorAll('video')].map((v) => ({ t: v.currentTime, p: !v.paused, w: v.videoWidth }))).catch(() => 'x') : 'no-target';
+        Object.assign(rec[mode], { frames: fr, blocked: mode === 'framed' && !target, text, vids, media, cons });
+        const shot = await page.screenshot({ type: 'jpeg', quality: 35, clip: { x: 0, y: 0, width: 1200, height: 800 } });
+        rec[mode].shotB64 = shot.toString('base64');
+      } catch (e) { rec[mode].err = String(e).slice(0, 200); }
+      await ctx.close();
+    }
+    out.chrome[u] = rec;
+    await save();
+  }
+  await browser.close();
+} catch (e) { out.errors.push(String(e).slice(0, 300)); }
+srv.close();
+await save();
