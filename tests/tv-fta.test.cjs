@@ -76,7 +76,7 @@ test('٣. تبويب الإمارات: ما بلا مصدر مسمًّى واح�
   const none = ae.filter((ch) => !playable(ch)).map((ch) => ch.n + '|' + (ch.h || '')).sort();
   /* فحوص ١٠–١١ ديسمبر الحقيقيّة: مضيفات دبي القديمة كلّها ENOTFOUND وبثّها الجديد (Dubai+) ٤٠٣ بلا رمز؛ أبوظبي على
      ستارزبلاي ٤٠٣ «Access denied» (النسخ العامّة تحمل md5/expires)؛ الظفرة ٤٠٤ أو مقطع ميت. */
-  assert.deepEqual(none, ['تلفزيون دبي|dubai_tv', 'دبي الرياضية|DubaiSportsTV', 'سما دبي|samadubaitv', 'دبي ريسينغ|dubairacing', 'نور دبي|noordubaitv',
+  assert.deepEqual(none, ['تلفزيون دبي|dubai_tv', 'دبي الرياضية|DubaiSportsTV', 'دبي الرياضية 2|', 'دبي ريسينغ 2|', 'سما دبي|samadubaitv', 'دبي ريسينغ|dubairacing', 'نور دبي|noordubaitv',
     'دبي ون (المنصة)|', 'دبي زمان (المنصة)|', 'أبوظبي الرياضية|ADSportsTV', 'قناة أبوظبي|AbuDhabiTV', 'الإمارات (المنصة)|', 'ماجد للأطفال (المنصة)|',
     'الظفرة|AlDhafraTV', 'عجمان|AjmanTV', 'الشرق بلومبرغ|AsharqBusiness',
     /* v-tv-region-lock (١٢ ديسمبر): ٤٠٣ من جهاز المالك داخل الإمارات — قفل لا حجب جغرافيّ. */
@@ -120,11 +120,12 @@ test('٥. الروابط غير المؤكَّدة يحسمها الفاحص ا�
   assert.ok(chk.includes("st.err = String((e && e.cause && e.cause.code) || (e && e.name) || 'err').slice(0, 40);"), 'نوع الفشل يُسجَّل للتشخيص (مضيف أُزيل أم لا ردّ)');
   assert.ok(!/\.err\b/.test(src.slice(src.indexOf('function streamUsable('), src.indexOf('function mOf('))), 'العميل لا يقرأ err');
   assert.ok(src.includes('if(ss[u].geo) return !strict || !!TV_ARAB_CC[cc];') && src.includes('if(ss[u].ok === false) return false;'));
-  assert.ok(src.includes('function chVisible(ch){ return !TV_M3U || !!mOf(ch); }'));
+  /* v-tv-dubaiplus-frame: أو مشغّل دبي+ داخل القسم (tests/tv-dubaiplus-frame.test.cjs) */
+  assert.ok(src.includes('function chVisible(ch){ return !TV_M3U || !!mOf(ch) || !!tvFrameOf(ch); }'));
 });
 
 test('٦. زرّا منصّتي دبي وأبوظبي: Dubai+ بدل عوان، وستارزبلاي بدل تطبيق ADtv المغلق', () => {
-  assert.ok(src.includes("{ n: 'دبي+', d: 'كل قنوات دبي مباشر', u: 'https://www.dubaiplus.net/', i: '🏙️' }"));
+  assert.ok(src.includes("{ n: 'دبي+', d: 'كل قنوات دبي مباشر', u: 'https://www.dubaiplus.net/', f: 'https://www.dubaiplus.net/epg', i: '🏙️' }"));
   assert.ok(src.includes("{ n: 'ADtv', d: 'قنوات أبوظبي وماجد', u: 'https://www.starzplay.com', i: '🦅' }"));
   assert.ok(!/u: 'https:\/\/(www\.)?adtv\.ae\/live', i:/.test(src) && !src.includes("u: 'https://awaan.ae/live', i:"), 'لا زرّ منصّة على موقع مغلق');
   assert.equal(TV_EN['دبي+'], 'Dubai+');

@@ -8973,10 +8973,11 @@ function stud2ErrText(e, prefix, fbKey){
     { n: 'سكاي نيوز عربية', h: 'skynewsarabia', c: 'ae', g: 'news' },
     { n: 'العربية', h: 'AlArabiya', c: 'ae', g: 'news' },
     { n: 'الحدث', h: 'AlHadath', c: 'ae', g: 'news' },
-    { n: 'تلفزيون دبي', h: 'dubai_tv', c: 'ae', g: 'general' },
+    { n: 'تلفزيون دبي', h: 'dubai_tv', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/epg?channel=702096936061' },
     { n: 'قناة الشارقة', h: 'sharjahtv', c: 'ae', g: 'general' },
     { n: 'أبوظبي الرياضية', h: 'ADSportsTV', c: 'ae', g: 'sports' },
-    { n: 'دبي الرياضية', h: 'DubaiSportsTV', c: 'ae', g: 'sports' },
+    { n: 'دبي الرياضية', h: 'DubaiSportsTV', c: 'ae', g: 'sports', f: 'https://www.dubaiplus.net/epg?channel=702096936067' },
+    { n: 'دبي الرياضية 2', c: 'ae', g: 'sports', f: 'https://www.dubaiplus.net/epg?channel=702096936079' }, /* v-tv-dubaiplus-frame */
     { n: 'الشارقة الرياضية', c: 'ae', g: 'sports', h: 'sharjahSports' },
     { n: 'CNBC عربية', h: 'cnbcarabia', c: 'ae', g: 'biz' },
     { n: 'الشرق للأخبار', h: 'asharqnews', c: 'ae', g: 'news' },
@@ -9116,11 +9117,12 @@ function stud2ErrText(e, prefix, fbKey){
     { n: 'CNA (سنغافورة)', h: 'channelnewsasia', c: 'intl', g: 'news' },
     { n: 'Africanews', h: 'africanews', c: 'intl', g: 'news' },
     // ——— توسعة الإمارات (قنوات دبي وأبوظبي — الاحتياط منصتها الرسمية)
-    { n: 'سما دبي', h: 'samadubaitv', c: 'ae', g: 'general', u: 'https://awaan.ae/live' },
-    { n: 'دبي ريسينغ', h: 'dubairacing', c: 'ae', g: 'sports', u: 'https://awaan.ae/live' },
-    { n: 'نور دبي', h: 'noordubaitv', c: 'ae', g: 'general', u: 'https://awaan.ae/live' },
-    { n: 'دبي ون (المنصة)', u: 'https://awaan.ae/live', c: 'ae', g: 'general' },
-    { n: 'دبي زمان (المنصة)', u: 'https://awaan.ae/live', c: 'ae', g: 'general' },
+    { n: 'سما دبي', h: 'samadubaitv', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/epg?channel=702096936063' },
+    { n: 'دبي ريسينغ', h: 'dubairacing', c: 'ae', g: 'sports', f: 'https://www.dubaiplus.net/epg?channel=702096936065' },
+    { n: 'دبي ريسينغ 2', c: 'ae', g: 'sports', f: 'https://www.dubaiplus.net/epg?channel=702096936083' }, /* v-tv-dubaiplus-frame */
+    { n: 'نور دبي', h: 'noordubaitv', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/epg?channel=702096936073' },
+    { n: 'دبي ون (المنصة)', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/epg?channel=702096936069' },
+    { n: 'دبي زمان (المنصة)', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/epg?channel=702096936071' },
     { n: 'قناة أبوظبي', h: 'AbuDhabiTV', c: 'ae', g: 'general', u: 'https://www.adtv.ae/live' },
     { n: 'الإمارات (المنصة)', u: 'https://www.adtv.ae/live', c: 'ae', g: 'general' },
     { n: 'ماجد للأطفال (المنصة)', u: 'https://www.adtv.ae/live', c: 'ae', g: 'kids' },
@@ -9593,7 +9595,7 @@ function stud2ErrText(e, prefix, fbKey){
    * القيمة: قنوات الاشتراك والقنوات التي لا تبث يوتيوب (دراما MBC، دبي ون...) */
   var TV_PLATFORMS = [
     { n: 'شاهد', d: 'كل قنوات MBC مباشر', u: 'https://shahid.mbc.net/ar/live', i: '🎬' },
-    { n: 'دبي+', d: 'كل قنوات دبي مباشر', u: 'https://www.dubaiplus.net/', i: '🏙️' }, /* v-tv-fta: عوان صارت Dubai+ (يناير ٢٠٢٦) */
+    { n: 'دبي+', d: 'كل قنوات دبي مباشر', u: 'https://www.dubaiplus.net/', f: 'https://www.dubaiplus.net/epg', i: '🏙️' }, /* v-tv-fta: عوان صارت Dubai+ (يناير ٢٠٢٦)؛ v-tv-dubaiplus-frame: يُفتح داخل القسم */
     { n: 'ADtv', d: 'قنوات أبوظبي وماجد', u: 'https://www.starzplay.com', i: '🦅' }, /* v-tv-fta: تطبيق ADtv أُغلق ٣٠ نوفمبر ٢٠٢٥ وقنواته مجّانًا على ستارزبلاي */
     { n: 'TOD', d: 'beIN باشتراكك', u: 'https://www.tod.tv', i: '⚽' },
     { n: 'روتانا+', d: 'قنوات روتانا', u: 'https://rotanaplus.net', i: '🎵' },
@@ -9612,6 +9614,7 @@ function stud2ErrText(e, prefix, fbKey){
     "قناة الشارقة": "Sharjah TV",
     "أبوظبي الرياضية": "Abu Dhabi Sports",
     "دبي الرياضية": "Dubai Sports",
+    "دبي الرياضية 2": "Dubai Sports 2",
     "الشارقة الرياضية": "Sharjah Sports",
     "الشرق للأخبار": "Asharq News",
     "الشرق بلومبرغ": "Asharq Business with Bloomberg",
@@ -9653,6 +9656,7 @@ function stud2ErrText(e, prefix, fbKey){
     "ناشونال جيوغرافيك أبوظبي": "National Geographic Abu Dhabi",
     "سما دبي": "Sama Dubai",
     "دبي ريسينغ": "Dubai Racing",
+    "دبي ريسينغ 2": "Dubai Racing 2",
     "نور دبي": "Noor Dubai",
     "دبي ون (المنصة)": "Dubai One",
     "دبي زمان (المنصة)": "Dubai Zaman",
@@ -9889,7 +9893,13 @@ function stud2ErrText(e, prefix, fbKey){
      يخفي هذا أيضًا زرَّ دولةٍ كلّ قنواتها بلا بثّ. */
   /* v-tv-nofail: لا نُفرِّغ الشاشة أبدًا — قبل تحميل روابط البثّ (أو لو فشل
      تحميلها) نعرض كل القنوات؛ وبعد التحميل فقط نُخفي ما لا بثّ له. */
-  function chVisible(ch){ return !TV_M3U || !!mOf(ch); }
+  /* v-tv-dubaiplus-frame (المالك ١٢ ديسمبر: «حط القنوات داخل التطبيق وليس خارجي»): قنوات دبي مقفولة برمز (٤٠٣ من داخل الإمارات)
+   * فلا تدخل مشغّلنا؛ لكنّ منصّتها الرسميّة دبي+ تقبل العرض داخل إطار (لا X-Frame-Options ولا frame-ancestors — فحص المالك
+   * وChrome حقيقيّ). فالبطاقة تفتح مشغّل دبي+ نفسه داخل القسم (`f`)، بحساب المستخدم وإعلاناتهم — لا رمز يُستخرج. أبوظبي
+   * (ستارزبلاي) ترسل X-Frame-Options: DENY فتبقى خارجيّة. الإطار مقصور على دبي+ (TV_FRAME_OK). */
+  var TV_FRAME_OK = /^https:\/\/www\.dubaiplus\.net\//;
+  function tvFrameOf(ch){ return ch && typeof ch.f === 'string' && TV_FRAME_OK.test(ch.f) ? ch.f : null; }
+  function chVisible(ch){ return !TV_M3U || !!mOf(ch) || !!tvFrameOf(ch); }
 
   /* حل معرّف القناة الرقمي (UC...) — من ملف الفحص اليومي أولًا، ثم السيرفر */
 
@@ -10025,8 +10035,9 @@ function stud2ErrText(e, prefix, fbKey){
       var b = document.createElement('button');
       b.type = 'button';
       b.style.cssText = 'flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 14px;border-radius:14px;border:1px solid var(--omGoldSoft,rgba(212,175,55,.35));background:rgba(212,175,55,.06);color:inherit;cursor:pointer;min-width:96px;';
-      b.innerHTML = '<span style="font-size:22px;">' + pf.i + '</span><span style="font-size:13px;font-weight:700;">' + tvChName(pf.n) + ' ↗</span><span style="font-size:10.5px;color:var(--muted,#98a0b3);">' + tvPfDesc(pf) + '</span>';
-      b.onclick = function(){ openExternal(pf.u); };
+      var pfIn = !!tvFrameOf(pf);          /* v-tv-dubaiplus-frame: دبي+ داخل القسم (صفحة البثّ المباشر)، والباقي خارجيّ */
+      b.innerHTML = '<span style="font-size:22px;">' + pf.i + '</span><span style="font-size:13px;font-weight:700;">' + tvChName(pf.n) + (pfIn ? '' : ' ↗') + '</span><span style="font-size:10.5px;color:var(--muted,#98a0b3);">' + tvPfDesc(pf) + '</span>';
+      b.onclick = function(){ if(pfIn){ tvPlayTok++; stopFrame(); playFrame(pf); } else openExternal(pf.u); };
       row.appendChild(b);
     });
     grid.appendChild(row);
@@ -10162,13 +10173,13 @@ function stud2ErrText(e, prefix, fbKey){
        * العامّة ثمّ الأخبار والاقتصاد ثمّ الأطفال. بقيّة الدول على ترتيبها القديم. */
       var byCat = !q && S.country === 'ae' && S.cat === 'all';
       list.sort(function(a, b){
-        var la = mOf(a) ? 2 : 0;
-        var lb = mOf(b) ? 2 : 0;
+        var la = (mOf(a) || tvFrameOf(a)) ? 2 : 0;   /* v-tv-dubaiplus-frame: قنوات دبي+ مباشرة داخل القسم أيضًا */
+        var lb = (mOf(b) || tvFrameOf(b)) ? 2 : 0;
         if(lb !== la) return lb - la;
         return byCat ? tvCatRank(a) - tvCatRank(b) : 0;
       });
     }
-    var liveNow = list.filter(function(x){ return !!mOf(x); }).length;
+    var liveNow = list.filter(function(x){ return !!mOf(x) || !!tvFrameOf(x); }).length;
     var meta = el.querySelector('#tvMeta');
     /* v-tv-diag: سطر تشخيص ظاهر يكسر حلقة «ما تغيّر شي» — يقول للمالك النسخة،
        ونوع تشغيل HLS على جهازه، وهل حُمّلت روابط البثّ فعلًا. */
@@ -10190,7 +10201,7 @@ function stud2ErrText(e, prefix, fbKey){
       card.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 8px;border-radius:14px;border:1px solid var(--border,rgba(255,255,255,.1));background:rgba(255,255,255,.03);color:inherit;cursor:pointer;text-align:center;';
       var cat = TV_CATS[ch.g] || TV_CATS.general;
       var direct = mOf(ch);
-        var badge = direct
+        var badge = (direct || tvFrameOf(ch))
           ? '<span style="font-size:10px;color:#3ddc84;font-weight:800;">▶ ' + tvT('tvDirect', 'بث مباشر داخل التطبيق', 'Live in app') + '</span>'
           : ch.u
           ? '<span style="font-size:10px;color:var(--muted,#98a0b3);">↗ ' + tvT('tvOfficial', 'المنصة الرسمية', 'Official site') + '</span>'
@@ -10351,7 +10362,9 @@ function stud2ErrText(e, prefix, fbKey){
   }
   function playChannelNow(ch, card){
     clearChannelFailures(ch);
+    stopFrame();
     var mu = mOf(ch);
+    if((!mu || !mu.length) && tvFrameOf(ch)){ playFrame(ch); return; }   /* v-tv-dubaiplus-frame */
     if(!mu || !mu.length){ stopPlayer(); cardOff(card); return; }
     var i = 0;
     var tryNext = function(){
@@ -10365,9 +10378,37 @@ function stud2ErrText(e, prefix, fbKey){
   /* v-tv-noref: الرجوع والإغلاق (بيد المستخدم) يلغيان ضغطة تنتظر الحالة. ليس داخل stopPlayer: مسارات فشل قناة أقدم تمرّ منه،
    * فكانت تلغي ضغطة أحدث ما زالت تنتظر. */
   function stopByUser(){ tvPlayTok++; stopPlayer(); }
+  /* v-tv-dubaiplus-frame: مشغّل المنصّة في إطار مكان الفيديو. sandbox بلا allow-top-navigation: الإطار لا يقدر يبحر بصفحتنا؛
+   * allow-same-origin وallow-scripts وallow-forms لتسجيل الدخول وreCAPTCHA، وallow-popups للدخول بحساب خارجيّ. */
+  function playFrame(ch){
+    var src = tvFrameOf(ch);
+    if(!src) return;
+    var el = shell();
+    stopHls();
+    var box = el.querySelector('#tvVideo').parentNode;
+    var f = document.createElement('iframe');
+    f.id = 'tvFrame';
+    f.setAttribute('allow', 'autoplay; encrypted-media; fullscreen; picture-in-picture');
+    f.setAttribute('allowfullscreen', '');
+    f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation');
+    f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;';
+    f.src = src;
+    box.appendChild(f);
+    S.nowName = ch.n;
+    el.querySelector('#tvNowName').textContent = tvChName(ch.n);
+    el.querySelector('#tvBrowse').style.display = 'none';
+    el.querySelector('#tvPlayerWrap').style.display = 'flex';
+  }
+  function stopFrame(){
+    var f = document.getElementById('tvFrame');
+    if(!f) return;
+    try{ f.src = 'about:blank'; }catch(e){ __swallow(e, 'tv:frame-blank'); }
+    if(f.parentNode) f.parentNode.removeChild(f);
+  }
   function stopPlayer(){
     var el = shell();
     stopHls();                             /* v-tv-hls */
+    stopFrame();                           /* v-tv-dubaiplus-frame */
     el.querySelector('#tvPlayerWrap').style.display = 'none';
     el.querySelector('#tvBrowse').style.display = 'flex';
   }
