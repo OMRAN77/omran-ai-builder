@@ -118,8 +118,8 @@ try {
             deepCounts[st.deep.why] = (deepCounts[st.deep.why] || 0) + 1;
           }
         }
-        /* v-tv-geo: 403/451 من أمريكا ≠ رابط ميت — قنوات المنطقة (الكأس،
-         * الشارقة…) تمنع خارجها وتعمل عند مستخدمينا. تُعلَّم geo ولا تُخفى. */
+        /* v-tv-geo: 403/451 من أمريكا ≠ رابط ميت — قنوات المنطقة (روتانا، LBC…) تمنع خارجها وتعمل عند مستخدمينا،
+         * تُعلَّم geo ولا تُخفى. v-tv-region-lock: إلّا مضيفًا ثبت ٤٠٣ عليه من داخل الإمارات (الكأس، الشارقة الرياضيّة…). */
         if (!st.ok && isGeoBlock(u, r.status)) st.geo = true;
         else if (!st.ok && REGION_LOCKED_RE.test(u)) st.lock = true; // v-tv-region-lock: للتشخيص — العميل يعامله ok:false
       } catch (e) {

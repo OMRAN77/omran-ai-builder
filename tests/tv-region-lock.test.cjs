@@ -59,17 +59,30 @@ test('٢. الفاحص يقرّر الحجب بـisGeoBlock ويعلّم الم�
   assert.ok(read('js/app-25-tv.js').includes("if(ss[u].ok === false) return false;   // رابط ميت مؤكد"));
 });
 
-test('٣. الدليل وملفّ الحالة بلا رابط مقفول: الشارقة الرياضيّة والفجيرة خرجتا، ولا «حجب» على مضيف مقفول', async () => {
-  const { REGION_LOCKED_RE } = await lib();
+test('٣. الدليل بلا رابط مقفول: الشارقة الرياضيّة والفجيرة خرجتا — والمقفول في قائمة الرياضة الطازجة يسقط منها', async () => {
+  const { REGION_LOCKED_RE, isGeoBlock } = await lib();
   const tvs = JSON.parse(read('tv-streams.json'));
   assert.ok(!tvs.byHandle.sharjahSports && !tvs.byHandle.fujairahTV);
   const all = [];
   Object.values(tvs.byHandle).forEach((v) => all.push(...[].concat(v)));
   (tvs.sports || []).forEach((e) => all.push(...[].concat(e.m)));
   all.forEach((u) => assert.ok(!REGION_LOCKED_RE.test(u), 'رابط مقفول في الدليل: ' + u));
-  const st = JSON.parse(read('tv-status.json'));
-  Object.entries(st.streams).forEach(([u, v]) => {
-    if (REGION_LOCKED_RE.test(u)) assert.ok(!v.geo && !v.ok, 'مقفول معروض: ' + u);
-  });
-  (st.sports || []).forEach((e) => e.m.forEach((u) => assert.ok(!REGION_LOCKED_RE.test(u), 'رياضة: ' + e.n + ' ' + u)));
+  /* tv-status.json يكتبه الفاحص اليوميّ على main — لا يُختبر هنا (بيانات لا كود). نحاكي ما يكتبه الفاحص لرابط ٤٠٣:
+     نفس سطرَي الحكم وفلتر قائمة الرياضة من tv-check.mjs، على «الشارقة الرياضيّة» من الفهرس العامّ وروتانا. */
+  const chk = read('scripts/tv-check.mjs');
+  const filt = chk.match(/e\.m\.filter\(\(u\) => (streamsStatus\[u\] && \(streamsStatus\[u\]\.ok \|\| streamsStatus\[u\]\.geo\))\)/);
+  assert.ok(filt, 'فلتر قائمة الرياضة');
+  const streamsStatus = {};
+  const judge = (u) => {
+    const st = { ok: false, cors: false };
+    if (!st.ok && isGeoBlock(u, 403)) st.geo = true;
+    else if (!st.ok && REGION_LOCKED_RE.test(u)) st.lock = true;
+    streamsStatus[u] = st;
+  };
+  const shj = LOCKED_IN_UAE[5], rot = OPEN_IN_UAE[0];
+  [shj, rot].forEach(judge);
+  const keep = new Function('streamsStatus', 'u', 'return ' + filt[1] + ';');
+  assert.deepEqual(streamsStatus[shj], { ok: false, cors: false, lock: true });
+  assert.equal(!!keep(streamsStatus, shj), false, 'الشارقة الرياضيّة لا تُكتب في قائمة الرياضة');
+  assert.equal(!!keep(streamsStatus, rot), true, 'روتانا المحجوبة جغرافيًّا تبقى');
 });

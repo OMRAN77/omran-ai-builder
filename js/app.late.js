@@ -9828,7 +9828,7 @@ function stud2ErrText(e, prefix, fbKey){
     try{ ss = window.__tvStreamsStatus || null; }catch(e){ ss = null; }
     if(!ss || !ss[u]) return true;         // لا بيانات فحص — نتفاءل ويحسمها التشغيل
     /* v-tv-geo: 403 عند فاحص أمريكا = حجب جغرافي غالبًا — القناة تعمل في
-     * منطقتها (الكأس/الشارقة عند مستخدمينا)؛ نتفاءل ويحسمها التشغيل الفعلي. */
+     * منطقتها (روتانا عند مستخدمينا)؛ نتفاءل ويحسمها التشغيل الفعلي. الفاحص لا يعلّم geo ما ثبت قفله من داخل الإمارات (v-tv-region-lock). */
     /* v-tv-sports-clean: في شاشة الرياضة (strict) التفاؤل الجغرافيّ للقنوات العربيّة وحدها —
      * Rai Sport وSky F1 وNBA TV وbeIN USA مقفولة على بلدها أو مدفوعة فلا تشتغل عند مستخدمينا. */
     if(ss[u].geo) return !strict || !!TV_ARAB_CC[cc];
