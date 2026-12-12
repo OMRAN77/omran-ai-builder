@@ -115,7 +115,8 @@ test('٤. زرّ MBC: قنوات MBC ذات البثّ من كلّ الدول، 
 test('٥. الروابط غير المؤكَّدة يحسمها الفاحص اليوميّ: الميت يُخفى والمحجوب خارج المنطقة يبقى', () => {
   const chk = read('scripts/tv-check.mjs');
   assert.ok(chk.includes("Object.values(tvs.byHandle || {}).forEach((v) => (Array.isArray(v) ? v : [v]).forEach((u) => urls.add(u)));"), 'كلّ روابط byHandle تُفحص');
-  assert.ok(chk.includes('if (!st.ok && (r.status === 403 || r.status === 451)) st.geo = true;'));
+  /* v-tv-region-lock: ٤٠٣/٤٥١ حجب إلّا على مضيف ثبت قفله من داخل الإمارات (tests/tv-region-lock.test.cjs) */
+  assert.ok(chk.includes('if (!st.ok && isGeoBlock(u, r.status)) st.geo = true;'));
   assert.ok(chk.includes("st.err = String((e && e.cause && e.cause.code) || (e && e.name) || 'err').slice(0, 40);"), 'نوع الفشل يُسجَّل للتشخيص (مضيف أُزيل أم لا ردّ)');
   assert.ok(!/\.err\b/.test(src.slice(src.indexOf('function streamUsable('), src.indexOf('function mOf('))), 'العميل لا يقرأ err');
   assert.ok(src.includes('if(ss[u].geo) return !strict || !!TV_ARAB_CC[cc];') && src.includes('if(ss[u].ok === false) return false;'));
