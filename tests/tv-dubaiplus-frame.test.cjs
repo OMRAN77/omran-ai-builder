@@ -104,14 +104,14 @@ test('١. قنوات دبي التسع تفتح صفحة البثّ في دبي+
   const withF = TV_CH.filter((ch) => ch.f);
   assert.deepEqual(withF.map((ch) => ch.n).sort(), Object.keys(DUBAI).sort());
   withF.forEach((ch) => {
-    assert.equal(ch.f, 'https://www.dubaiplus.net/epg?channel=7020969360' + DUBAI[ch.n], ch.n);
+    assert.equal(ch.f, 'https://www.dubaiplus.net/web/epg?channel=7020969360' + DUBAI[ch.n], ch.n);
     assert.equal(ch.c, 'ae');
     assert.ok(!ch.u, 'لا رابط عوان المغلق: ' + ch.n);
   });
   assert.ok(!/awaan\.ae/.test(src), 'عوان أُغلقت (تحوّل إلى دبي+)');
   const pf = TV_PLATFORMS.filter((p) => p.f);
   assert.deepEqual(pf.map((p) => p.n), ['دبي+']);
-  assert.equal(pf[0].f, 'https://www.dubaiplus.net/epg');
+  assert.equal(pf[0].f, 'https://www.dubaiplus.net/web/epg');
   /* أبوظبي/ستارزبلاي: X-Frame-Options: DENY — خارجيّة كما هي */
   TV_PLATFORMS.filter((p) => /starzplay|adtv|admn/.test(p.u)).forEach((p) => assert.ok(!p.f, p.n));
 });

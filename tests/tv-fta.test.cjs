@@ -125,7 +125,7 @@ test('٥. الروابط غير المؤكَّدة يحسمها الفاحص ا�
 });
 
 test('٦. زرّا منصّتي دبي وأبوظبي: Dubai+ بدل عوان، وستارزبلاي بدل تطبيق ADtv المغلق', () => {
-  assert.ok(src.includes("{ n: 'دبي+', d: 'كل قنوات دبي مباشر', u: 'https://www.dubaiplus.net/', f: 'https://www.dubaiplus.net/epg', i: '🏙️' }"));
+  assert.ok(src.includes("{ n: 'دبي+', d: 'كل قنوات دبي مباشر', u: 'https://www.dubaiplus.net/', f: 'https://www.dubaiplus.net/web/epg', i: '🏙️' }"));
   assert.ok(src.includes("{ n: 'ADtv', d: 'قنوات أبوظبي وماجد', u: 'https://www.starzplay.com', i: '🦅' }"));
   assert.ok(!/u: 'https:\/\/(www\.)?adtv\.ae\/live', i:/.test(src) && !src.includes("u: 'https://awaan.ae/live', i:"), 'لا زرّ منصّة على موقع مغلق');
   assert.equal(TV_EN['دبي+'], 'Dubai+');

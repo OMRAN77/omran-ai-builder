@@ -8973,11 +8973,11 @@ function stud2ErrText(e, prefix, fbKey){
     { n: 'سكاي نيوز عربية', h: 'skynewsarabia', c: 'ae', g: 'news' },
     { n: 'العربية', h: 'AlArabiya', c: 'ae', g: 'news' },
     { n: 'الحدث', h: 'AlHadath', c: 'ae', g: 'news' },
-    { n: 'تلفزيون دبي', h: 'dubai_tv', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/epg?channel=702096936061' },
+    { n: 'تلفزيون دبي', h: 'dubai_tv', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/web/epg?channel=702096936061' },
     { n: 'قناة الشارقة', h: 'sharjahtv', c: 'ae', g: 'general' },
     { n: 'أبوظبي الرياضية', h: 'ADSportsTV', c: 'ae', g: 'sports' },
-    { n: 'دبي الرياضية', h: 'DubaiSportsTV', c: 'ae', g: 'sports', f: 'https://www.dubaiplus.net/epg?channel=702096936067' },
-    { n: 'دبي الرياضية 2', c: 'ae', g: 'sports', f: 'https://www.dubaiplus.net/epg?channel=702096936079' }, /* v-tv-dubaiplus-frame */
+    { n: 'دبي الرياضية', h: 'DubaiSportsTV', c: 'ae', g: 'sports', f: 'https://www.dubaiplus.net/web/epg?channel=702096936067' },
+    { n: 'دبي الرياضية 2', c: 'ae', g: 'sports', f: 'https://www.dubaiplus.net/web/epg?channel=702096936079' }, /* v-tv-dubaiplus-frame */
     { n: 'الشارقة الرياضية', c: 'ae', g: 'sports', h: 'sharjahSports' },
     { n: 'CNBC عربية', h: 'cnbcarabia', c: 'ae', g: 'biz' },
     { n: 'الشرق للأخبار', h: 'asharqnews', c: 'ae', g: 'news' },
@@ -9117,12 +9117,12 @@ function stud2ErrText(e, prefix, fbKey){
     { n: 'CNA (سنغافورة)', h: 'channelnewsasia', c: 'intl', g: 'news' },
     { n: 'Africanews', h: 'africanews', c: 'intl', g: 'news' },
     // ——— توسعة الإمارات (قنوات دبي وأبوظبي — الاحتياط منصتها الرسمية)
-    { n: 'سما دبي', h: 'samadubaitv', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/epg?channel=702096936063' },
-    { n: 'دبي ريسينغ', h: 'dubairacing', c: 'ae', g: 'sports', f: 'https://www.dubaiplus.net/epg?channel=702096936065' },
-    { n: 'دبي ريسينغ 2', c: 'ae', g: 'sports', f: 'https://www.dubaiplus.net/epg?channel=702096936083' }, /* v-tv-dubaiplus-frame */
-    { n: 'نور دبي', h: 'noordubaitv', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/epg?channel=702096936073' },
-    { n: 'دبي ون (المنصة)', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/epg?channel=702096936069' },
-    { n: 'دبي زمان (المنصة)', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/epg?channel=702096936071' },
+    { n: 'سما دبي', h: 'samadubaitv', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/web/epg?channel=702096936063' },
+    { n: 'دبي ريسينغ', h: 'dubairacing', c: 'ae', g: 'sports', f: 'https://www.dubaiplus.net/web/epg?channel=702096936065' },
+    { n: 'دبي ريسينغ 2', c: 'ae', g: 'sports', f: 'https://www.dubaiplus.net/web/epg?channel=702096936083' }, /* v-tv-dubaiplus-frame */
+    { n: 'نور دبي', h: 'noordubaitv', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/web/epg?channel=702096936073' },
+    { n: 'دبي ون (المنصة)', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/web/epg?channel=702096936069' },
+    { n: 'دبي زمان (المنصة)', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/web/epg?channel=702096936071' },
     { n: 'قناة أبوظبي', h: 'AbuDhabiTV', c: 'ae', g: 'general', u: 'https://www.adtv.ae/live' },
     { n: 'الإمارات (المنصة)', u: 'https://www.adtv.ae/live', c: 'ae', g: 'general' },
     { n: 'ماجد للأطفال (المنصة)', u: 'https://www.adtv.ae/live', c: 'ae', g: 'kids' },
@@ -9595,7 +9595,7 @@ function stud2ErrText(e, prefix, fbKey){
    * القيمة: قنوات الاشتراك والقنوات التي لا تبث يوتيوب (دراما MBC، دبي ون...) */
   var TV_PLATFORMS = [
     { n: 'شاهد', d: 'كل قنوات MBC مباشر', u: 'https://shahid.mbc.net/ar/live', i: '🎬' },
-    { n: 'دبي+', d: 'كل قنوات دبي مباشر', u: 'https://www.dubaiplus.net/', f: 'https://www.dubaiplus.net/epg', i: '🏙️' }, /* v-tv-fta: عوان صارت Dubai+ (يناير ٢٠٢٦)؛ v-tv-dubaiplus-frame: يُفتح داخل القسم */
+    { n: 'دبي+', d: 'كل قنوات دبي مباشر', u: 'https://www.dubaiplus.net/', f: 'https://www.dubaiplus.net/web/epg', i: '🏙️' }, /* v-tv-fta: عوان صارت Dubai+ (يناير ٢٠٢٦)؛ v-tv-dubaiplus-frame: يُفتح داخل القسم */
     { n: 'ADtv', d: 'قنوات أبوظبي وماجد', u: 'https://www.starzplay.com', i: '🦅' }, /* v-tv-fta: تطبيق ADtv أُغلق ٣٠ نوفمبر ٢٠٢٥ وقنواته مجّانًا على ستارزبلاي */
     { n: 'TOD', d: 'beIN باشتراكك', u: 'https://www.tod.tv', i: '⚽' },
     { n: 'روتانا+', d: 'قنوات روتانا', u: 'https://rotanaplus.net', i: '🎵' },
