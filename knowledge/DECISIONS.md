@@ -1,4 +1,17 @@
 # سجلّ القرارات
+## ١٢ ديسمبر ٢٠٢٦ — v-threads-on: Threads يظهر في لوحة النشر بمفاتيحه في Vercel — وإعادة نشر من اللوحة نشرت فرع مسبار للإنتاج
+- **العرض:** لقطة لوحة النشر (يوتيوب، تيك توك، فيسبوك، إنستغرام، تيليجرام، X، لينكدإن، سناب) و«Threads ضيفه معهم».
+- **السبب:** Threads مبنيّ من v-socpub-three (`PROV.threads` في `api/_lib/social-net.js`)، لكنّ `state()` تتخطّى كلّ منصّة غير مضبوطة
+  (`if (!configured(p)) continue;`)، و`THREADS_APP_ID`/`THREADS_APP_SECRET` لم يكونا في Vercel. لا تغيير في الكود.
+- **القرار (المالك نفّذ، خطوة خطوة):** تطبيق ميتا «om ai Threads» بحالة استخدام «الوصول إلى واجهة Threads API»، والإذنان
+  `threads_basic` و`threads_content_publish`. رابط إعادة التوجيه `https://omran-ai-builder.vercel.app/api/social-cb`، ولا يُحفظ إلّا وسمًا
+  (Enter بعد لصقه، وإلّا «Redirect URIs: يرجى تحديد…»). رابطا إلغاء التثبيت والحذف `privacy.html`، وهما رابط https لا إيميل.
+  حساب ثريدز `omranaibuilder` مختبر Threads، قُبلت دعوته من الإعدادات ← أذونات موقع الويب ← الدعوات. والمفتاحان في Vercel على Production.
+- **الحادثة:** «Redeploy» على أعلى قائمة Deployments كان معاينة `claude/tv-mbc-probe3` (مسابر «لا يُدمج») باختيار Production، فصار
+  الإنتاج يخدم بصمة الفرع `51624b96` بدل `main` ‏`6092a779`، ناقصًا ٧ التزامات منها v-groups-ban (بطاقة المجموعة المحظورة رجعت)
+  وv-tv-noref/region-lock/dubaiplus-frame. ونشر `main` القديم رفض إعادة النشر: «A more recent Production Deployment has been created».
+  هذا الالتزام على `main` يطلق نشر إنتاج جديدًا بالكود الصحيح ومعه المفتاحان. الدرس في PITFALLS.
+- **الاختبار:** لا كود. بعد الدمج: بصمة `app.bundle.js?v=` الحيّة = بصمة `main`، وThreads يظهر في اللوحة «يحتاج ربط» ثمّ يُربط.
 ## ١٢ ديسمبر ٢٠٢٦ — v-groups-ban: جوجل حظرت مجموعة المختبرين — بطاقة الدعوة وصفحة /android متوقّفتان لين ترجع
 - **العرض:** لقطة المالك من جوّاله: `groups.google.com/g/om-ai-testers` ← «Banned content warning — om ai testers has been identified as
   containing spam, malware, or other malicious content»، وقبلها رابط الاشتراك «App not available» (الحساب ليس عضوًا). بطاقة الدعوة داخل التطبيق
