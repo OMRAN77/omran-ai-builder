@@ -240,11 +240,15 @@ test('٧. تاريخ الرجوع: تنقّلات داخل الإطار لا ت�
   w.api.playChannel(DUB(), {});
   w.H.frameNav(); w.H.frameNav();
   w.H.api.back(); w.clk.tick(5);
+  w.ctx.window.omranSwipeBack = { sync: () => w.log.push('sync') };
   w.api.closeTv();
-  assert.equal(w.shellEl.style.display, 'flex', 'الإخفاء ينتظر الرجوع (لا يسابق رجوع v-back-layers)');
+  assert.equal(w.shellEl.style.display, 'none', 'القسم يُخفى فورًا — لا وميض للشبكة ولا ضغطة على قسم مغلق');
+  assert.equal(w.ctx.window.__omranBackHold, true, 'v-back-layers ممسوك أثناء رجوعنا');
+  assert.ok(!w.log.includes('sync'));
   w.clk.tick(5000);
   assert.equal(w.H.i, 1, 'وقفنا على مدخل القسم لا تحته');
-  assert.equal(w.shellEl.style.display, 'none');
+  assert.equal(w.ctx.window.__omranBackHold, false, 'أُفلت بعد الرجوع');
+  assert.ok(w.log.includes('sync'), 'وطُلبت مزامنته (يسحب مدخل القسم بنفسه)');
   /* ج) رجوع الجهاز من الإطار بلا تنقّل: يعود للشبكة والقسم مفتوح */
   w = world();
   w.H.api.pushState(TV_ENTRY);
@@ -331,4 +335,14 @@ test('٩. الشبكة: بطاقات دبي «بث مباشر داخل التط�
   /* اسم محجوز: نسخة فهرس بالاسم نفسه (رابط مقفول) لا تُضاف فوقها */
   const dup = gridWorld({ country: '__sports', cat: 'all', q: '' }, { byHandle: {}, sports: [{ n: 'دبي الرياضية', c: 'ae', m: ['https://x.test/l.m3u8'] }] });
   assert.equal(dup.cards.map(nameOf).filter((n) => n === 'دبي الرياضية').length, 1);
+});
+
+test('١٠. v-back-layers يحترم الإمساك ويعرض sync — فرجوع الإطار ورجوع الطبقات لا يتسابقان', () => {
+  const sb = read('js/app-05-swipe-back.js');
+  const i = sb.indexOf('function backSync(){');
+  assert.ok(i > 0);
+  const head = sb.slice(i, sb.indexOf('var open = openLayers()', i));
+  assert.ok(head.includes('if(window.__omranBackHold) return;'), 'backSync ينتظر');
+  assert.ok(sb.includes('sync: backSchedule,'), 'التلفزيون يطلب المزامنة بعد رجوعه');
+  assert.ok(!src.includes('tvAfterHist'), 'لا إخفاء مؤجّل لـ✕');
 });

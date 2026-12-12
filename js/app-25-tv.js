@@ -1575,9 +1575,9 @@
    * مدخلًا في تاريخ الصفحة كلّها ويبقى بعد إزالة الإطار — فكان زرّ الرجوع لا يفعل شيئًا مرّة لكلّ تنقّل، و✕ يستهلك مدخلًا ميّتًا
    * بدل مدخل القسم. العلاج: عند فتح الإطار نضع فوق مدخل القسم (v-back-layers) نسخةً منه بعلامة omranTvFrame؛ عند إغلاقه نرجع
    * خطوة خطوة حتّى يصل popstate (نزلنا عن النسخة) — المدخلات الميّتة تصير أماميّة يمحوها أوّل pushState. خطوة واحدة كلّ مهلة
-   * وتوقّف عند أوّل popstate: لا نتجاوز مدخل القسم حتّى لو رجع المستخدم داخل الإطار. ✕ ينتظر انتهاء الرجوع قبل الإخفاء كي لا
-   * يسابق رجوعَ v-back-layers. ورجوع الجهاز من النسخة نفسها يعيد للشبكة بدل أن يضيع. */
-  var tvFH = null, tvFHBusy = false, tvFHPend = false, tvFHAfter = [];
+   * وتوقّف عند أوّل popstate: لا نتجاوز مدخل القسم حتّى لو رجع المستخدم داخل الإطار. أثناء الرجوع __omranBackHold يوقف مزامنة
+   * v-back-layers (✕ يخفي القسم فورًا ولا يسابق رجوعُه رجوعَنا)، وفي آخره نطلب مزامنته. ورجوع الجهاز من النسخة نفسها يعيد للشبكة بدل أن يضيع. */
+  var tvFH = null, tvFHBusy = false, tvFHPend = false;
   function tvHistState(){ try{ return history.state; }catch(e){ __swallow(e, 'tv:fh-state'); return null; } }
   function tvFrameHistPush(){
     if(tvFHBusy){ tvFHPend = true; return; }
@@ -1589,15 +1589,16 @@
   }
   function tvFHDone(){
     tvFHBusy = false;
+    window.__omranBackHold = false;
     if(tvFHPend){ tvFHPend = false; if(document.getElementById('tvFrame')) tvFrameHistPush(); }
-    var q = tvFHAfter; tvFHAfter = [];
-    q.forEach(function(fn){ try{ fn(); }catch(e){ __swallow(e, 'tv:fh-after'); } });
+    try{ if(window.omranSwipeBack && window.omranSwipeBack.sync) window.omranSwipeBack.sync(); }catch(e){ __swallow(e, 'tv:fh-sync'); }
   }
   function tvFrameHistUnwind(){
     var h = tvFH; tvFH = null; tvFHPend = false;
     var st = tvHistState();
     if(!h || tvFHBusy || !st || !st.omranTvFrame) return;  /* لسنا فوق النسخة: لا رجوع */
     tvFHBusy = true;
+    window.__omranBackHold = true;       /* v-back-layers ينتظر رجوعنا ثمّ يزامن (لا رجوعان متسابقان) */
     var left = Math.max(0, history.length - h.len) + 2, t = 0, over = false;
     function end(){ if(over) return; over = true; clearTimeout(t); window.removeEventListener('popstate', end); tvFHDone(); }
     window.addEventListener('popstate', end);
@@ -1608,7 +1609,6 @@
       t = setTimeout(step, 250);
     })();
   }
-  function tvAfterHist(fn){ if(tvFHBusy) tvFHAfter.push(fn); else fn(); }
   /* رجوع الجهاز وهو على النسخة بلا تنقّل داخل الإطار: نزلنا لمدخل القسم — أغلق الإطار وارجع للشبكة */
   window.addEventListener('popstate', function(){
     if(tvFHBusy || !tvFH || !document.getElementById('tvFrame')) return;
@@ -1642,10 +1642,8 @@
   }
   function closeTv(){
     stopByUser();
-    tvAfterHist(function(){            /* v-tv-dubaiplus-frame: بعد رجوع الإطار — لا يسابق رجوع v-back-layers */
-      var el = document.getElementById('omranTvShell');
-      if(el) el.style.display = 'none';
-    });
+    var el = document.getElementById('omranTvShell');
+    if(el) el.style.display = 'none';
   }
 
   /* v660: تبديل اللغة أثناء فتح القسم — كلّ نصّ واتجاه يتبع فورًا. */

@@ -11408,6 +11408,7 @@ function renderMessages(keepScroll){
   }
   function backSync(){
     if(backIgnore) return; /* رجوع منّا لم يصل بعد: نكمل عند popstate (دفعٌ قبله يسابقه) */
+    if(window.__omranBackHold) return; /* v-tv-dubaiplus-frame: التلفزيون يرجع فوق مدخل إطار دبي+ — يطلب sync حين ينتهي */
     var open = openLayers(), st = backState(), cur = backOurs(st) ? st.omranSeq : 0, popCur = false;
     backStack = backStack.filter(function(x){
       if(open.indexOf(x.id) >= 0) return true;
@@ -11455,7 +11456,7 @@ function renderMessages(keepScroll){
   /* الشاشات التي تُنشأ عند فتحها (التلفزيون): نربطها لحظة أول لمسة قبل وصول الحدث إليها */
   document.addEventListener('touchstart', ensureBound, { capture: true, passive: true });
   /* v-maha-win-touch: ids/sheet لمراقبة إغلاق مها — «داخل النافذة» يُقرأ من الخريطة نفسها لا من نسخة */
-  window.omranSwipeBack = { close: function(){ var t = topTool(); return t ? closeTool(t) : false; }, top: topTool,
+  window.omranSwipeBack = { close: function(){ var t = topTool(); return t ? closeTool(t) : false; }, top: topTool, sync: backSchedule,
     ids: function(){ return Object.keys(MAP); }, sheet: function(id){ return !!SELF[id]; } };
 })();
 // ===== v199: reply action bar helpers (⋮ convert menu) =====
