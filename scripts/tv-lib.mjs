@@ -8,6 +8,14 @@ export const ARAB_CC = ['sa', 'ae', 'qa', 'kw', 'bh', 'om', 'jo', 'eg', 'iq', 's
 /* قنوات مدفوعة/حقوق محميّة: لا نعرضها ولو ظهر لها رابط — لا بديل «ياسين/الأسطورة». */
 export const PAID_RE = /\b(bein|ssc|osn|dazn|sky ?sports?|starzplay|thmanyah|shahid|premier sports|eleven sports|espn|movistar|canal\+|rmc sport|sportv)\b/i;
 
+/* v-tv-region-lock (المالك ١٢ ديسمبر، فحص curl من جهازه داخل الإمارات): ٤٠٣ من فاحص أمريكا كان يُحسب حجبًا جغرافيًّا
+ * (v-tv-geo) فتبقى البطاقة لمستخدمي المنطقة — لكنّ هذه المضيفات ردّت ٤٠٣ من داخل الإمارات أيضًا (MBC للمقارنة ٢٠٠،
+ * وروتانا ذات «الحجب الجغرافيّ» ٢٠٠): قفل برمز لا حجب. تُعامل رابطًا مغلقًا لا يُعرض في أيّ شاشة. */
+export const REGION_LOCKED_RE = /\/\/(svs\.itworkscdn\.net|live\.kwikmotion\.com)\/(smc4|ksasports|fujairah)|alkassdigital\.net\/|starzplayarabia\.com\/|dmi-live-[a-z]\.akamaized\.net\//i;
+export function isGeoBlock(url, status) {
+  return (status === 403 || status === 451) && !REGION_LOCKED_RE.test(String(url || ''));
+}
+
 const rank = (e) => { const i = ARAB_CC.indexOf(e.c); return i < 0 ? 99 : i; };
 
 export function buildSports(channels, streams, blocklist, max = 700) {

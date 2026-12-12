@@ -78,7 +78,9 @@ test('٣. تبويب الإمارات: ما بلا مصدر مسمًّى واح�
      ستارزبلاي ٤٠٣ «Access denied» (النسخ العامّة تحمل md5/expires)؛ الظفرة ٤٠٤ أو مقطع ميت. */
   assert.deepEqual(none, ['تلفزيون دبي|dubai_tv', 'دبي الرياضية|DubaiSportsTV', 'سما دبي|samadubaitv', 'دبي ريسينغ|dubairacing', 'نور دبي|noordubaitv',
     'دبي ون (المنصة)|', 'دبي زمان (المنصة)|', 'أبوظبي الرياضية|ADSportsTV', 'قناة أبوظبي|AbuDhabiTV', 'الإمارات (المنصة)|', 'ماجد للأطفال (المنصة)|',
-    'الظفرة|AlDhafraTV', 'عجمان|AjmanTV', 'الشرق بلومبرغ|AsharqBusiness'].sort());
+    'الظفرة|AlDhafraTV', 'عجمان|AjmanTV', 'الشرق بلومبرغ|AsharqBusiness',
+    /* v-tv-region-lock (١٢ ديسمبر): ٤٠٣ من جهاز المالك داخل الإمارات — قفل لا حجب جغرافيّ. */
+    'الشارقة الرياضية|sharjahSports', 'الفجيرة|fujairahTV'].sort());
   /* مسار bloomberarlive هو بثّ «الشرق للأخبار» نفسه (احتياطها الثالث في الدليل) لا «الشرق بلومبرغ» — لا يُنسب لها. */
   assert.ok(!byHandle.AsharqBusiness, 'الشرق بلومبرغ بلا رابط مؤكَّد الهويّة');
   const LOCKED = /\/\/dmi[a-z]*\.(cdn\.)?(mgmlcdn|mangomolo)\.com\/|dmi-live-a\.akamaized\.net|starzplayarabia\.com|cdb\.cdn\.orange\.com|alkassdigital\.net|\/ksasports\d|weyyak-live\.akamaized\.net|dacast-com\.akamaized\.net/;
@@ -86,7 +88,7 @@ test('٣. تبويب الإمارات: ما بلا مصدر مسمًّى واح�
     assert.ok(!LOCKED.test(u), 'مضيف محذوف أو مقفول برمز: ' + h + ' ' + u);
     assert.ok(!/[?&](hdnt[sl]|md5|expires?)=/i.test(u), 'رمز جلسة منتهي الصلاحيّة في الرابط: ' + h);
   }));
-  assert.equal(ae.filter(playable).length, 20, 'قنوات الإمارات ذات المصدر (كانت ١٥)');
+  assert.equal(ae.filter(playable).length, 18, 'قنوات الإمارات ذات المصدر (كانت ١٥ ثمّ ٢٠؛ v-tv-region-lock أخرجت الشارقة الرياضية والفجيرة)');
   /* playlist_dvr يتعثّر أحيانًا بمقطع قديم ٤٠٤ (فحصا ٠١:٤١ و٠٢:٢٣) — لكلٍّ من قناتَي الشرق احتياطيّ playlist.m3u8 مؤكَّد. */
   ['asharqDocumentary', 'asharqDiscovery'].forEach((h) => assert.ok(byHandle[h].length === 2 && /\/playlist\.m3u8$/.test(byHandle[h][1]), h + ' له احتياطيّ'));
 });

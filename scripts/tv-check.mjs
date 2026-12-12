@@ -6,6 +6,7 @@
 import { writeFile, readFile } from 'node:fs/promises';
 import { buildSports, parseEspn, windowMatches, ymd, MATCH_LEAGUES, MATCH_DAYS } from './tv-lib.mjs';
 import { browserGet } from './tv-lib.mjs'; // v-tv-noref: الطلب كما يرسله المتصفّح (مع Referer)، وبلا Referer إن رُفض
+import { isGeoBlock, REGION_LOCKED_RE } from './tv-lib.mjs'; // v-tv-region-lock: ٤٠٣ من داخل الإمارات = قفل لا حجب
 
 const HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
@@ -119,7 +120,8 @@ try {
         }
         /* v-tv-geo: 403/451 من أمريكا ≠ رابط ميت — قنوات المنطقة (الكأس،
          * الشارقة…) تمنع خارجها وتعمل عند مستخدمينا. تُعلَّم geo ولا تُخفى. */
-        if (!st.ok && (r.status === 403 || r.status === 451)) st.geo = true;
+        if (!st.ok && isGeoBlock(u, r.status)) st.geo = true;
+        else if (!st.ok && REGION_LOCKED_RE.test(u)) st.lock = true; // v-tv-region-lock: للتشخيص — العميل يعامله ok:false
       } catch (e) {
         /* رابط ميت/بطيء — يبقى ok:false. v-tv-fta: نوع الفشل للتشخيص فقط (ENOTFOUND = مضيف أُزيل، TimeoutError = لا ردّ
          * — قد يكون حجبًا شبكيًّا خارج المنطقة)؛ العميل لا يقرؤه. */
