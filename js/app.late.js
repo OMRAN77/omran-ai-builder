@@ -9919,6 +9919,8 @@ function stud2ErrText(e, prefix, fbKey){
         '<div style="display:flex;align-items:center;gap:8px;padding:8px 14px;">' +
           '<button type="button" id="tvBack" style="background:none;border:1px solid var(--border,rgba(255,255,255,.15));border-radius:10px;padding:6px 14px;color:inherit;cursor:pointer;">' + tvBackLbl() + '</button>' +
           '<span id="tvNowName" style="font-size:14px;font-weight:700;"></span>' +
+          /* v-tv-dubaiplus-frame: مخرج احتياطيّ للمنصّة الرسميّة حين لا يحفظ الإطار تسجيل الدخول (سفاري/غلاف هواوي يحجبان كوكيز الطرف الثالث) */
+          '<button type="button" id="tvSiteBtn" style="display:none;margin-inline-start:auto;background:none;border:1px solid var(--border,rgba(255,255,255,.15));border-radius:10px;padding:6px 12px;color:inherit;cursor:pointer;font-size:12px;white-space:nowrap;"></button>' +
         '</div>' +
         '<div style="flex:1;min-height:0;background:#000;position:relative;">' +
           /* v-tv-hls: مشغّلنا الخاص — بث مباشر نظيف بلا أي علامة يوتيوب */
@@ -9935,6 +9937,7 @@ function stud2ErrText(e, prefix, fbKey){
     document.body.appendChild(el);
     el.querySelector('#tvClose').onclick = closeTv;
     el.querySelector('#tvBack').onclick = stopByUser;
+    el.querySelector('#tvSiteBtn').onclick = function(){ if(S.frameSrc) openExternal(S.frameSrc); };
     el.querySelector('#tvSearch').oninput = function(){ S.q = this.value.trim(); renderGrid(); };
     return el;
   }
@@ -10121,7 +10124,11 @@ function stud2ErrText(e, prefix, fbKey){
       list = [];
       TV_CH.forEach(function(ch){
         var u0 = ch.g === 'sports' ? mOf(ch, true) : null;
-        if(!u0) return;
+        if(!u0){
+          /* v-tv-dubaiplus-frame: رياضة دبي وسباقاتها تُشغَّل في إطار المنصّة — مكانها هنا أيضًا، واسمها محجوز من تكرار الفهرس */
+          if(ch.g === 'sports' && tvFrameOf(ch)){ seenN[ch.n.toLowerCase().replace(/\s+/g, '')] = 1; list.push(ch); }
+          return;
+        }
         seenN[ch.n.toLowerCase().replace(/\s+/g, '')] = 1;
         u0.forEach(function(u){ seenU[u] = 1; }); // نفس البث باسمين = قناة واحدة
         list.push(Object.assign({}, ch, { m: u0 }));
@@ -10238,6 +10245,9 @@ function stud2ErrText(e, prefix, fbKey){
       var el = shell();
       var v = el.querySelector('#tvVideo');
       var failed = false;
+      /* v-tv-dubaiplus-frame (مراجعة): مهلة الـ١٨ ث ومسار hls.js غير المتزامن يبقيان بعد الرجوع أو اختيار قناة أخرى — كانا يُشغّلان
+       * صوت القناة القديمة تحت إطار دبي+ أو يغلقانه عبر stopPlayer. ضغطة أحدث (tvPlayTok) تجعل هذه المحاولة بائتة لا تلمس شيئًا. */
+      var tok = tvPlayTok;
       var timer = setTimeout(fail, 18000); // مهلة أطول للبثّ البطيء قبل الاستسلام
       tvRefPolicy(tvNoRef(url));           /* v-tv-noref: قبل أوّل طلب للرابط — الأصيل وhls.js كلاهما يتبع سياسة الصفحة */
       function ready(){ if(timer){ clearTimeout(timer); timer = null; } }
@@ -10245,6 +10255,7 @@ function stud2ErrText(e, prefix, fbKey){
         if(failed) return;
         failed = true;
         ready();
+        if(tok !== tvPlayTok) return;      /* بائتة: المستخدم ترك القناة — لا وسم ولا إيقاف ولا رابط تالٍ */
         TV_M3U_BAD[url] = Date.now();
         stopHls();
         if(typeof onFail === 'function') onFail();
@@ -10293,6 +10304,7 @@ function stud2ErrText(e, prefix, fbKey){
         return;
       }
       loadHlsLib().then(function(){
+        if(tok !== tvPlayTok){ fail(); return; }   /* المكتبة وصلت بعد ترك القناة */
         if(!window.Hls || !window.Hls.isSupported()){ fail(); return; }
         show();
         /* v-tv-smooth (شكوى المالك «الشاشة تقطع»): البثّ يعمل لكنّه يتلقّم.
@@ -10395,16 +10407,71 @@ function stud2ErrText(e, prefix, fbKey){
     f.src = src;
     box.appendChild(f);
     S.nowName = ch.n;
+    S.frameSrc = src;
     el.querySelector('#tvNowName').textContent = tvChName(ch.n);
+    var ext = el.querySelector('#tvSiteBtn');
+    ext.textContent = '↗ ' + tvT('tvOfficial', 'المنصة الرسمية', 'Official site');
+    ext.style.display = '';
     el.querySelector('#tvBrowse').style.display = 'none';
     el.querySelector('#tvPlayerWrap').style.display = 'flex';
+    tvFrameHistPush();
   }
   function stopFrame(){
     var f = document.getElementById('tvFrame');
+    var ext = document.getElementById('tvSiteBtn');
+    if(ext) ext.style.display = 'none';
+    S.frameSrc = '';
     if(!f) return;
     try{ f.src = 'about:blank'; }catch(e){ __swallow(e, 'tv:frame-blank'); }
     if(f.parentNode) f.parentNode.removeChild(f);
+    tvFrameHistUnwind();
   }
+  /* v-tv-dubaiplus-frame (مراجعة، مُعاد إنتاجه في Chrome): كلّ تنقّل داخل الإطار (تسجيل الدخول، تبديل قناة في دبي+) يضيف
+   * مدخلًا في تاريخ الصفحة كلّها ويبقى بعد إزالة الإطار — فكان زرّ الرجوع لا يفعل شيئًا مرّة لكلّ تنقّل، و✕ يستهلك مدخلًا ميّتًا
+   * بدل مدخل القسم. العلاج: عند فتح الإطار نضع فوق مدخل القسم (v-back-layers) نسخةً منه بعلامة omranTvFrame؛ عند إغلاقه نرجع
+   * خطوة خطوة حتّى يصل popstate (نزلنا عن النسخة) — المدخلات الميّتة تصير أماميّة يمحوها أوّل pushState. خطوة واحدة كلّ مهلة
+   * وتوقّف عند أوّل popstate: لا نتجاوز مدخل القسم حتّى لو رجع المستخدم داخل الإطار. ✕ ينتظر انتهاء الرجوع قبل الإخفاء كي لا
+   * يسابق رجوعَ v-back-layers. ورجوع الجهاز من النسخة نفسها يعيد للشبكة بدل أن يضيع. */
+  var tvFH = null, tvFHBusy = false, tvFHPend = false, tvFHAfter = [];
+  function tvHistState(){ try{ return history.state; }catch(e){ __swallow(e, 'tv:fh-state'); return null; } }
+  function tvFrameHistPush(){
+    if(tvFHBusy){ tvFHPend = true; return; }
+    if(tvFH) return;
+    var st = tvHistState();
+    if(!st || st.omranTool !== 'omranTvShell') return;   /* مدخل القسم وحده — غيره ليس لنا */
+    try{ history.pushState(Object.assign({}, st, { omranTvFrame: 1 }), '', location.href); tvFH = { len: history.length }; }
+    catch(e){ __swallow(e, 'tv:fh-push'); }
+  }
+  function tvFHDone(){
+    tvFHBusy = false;
+    if(tvFHPend){ tvFHPend = false; if(document.getElementById('tvFrame')) tvFrameHistPush(); }
+    var q = tvFHAfter; tvFHAfter = [];
+    q.forEach(function(fn){ try{ fn(); }catch(e){ __swallow(e, 'tv:fh-after'); } });
+  }
+  function tvFrameHistUnwind(){
+    var h = tvFH; tvFH = null; tvFHPend = false;
+    var st = tvHistState();
+    if(!h || tvFHBusy || !st || !st.omranTvFrame) return;  /* لسنا فوق النسخة: لا رجوع */
+    tvFHBusy = true;
+    var left = Math.max(0, history.length - h.len) + 2, t = 0, over = false;
+    function end(){ if(over) return; over = true; clearTimeout(t); window.removeEventListener('popstate', end); tvFHDone(); }
+    window.addEventListener('popstate', end);
+    (function step(){
+      if(over) return;
+      if(left-- <= 0){ end(); return; }
+      try{ history.back(); }catch(e){ __swallow(e, 'tv:fh-back'); end(); return; }
+      t = setTimeout(step, 250);
+    })();
+  }
+  function tvAfterHist(fn){ if(tvFHBusy) tvFHAfter.push(fn); else fn(); }
+  /* رجوع الجهاز وهو على النسخة بلا تنقّل داخل الإطار: نزلنا لمدخل القسم — أغلق الإطار وارجع للشبكة */
+  window.addEventListener('popstate', function(){
+    if(tvFHBusy || !tvFH || !document.getElementById('tvFrame')) return;
+    var st = tvHistState();
+    if(st && st.omranTvFrame) return;
+    tvFH = null;
+    stopByUser();
+  });
   function stopPlayer(){
     var el = shell();
     stopHls();                             /* v-tv-hls */
@@ -10430,8 +10497,10 @@ function stud2ErrText(e, prefix, fbKey){
   }
   function closeTv(){
     stopByUser();
-    var el = document.getElementById('omranTvShell');
-    if(el) el.style.display = 'none';
+    tvAfterHist(function(){            /* v-tv-dubaiplus-frame: بعد رجوع الإطار — لا يسابق رجوع v-back-layers */
+      var el = document.getElementById('omranTvShell');
+      if(el) el.style.display = 'none';
+    });
   }
 
   /* v660: تبديل اللغة أثناء فتح القسم — كلّ نصّ واتجاه يتبع فورًا. */
@@ -10442,6 +10511,7 @@ function stud2ErrText(e, prefix, fbKey){
     q = el.querySelector('#tvBack'); if(q) q.textContent = tvBackLbl();
     q = el.querySelector('#tvSearch'); if(q) q.placeholder = '🔍 ' + tvT('tvSearchPh', 'ابحث عن قناة...', 'Search channels...');
     q = el.querySelector('#tvNowName'); if(q && S.nowName) q.textContent = tvChName(S.nowName);
+    q = el.querySelector('#tvSiteBtn'); if(q) q.textContent = '↗ ' + tvT('tvOfficial', 'المنصة الرسمية', 'Official site');
     try{ renderChips(); }catch(e){ __swallow(e, 'tv:relang-chips'); }
     try{ var br = el.querySelector('#tvBrowse'); if(br && br.style.display !== 'none') renderGrid(); }catch(e){ __swallow(e, 'tv:relang-grid'); }
   }

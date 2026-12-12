@@ -94,7 +94,7 @@ function client() {
   const head = { children: [], appendChild(n) { n.parentNode = head; head.children.push(n); }, removeChild(n) { head.children.splice(head.children.indexOf(n), 1); n.parentNode = null; } };
   const swallowed = [];
   const ctx = {
-    window: { __tvStreamsStatus: null },
+    window: { __tvStreamsStatus: null, addEventListener() {}, removeEventListener() {} },
     __swallow: (e, w) => swallowed.push(w + ': ' + e),
     document: {
       head,
@@ -167,7 +167,7 @@ function world() {
   const shellEl = { style: { display: 'none' }, querySelector: (q) => parts[q] };
   const pending = {}; const fetches = [];
   const ctx = {
-    window: { __tvStreamsStatus: null }, console: { warn() {}, log() {} }, Date: { now: () => now + 1e12 }, Promise, Object, Array, Error,
+    window: { __tvStreamsStatus: null, addEventListener() {}, removeEventListener() {} }, console: { warn() {}, log() {} }, Date: { now: () => now + 1e12 }, Promise, Object, Array, Error,
     __swallow: (e, k) => log.push('swallow ' + k + ' ' + e),
     setTimeout: (fn, ms) => { const t = { fn, at: now + (ms || 0), done: false }; timers.push(t); return t; }, clearTimeout: (t) => { if (t) t.done = true; },
     fetch: (u) => { fetches.push(u); return new Promise((res, rej) => { pending[u] = { res: (d) => res({ ok: true, json: async () => d }), rej }; }); },
