@@ -199,7 +199,7 @@ async function missingScopes(user, rec) {
 }
 
 /** الحسابات: المباشر أوّلًا، ثمّ ما عند الوسيط لغير منصّاته (إن وُجد مفتاحه ونجح سؤاله). */
-async function accounts(res, upAccounts) {
+async function accounts(res, upAccounts, opts) {
   // v-social-direct-keep (المالك ٢٧ نوفمبر: «أريد النشر نفس الأشياء الموجودة»): الربط المباشر لا يأخذ منصّة من الوسيط قبل أن ينربط فعلًا —
   // كان ضبط مفاتيح Meta وحده يقلب إنستغرام الموصول عند الوسيط إلى «يحتاج إعادة ربط». الآن: الموصول مباشرة + كلّ الموصول عند الوسيط،
   // و«يحتاج ربط» لما ليس موصولًا في أيّ منهما؛ وconnect لمنصّات Meta الظاهرة «يحتاج ربط» وحدها (مدخل الربط المباشر).
@@ -219,6 +219,7 @@ async function accounts(res, upAccounts) {
   const whyBy = {};
   for (const p of connect) { const w = DIRECT.includes(p) ? (/^fail-scope/.test(why) ? why : (pf[p] || why)) : (n.whyBy[p] || ''); if (w) whyBy[p] = w; }
   if (u && u.paused) for (const p of connect) if (!whyBy[p]) whyBy[p] = 'paused-402'; // v-socpub-paused: الوسيط موقوف — الربط المباشر مدخلها
+  if (opts && opts.codes) for (const p of Object.keys(whyBy)) whyBy[p] = net.codeOnly(whyBy[p]); // v-socnet-hint: نصّ المنصّة للمالك وحده — البوت يأخذ الرمز كما كان
   /* v-socpub-who: أيّ حساب مربوط بكلّ منصّة — Meta من الربط المحفوظ ولو ميّتًا (اسم الصفحة ويوزر إنستغرام، بلا توكن)، والباقي من social-net */
   const who = {};
   // اسم الربط المباشر لمنصّته حين يكون هو طريق النشر (موصول مباشرة) أو مدخل ربطها — لا على منصّة يعرضها الوسيط وينشر لحسابه هو

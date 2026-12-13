@@ -110,12 +110,22 @@ const logErr = (w, e) => console.error('[social-net] ' + w + ': ' + String((e &&
 const readJSON = (s) => { try { const o = JSON.parse(s); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } };
 const fail = (res, status, error, extra) => res.status(status).json(Object.assign({ ok: false, error }, extra || {}));
 /** نصّ خطأ المنصّة للسجلّ وحده (logErr يقصّه ويستبدل الروابط) */
-const rawMsg = (r) => { const j = (r && r.j) || {}; return String((j.error && typeof j.error === 'object' ? j.error.message : '') || j.message || j.error_description || j.detail || (Array.isArray(j.errors) && j.errors[0] && j.errors[0].message) || '').replace(/[\r\n]+/g, ' '); };
-const msgOf = (r) => rawMsg(r).slice(0, 140);
-/** v-socnet-hint: نصّ خطأ المنصّة مختصرًا للّوحة (المالك وحده) جنب الرمز لا بدله — الرمز وحده («e400-101») لا يقول أيّ إعداد مرفوض.
-   أحرف صغيرة وأرقام فقط: بلا رابط، ولا سلسلة طويلة (رمز أو توكن قد تردّده المنصّة)، ولا علامات؛ ٦٠ حرفًا — والقصّ بعد التنظيف لا قبله
-   (قصّ msgOf عند ١٤٠ كان يأكل النصّ إن سبقه رابط أو رمز). */
-const hintOf = (r) => rawMsg(r).slice(0, 600).toLowerCase().replace(/https?:\/\/\S+/g, ' ').replace(/[a-z0-9_.~+\/=-]{24,}/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 60).trim();
+const msgPick = (r) => { const j = (r && r.j) || {}; return (j.error && typeof j.error === 'object' ? j.error.message : '') || j.message || j.error_description || j.detail || (Array.isArray(j.errors) && j.errors[0] && j.errors[0].message) || ''; };
+const msgOf = (r) => String(msgPick(r)).replace(/[\r\n]+/g, ' ').slice(0, 140);
+/** v-socnet-hint: نصّ خطأ المنصّة مختصرًا للّوحة (المالك وحده — البوت يأخذ الرمز فقط، codeOnly) جنب الرمز لا بدله: الرمز وحده («e400-101») لا يقول
+   أيّ إعداد مرفوض. أحرف صغيرة وأرقام فقط، بلا رابط ولا علامات، وبلا ما قد يكون سرًّا تردّده المنصّة: كلّ سلسلة بصيغة رمز/توكن (ومنها المرمَّزة بـ%)
+   طولها ٢٤ فأكثر، أو ١٢ فأكثر تخلط حروفًا وأرقامًا (المعرّف الرقميّ الخالص يبقى: «invalid client_id: 4532…» مفيد وعلنيّ). ١٠٠ حرف، والقصّ بعد
+   التنظيف لا قبله (قصّ msgOf عند ١٤٠ كان يأكل النصّ إن سبقه رابط أو رمز). نصّ غير نصّيّ (كائن، رقم) ← بلا نصّ. */
+const HINT_MAX = 100;
+const secretish = (m) => m.length >= 24 || (m.length >= 12 && /[a-z]/.test(m) && /\d/.test(m));
+function hintOf(r) {
+  const v = msgPick(r);
+  if (typeof v !== 'string') return '';
+  return v.slice(0, 600).toLowerCase().replace(/https?:\/\/\S+/g, ' ').replace(/[a-z0-9_.~+\/=%-]+/g, (m) => (secretish(m) ? ' ' : m))
+    .replace(/[^a-z0-9]+/g, ' ').trim().slice(0, HINT_MAX).trim();
+}
+/** الرمز وحده من سبب قد يحمل نصّ المنصّة بعده (للسجلّ وللبوت) */
+const codeOnly = (w) => String(w == null ? '' : w).split(' ')[0];
 /** رمز خطأ قصير بلا نصّ مزوّد: e<الحالة>[-<رمز آمن>] */
 function codeOf(r) {
   const j = (r && r.j) || {};
@@ -194,7 +204,7 @@ async function state(opts) {
     if (live) { on.push(p); continue; }
     need.push(p);
     const last = readJSON(await kvGetRaw(lastKey(p)).catch(() => null));
-    whyBy[p] = (bad || expired || thDead) ? 'expired' : noPub ? 'need-publish' : waShut ? 'wa-24h' : (last && last.why && last.why !== 'ok' ? last.why + (last.hint ? ' ' + String(last.hint).slice(0, 60) : '') : '');
+    whyBy[p] = (bad || expired || thDead) ? 'expired' : noPub ? 'need-publish' : waShut ? 'wa-24h' : (last && last.why && last.why !== 'ok' ? last.why + (last.hint ? ' ' + String(last.hint).slice(0, HINT_MAX) : '') : '');
   }
   return { on, need, whyBy, who };
 }
@@ -243,7 +253,7 @@ async function connect(res, user, p) {
 async function callback(req, res) {
   const q = req.query || {};
   const back = async (p, why, hint) => { // v-socnet-hint: hint (نصّ المنصّة المنظَّف) يُحفظ مع آخر نتيجة للّوحة وحدها — رابط الرجوع يبقى بالرمز القصير
-    if (p) await kvSetRaw(lastKey(p), JSON.stringify(Object.assign({ why: String(why).slice(0, 40), at: Date.now() }, hint ? { hint: String(hint).slice(0, 60) } : {})), 7 * 86400).catch((e) => logErr('last', e));
+    if (p) await kvSetRaw(lastKey(p), JSON.stringify(Object.assign({ why: String(why).slice(0, 40), at: Date.now() }, hint ? { hint: String(hint).slice(0, HINT_MAX) } : {})), 7 * 86400).catch((e) => logErr('last', e));
     res.setHeader('Location', site() + '/?socpub=' + (p ? p + '-' : '') + why); res.setHeader('Cache-Control', 'no-store');
     return res.status(302).end();
   };
@@ -580,4 +590,4 @@ async function pollStep(p, j, reqId, d, ctx, c) {
   return j;
 }
 
-module.exports = { PLATS, PROV, configured, any, state, connect, callback, poll, token, redirectUri, MAX, whoText, selfBind, waInbound };
+module.exports = { PLATS, PROV, configured, any, state, connect, callback, poll, token, redirectUri, MAX, whoText, selfBind, waInbound, codeOnly };
