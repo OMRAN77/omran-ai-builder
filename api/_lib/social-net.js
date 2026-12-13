@@ -110,7 +110,22 @@ const logErr = (w, e) => console.error('[social-net] ' + w + ': ' + String((e &&
 const readJSON = (s) => { try { const o = JSON.parse(s); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } };
 const fail = (res, status, error, extra) => res.status(status).json(Object.assign({ ok: false, error }, extra || {}));
 /** نصّ خطأ المنصّة للسجلّ وحده (logErr يقصّه ويستبدل الروابط) */
-const msgOf = (r) => { const j = (r && r.j) || {}; return String((j.error && typeof j.error === 'object' ? j.error.message : '') || j.message || j.error_description || j.detail || (Array.isArray(j.errors) && j.errors[0] && j.errors[0].message) || '').replace(/[\r\n]+/g, ' ').slice(0, 140); };
+const msgPick = (r) => { const j = (r && r.j) || {}; return (j.error && typeof j.error === 'object' ? j.error.message : '') || j.message || j.error_description || j.detail || (Array.isArray(j.errors) && j.errors[0] && j.errors[0].message) || ''; };
+const msgOf = (r) => String(msgPick(r)).replace(/[\r\n]+/g, ' ').slice(0, 140);
+/** v-socnet-hint: نصّ خطأ المنصّة مختصرًا للّوحة (المالك وحده — البوت يأخذ الرمز فقط، codeOnly) جنب الرمز لا بدله: الرمز وحده («e400-101») لا يقول
+   أيّ إعداد مرفوض. أحرف صغيرة وأرقام فقط، بلا رابط ولا علامات، وبلا ما قد يكون سرًّا تردّده المنصّة: كلّ سلسلة بصيغة رمز/توكن (ومنها المرمَّزة بـ%)
+   طولها ٢٤ فأكثر، أو ١٢ فأكثر تخلط حروفًا وأرقامًا (المعرّف الرقميّ الخالص يبقى: «invalid client_id: 4532…» مفيد وعلنيّ). ١٠٠ حرف، والقصّ بعد
+   التنظيف لا قبله (قصّ msgOf عند ١٤٠ كان يأكل النصّ إن سبقه رابط أو رمز). نصّ غير نصّيّ (كائن، رقم) ← بلا نصّ. */
+const HINT_MAX = 100;
+const secretish = (m) => m.length >= 24 || (m.length >= 12 && /[a-z]/.test(m) && /\d/.test(m));
+function hintOf(r) {
+  const v = msgPick(r);
+  if (typeof v !== 'string') return '';
+  return v.slice(0, 600).toLowerCase().replace(/https?:\/\/\S+/g, ' ').replace(/[a-z0-9_.~+\/=%-]+/g, (m) => (secretish(m) ? ' ' : m))
+    .replace(/[^a-z0-9]+/g, ' ').trim().slice(0, HINT_MAX).trim();
+}
+/** الرمز وحده من سبب قد يحمل نصّ المنصّة بعده (للسجلّ وللبوت) */
+const codeOnly = (w) => String(w == null ? '' : w).split(' ')[0];
 /** رمز خطأ قصير بلا نصّ مزوّد: e<الحالة>[-<رمز آمن>] */
 function codeOf(r) {
   const j = (r && r.j) || {};
@@ -189,7 +204,7 @@ async function state(opts) {
     if (live) { on.push(p); continue; }
     need.push(p);
     const last = readJSON(await kvGetRaw(lastKey(p)).catch(() => null));
-    whyBy[p] = (bad || expired || thDead) ? 'expired' : noPub ? 'need-publish' : waShut ? 'wa-24h' : (last && last.why && last.why !== 'ok' ? last.why : '');
+    whyBy[p] = (bad || expired || thDead) ? 'expired' : noPub ? 'need-publish' : waShut ? 'wa-24h' : (last && last.why && last.why !== 'ok' ? last.why + (last.hint ? ' ' + String(last.hint).slice(0, HINT_MAX) : '') : '');
   }
   return { on, need, whyBy, who };
 }
@@ -237,8 +252,8 @@ async function connect(res, user, p) {
 /** رجوع المنصّة (GET): الحالة في KV وحدها تثبت أنّ المالك بدأ الربط. */
 async function callback(req, res) {
   const q = req.query || {};
-  const back = async (p, why) => {
-    if (p) await kvSetRaw(lastKey(p), JSON.stringify({ why: String(why).slice(0, 40), at: Date.now() }), 7 * 86400).catch((e) => logErr('last', e));
+  const back = async (p, why, hint) => { // v-socnet-hint: hint (نصّ المنصّة المنظَّف) يُحفظ مع آخر نتيجة للّوحة وحدها — رابط الرجوع يبقى بالرمز القصير
+    if (p) await kvSetRaw(lastKey(p), JSON.stringify(Object.assign({ why: String(why).slice(0, 40), at: Date.now() }, hint ? { hint: String(hint).slice(0, HINT_MAX) } : {})), 7 * 86400).catch((e) => logErr('last', e));
     res.setHeader('Location', site() + '/?socpub=' + (p ? p + '-' : '') + why); res.setHeader('Cache-Control', 'no-store');
     return res.status(302).end();
   };
@@ -251,7 +266,7 @@ async function callback(req, res) {
   if (q.error || !q.code) return back(p, 'denied');
   try {
     const t = await tokenCall(p, Object.assign({ code: String(q.code), grant_type: 'authorization_code', redirect_uri: redirectUri() }, P.pkce ? { code_verifier: String(rec.v || '') } : {}));
-    if (!t.ok || !t.j.access_token) { logErr('token ' + p, codeOf(t)); return back(p, 'fail-token-' + codeOf(t)); }
+    if (!t.ok || !t.j.access_token) { logErr('token ' + p, codeOf(t) + ' ' + msgOf(t)); return back(p, 'fail-token-' + codeOf(t), hintOf(t)); }
     const old = await getCred(p).catch(() => null);
     const cred = { access: t.j.access_token, refresh: t.j.refresh_token || '', exp: Date.now() + (Number(t.j.expires_in) || 3600) * 1000, at: Date.now() };
     if (p === 'tiktok') { cred.sub = String(t.j.open_id || ''); cred.scope = String(t.j.scope || ''); }
@@ -269,16 +284,16 @@ async function callback(req, res) {
     }
     if (p === 'threads') {
       const ll = await call('GET', TH + '/access_token?' + form({ grant_type: 'th_exchange_token', client_secret: keys(p).secret, access_token: cred.access }));
-      if (!ll.ok || !ll.j.access_token) { logErr('exchange threads', codeOf(ll)); return back(p, 'fail-exchange-' + codeOf(ll)); }
+      if (!ll.ok || !ll.j.access_token) { logErr('exchange threads', codeOf(ll) + ' ' + msgOf(ll)); return back(p, 'fail-exchange-' + codeOf(ll), hintOf(ll)); }
       cred.access = ll.j.access_token; cred.exp = Date.now() + (Number(ll.j.expires_in) || 5184000) * 1000;
       const me = await call('GET', TH + '/v1.0/me?' + form({ fields: 'id,username', access_token: cred.access }));
-      if (!me.ok || !me.j.id) { logErr('me threads', codeOf(me)); return back(p, 'fail-me-' + codeOf(me)); }
+      if (!me.ok || !me.j.id) { logErr('me threads', codeOf(me) + ' ' + msgOf(me)); return back(p, 'fail-me-' + codeOf(me), hintOf(me)); }
       cred.sub = String(me.j.id);
       cred.who = me.j.username ? '@' + whoText(me.j.username) : '';
     }
     if (p === 'linkedin') {
       const me = await call('GET', 'https://api.linkedin.com/v2/userinfo', { headers: { Authorization: 'Bearer ' + cred.access } });
-      if (!me.ok || !me.j.sub) { logErr('me ' + p, codeOf(me)); return back(p, 'fail-me-' + codeOf(me)); }
+      if (!me.ok || !me.j.sub) { logErr('me ' + p, codeOf(me) + ' ' + msgOf(me)); return back(p, 'fail-me-' + codeOf(me), hintOf(me)); }
       cred.sub = String(me.j.sub);
       cred.who = whoText(me.j.name || [me.j.given_name, me.j.family_name].filter(Boolean).join(' '));
     }
@@ -575,4 +590,4 @@ async function pollStep(p, j, reqId, d, ctx, c) {
   return j;
 }
 
-module.exports = { PLATS, PROV, configured, any, state, connect, callback, poll, token, redirectUri, MAX, whoText, selfBind, waInbound };
+module.exports = { PLATS, PROV, configured, any, state, connect, callback, poll, token, redirectUri, MAX, whoText, selfBind, waInbound, codeOnly };

@@ -346,11 +346,13 @@ async function status(res, body, key) {
 /* v-socpub-trace (المالك ٢٧ نوفمبر: «ماينشر على المواقع… افحص»): سبب الفشل كان يذهب للوحة وحدها، فالسجلّ فارغ ولا يُفحص النشر إلّا بلقطة
    شاشة. الآن كلّ ردّ للوحة يُسجَّل سطرًا: الإجراء والحالة والخطأ ونتيجة كلّ منصّة برمزها — بلا روابط ولا توكنات ولا نصّ المنشور. */
 const clip = (v) => String(v == null ? '' : v).replace(/https?:\/\/\S+/g, '<url>').replace(/[\r\n]+/g, ' ').slice(0, 80);
+/* v-socnet-hint: السطر يحمل رمز كلّ منصّة وحده — نصّ المنصّة (حتّى ١٠٠ حرف) كان يأكل الثمانين فتسقط رموز المنصّات التالية؛ النصّ في سطر [social-net] */
+const whyCodes = (w) => { const o = {}; for (const [k, v] of Object.entries(w && typeof w === 'object' ? w : {})) o[k] = String(v == null ? '' : v).split(' ')[0]; return o; };
 function traceLine(op, code, b) {
   const o = b && typeof b === 'object' ? b : {};
   const parts = ['op=' + clip(op), 'code=' + code, 'ok=' + !!o.ok];
   if (o.error) parts.push('error=' + clip(o.error), 'status=' + clip(o.status), 'detail=' + clip(o.detail));
-  if (Array.isArray(o.on)) parts.push('on=' + o.on.join(','), 'reauth=' + (o.reauth || []).join(','), 'why=' + clip(JSON.stringify(o.whyBy || {})));
+  if (Array.isArray(o.on)) parts.push('on=' + o.on.join(','), 'reauth=' + (o.reauth || []).join(','), 'why=' + clip(JSON.stringify(whyCodes(o.whyBy))));
   if (o.request) parts.push('req=' + clip(o.request));
   if (Array.isArray(o.already) && o.already.length) parts.push('already=' + o.already.join(','));
   if (o.state) parts.push('state=' + clip(o.state));
@@ -406,7 +408,7 @@ module.exports = async (req, res) => {
       if (op === 'meta-connect' && direct.configured()) return await direct.connect(res, user);
       if (op === 'meta-page' && direct.configured()) return await direct.pickPage(res, body); // v-fb-page-pick: المالك وحده (البوت خارج BOT_OPS)
       if (op === 'net-connect') return await direct.net.connect(res, user, String(body.platform || '').toLowerCase());
-      if (op === 'accounts') return await direct.accounts(res, key ? async () => { const r = cap(); await accounts(r, key); return r.body && r.body.ok ? r.body : null; } : null);
+      if (op === 'accounts') return await direct.accounts(res, key ? async () => { const r = cap(); await accounts(r, key); return r.body && r.body.ok ? r.body : null; } : null, { codes: bot });
       if (op === 'publish') {
         return await direct.publish(res, body, {
           captions, fileOf: (id) => kvGetRaw(fileKey(id)),
