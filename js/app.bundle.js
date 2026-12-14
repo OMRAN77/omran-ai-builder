@@ -26364,6 +26364,7 @@ async function omranApplyChatImgBudget(lastTurn, imgs, turns){
   try{ textChars = new Blob([JSON.stringify(turns || [])]).size; }catch(e){ textChars = JSON.stringify(turns || []).length * 2; }
   const b = await omranChatImgBudget(imgs, textChars);
   if(b.images.length) lastTurn.images = b.images;
+  if(b.images.some(g => g && g.previous)) lastTurn.content = String(lastTurn.content || '') + '\n\n' + OMRAN_PREV_IMG_NOTE; // v-two-images: الملاحظة إن بقيت السابقة
   if(b.dropped){
     let t = String(lastTurn.content || '');
     if(b.droppedMemory) t = t.replace(/\n*\[ملاحظة للنموذج: الصورة memory\.png[^\]]*\]/, '');
@@ -27682,6 +27683,30 @@ function omranOwnerUndoIsImage(messages){
     return false;
   }catch(e){ __swallow(e, 'ui:owner-undo'); return false; }
 }
+/* v-two-images (المالك ١٤ ديسمبر «شوفلي المشكله»): هل في آخر n رسائل صورة (مرفق حقيقيّ أو رسمة بالرمز __IMG_n__ أو رابط /i/)؟
+   شرط إرفاق الصورة السابقة مع صورة جديدة — صورة قديمة بعيدة لا تُعاد. */
+function omranRecentImageTurn(messages, n){
+  try{
+    const list = Array.isArray(messages) ? messages.slice(-(n || 6)) : [];
+    return list.some((m) => !!m && ((Array.isArray(m.attachments) && m.attachments.some(a => a && a.isImage && !a._fromMemory))
+      || (m.role === 'assistant' && /__IMG_\d+__|\(\s*\/i\/[\w-]+\.(?:jpe?g|png|webp)\s*\)/i.test(String(m.content || '')))));
+  }catch(e){ __swallow(e, 'ui:recent-image'); return false; }
+}
+const OMRAN_PREV_IMG_NOTE = '[ملاحظة للنموذج: مع هذه الرسالة صورتان — الأولى previous.png هي آخر صورة سابقة في المحادثة أرفقها التطبيق، والأخيرة هي ما أرفقه المستخدم الآن. إن طلب (الآن أو في رسالة سابقة) وضع المرفقة داخل السابقة — باركود أو شعار أو ختم أو توقيع — فاستدعِ edit_image مرّة واحدة بـbase: "previous" وpaste {x, y, w} (مركز اللصق وعرضه نسبًا من السابقة، مقيسة ممّا تراه فيها)، وضع في instruction ما يتغيّر غير ذلك ومعه إزالة ما سيغطّيه اللصق، أو اتركها فارغة للّصق وحده. لا تطلب إرسال الصورة مرّة أخرى. وإن لم تكن الرسالة عن السابقة فتجاهلها ولا تذكرها.]';
+/* v-two-images: صورة جديدة وحيدة بعد صورة حديثة في المحادثة (ملصق ثمّ باركوده) — كانت الجديدة تكتب فوق lastEditedImage، والخادم يُسقط
+   صور الأدوار السابقة (v-image-stale)، فلا يرى النموذج إلّا واحدة ويطلب الأخرى في كلّ دور. تُلتقط السابقة قبل الكتابة فوقها، وتُرسل
+   مع الجديدة في دور المحادثة وحده (omranPrevFirst) — لا مسارات التعديل المحلّيّة، فتلك تعدّ الصور للدمج. */
+function omranPrevImageForChat(cur, imageAttachments){
+  try{
+    const fresh = (imageAttachments || []).filter(a => a && a.dataUrl && !a._fromMemory);
+    const pb = cur && cur.lastEditedImage && cur.lastEditedImage.b64;
+    if(fresh.length !== 1 || !pb || String(fresh[0].dataUrl).split(',')[1] === pb || !omranRecentImageTurn(cur.messages, 6)) return null;
+    const mime = cur.lastEditedImage.mime || 'image/png';
+    return { dataUrl: 'data:' + mime + ';base64,' + pb, mime: mime, name: 'previous.png', fromMemory: true, previous: true };
+  }catch(e){ __swallow(e, 'upload:prev-image'); return null; }
+}
+/* صور الدور الأخير: السابقة أوّلًا والمرفقة تبقى الأخيرة (مرجع الأدوات)؛ الميزانيّة بعدها تُسقط صورة الذاكرة أوّلًا، والملاحظة في omranApplyChatImgBudget. */
+function omranPrevFirst(imgs, prev){ if(prev && Array.isArray(imgs) && imgs.length === 1) imgs.unshift(prev); return imgs; }
 function omranPrevTurnHadImage(messages){
   try{
     const list = Array.isArray(messages) ? messages : [];
@@ -30113,7 +30138,7 @@ async function __sendPromptCore(){
       if(typeof __full === 'string' && __full.length > String(__a.text || '').length) attachmentsForMsg[__i] = Object.assign({}, __a, { text: __full });
     }catch(e){ __swallow(e, 'upload:regen-fullfile'); }
   }
-  const imageAttachments = attachmentsForMsg.filter(a => a.isImage);
+  const imageAttachments = attachmentsForMsg.filter(a => a.isImage); const __prevForChat = omranPrevImageForChat(cur, imageAttachments); // v-two-images: قبل أن يكتب المرفق فوق lastEditedImage
   const textAttachments = attachmentsForMsg.filter(a => !a.isImage);
   /* v-file-analyze: ملف نصّي/كودي مرفق بلا أمر بناء صريح = طلب تحليل لا بناء.
      بدونه كان وجود كود سابق في المشروع (cur.code) يكفي لتصنيف الرسالة بناءً،
@@ -31292,7 +31317,7 @@ function __showImgLoading(el, ar, en, key){ /* v-img-edit-label: key = مفتا�
          وتعليمة «الصورة مرفقة» تُرسل بلا صورة فيؤلّف النموذج وصفًا. صور هذا الدور
          (المرفقة أو المستدعاة من الذاكرة) تُلحق بالدور الأخير. */
       const __turnImgs = (__lastM && __lastM.apiImages && __lastM.apiImages.length) ? __lastM.apiImages
-        : ((__lastM === __nextUserMessage) ? imageAttachments.filter(function(a){ return a && a.isImage && a.dataUrl; }).slice(0, 6).map(function(a){ return { dataUrl: a.dataUrl, mime: a.mime || 'image/png', name: a.name || '', fromMemory: !!a._fromMemory }; }) : []);
+        : ((__lastM === __nextUserMessage) ? imageAttachments.filter(function(a){ return a && a.isImage && a.dataUrl; }).slice(0, 6).map(function(a){ return { dataUrl: a.dataUrl, mime: a.mime || 'image/png', name: a.name || '', fromMemory: !!a._fromMemory }; }) : []); omranPrevFirst(__turnImgs, __lastM === __nextUserMessage ? __prevForChat : null); // v-two-images
       if(__lastTurn && __lastTurn.role === 'user' && !cur.adMode && __turnImgs.length) await omranApplyChatImgBudget(__lastTurn, __turnImgs, __turns); // v-chat-img-budget
 
       __turns.forEach(m => apiMessages.push(m));
@@ -37825,6 +37850,33 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
       return String(uj.url);
     } catch (e) { if (window.__swallow) window.__swallow(e, 'chatTools:pics-share'); return ''; }
   }
+  /* v-two-images (المالك ١٤ ديسمبر «شوفلي المشكله»: ملصق «باغيرا» ثمّ باركود التطبيق «حطّه بدل كرتون بالعربي» — دوّامة «أرسل الثاني»):
+     لصق صورة فوق أخرى بالبكسل لا بالرسم. الباركود والشعار يُلصقان كما هما: نموذج الصور يعيد رسم المربّعات فلا يُمسح الباركود.
+     box = { x, y, w } نسب من الأساس: مركز اللصق وعرضه؛ الارتفاع بنسبة الملصق نفسه. التكبير بلا تنعيم (حواف المربّعات حادّة)،
+     والتصغير بتنعيم عالٍ. الناتج PNG بلا فقد. */
+  function omranPasteBox(W, H, ow, oh, box) {
+    var num = function (v, d) { v = Number(v); return isFinite(v) ? v : d; };
+    var fw = Math.min(1, Math.max(0.03, num(box && box.w, 0.2)));
+    var w = Math.max(1, Math.round(W * fw)), h = Math.max(1, Math.round(w * oh / Math.max(1, ow)));
+    if (h > H) { h = H; w = Math.max(1, Math.round(h * ow / Math.max(1, oh))); }
+    var cx = Math.min(1, Math.max(0, num(box && box.x, 0.5))) * W, cy = Math.min(1, Math.max(0, num(box && box.y, 0.5))) * H;
+    var x = Math.round(Math.min(W - w, Math.max(0, cx - w / 2))), y = Math.round(Math.min(H - h, Math.max(0, cy - h / 2)));
+    return { x: x, y: y, w: w, h: h };
+  }
+  async function omranPasteExact(baseUrl, overUrl, box) {
+    var load = function (src) { return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { rej(new Error('paste-load')); }; im.src = src; }); };
+    var b = await load(baseUrl), o = await load(overUrl);
+    var W = b.naturalWidth || b.width, H = b.naturalHeight || b.height, ow = o.naturalWidth || o.width, oh = o.naturalHeight || o.height;
+    var r = omranPasteBox(W, H, ow, oh, box);
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var cx = cv.getContext('2d');
+    cx.drawImage(b, 0, 0, W, H);
+    cx.imageSmoothingEnabled = r.w < ow; if (cx.imageSmoothingEnabled) cx.imageSmoothingQuality = 'high';
+    cx.drawImage(o, r.x, r.y, r.w, r.h);
+    return { b64: cv.toDataURL('image/png').split(',')[1], mime: 'image/png', rect: r, W: W, H: H };
+  }
+  window.omranPasteBox = omranPasteBox; // للاختبار
+
   function engineWhy(j) {
     try {
       if (!(typeof omranOwnerUi === 'function' && omranOwnerUi()) || !j || !j.__diag) return '';
@@ -38097,8 +38149,15 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
            (المصدر: آخر صورة أرفقها المستخدم — app-18 يحفظها في __chatVideoReference). */
         if (name === 'edit_image') {
           var instr = String((args && args.instruction) || '').trim();
-          if (!instr) return 'تعليمة التعديل فارغة — لم يُعدَّل شيء.';
-          var ref = REF;
+          /* v-two-images: الصورة السابقة في المحادثة (يرفقها app-09 مع الصورة الجديدة في الدور نفسه، علامتها previous) أساسًا
+             للتعديل، والمرفقة تُلصق فوقها بالبكسل (paste). بلاهما كما كان حرفيًّا. */
+          var refsAll = (RC && Array.isArray(RC.refs)) ? RC.refs : [];
+          var prevRef = refsAll.filter(function (x) { return x && x.previous && x.dataUrl; })[0] || null;
+          var pasteBox = (args && args.paste && typeof args.paste === 'object') ? args.paste : null;
+          var wantPrev = !!(args && args.base === 'previous');
+          if (wantPrev && !prevRef) return 'لا توجد صورة سابقة مرفقة مع هذه الرسالة — عدّل الصورة المرفقة نفسها أو اطلب من المستخدم إرفاق الصورتين.';
+          if (!instr && !pasteBox) return 'تعليمة التعديل فارغة — لم يُعدَّل شيء.';
+          var ref = wantPrev ? { dataUrl: prevRef.dataUrl, mime: prevRef.mime } : REF;
           var srcB64 = ref && ref.dataUrl ? String(ref.dataUrl).split(',')[1] : '';
           /* v-nano-pro-edit: بلا مرفق في هذا الدور نعود لآخر صورة في المحادثة (المرفوعة أو المولّدة)
              بدل الاعتذار — فكان النموذج يهرب إلى generate_image ويرسم صورة جديدة بلا علاقة بالمصدر. */
@@ -38109,32 +38168,48 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
             } catch (e) { typeof __swallow === 'function' && __swallow(e, 'app-17-agent-tools:357'); /* guard-ok — المحادثة الحالية اختيارية هنا */ }
           }
           if (!srcB64) return 'لا توجد صورة مرفقة في هذه الرسالة لتعديلها — اطلب من المستخدم إرفاقها.';
+          var overUrl = '';
+          if (pasteBox) {
+            var over = wantPrev ? REF : prevRef;
+            overUrl = over && over.dataUrl ? String(over.dataUrl) : '';
+            if (!overUrl || String(overUrl).split(',')[1] === srcB64) return 'لا توجد صورة ثانية في هذه الرسالة لتُلصق — اللصق يحتاج الصورتين معًا (السابقة والمرفقة). لم يُعدَّل شيء.';
+          }
           /* v-image-memory: متابعة على آخر نتيجة = نرسل أدوار السلسلة السابقة كسياق */
           var tcur = null; try { tcur = CHAT(); } catch (e) { tcur = null; }
           var tFollow = !!(tcur && tcur.lastEditedImage && tcur.lastEditedImage.b64 === srcB64);
           var tHist = (tFollow && Array.isArray(tcur.imageTurns) && tcur.imageTurns.length) ? tcur.imageTurns.slice(-3) : undefined;
           var er = null, ej = null;
-          try {
-            er = await fetch('/api/media?action=maha-image', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                prompt: instr,
-                userText: String((args && args.userText) || UTXT || '').replace(/\s*\[[^\[\]]*\]\s*$/, '').slice(0, 600),
-                editImageBase64: srcB64,
-                editMimeType: ref.mime || 'image/png',
-                history: tHist,
-                token: (window.authGet && window.authGet('aiapp_auth_token')) || '',
-                guestId: window.getGuestId ? window.getGuestId() : '',
-                forceEngine: provEngine(),
-              }),
-            });
-            try { ej = await er.json(); } catch (e) { ej = null; }
-          } catch (e) { return 'تعذّر تعديل الصورة: ' + String((e && e.message) || e).slice(0, 100); }
-          if (!er.ok || !ej || !ej.imageBase64) {
-            /* v-img-honest: الخادم قاس الناتج فوجده الصورة نفسها — النموذج يعرف ذلك فلا يروي «تمّ» */
-            if (ej && ej.error === 'image_unchanged') return 'لم يُنفَّذ التعديل: رجعت الصورة نفسها بلا تغيير (مقيسة بالبكسل)، فلم تُعرض ولم تُحسب على المستخدم. قل له ذلك بصراحة، لا تدّعِ أنّ شيئًا تغيّر، واقترح صياغة أوضح.';
-            return 'تعذّر تعديل الصورة: ' + (((ej && ej.error) || ('HTTP ' + er.status)) + '').slice(0, 120) + engineWhy(ej);
+          if (instr) {
+            try {
+              er = await fetch('/api/media?action=maha-image', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  prompt: instr,
+                  userText: String((args && args.userText) || UTXT || '').replace(/\s*\[[^\[\]]*\]\s*$/, '').slice(0, 600),
+                  editImageBase64: srcB64,
+                  editMimeType: ref.mime || 'image/png',
+                  history: tHist,
+                  token: (window.authGet && window.authGet('aiapp_auth_token')) || '',
+                  guestId: window.getGuestId ? window.getGuestId() : '',
+                  forceEngine: provEngine(),
+                }),
+              });
+              try { ej = await er.json(); } catch (e) { ej = null; }
+            } catch (e) { return 'تعذّر تعديل الصورة: ' + String((e && e.message) || e).slice(0, 100); }
+            if (!er.ok || !ej || !ej.imageBase64) {
+              /* v-img-honest: الخادم قاس الناتج فوجده الصورة نفسها — النموذج يعرف ذلك فلا يروي «تمّ» */
+              if (ej && ej.error === 'image_unchanged') return 'لم يُنفَّذ التعديل: رجعت الصورة نفسها بلا تغيير (مقيسة بالبكسل)، فلم تُعرض ولم تُحسب على المستخدم. قل له ذلك بصراحة، لا تدّعِ أنّ شيئًا تغيّر، واقترح صياغة أوضح.';
+              return 'تعذّر تعديل الصورة: ' + (((ej && ej.error) || ('HTTP ' + er.status)) + '').slice(0, 120) + engineWhy(ej);
+            }
+          } else {
+            ej = { imageBase64: srcB64, mimeType: ref.mime || 'image/png', engine: 'paste' }; // لصق وحده: بلا محرّك ولا نداء مدفوع
+          }
+          var pasted = null;
+          if (pasteBox) {
+            try { pasted = await omranPasteExact('data:' + (ej.mimeType || 'image/png') + ';base64,' + ej.imageBase64, overUrl, pasteBox); }
+            catch (e) { return 'تعذّر لصق الصورة الثانية: ' + String((e && e.message) || e).slice(0, 80) + (instr ? ' (التعديل نفسه نُفّذ لكنّه لم يُعرض)' : '') + '. لم يُعرض شيء.'; }
+            ej = Object.assign({}, ej, { imageBase64: pasted.b64, mimeType: pasted.mime });
           }
           var etok = omranNextTok(IMGS, CHAT());
           IMGS[etok] = 'data:' + (ej.mimeType || 'image/png') + ';base64,' + ej.imageBase64;
@@ -38154,7 +38229,8 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
           /* v-img-honest (المالك: «يقولي شي والتنفيذ صفر»): النموذج كان يرى «✅» وحدها فيروي «تمّ تغيير كلّ شيء» مهما خرج.
              الآن يصله حكم التنفيذ (ej.verdict) وتقرير ما يُرى فعلًا، ويُطلب منه ألّا يدّعي أكثر منه. */
           var ev = ej.verdict === 'not_done' ? ' — الفحص: الطلب لم يظهر في الصورة' : (ej.verdict === 'partial' ? ' — الفحص: نُفّذ جزء فقط' : (ej.verdict === 'done' ? ' — الفحص: نُفّذ' : ''));
-          return (ej.verdict === 'not_done' ? '⚠️' : '✅') + ' عُدّلت الصورة (engine: ' + (ej.engine || 'gemini') + ')' + ev + (ej.caption ? '. ما يُرى فعلًا: «' + String(ej.caption).slice(0, 400) + '» — صِف للمستخدم هذا وحده ولا تدّعِ أكثر منه' : '') + '. ضع هذا الرمز وحده في سطر داخل ردّك: ' + etok + (eUrl ? ' — رابطها في التطبيق: ' + eUrl + ' — لرفعها إلى المستودع: write_github ملف {path, image: "' + etok + '"}.' : ''); // v-agent-img
+          var pv = pasted ? ' — لُصقت الصورة الثانية كما هي بالبكسل (بلا إعادة رسم، فالباركود يبقى قابلًا للمسح) في المستطيل x=' + pasted.rect.x + ' y=' + pasted.rect.y + ' بعرض ' + pasted.rect.w + ' وارتفاع ' + pasted.rect.h + ' من ' + pasted.W + '×' + pasted.H + ' — إن غطّت شيئًا مهمًّا فاعرض نقلها' : ''; // v-two-images
+          return (ej.verdict === 'not_done' ? '⚠️' : '✅') + ' عُدّلت الصورة (engine: ' + (ej.engine || 'gemini') + ')' + ev + pv + (ej.caption ? '. ما يُرى فعلًا: «' + String(ej.caption).slice(0, 400) + '» — صِف للمستخدم هذا وحده ولا تدّعِ أكثر منه' : '') + '. ضع هذا الرمز وحده في سطر داخل ردّك: ' + etok + (eUrl ? ' — رابطها في التطبيق: ' + eUrl + ' — لرفعها إلى المستودع: write_github ملف {path, image: "' + etok + '"}.' : ''); // v-agent-img
         }
         // 📍 موقع المستخدم الحالي — يُطلب إذن المتصفح هنا فقط، عند استدعاء
         // الأداة فعلًا، لا عند فتح الصفحة. الإحداثيات تُستهلك في نداء التحويل
@@ -38354,12 +38430,15 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
     var __rcChat = (onDelta && onDelta.__chat) || ((typeof getCurrent === 'function') ? getCurrent() : null); /* v-img-run-bind: محادثة هذا الطلب (app-09 __sigFn) */
     window.__chatVideoResult = null; /* v-audit-chatcli: فيديو أداة المحادثة صار لمحادثته (__chatVideoByChat في app-17)، والبطاقات في ناتج هذه الدالّة وحده */
     window.__chatVideoReference = null;
+    var __refs = []; // v-two-images
     window.__chatLastUserText = '';
     try {
       for (var mi = messages.length - 1; mi >= 0; mi--) {
         var mm = messages[mi];
         if (mm && Array.isArray(mm.images) && mm.images.length) {
           var im = mm.images[mm.images.length - 1];
+          /* v-two-images: كلّ صور الدور (السابقة previous + المرفقة) لأداة edit_image — المرجع يبقى الأخيرة كما كان */
+          __refs = mm.images.filter(function (g) { return g && g.dataUrl; }).map(function (g) { return { dataUrl: g.dataUrl, mime: g.mime || 'image/png', previous: !!g.previous }; });
           if (im && im.dataUrl) { window.__chatVideoReference = { dataUrl: im.dataUrl, mime: im.mime || 'image/png' }; break; }
         }
       }
@@ -38380,7 +38459,7 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
     // الرمز فور وصوله، فلا يضرّه المسح لاحقًا.
     window.__genImages = {};
     /* v-img-run-bind: سياق تشغيل هذا الطلب لأدوات الصور (app-17) — طلب محادثة أخرى يصفّر العامّ ولا يمسّ هذه */
-    var __rc = { chat: __rcChat, imgs: window.__genImages, ref: window.__chatVideoReference, userText: window.__chatLastUserText };
+    var __rc = { chat: __rcChat, imgs: window.__genImages, ref: window.__chatVideoReference, refs: __refs /* v-two-images */, userText: window.__chatLastUserText };
     try { if (__rcChat && __rcChat.id != null) (window.__genImagesByChat = window.__genImagesByChat || {})[__rcChat.id] = __rc.imgs; } catch (e) { if (window.__swallow) window.__swallow(e, 'chatTools:img-bind'); }
     // v-chat-vision: الصور المرفقة كانت تُقصى من هذا المسار فتسقط لمسار قديم
     // أضعف — الآن تُحوَّل لكتل رؤية بصيغة Anthropic وتمر بنفس الخط المباشر
