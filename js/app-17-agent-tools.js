@@ -85,6 +85,33 @@
       return String(uj.url);
     } catch (e) { if (window.__swallow) window.__swallow(e, 'chatTools:pics-share'); return ''; }
   }
+  /* v-two-images (المالك ١٤ ديسمبر «شوفلي المشكله»: ملصق «باغيرا» ثمّ باركود التطبيق «حطّه بدل كرتون بالعربي» — دوّامة «أرسل الثاني»):
+     لصق صورة فوق أخرى بالبكسل لا بالرسم. الباركود والشعار يُلصقان كما هما: نموذج الصور يعيد رسم المربّعات فلا يُمسح الباركود.
+     box = { x, y, w } نسب من الأساس: مركز اللصق وعرضه؛ الارتفاع بنسبة الملصق نفسه. التكبير بلا تنعيم (حواف المربّعات حادّة)،
+     والتصغير بتنعيم عالٍ. الناتج PNG بلا فقد. */
+  function omranPasteBox(W, H, ow, oh, box) {
+    var num = function (v, d) { v = Number(v); return isFinite(v) ? v : d; };
+    var fw = Math.min(1, Math.max(0.03, num(box && box.w, 0.2)));
+    var w = Math.max(1, Math.round(W * fw)), h = Math.max(1, Math.round(w * oh / Math.max(1, ow)));
+    if (h > H) { h = H; w = Math.max(1, Math.round(h * ow / Math.max(1, oh))); }
+    var cx = Math.min(1, Math.max(0, num(box && box.x, 0.5))) * W, cy = Math.min(1, Math.max(0, num(box && box.y, 0.5))) * H;
+    var x = Math.round(Math.min(W - w, Math.max(0, cx - w / 2))), y = Math.round(Math.min(H - h, Math.max(0, cy - h / 2)));
+    return { x: x, y: y, w: w, h: h };
+  }
+  async function omranPasteExact(baseUrl, overUrl, box) {
+    var load = function (src) { return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { rej(new Error('paste-load')); }; im.src = src; }); };
+    var b = await load(baseUrl), o = await load(overUrl);
+    var W = b.naturalWidth || b.width, H = b.naturalHeight || b.height, ow = o.naturalWidth || o.width, oh = o.naturalHeight || o.height;
+    var r = omranPasteBox(W, H, ow, oh, box);
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var cx = cv.getContext('2d');
+    cx.drawImage(b, 0, 0, W, H);
+    cx.imageSmoothingEnabled = r.w < ow; if (cx.imageSmoothingEnabled) cx.imageSmoothingQuality = 'high';
+    cx.drawImage(o, r.x, r.y, r.w, r.h);
+    return { b64: cv.toDataURL('image/png').split(',')[1], mime: 'image/png', rect: r, W: W, H: H };
+  }
+  window.omranPasteBox = omranPasteBox; // للاختبار
+
   function engineWhy(j) {
     try {
       if (!(typeof omranOwnerUi === 'function' && omranOwnerUi()) || !j || !j.__diag) return '';
@@ -357,8 +384,15 @@
            (المصدر: آخر صورة أرفقها المستخدم — app-18 يحفظها في __chatVideoReference). */
         if (name === 'edit_image') {
           var instr = String((args && args.instruction) || '').trim();
-          if (!instr) return 'تعليمة التعديل فارغة — لم يُعدَّل شيء.';
-          var ref = REF;
+          /* v-two-images: الصورة السابقة في المحادثة (يرفقها app-09 مع الصورة الجديدة في الدور نفسه، علامتها previous) أساسًا
+             للتعديل، والمرفقة تُلصق فوقها بالبكسل (paste). بلاهما كما كان حرفيًّا. */
+          var refsAll = (RC && Array.isArray(RC.refs)) ? RC.refs : [];
+          var prevRef = refsAll.filter(function (x) { return x && x.previous && x.dataUrl; })[0] || null;
+          var pasteBox = (args && args.paste && typeof args.paste === 'object') ? args.paste : null;
+          var wantPrev = !!(args && args.base === 'previous');
+          if (wantPrev && !prevRef) return 'لا توجد صورة سابقة مرفقة مع هذه الرسالة — عدّل الصورة المرفقة نفسها أو اطلب من المستخدم إرفاق الصورتين.';
+          if (!instr && !pasteBox) return 'تعليمة التعديل فارغة — لم يُعدَّل شيء.';
+          var ref = wantPrev ? { dataUrl: prevRef.dataUrl, mime: prevRef.mime } : REF;
           var srcB64 = ref && ref.dataUrl ? String(ref.dataUrl).split(',')[1] : '';
           /* v-nano-pro-edit: بلا مرفق في هذا الدور نعود لآخر صورة في المحادثة (المرفوعة أو المولّدة)
              بدل الاعتذار — فكان النموذج يهرب إلى generate_image ويرسم صورة جديدة بلا علاقة بالمصدر. */
@@ -369,32 +403,48 @@
             } catch (e) { typeof __swallow === 'function' && __swallow(e, 'app-17-agent-tools:357'); /* guard-ok — المحادثة الحالية اختيارية هنا */ }
           }
           if (!srcB64) return 'لا توجد صورة مرفقة في هذه الرسالة لتعديلها — اطلب من المستخدم إرفاقها.';
+          var overUrl = '';
+          if (pasteBox) {
+            var over = wantPrev ? REF : prevRef;
+            overUrl = over && over.dataUrl ? String(over.dataUrl) : '';
+            if (!overUrl || String(overUrl).split(',')[1] === srcB64) return 'لا توجد صورة ثانية في هذه الرسالة لتُلصق — اللصق يحتاج الصورتين معًا (السابقة والمرفقة). لم يُعدَّل شيء.';
+          }
           /* v-image-memory: متابعة على آخر نتيجة = نرسل أدوار السلسلة السابقة كسياق */
           var tcur = null; try { tcur = CHAT(); } catch (e) { tcur = null; }
           var tFollow = !!(tcur && tcur.lastEditedImage && tcur.lastEditedImage.b64 === srcB64);
           var tHist = (tFollow && Array.isArray(tcur.imageTurns) && tcur.imageTurns.length) ? tcur.imageTurns.slice(-3) : undefined;
           var er = null, ej = null;
-          try {
-            er = await fetch('/api/media?action=maha-image', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                prompt: instr,
-                userText: String((args && args.userText) || UTXT || '').replace(/\s*\[[^\[\]]*\]\s*$/, '').slice(0, 600),
-                editImageBase64: srcB64,
-                editMimeType: ref.mime || 'image/png',
-                history: tHist,
-                token: (window.authGet && window.authGet('aiapp_auth_token')) || '',
-                guestId: window.getGuestId ? window.getGuestId() : '',
-                forceEngine: provEngine(),
-              }),
-            });
-            try { ej = await er.json(); } catch (e) { ej = null; }
-          } catch (e) { return 'تعذّر تعديل الصورة: ' + String((e && e.message) || e).slice(0, 100); }
-          if (!er.ok || !ej || !ej.imageBase64) {
-            /* v-img-honest: الخادم قاس الناتج فوجده الصورة نفسها — النموذج يعرف ذلك فلا يروي «تمّ» */
-            if (ej && ej.error === 'image_unchanged') return 'لم يُنفَّذ التعديل: رجعت الصورة نفسها بلا تغيير (مقيسة بالبكسل)، فلم تُعرض ولم تُحسب على المستخدم. قل له ذلك بصراحة، لا تدّعِ أنّ شيئًا تغيّر، واقترح صياغة أوضح.';
-            return 'تعذّر تعديل الصورة: ' + (((ej && ej.error) || ('HTTP ' + er.status)) + '').slice(0, 120) + engineWhy(ej);
+          if (instr) {
+            try {
+              er = await fetch('/api/media?action=maha-image', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  prompt: instr,
+                  userText: String((args && args.userText) || UTXT || '').replace(/\s*\[[^\[\]]*\]\s*$/, '').slice(0, 600),
+                  editImageBase64: srcB64,
+                  editMimeType: ref.mime || 'image/png',
+                  history: tHist,
+                  token: (window.authGet && window.authGet('aiapp_auth_token')) || '',
+                  guestId: window.getGuestId ? window.getGuestId() : '',
+                  forceEngine: provEngine(),
+                }),
+              });
+              try { ej = await er.json(); } catch (e) { ej = null; }
+            } catch (e) { return 'تعذّر تعديل الصورة: ' + String((e && e.message) || e).slice(0, 100); }
+            if (!er.ok || !ej || !ej.imageBase64) {
+              /* v-img-honest: الخادم قاس الناتج فوجده الصورة نفسها — النموذج يعرف ذلك فلا يروي «تمّ» */
+              if (ej && ej.error === 'image_unchanged') return 'لم يُنفَّذ التعديل: رجعت الصورة نفسها بلا تغيير (مقيسة بالبكسل)، فلم تُعرض ولم تُحسب على المستخدم. قل له ذلك بصراحة، لا تدّعِ أنّ شيئًا تغيّر، واقترح صياغة أوضح.';
+              return 'تعذّر تعديل الصورة: ' + (((ej && ej.error) || ('HTTP ' + er.status)) + '').slice(0, 120) + engineWhy(ej);
+            }
+          } else {
+            ej = { imageBase64: srcB64, mimeType: ref.mime || 'image/png', engine: 'paste' }; // لصق وحده: بلا محرّك ولا نداء مدفوع
+          }
+          var pasted = null;
+          if (pasteBox) {
+            try { pasted = await omranPasteExact('data:' + (ej.mimeType || 'image/png') + ';base64,' + ej.imageBase64, overUrl, pasteBox); }
+            catch (e) { return 'تعذّر لصق الصورة الثانية: ' + String((e && e.message) || e).slice(0, 80) + (instr ? ' (التعديل نفسه نُفّذ لكنّه لم يُعرض)' : '') + '. لم يُعرض شيء.'; }
+            ej = Object.assign({}, ej, { imageBase64: pasted.b64, mimeType: pasted.mime });
           }
           var etok = omranNextTok(IMGS, CHAT());
           IMGS[etok] = 'data:' + (ej.mimeType || 'image/png') + ';base64,' + ej.imageBase64;
@@ -414,7 +464,8 @@
           /* v-img-honest (المالك: «يقولي شي والتنفيذ صفر»): النموذج كان يرى «✅» وحدها فيروي «تمّ تغيير كلّ شيء» مهما خرج.
              الآن يصله حكم التنفيذ (ej.verdict) وتقرير ما يُرى فعلًا، ويُطلب منه ألّا يدّعي أكثر منه. */
           var ev = ej.verdict === 'not_done' ? ' — الفحص: الطلب لم يظهر في الصورة' : (ej.verdict === 'partial' ? ' — الفحص: نُفّذ جزء فقط' : (ej.verdict === 'done' ? ' — الفحص: نُفّذ' : ''));
-          return (ej.verdict === 'not_done' ? '⚠️' : '✅') + ' عُدّلت الصورة (engine: ' + (ej.engine || 'gemini') + ')' + ev + (ej.caption ? '. ما يُرى فعلًا: «' + String(ej.caption).slice(0, 400) + '» — صِف للمستخدم هذا وحده ولا تدّعِ أكثر منه' : '') + '. ضع هذا الرمز وحده في سطر داخل ردّك: ' + etok + (eUrl ? ' — رابطها في التطبيق: ' + eUrl + ' — لرفعها إلى المستودع: write_github ملف {path, image: "' + etok + '"}.' : ''); // v-agent-img
+          var pv = pasted ? ' — لُصقت الصورة الثانية كما هي بالبكسل (بلا إعادة رسم، فالباركود يبقى قابلًا للمسح) في المستطيل x=' + pasted.rect.x + ' y=' + pasted.rect.y + ' بعرض ' + pasted.rect.w + ' وارتفاع ' + pasted.rect.h + ' من ' + pasted.W + '×' + pasted.H + ' — إن غطّت شيئًا مهمًّا فاعرض نقلها' : ''; // v-two-images
+          return (ej.verdict === 'not_done' ? '⚠️' : '✅') + ' عُدّلت الصورة (engine: ' + (ej.engine || 'gemini') + ')' + ev + pv + (ej.caption ? '. ما يُرى فعلًا: «' + String(ej.caption).slice(0, 400) + '» — صِف للمستخدم هذا وحده ولا تدّعِ أكثر منه' : '') + '. ضع هذا الرمز وحده في سطر داخل ردّك: ' + etok + (eUrl ? ' — رابطها في التطبيق: ' + eUrl + ' — لرفعها إلى المستودع: write_github ملف {path, image: "' + etok + '"}.' : ''); // v-agent-img
         }
         // 📍 موقع المستخدم الحالي — يُطلب إذن المتصفح هنا فقط، عند استدعاء
         // الأداة فعلًا، لا عند فتح الصفحة. الإحداثيات تُستهلك في نداء التحويل

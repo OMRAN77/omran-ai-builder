@@ -2625,6 +2625,7 @@ async function omranApplyChatImgBudget(lastTurn, imgs, turns){
   try{ textChars = new Blob([JSON.stringify(turns || [])]).size; }catch(e){ textChars = JSON.stringify(turns || []).length * 2; }
   const b = await omranChatImgBudget(imgs, textChars);
   if(b.images.length) lastTurn.images = b.images;
+  if(b.images.some(g => g && g.previous)) lastTurn.content = String(lastTurn.content || '') + '\n\n' + OMRAN_PREV_IMG_NOTE; // v-two-images: الملاحظة إن بقيت السابقة
   if(b.dropped){
     let t = String(lastTurn.content || '');
     if(b.droppedMemory) t = t.replace(/\n*\[ملاحظة للنموذج: الصورة memory\.png[^\]]*\]/, '');
@@ -3943,6 +3944,30 @@ function omranOwnerUndoIsImage(messages){
     return false;
   }catch(e){ __swallow(e, 'ui:owner-undo'); return false; }
 }
+/* v-two-images (المالك ١٤ ديسمبر «شوفلي المشكله»): هل في آخر n رسائل صورة (مرفق حقيقيّ أو رسمة بالرمز __IMG_n__ أو رابط /i/)؟
+   شرط إرفاق الصورة السابقة مع صورة جديدة — صورة قديمة بعيدة لا تُعاد. */
+function omranRecentImageTurn(messages, n){
+  try{
+    const list = Array.isArray(messages) ? messages.slice(-(n || 6)) : [];
+    return list.some((m) => !!m && ((Array.isArray(m.attachments) && m.attachments.some(a => a && a.isImage && !a._fromMemory))
+      || (m.role === 'assistant' && /__IMG_\d+__|\(\s*\/i\/[\w-]+\.(?:jpe?g|png|webp)\s*\)/i.test(String(m.content || '')))));
+  }catch(e){ __swallow(e, 'ui:recent-image'); return false; }
+}
+const OMRAN_PREV_IMG_NOTE = '[ملاحظة للنموذج: مع هذه الرسالة صورتان — الأولى previous.png هي آخر صورة سابقة في المحادثة أرفقها التطبيق، والأخيرة هي ما أرفقه المستخدم الآن. إن طلب (الآن أو في رسالة سابقة) وضع المرفقة داخل السابقة — باركود أو شعار أو ختم أو توقيع — فاستدعِ edit_image مرّة واحدة بـbase: "previous" وpaste {x, y, w} (مركز اللصق وعرضه نسبًا من السابقة، مقيسة ممّا تراه فيها)، وضع في instruction ما يتغيّر غير ذلك ومعه إزالة ما سيغطّيه اللصق، أو اتركها فارغة للّصق وحده. لا تطلب إرسال الصورة مرّة أخرى. وإن لم تكن الرسالة عن السابقة فتجاهلها ولا تذكرها.]';
+/* v-two-images: صورة جديدة وحيدة بعد صورة حديثة في المحادثة (ملصق ثمّ باركوده) — كانت الجديدة تكتب فوق lastEditedImage، والخادم يُسقط
+   صور الأدوار السابقة (v-image-stale)، فلا يرى النموذج إلّا واحدة ويطلب الأخرى في كلّ دور. تُلتقط السابقة قبل الكتابة فوقها، وتُرسل
+   مع الجديدة في دور المحادثة وحده (omranPrevFirst) — لا مسارات التعديل المحلّيّة، فتلك تعدّ الصور للدمج. */
+function omranPrevImageForChat(cur, imageAttachments){
+  try{
+    const fresh = (imageAttachments || []).filter(a => a && a.dataUrl && !a._fromMemory);
+    const pb = cur && cur.lastEditedImage && cur.lastEditedImage.b64;
+    if(fresh.length !== 1 || !pb || String(fresh[0].dataUrl).split(',')[1] === pb || !omranRecentImageTurn(cur.messages, 6)) return null;
+    const mime = cur.lastEditedImage.mime || 'image/png';
+    return { dataUrl: 'data:' + mime + ';base64,' + pb, mime: mime, name: 'previous.png', fromMemory: true, previous: true };
+  }catch(e){ __swallow(e, 'upload:prev-image'); return null; }
+}
+/* صور الدور الأخير: السابقة أوّلًا والمرفقة تبقى الأخيرة (مرجع الأدوات)؛ الميزانيّة بعدها تُسقط صورة الذاكرة أوّلًا، والملاحظة في omranApplyChatImgBudget. */
+function omranPrevFirst(imgs, prev){ if(prev && Array.isArray(imgs) && imgs.length === 1) imgs.unshift(prev); return imgs; }
 function omranPrevTurnHadImage(messages){
   try{
     const list = Array.isArray(messages) ? messages : [];
@@ -6374,7 +6399,7 @@ async function __sendPromptCore(){
       if(typeof __full === 'string' && __full.length > String(__a.text || '').length) attachmentsForMsg[__i] = Object.assign({}, __a, { text: __full });
     }catch(e){ __swallow(e, 'upload:regen-fullfile'); }
   }
-  const imageAttachments = attachmentsForMsg.filter(a => a.isImage);
+  const imageAttachments = attachmentsForMsg.filter(a => a.isImage); const __prevForChat = omranPrevImageForChat(cur, imageAttachments); // v-two-images: قبل أن يكتب المرفق فوق lastEditedImage
   const textAttachments = attachmentsForMsg.filter(a => !a.isImage);
   /* v-file-analyze: ملف نصّي/كودي مرفق بلا أمر بناء صريح = طلب تحليل لا بناء.
      بدونه كان وجود كود سابق في المشروع (cur.code) يكفي لتصنيف الرسالة بناءً،
@@ -7553,7 +7578,7 @@ function __showImgLoading(el, ar, en, key){ /* v-img-edit-label: key = مفتا�
          وتعليمة «الصورة مرفقة» تُرسل بلا صورة فيؤلّف النموذج وصفًا. صور هذا الدور
          (المرفقة أو المستدعاة من الذاكرة) تُلحق بالدور الأخير. */
       const __turnImgs = (__lastM && __lastM.apiImages && __lastM.apiImages.length) ? __lastM.apiImages
-        : ((__lastM === __nextUserMessage) ? imageAttachments.filter(function(a){ return a && a.isImage && a.dataUrl; }).slice(0, 6).map(function(a){ return { dataUrl: a.dataUrl, mime: a.mime || 'image/png', name: a.name || '', fromMemory: !!a._fromMemory }; }) : []);
+        : ((__lastM === __nextUserMessage) ? imageAttachments.filter(function(a){ return a && a.isImage && a.dataUrl; }).slice(0, 6).map(function(a){ return { dataUrl: a.dataUrl, mime: a.mime || 'image/png', name: a.name || '', fromMemory: !!a._fromMemory }; }) : []); omranPrevFirst(__turnImgs, __lastM === __nextUserMessage ? __prevForChat : null); // v-two-images
       if(__lastTurn && __lastTurn.role === 'user' && !cur.adMode && __turnImgs.length) await omranApplyChatImgBudget(__lastTurn, __turnImgs, __turns); // v-chat-img-budget
 
       __turns.forEach(m => apiMessages.push(m));
