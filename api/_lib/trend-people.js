@@ -243,16 +243,17 @@ const SOLO_FRAME_TRENDS = new Set(['heritagesing', 'tencountries', 'dance', 'cel
   'saveyourself', 'jetflyover', 'lostfilm80s', 'zombielove', 'standstill', 'spanishrap', 'orangebooth', 'gamechar',
   'bbywow', 'invisiblebike', 'slowmoentry', // v-trends-oct-4
   'lonelywalk', 'chestroll', // v-trends-nov-4: الماشي وحده بين الأزواج، والراقص في مكانه
-  'babysway']); // v-babysway-asis: صاحب الصورة كما هو يرقص — كان يُحوَّل طفلًا فيُرسم له وجه جديد
+  'babysway', // v-babysway-asis
+  'sharkswim']); // v-trend-shark: سيلفي تحت الماء بعمره ووجهه، واللبس من القالب (سباحة) أو من توجيهه: صاحب الصورة كما هو يرقص — كان يُحوَّل طفلًا فيُرسم له وجه جديد
 /* منها بأسلوب فنّيّ صريح في قالبها (لعبة، ليغو) */
 const SOLO_FRAME_ART_TRENDS = new Set(['actionfigure', 'legofy', 'gamechar']);
 /* منها لعبة صغيرة في عبوتها (دمية، ليغو): إطار 2K بلا سطر «الوجه سدس الارتفاع» (يخرج العبوة من الإطار) — اللعبة المرسومة وجهها كبير */
 const SOLO_FRAME_TOY_TRENDS = new Set(['actionfigure', 'legofy']);
 /* v-trends-oct-12: ترند شخص واحد بطبيعته («سامحوني» ينتهي بصورته، و«من ينقذك؟» نسختان منه) — صورة واحدة، والصور الزائدة تُهمل */
-const SINGLE_SUBJECT_TRENDS = new Set(['sorryreveal', 'saveyourself', 'spanishrap', 'bbywow', 'invisiblebike', 'ceilingfan', 'slowmoentry', 'lonelywalk', 'chestroll', 'babysway', 'panelcut']); // v-trends-faithful: المؤدّي واحد ومغنّي الشارع من المشهد
+const SINGLE_SUBJECT_TRENDS = new Set(['sorryreveal', 'saveyourself', 'spanishrap', 'bbywow', 'invisiblebike', 'ceilingfan', 'slowmoentry', 'lonelywalk', 'chestroll', 'babysway', 'panelcut', 'sharkswim']); // v-trends-faithful: المؤدّي واحد ومغنّي الشارع من المشهد
 /* v-trend-hair-lock: تبديل الرأس (face-swap) — مشهد قالبه لا يذكر إلّا الشخص وحده: الوجه الوحيد في الإطار هو صاحب الصورة (alone).
    قائمة صريحة لا SINGLE_SUBJECT_TRENDS: فيها مغنّي الشارع (spanishrap) والضيوف (bbywow) والشرطيّ (invisiblebike) من المشهد. */
-const ALONE_SCENE_TRENDS = new Set(['sorryreveal', 'ceilingfan', 'slowmoentry', 'chestroll', 'panelcut', 'babysway']); // v-trends-nov-4: الأزواج في «الأعزب» من المشهد، فليس هنا
+const ALONE_SCENE_TRENDS = new Set(['sorryreveal', 'ceilingfan', 'slowmoentry', 'chestroll', 'panelcut', 'babysway', 'sharkswim']); // v-trends-nov-4: الأزواج في «الأعزب» من المشهد، فليس هنا
 /* v-trend-hair-lock: قالب يضع على الرأس قبّعة من المشهد (قبّعة التخرّج تُرمى، قبّعة المخادع) — تبديل الرأس كلّه يمحوها فيُطلب إبقاؤها (hat) */
 const HAT_SCENE_TRENDS = new Set(['graduation', 'lostfilm80s']);
 /* v-trends-identity-audit: «احضن نفسك الصغير» و«كبسولة الزمن» — البالغ نفسه بعمره الحاليّ في الإطار بجانب نسخته الأخرى (طفلًا أو في ٢٠٥٠).
