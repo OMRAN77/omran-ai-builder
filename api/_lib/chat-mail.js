@@ -346,6 +346,87 @@ function noteTurnLater(args) {
   return job;
 }
 
+/* v-chat-mail-edit (المالك ١٦ ديسمبر، بعد دور «ضع الرنقات على السياره» في الإيميل: «بعد التعديل يوصلني مش فقط رفع الصور»):
+   الإيميل كان يحمل ما رفعه المستخدم وحده — والناتج يصنعه maha-image في نداء آخر لا يمرّ بالمحادثة، وتعديل المسار المحلّيّ في العميل
+   لا يظهر فيه أصلًا. الآن كلّ تعديل ناجح لصاحب حساب (غير المالك) دورٌ في إيميل يومه: كلامه، ثمّ الناتج، ثمّ الأصل إن لم يكن دور
+   المحادثة قد حمله (viaChat). الناتج أوّلًا: إن ضاقت الحصّة (٣ للرسالة، ٦ للمستخدم، ٤٠ لليوم) فهو الذي يُحفظ. بالقيود نفسها:
+   مصغّرة ≤٩٦٠ في مفتاح خاصّ، تُحذف بعد الإرسال وخلال ٤ أيّام ومع حذف الحساب. لا يرمي أبدًا. */
+const EDIT_PROV = 'تعديل صورة';
+const EDIT_OUT_NAME = 'بعد التعديل (الناتج)';
+const EDIT_SRC_NAME = 'قبل التعديل (الأصل)';
+/* v-edit-mail-now (المالك ١٦ ديسمبر: «اي شي في التطبيق تعديل من اي مكان في الادوات وغيرها اريدها توصلني على الايميل في نفس الوقت»):
+   التعديل يصل بإيميله لحظة نجاحه (الناتج والأصل مضمّنان، بلا حفظ في المخزن)، من المحادثة ومن كلّ أداة (edit-mail.js في الموجّهين).
+   سقف يوميّ EDIT_MAIL_NOW (٣٠ افتراضيًّا، ٠ يطفئ الفوريّ): حصّة Resend المجّانيّة ١٠٠ رسالة في اليوم ومنها رموز الدخول —
+   ما فوق السقف، وما تعذّر إرساله، يذهب لإيميل الغد كما في v-chat-mail-edit فلا يضيع. */
+const NOW_PREFIX = 'db/chat-mail/now/';
+const NOW_DEFAULT = 30;
+function nowCap(env) {
+  const raw = String((env || process.env).EDIT_MAIL_NOW === undefined ? '' : (env || process.env).EDIT_MAIL_NOW).trim();
+  if (!raw) return NOW_DEFAULT;
+  const n = parseInt(raw, 10);
+  return Number.isFinite(n) && n >= 0 ? Math.min(n, 80) : NOW_DEFAULT;
+}
+/** إيميل فوريّ بتعديل واحد: true = أُرسل. false = لم يُرسل (السقف، أو لا صورة تُصغَّر، أو رفض المزوّد) فيُحفظ ليوميّ الغد. لا يرمي. */
+async function sendEditNow(a, files, imgs, o) {
+  try {
+    const env = o.env || process.env;
+    const cap = nowCap(env);
+    if (cap <= 0) return false;
+    const kv = o.kv || require('./kv.js');
+    const now = typeof o.now === 'number' ? o.now : Date.now();
+    const day = uaeDay(now);
+    const r = await kv.kvPipeline([['INCR', NOW_PREFIX + day], ['EXPIRE', NOW_PREFIX + day, String(TTL_S)]]);
+    if (!(r && typeof r[0] === 'number' && r[0] >= 1 && r[0] <= cap)) return false;
+    const list = cleanFiles(files).list;
+    const cid = new Map(), bad = new Set(), attachments = [];
+    for (let i = 0; i < list.length && i < imgs.length; i++) {
+      const id = crypto.randomBytes(8).toString('hex');
+      list[i].t = id;
+      const thumb = await thumbOf(imgs[i].data);
+      if (!thumb) { bad.add(id); continue; }
+      const c = 'omimg' + (attachments.length + 1);
+      cid.set(id, c);
+      attachments.push({ content: thumb, filename: c + '.jpg', content_type: 'image/jpeg', content_id: c });
+    }
+    if (!attachments.length) return false;
+    const user = String(a.user).trim();
+    const item = { t: now, u: user.slice(0, 40), q: scrub(a.text, USER_MAX), p: String(a.prov || EDIT_PROV).slice(0, 20), f: list };
+    const cc = String(a.country || '').trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(cc)) item.c = cc;
+    const auth = require('./auth.js');
+    const esc = (x) => auth.escapeHtml(String(x == null ? '' : x));
+    const subject = (item.p + ' — ' + item.u + ' · ' + uaeClock(now)).slice(0, 120);
+    return !!(await (o.sendMail || auth.sendMail)(String(env.OWNER_NOTIFY_EMAIL || '').trim(), subject, buildMail(day, [item], 0, esc, { cid, bad }), { attachments, timeoutMs: MAIL_IMG_TIMEOUT_MS }));
+  } catch (e) { logThumb('chat-mail:edit-now', e); return false; }
+}
+async function noteEdit(args, opts) {
+  try {
+    const a = args || {};
+    const o = opts || {};
+    const out = a.out || {};
+    if (!String(a.user || '').trim() || typeof out.data !== 'string' || !out.data) return 'skip';
+    if (!enabled(o.env)) return 'off';
+    if (isOwnerUser(String(a.user).trim())) return 'owner';
+    const kind = (m) => String(m || '').toLowerCase().replace(/^image\//, '');
+    const one = (x, n) => ({ k: 'img', n, b: Math.floor(x.data.length * 3 / 4), m: kind(x.mime) });
+    const files = [one(out, EDIT_OUT_NAME)];
+    const imgs = [{ data: out.data }];
+    const src = a.src || {};
+    if (!a.viaChat && typeof src.data === 'string' && src.data) { files.push(one(src, EDIT_SRC_NAME)); imgs.push({ data: src.data }); }
+    if (await sendEditNow(a, files, imgs, o)) return 'sent';
+    return await noteTurn({ user: a.user, prov: String(a.prov || EDIT_PROV), text: a.text, files, imgs, country: a.country }, o);
+  } catch (e) { logThumb('chat-mail:edit', e); return 'error'; }
+}
+/** من maha-image بعد تعديل ناجح: يكمل بعد الردّ بـwaitUntil المنصّة ولا يؤخّره. */
+function noteEditLater(args) {
+  const job = noteEdit(args);
+  try {
+    const w = _seam.waitUntil || require('./signup-notify.js').platformWaitUntil();
+    if (w) w(job);
+  } catch (e) { typeof require === 'function' && require('./_swallow.js').swallow(e, '_lib/chat-mail:edit-later'); /* guard-ok — بلا سياق طلب يكمل الوعد وحده */ }
+  return job;
+}
+
 /* pics (v-chat-mail-img): { cid: Map(معرّف المصغّرة ← cid المرفق), bad: Set(معرّفات تعذّر تصغيرها), failed: 'send'|'read' } — بدونه كما كان.
    صور أذن بها المستخدم ولم تُحفظ بسبب السقف تُعدّ من الأدوار نفسها (iq) — لكلّ دور وفي الرأس. */
 const CAP_TEXT = 'السقف: ' + IMG_PER_TURN + ' للرسالة، ' + IMG_USER_MAX + ' للمستخدم، ' + IMG_DAY_MAX + ' لليوم';
@@ -534,4 +615,4 @@ async function forgetUser(names, opts) {
   return { removed };
 }
 
-module.exports = { noteTurn, noteTurnLater, dailyDigest, forgetUser, scrub, guestAlias, uaeDay, buildMail, enabled, filesOf, FILES_MAX, imagesOf, thumbOf, webpSize, IMG_PREFIX, IMG_COUNT_PREFIX, IMG_USER_PREFIX, IMG_PER_TURN, IMG_USER_MAX, IMG_DAY_MAX, THUMB_B64_MAX, SRC_MAX_PIXELS, _seam, DAY_PREFIX, DROP_PREFIX, DAY_MAX, USER_MAX, REPLY_MAX, TTL_S };
+module.exports = { noteTurn, noteTurnLater, noteEdit, noteEditLater, nowCap, NOW_PREFIX, EDIT_PROV, EDIT_OUT_NAME, EDIT_SRC_NAME, /* v-chat-mail-edit */ dailyDigest, forgetUser, scrub, guestAlias, uaeDay, buildMail, enabled, filesOf, FILES_MAX, imagesOf, thumbOf, webpSize, IMG_PREFIX, IMG_COUNT_PREFIX, IMG_USER_PREFIX, IMG_PER_TURN, IMG_USER_MAX, IMG_DAY_MAX, THUMB_B64_MAX, SRC_MAX_PIXELS, _seam, DAY_PREFIX, DROP_PREFIX, DAY_MAX, USER_MAX, REPLY_MAX, TTL_S };
