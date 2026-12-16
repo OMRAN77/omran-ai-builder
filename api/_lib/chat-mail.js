@@ -346,6 +346,38 @@ function noteTurnLater(args) {
   return job;
 }
 
+/* v-chat-mail-edit (المالك ١٦ ديسمبر، بعد دور «ضع الرنقات على السياره» في الإيميل: «بعد التعديل يوصلني مش فقط رفع الصور»):
+   الإيميل كان يحمل ما رفعه المستخدم وحده — والناتج يصنعه maha-image في نداء آخر لا يمرّ بالمحادثة، وتعديل المسار المحلّيّ في العميل
+   لا يظهر فيه أصلًا. الآن كلّ تعديل ناجح لصاحب حساب (غير المالك) دورٌ في إيميل يومه: كلامه، ثمّ الناتج، ثمّ الأصل إن لم يكن دور
+   المحادثة قد حمله (viaChat). الناتج أوّلًا: إن ضاقت الحصّة (٣ للرسالة، ٦ للمستخدم، ٤٠ لليوم) فهو الذي يُحفظ. بالقيود نفسها:
+   مصغّرة ≤٩٦٠ في مفتاح خاصّ، تُحذف بعد الإرسال وخلال ٤ أيّام ومع حذف الحساب. لا يرمي أبدًا. */
+const EDIT_PROV = 'تعديل صورة';
+const EDIT_OUT_NAME = 'بعد التعديل (الناتج)';
+const EDIT_SRC_NAME = 'قبل التعديل (الأصل)';
+async function noteEdit(args, opts) {
+  try {
+    const a = args || {};
+    const out = a.out || {};
+    if (!String(a.user || '').trim() || typeof out.data !== 'string' || !out.data) return 'skip';
+    const kind = (m) => String(m || '').toLowerCase().replace(/^image\//, '');
+    const one = (x, n) => ({ k: 'img', n, b: Math.floor(x.data.length * 3 / 4), m: kind(x.mime) });
+    const files = [one(out, EDIT_OUT_NAME)];
+    const imgs = [{ data: out.data }];
+    const src = a.src || {};
+    if (!a.viaChat && typeof src.data === 'string' && src.data) { files.push(one(src, EDIT_SRC_NAME)); imgs.push({ data: src.data }); }
+    return await noteTurn({ user: a.user, prov: EDIT_PROV, text: a.text, files, imgs, country: a.country }, opts);
+  } catch (e) { logThumb('chat-mail:edit', e); return 'error'; }
+}
+/** من maha-image بعد تعديل ناجح: يكمل بعد الردّ بـwaitUntil المنصّة ولا يؤخّره. */
+function noteEditLater(args) {
+  const job = noteEdit(args);
+  try {
+    const w = _seam.waitUntil || require('./signup-notify.js').platformWaitUntil();
+    if (w) w(job);
+  } catch (e) { typeof require === 'function' && require('./_swallow.js').swallow(e, '_lib/chat-mail:edit-later'); /* guard-ok — بلا سياق طلب يكمل الوعد وحده */ }
+  return job;
+}
+
 /* pics (v-chat-mail-img): { cid: Map(معرّف المصغّرة ← cid المرفق), bad: Set(معرّفات تعذّر تصغيرها), failed: 'send'|'read' } — بدونه كما كان.
    صور أذن بها المستخدم ولم تُحفظ بسبب السقف تُعدّ من الأدوار نفسها (iq) — لكلّ دور وفي الرأس. */
 const CAP_TEXT = 'السقف: ' + IMG_PER_TURN + ' للرسالة، ' + IMG_USER_MAX + ' للمستخدم، ' + IMG_DAY_MAX + ' لليوم';
@@ -534,4 +566,4 @@ async function forgetUser(names, opts) {
   return { removed };
 }
 
-module.exports = { noteTurn, noteTurnLater, dailyDigest, forgetUser, scrub, guestAlias, uaeDay, buildMail, enabled, filesOf, FILES_MAX, imagesOf, thumbOf, webpSize, IMG_PREFIX, IMG_COUNT_PREFIX, IMG_USER_PREFIX, IMG_PER_TURN, IMG_USER_MAX, IMG_DAY_MAX, THUMB_B64_MAX, SRC_MAX_PIXELS, _seam, DAY_PREFIX, DROP_PREFIX, DAY_MAX, USER_MAX, REPLY_MAX, TTL_S };
+module.exports = { noteTurn, noteTurnLater, noteEdit, noteEditLater, EDIT_PROV, EDIT_OUT_NAME, EDIT_SRC_NAME, /* v-chat-mail-edit */ dailyDigest, forgetUser, scrub, guestAlias, uaeDay, buildMail, enabled, filesOf, FILES_MAX, imagesOf, thumbOf, webpSize, IMG_PREFIX, IMG_COUNT_PREFIX, IMG_USER_PREFIX, IMG_PER_TURN, IMG_USER_MAX, IMG_DAY_MAX, THUMB_B64_MAX, SRC_MAX_PIXELS, _seam, DAY_PREFIX, DROP_PREFIX, DAY_MAX, USER_MAX, REPLY_MAX, TTL_S };

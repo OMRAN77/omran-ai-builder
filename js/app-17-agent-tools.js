@@ -427,7 +427,7 @@
                   history: tHist,
                   token: (window.authGet && window.authGet('aiapp_auth_token')) || '',
                   guestId: window.getGuestId ? window.getGuestId() : '',
-                  forceEngine: provEngine(),
+                  forceEngine: provEngine(), viaChat: true, /* v-chat-mail-edit: دور المحادثة حمل الأصل — الإيميل يأخذ الناتج وحده */
                 }),
               });
               try { ej = await er.json(); } catch (e) { ej = null; }
