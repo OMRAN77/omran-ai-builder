@@ -31,5 +31,6 @@ module.exports = withErrorCapture('media', async (req, res) => {
     res.status(404).json({ error: 'unknown media route: ' + action });
     return;
   }
+  require('./_lib/edit-mail.js').watch(req, res, action); // v-edit-mail-now: تعديل ناجح من أيّ أداة يصل المالك بإيميله
   return handler(req, res);
 });

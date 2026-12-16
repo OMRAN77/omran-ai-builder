@@ -19,6 +19,7 @@ const SRC = mk(0), EDITED = mk(128);
 process.env.GEMINI_API_KEY = 'test-gemini'; process.env.OPENAI_API_KEY = 'test-openai';
 process.env.IMAGE_UPSCALE = 'off'; process.env.IMAGE_CARDS = 'off';
 process.env.OWNER_NOTIFY_EMAIL = 'owner@example.com'; process.env.RESEND_API_KEY = 'test-resend';
+process.env.EDIT_MAIL_NOW = '0'; // هذا الملفّ يثبّت مسار إيميل اليوم؛ الفوريّ (v-edit-mail-now) في tests/edit-mail-now.test.cjs
 for (const k of ['IMAGE_VERIFY', 'IMAGE_CAPTION', 'CHAT_MAIL', 'OWNER_USERNAMES', 'OWNER_USERNAME']) delete process.env[k];
 
 const db = new Map();
