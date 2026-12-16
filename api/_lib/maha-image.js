@@ -41,12 +41,12 @@ module.exports = async (req, res) => {
   let pointsLib = null;
   let mahaImgCharged = null;
   let mahaImgChargedAmount = 0, mahaImgPay = null, mahaImgExtra = 0, mahaImgExtraPay = null, mahaImgHour = null, mahaImgTicket; /* v-costs-2026-09: الصورة 20 نقطة و4K 30 — يُردّ المبلغ المخصوم نفسه؛ v-maha-img-hold: ونتيجة الخصم (نوعه) لتذكرة الحجز؛ v-credit-out: وفرق الصورة الإبداعيّة خصمٌ ثانٍ يُردّ بنوعه */
-  let guestImageCharge = null;
+  let guestImageCharge = null, __freeEdit = null; /* v-free-edit: تعديل مجّانيّ محجوز من حصّة اليوم — يُردّ إن لم تخرج صورة */
   /* v-img-engine-tag-owner (متابعة): مسار النصّ (__textRoute) يقرّر GPT هو الصحّ لكن قد يفشل نداؤه
      فيسقط بصمت إلى برو/نانو — بلا هذا السطر يرى المالك «nano» بلا أيّ فكرة عن سبب تجاوز GPT له. */
   let __textRouteFailNote = '', __mediaQuality = '', __mediaLeft = 0, __mediaPool = ''; /* v-media-plans: جودة صورة مشترك الصور ومتبقّيه بعد الخصم من رصيده؛ v-media-merge: والخانة (mix = «صور وفيديو») */
   let __cardsNote = '';
-  async function refundImageCharge() {
+  async function refundImageCharge() { if (__freeEdit) { const fu = __freeEdit; __freeEdit = null; await require('./free-edit.js').giveBack(fu); } // v-free-edit
     if (mahaImgCharged && pointsLib) {
       const user = mahaImgCharged;
       const amount = mahaImgChargedAmount || pointsLib.COSTS.image;
@@ -140,13 +140,13 @@ module.exports = async (req, res) => {
         const __ask4K = /(?:^|[\s،,])(?:4k|٤k|للطباعة|طباعة|دقة\s*عالية|عالية\s*الدقة|أعلى\s*دقة|اعلى\s*دقة)(?=$|[\s،,.!؟?])|\b(?:4k|high[-\s]?res(?:olution)?|print[-\s]?(?:ready|quality))\b/i
           .test(String(userText || '') + ' ' + String(prompt || ''));
         const __imgCost = __ask4K ? pointsLib.COSTS.image_4k : pointsLib.COSTS.image; const __mq = __ask4K ? null : await require('./_mediaPlans.js').imageQuality(mahaImgUser, String(userText || '') + ' ' + String(prompt || '')).catch(() => null); /* v-media-plans: «عاديّة» بنصف الرصيد على المحرّك السريع */
-        const pay = await pointsLib.spendPoints(mahaImgUser, __imgCost, __ask4K ? 'image_4k' : (__mq === 'normal' ? 'image_normal' : 'image')); if (pay.ok && pay.media === 'image') { __mediaQuality = __mq || 'high'; __mediaLeft = pay.mediaLeft; __mediaPool = pay.pool || ''; }
+        const __fe = !!editImageBase64 && !__ask4K && await require('./free-edit.js').take(mahaImgUser); if (__fe) __freeEdit = mahaImgUser; /* v-free-edit (قرار المالك ١٦ ديسمبر «2 باليوم مجاني»): تعديلان في اليوم للمسجَّل بلا اشتراك — بلا نقاط ولا فرق الإبداعيّ؛ بعدهما الخصم كما كان */ const pay = __fe ? { ok: true, owner: true, freeEdit: true } : await pointsLib.spendPoints(mahaImgUser, __imgCost, __ask4K ? 'image_4k' : (__mq === 'normal' ? 'image_normal' : 'image')); if (pay.ok && pay.media === 'image') { __mediaQuality = __mq || 'high'; __mediaLeft = pay.mediaLeft; __mediaPool = pay.pool || ''; }
         if (!pay.ok) {
           res.status(402).json({ error: 'points_insufficient', needed: __imgCost, points: pay.points || 0 });
           return;
         }
-        mahaImgCharged = mahaImgUser; mahaImgPay = pay; // v-maha-img-hold
-        mahaImgChargedAmount = __imgCost; mahaImgTicket = await require('./image-hold.js').openTicket(mahaImgUser, __imgCost, pay); // v-img-deadline-refund: تذكرة خادم تُكنس إن قُتلت الدالّة قبل الردّ
+        if (!__fe) { mahaImgCharged = mahaImgUser; mahaImgPay = pay; } // v-maha-img-hold · v-free-edit: المجّانيّ بلا خصم ولا تذكرة
+        if (!__fe) mahaImgChargedAmount = __imgCost; if (!__fe) mahaImgTicket = await require('./image-hold.js').openTicket(mahaImgUser, __imgCost, pay); // v-img-deadline-refund: تذكرة خادم تُكنس إن قُتلت الدالّة قبل الردّ
         // v-plan-routing: ٢٠ صورة في الساعة لكلّ حساب — المالك وVIP خارجها (pay.owner). فوقها: ردّ الخصم و429.
         if (!pay.owner) {
           const __hg = await require('./abuse-guard.js').imageHourlyGuard(mahaImgUser); if (__hg.ok) mahaImgHour = __hg.bucket; // v-img-hour-giveback
@@ -282,7 +282,7 @@ module.exports = async (req, res) => {
       const r = await settleCandidates(Object.assign({ first: first, altFn: altFn, polishFn: polishFn || null, deadlineOk: function () { return __extraBudget() >= 25000; },
         honest: !prayerPlan && !__pureRaw && String(process.env.IMAGE_VERIFY || 'on').toLowerCase() !== 'off' }, __settleCtx));
       if (!r.ok) {
-        const __gb = (!mahaImgCharged && !guestImageCharge) || await require('./image-giveback.js').unchangedGiveback(guestImageCharge ? [guestImageCharge.counterKey, guestImageCharge.ipKey] : [require('./image-giveback.js').userMeterId(mahaImgCharged)]); /* v-unchanged-cap: الردّ بعد نداء مدفوع بسقف يوميّ (٢ لكلّ فاعل)؛ بعده يبقى الخصم برمز لا يدّعي «ما انحسبت»، وبلا إعادة تلقائيّة */
+        const __gb = (!mahaImgCharged && !guestImageCharge && !__freeEdit) || await require('./image-giveback.js').unchangedGiveback(guestImageCharge ? [guestImageCharge.counterKey, guestImageCharge.ipKey] : __freeEdit ? [require('./image-giveback.js').userMeterId(__freeEdit)] : [require('./image-giveback.js').userMeterId(mahaImgCharged)]); /* v-free-edit: والتعديل المجّانيّ بسقف الردّ نفسه */ /* v-unchanged-cap: الردّ بعد نداء مدفوع بسقف يوميّ (٢ لكلّ فاعل)؛ بعده يبقى الخصم برمز لا يدّعي «ما انحسبت»، وبلا إعادة تلقائيّة */
         if (__gb) await refundImageCharge(); else { await require('./image-hold.js').closeTicket(mahaImgCharged, mahaImgTicket); mahaImgTicket = undefined; } /* v-lock-quotab (srv-images-2): فوق سقف الردّ الخصم يبقى — تُغلق التذكرة فلا يردّها الكنس */
         try { await require('./log-error.js').logErrorAndFlush('maha-image:unchanged', new Error('image_unchanged'), { tried: r.tried, personSwap: isPersonSwap, charged: !__gb }); } catch (e) { typeof require === 'function' && require('./_swallow.js').swallow(e, '_lib/maha-image:287'); /* التسجيل لا يعطّل الردّ */ }
         res.status(422).json({ error: __gb ? 'image_unchanged' : (editImageBase64 ? 'image_edit_no_change' : 'image_generation_failed'), retryable: false, __diag: process.env.IMG_DIAG === 'off' ? undefined : { tried: r.tried } });
