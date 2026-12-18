@@ -20,7 +20,8 @@ const I18N = new Function(html.slice(html.indexOf('var I18N = {'), html.indexOf(
 const T = I18N.en;
 const tick = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setImmediate(r)); };
 const CAM_FNS = ['function camTrack(', 'function setCam(', 'function camWant(', 'function countCams(', 'function flipCam(', 'function afterCam(',
-  'function tile(', 'function drawVids(', 'function talkBox(', 'var esc = function'];
+  'function tile(', 'function drawVids(', 'function talkBox(', 'var esc = function', 'function capRate(',
+  'function svg(', 'var ICON = {', 'function hue(', 'function avatar(', 'function roomNames(', 'function askRow('];      // v-rab3-whatsapp: the room's bar
 
 let sid = 0;
 /** A fake camera stream: one video track that remembers stop() and says which device it is. */
@@ -65,6 +66,7 @@ function page(plan, init) {
   const ctx = {
     T, MAX_LINE: 300, FACES: ['😀'], role: 'host', myName: 'Omran', cam: null, camOn: false, facing: 'user', camCount: 0, flipping: false,
     micOn: false, deaf: false, gv: [], gstreams: [], slots: [], peers: new Map(), tiles: new Map(), draws: 0, dv: null,
+    asks: [], code: '1234', members: [], hostName: '', fmt: (t, n) => t.replace('{n}', n),
     draw() { ctx.draws++; }, $: (id) => (id === 'vids' ? vids : null), cleanName: (v) => String(v || 'guest'),
     revideo() { revideos.push(ctx.camTrack()); },
     toHost(m) { toHost.push(JSON.parse(JSON.stringify(m))); },
@@ -98,7 +100,7 @@ async function camOn(p) {
   assert.equal(r, true); assert.equal(p.ctx.camOn, true); assert.equal(p.ctx.facing, 'user');
   return p.ctx.cam;
 }
-const W = { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 } };
+const W = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15, max: 20 } };      // v-rab3-whatsapp: big tiles need more than 320×240
 
 test('camWant: the small picture every link carries, plus what is asked (facing or device)', () => {
   const p = page([]);
