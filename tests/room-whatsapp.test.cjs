@@ -2,6 +2,8 @@
 // v-rab3-whatsapp (المالك ١٨ ديسمبر: «اريد الصفحه مرتبة نفس الوتساب… تكبر الفيديو يكون مايكون صغير»):
 //   ١) لوحتان على الحاسوب كواتساب ويب: القائمة (الربع، الجهات، من في الغرفة) في جهة، ومحادثة الغرفة في الأخرى؛ وعلى الجوّال شاشتان.
 //   ٢) الغرفة كمحادثة واتساب: شريط فيه من معك والكود والأزرار، ثمّ الصور، ثمّ المحادثة، ثمّ سطر الكتابة ثابت تحت.
+//   ٤) v-rab3-one-page («انته سويت صفحتين الي اريده صفحه ١ فقط… الوجوه ورا +… الغرفة تنفتح فورًا»): صفحة واحدة في كلّ شاشة كالجوّال،
+//      والوجوه خلف زرّ + جنب سطر الكتابة، وزرّ الغرفة في التطبيق يفتح غرفة على طول.
 //   ٣) الفيديو كبير: شبكة تملأ معظم لوحة الغرفة، صورتك آخرها، والأولى أعرض حين يترك العدد فراغًا؛ والكاميرا 640×480 لا 320×240.
 // الدوالّ الحقيقيّة من room.html تجري في vm (طريقة fnSrc في tests/room-flip.test.cjs).
 const { test } = require('node:test');
@@ -42,7 +44,7 @@ function page(over) {
   const ctx = Object.assign({
     T, MAX_LINE: 300, FACES: ['👋', '😂'], role: 'host', code: '4821', myName: 'عمران', hostName: '', asks: [], members: [],
     peers: new Map([['g1', { name: 'سالم', dc: open }], ['g2', { name: '<b>نورة</b>', dc: open }], ['g3', { name: 'يتّصل', dc: { readyState: 'connecting' } }]]),
-    micOn: false, deaf: false, camOn: false, camCount: 0, flipping: false, cam: null, facing: 'user', slots: [], gstreams: [], dv: null, tiles: new Map(),
+    facesOpen: false, micOn: false, deaf: false, camOn: false, camCount: 0, flipping: false, cam: null, facing: 'user', slots: [], gstreams: [], dv: null, tiles: new Map(),
     fmt: (s, n) => s.replace('{n}', n), cleanName: (v) => String(v || 'guest'), $: (id) => (id === 'vids' ? vids : null), document: { createElement: el },
   }, over || {});
   vm.runInNewContext(FNS.map((h) => fnSrc(html, h)).join('\n'), ctx);
@@ -75,7 +77,7 @@ test('شريط الغرفة: من معك (مهرَّبة، المتّصل فقط
   assert.match(h, /<span class="chip" dir="ltr">4821<\/span>/);
   for (const k of ['data-mic="1"', 'data-deaf="1"', 'data-cam="1"', 'data-close="1"', 'aria-label="' + T.closeRoom + '"']) assert.ok(h.includes(k), k);
   assert.ok(!h.includes('data-leave') && !h.includes('data-flip'));
-  assert.ok(h.includes('<div class="log" id="log"></div>') && h.includes('<form class="say" id="say"><input id="line"'));
+  assert.ok(h.includes('<div class="log" id="log"></div>') && h.includes('<form class="say" id="say">') && h.includes('<input id="line"'));
   assert.ok(!h.includes('invite'), 'معه ربعه: لا بطاقة إرسال الكود');
   const alone = page({ peers: new Map() }).talkBox();
   assert.ok(alone.includes('class="card invite"') && alone.includes('<div class="code">4821</div>') && alone.includes('data-wa="1"'), 'لا أحد بعد: الكود للإرسال فوق المحادثة (الجوّال)');
@@ -91,7 +93,7 @@ test('من يطرق الباب: فوق المحادثة بالقالب نفسه 
   const h = page({ asks: [{ id: 'a1', name: 'خالد' }], peers: new Map() }).talkBox();
   assert.ok(h.includes('<ul class="asks"><li class="ask"><span>خالد</span>') && h.includes('data-admit="a1"') && h.includes('data-deny="a1"'));
   assert.ok(!h.includes('invite'));
-  assert.match(css, /@media \(min-width: 769px\) \{\n  #stage \.asks, #stage \.invite \{ display: none; \}/, 'الحاسوب: في القائمة بجانبها');
+  assert.doesNotMatch(css, /min-width: 769px/, 'صفحة واحدة: الطارق والكود فوق المحادثة في الحاسوب أيضًا');
 });
 
 test('الحرف الدائريّ: أوّل حرف مهرَّب، ولون ثابت للاسم نفسه', () => {
@@ -134,12 +136,36 @@ test('الفيديو كبير: يأخذ ثلاثة أرباع لوحة الغر�
   assert.match(fnSrc(html, 'function afterCam('), /capRate\(gv\[0\]\.sender, 1\);/, 'صورة الضيف الأكبر تحت الحدّ نفسه');
 });
 
-test('الجوّال شاشتان: القائمة، أو الغرفة كاملة، واسم الغرفة يفتح من فيها وسهم يرجع', () => {
-  const m = css.slice(css.indexOf('@media (max-width: 768px) {'));
-  for (const r of ['#stage { display: none; }', 'html.inroom #listPane { display: none; }', 'html.inroom #stage { display: flex; }',
-    'html.inroom.info #listPane { display: flex; }', 'html.inroom.info #stage { display: none; }', 'html.inroom.info #infoBack { display: inline-grid; }']) assert.ok(m.includes(r), r);
+test('صفحة واحدة في كلّ شاشة: القائمة عمودًا، أو الغرفة كاملة — اسم الغرفة يفتح من فيها وسهم يرجع، ولا لوحة فارغة', () => {
+  for (const r of ['#stage { flex: 1 1 100%; position: relative; display: none; }', '\nhtml.inroom #listPane { display: none; }', '\nhtml.inroom #stage { display: flex; }',
+    '\nhtml.inroom.info #listPane { display: flex; }', '\nhtml.inroom.info #stage { display: none; }', '\nhtml.inroom.info #infoBack { display: inline-grid; }']) assert.ok(css.includes(r), r + ' (خارج أيّ @media)');
+  assert.match(css, /#listPane \{ flex: 1 1 100%; background: var\(--bg\); \}/);
+  assert.doesNotMatch(css, /400px|350px/, 'لا قائمة جانبيّة');
+  assert.ok(!html.includes('id="hello"') && !html.includes('helloT'), 'لا لوحة فارغة');
+  assert.ok(css.includes('html.inroom .scroll > .sub { display: none; }'), 'في الغرفة: سطر «افتح غرفة» لا يظهر فوق من فيها');
+  assert.match(css, /padding: 14px max\(14px, calc\(\(100% - 680px\) \/ 2\)\)/, 'عمود القائمة بعرض جوّال في وسط الحاسوب');
   assert.match(html, /<button type="button" class="ib soft" id="infoBack" data-info="0"><\/button>/);
   assert.match(css, /main#app \{ display: flex; height: 100vh; height: 100dvh; overflow: hidden; \}/);
+});
+
+test('الوجوه خلف +: مخفيّة حتّى يُضغط، والزرّ يقول حاله، والكلمة باللغات الـ١٤', () => {
+  const p = page();
+  let h = p.talkBox();
+  assert.ok(!h.includes('class="faces"') && !h.includes('data-face='), 'مطويّة');
+  assert.match(h, /<form class="say" id="say"><button type="button" class="ib soft plus" data-faces="1" aria-expanded="false" aria-label="الوجوه"/);
+  p.facesOpen = true; h = p.talkBox();
+  assert.ok(h.includes('<div class="faces"><button type="button" data-face="👋">👋</button>') && h.includes('aria-expanded="true"'));
+  assert.match(html, /else if \(d\.faces\) \{ facesOpen = !facesOpen; draw\(\); \}/);
+  assert.match(fnSrc(html, 'function draw('), /if \(!inRoom\) \{ infoOpen = false; facesOpen = false; \}/);
+  for (const L of Object.keys(I18N)) assert.ok(typeof I18N[L].faces === 'string' && I18N[L].faces.length, L);
+  assert.equal(Object.keys(I18N).length, 14);
+});
+
+test('زرّ «غرفة الربع» في التطبيق يفتح غرفة على طول — إلّا بلا حساب، أو برابط غرفة، أو بعد التسجيل', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'js/app-10-features.js'), 'utf8');
+  assert.match(app, /btnTalkRoom\.onclick = \(\) => \{ window\.location\.href = '\/room\?go=1'; \};/);
+  assert.match(html, /var goNow = \/\[\?&\]go=1\/\.test\(search\);/);
+  assert.match(html, /if \(goNow && token && !linkCode && !welcome\) host\(\);/);
 });
 
 test('المحادثة كواتساب: فقاعاتهم يسار وفقاعاتي يمين بذهب التطبيق، وسطر الخصوصيّة أوّلها، ولا نصّ واجهة جديد', () => {
