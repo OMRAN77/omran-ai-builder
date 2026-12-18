@@ -32556,7 +32556,7 @@ window.addEventListener('appinstalled', () => {
 /* ---------- Share App button ---------- */
 /* v-talk-room (المالك ٢٣ نوفمبر: «اتصال نفس الي في اللعبه»): «غرفة الربع» صفحة مستقلّة ‎/room‎ — صوت وكتابة بين الناس مباشرة (WebRTC) */
 const btnTalkRoom = $('#btnTalkRoom');
-if(btnTalkRoom){ btnTalkRoom.onclick = () => { window.location.href = '/room'; }; }
+if(btnTalkRoom){ btnTalkRoom.onclick = () => { window.location.href = '/room?go=1'; }; }      // v-rab3-one-page: a room opens straight away (المالك: «الغرفة تنفتح فورًا»)
 const btnShareApp = $('#btnShareApp');
 if(btnShareApp){
   btnShareApp.onclick = async () => {
