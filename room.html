@@ -12,27 +12,78 @@
      حتّى ١٠ (صاحب الغرفة يوزّع الصوت، ويمرّر لكلّ ضيف صورتين غير صورته — v-talk-room-10). لا شيء يُسجَّل ولا يُحفظ. بلغات التطبيق الـ١٤: ‎?lang=‎ ثمّ لغة التطبيق ثمّ لغة الجهاز (v-talk-room-langs). -->
 <link rel="icon" type="image/png" href="/icons/favicon-32-v2.png?icon=black-20261022">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon-v2.png?icon=black-20261022">
+<!-- v-room-app-look (لقطة المالك ١٨ ديسمبر: «في غرفة الربع الالوان غير مطابقة الثيمات ولا الالوان ولا نفس الي في التطبيق»): الغرفة صفحة
+     مستقلّة كانت بألوان مكتوبة فيها (أسود مزرقّ وذهبيّ مسطّح وخطّ النظام). الآن بمظهر التطبيق نفسه كما اختاره صاحب الجهاز: خطّ التطبيق،
+     والوضع الفاتح/الداكن (aiapp_mode)، وثيمه أو صورة خلفيّة شاشته (aiapp_bgimg) — بملفّات التطبيق نفسها (css/ثيمات.css، ثيم-خشبي، خلفيات)
+     لا بنسخة منها، فثيم جديد يدخل الغرفة وحده. الخلفيّة الثلاثيّة المتحرّكة تبقى في التطبيق (مكتباتها ثقيلة على صفحة مكالمة). -->
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&family=Inter:wght@400;500;700&display=swap" crossorigin>
+<link rel="stylesheet" href="/css/خلفيات.css?v=6">
+<link rel="stylesheet" href="/css/ثيم-خشبي.css?v=5">
+<link rel="stylesheet" href="/css/ثيمات.css?v=10">
+<script>
+/* مظهر التطبيق المحفوظ على الجهاز، قبل أوّل رسم — كما يطبّقه التطبيق (js/app-25-خلفيات.js «طبّق» ووضع aiapp_mode في index.html).
+   يجري بعد ملفّات المظهر (السكربت ينتظرها) فيعرف «ثيم المشهد» من الملفّ نفسه (--th-scene) لا من قائمة منسوخة. */
+(function () {
+  var h = document.documentElement;
+  function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; /* storage blocked: the app's default look */ } }
+  // v-room-swipe-back: where the swipe returns — the tools list the room button lives in, home from the welcome bar, the app for a link guest
+  var back = '/';
+  try { var r = document.referrer ? new URL(document.referrer) : null; if (r && r.origin === location.origin && !/^\/room/.test(r.pathname) && !/[?&]welcome=1(&|$)/.test(location.search)) back = '/?tools=1'; } catch (e) { back = '/'; /* no URL API: home */ }
+  window.__roomBack = back;
+  if (ls('aiapp_mode') === 'light') h.setAttribute('data-mode', 'light');
+  var mobile = !!(window.matchMedia && matchMedia('(max-width: 768px)').matches);
+  if (mobile) h.classList.add('mobile-ui');
+  var b = null; try { b = JSON.parse(ls('aiapp_bgimg') || 'null'); } catch (e) { b = null; /* unreadable: no background */ }
+  if (!b || !b['ملف']) return;
+  var file = String(b['ملف']), skin = b['ثيم'] ? String(b['ثيم']).replace(/[^a-z0-9-]/g, '') : '';
+  if (skin) {
+    h.classList.add('skin-' + skin);
+    if (skin !== 'wood') h.classList.add('skin');
+    if (getComputedStyle(h).getPropertyValue('--th-scene').trim()) h.classList.add('skin-scene');
+  } else if (file.indexOf('custom:') === 0) {
+    var id = file.slice(7), mine = []; try { mine = JSON.parse(ls('aiapp_bgimg_custom') || '[]') || []; } catch (e) { mine = []; /* unreadable: none */ }
+    var hit = mine.filter ? mine.filter(function (x) { return x && x.id === id; })[0] : null;
+    if (!hit || !hit.data) return;      // a device photo deleted since: no background, as in the app
+    window.__roomBgUrl = hit.data;
+  } else {
+    var dir = '/assets/' + encodeURIComponent('خلفيات') + '/';      // BG_VER 2 as in js/app-25-خلفيات.js; the wide copy on a computer
+    window.__roomBgUrl = dir + (b['حاسوب'] && !mobile ? encodeURIComponent('حاسوب') + '/' : '') + encodeURIComponent(file) + '?v=2';
+  }
+  h.style.setProperty('--bgimg-tint', /^#[0-9a-f]{3,8}$/i.test(b['لون'] || '') ? b['لون'] : '#000');
+  h.classList.add('bgimg', b['فاتحة'] ? 'bgimg-light' : 'bgimg-dark');
+})();
+</script>
 <style>
-:root { --bg: #090a0d; --card: #121318; --line: rgba(212,175,55,.28); --gold: #d4af37; --text: #f4f1e8; --muted: #a9a59a; --live: #3ddc84; --stop: #dc2626; }
+:root { --bg: #000; --card: #101013; --line: rgba(255,255,255,.08); --gold: #e9c766; --btn: linear-gradient(160deg, #e9c766, #b8902a); --btn-ink: #2b1d02;
+  --text: #eef0f6; --muted: #9a9a9e; --field: #101013; --bubble: #1b1d24; --bubble-me: #23281f; --err: #ffb0a6; --live: #3ddc84; --stop: #dc2626; }
+/* v-room-app-look: the app's own palettes — light mode (css/tokens.css), a screen photo (the chat bubbles' glass in css/خلفيات.css), a skin (--th-*) */
+html[data-mode="light"] { --bg: #f9f2e4; --card: #e8dec8; --line: #d5c9ad; --gold: #8a6414; --text: #4a4034; --muted: #625a4e; --field: #fbf5e9; --bubble: #efe6d2; --bubble-me: #e2ead2; --err: #b3261e; }
+html.bgimg-dark:not(.skin):not(.skin-wood) { --card: rgba(10,10,12,.58); --line: rgba(255,255,255,.12); --gold: #e9c766; --field: rgba(10,10,12,.58); --bubble: rgba(255,255,255,.1); --bubble-me: rgba(61,220,132,.16); --err: #ffb0a6; }
+html.bgimg-light:not(.skin):not(.skin-wood) { --card: rgba(255,255,255,.68); --line: rgba(0,0,0,.1); --gold: #8a6414; --field: rgba(255,255,255,.82); --bubble: rgba(0,0,0,.06); --bubble-me: rgba(30,140,80,.12); --err: #b3261e; }
+html.skin { --card: var(--th-dlg); --line: var(--th-line2); --gold: var(--th-gold); --btn: var(--th-btn); --btn-ink: var(--th-btn-ink); --field: var(--th-field); --field-ink: var(--th-field-ink);
+  --bubble: var(--th-ai); --bubble-ink: var(--th-ai-ink); --bubble-me: var(--th-user); --bubble-me-ink: var(--th-user-ink); }
+html.skin.bgimg-light { --err: #b3261e; }
+html.skin-wood { --card: #f3e9d8; --line: rgba(120,84,50,.28); --gold: var(--wood-copper-text); --btn: var(--wood-copper); --btn-ink: var(--wood-copper-ink); --field: #fbf5ea; --bubble: #efe3cf; --bubble-me: #e6d8bd; --err: #b3261e; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, Tajawal, Tahoma, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
 main { max-width: 520px; margin: 0 auto; padding: 26px 16px calc(26px + env(safe-area-inset-bottom, 0px)); }
 h1 { font-size: 24px; margin: 0 0 4px; text-align: center; }
 .sub { color: var(--muted); font-size: 14.5px; margin: 0 0 18px; line-height: 1.6; text-align: center; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 10px; }
 .card h2 { margin: 0; font-size: 16px; }
 .code { font: 700 52px/1.1 system-ui, sans-serif; letter-spacing: 10px; direction: ltr; text-align: center; color: var(--gold); -webkit-user-select: text; user-select: text; }
-button { font: inherit; font-size: 15px; font-weight: 700; min-height: 44px; padding: 8px 16px; border-radius: 11px; border: 0; cursor: pointer; color: #0b0c10; background: var(--gold); }
+button { font: inherit; font-size: 15px; font-weight: 700; min-height: 44px; padding: 8px 16px; border-radius: 11px; border: 0; cursor: pointer; color: var(--btn-ink); background: var(--btn); }
 button.soft { color: var(--text); background: none; border: 1px solid var(--line); font-weight: 600; }
 button.no { color: #fff; background: var(--stop); }
-button.on { background: var(--live); }
-input, select { font: inherit; font-size: 17px; min-height: 46px; padding: 6px 12px; border-radius: 11px; border: 1px solid var(--line); background: #0c0d11; color: var(--text); width: 100%; -webkit-user-select: text; user-select: text; }
+button.on { color: #0b0c10; background: var(--live); }
+input, select { font: inherit; font-size: 17px; min-height: 46px; padding: 6px 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--field); color: var(--field-ink, var(--text)); width: 100%; -webkit-user-select: text; user-select: text; }
 input.c { text-align: center; letter-spacing: 8px; direction: ltr; font-weight: 700; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .row > * { flex: 1; }
 ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.1); }
+li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); }
 li span { flex: 1; font-weight: 700; overflow-wrap: anywhere; }
 li small { color: var(--muted); font-size: 12px; }
 li button { min-height: 36px; padding: 4px 12px; font-size: 13.5px; }
@@ -44,14 +95,14 @@ li.ask span { flex: 1000000 0 auto; max-width: 100%; }
 li.ask .acts { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 auto; }      /* a very narrow phone: one button under the other, never past the edge */
 li.ask .acts button { flex: 1 1 0%; min-width: max-content; }
 .log { display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; padding: 2px; }
-.log div { align-self: flex-start; max-width: 92%; padding: 5px 10px 6px; border-radius: 10px; background: #1b1d24; line-height: 1.5; overflow-wrap: anywhere; }
+.log div { align-self: flex-start; max-width: 92%; padding: 5px 10px 6px; border-radius: 10px; background: var(--bubble); color: var(--bubble-ink, inherit); line-height: 1.5; overflow-wrap: anywhere; }
 .log div b { color: var(--gold); margin-inline-end: 6px; }
-.log div.me { align-self: flex-end; background: #23281f; }
+.log div.me { align-self: flex-end; background: var(--bubble-me); color: var(--bubble-me-ink, inherit); }
 .log div.me b { color: var(--live); }
 .log div.sys { align-self: center; background: none; color: var(--muted); font-size: 13px; }
 .faces { display: flex; flex-wrap: wrap; gap: 4px; }
-.faces button { font-size: 22px; padding: 0 9px; min-height: 40px; background: #1b1d24; color: inherit; }
-.err { color: #ffb0a6; min-height: 20px; font-size: 14px; text-align: center; margin: 0; }
+.faces button { font-size: 22px; padding: 0 9px; min-height: 40px; background: var(--bubble); color: inherit; }
+.err { color: var(--err); min-height: 20px; font-size: 14px; text-align: center; margin: 0; }
 .note { color: var(--muted); font-size: 12.5px; line-height: 1.6; text-align: center; margin: 6px 0 0; }
 .vids { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 0 0 12px; }
 .vids[hidden] { display: none !important; }
@@ -61,9 +112,20 @@ li.ask .acts button { flex: 1 1 0%; min-width: max-content; }
 .tile.me.back video { transform: none; }
 .tile span { position: absolute; bottom: 6px; inset-inline-start: 8px; padding: 2px 8px; border-radius: 8px; background: rgba(0,0,0,.6); font-size: 13px; font-weight: 700; }
 .lang { display: block; margin: 14px auto 0; color: var(--muted); font-size: 13px; text-align: center; }
+/* v-room-app-look: on a photo (a skin scene or a wallpaper) every line that would sit on the picture itself — title, line,
+   bottom note, language link, error — sits on the page's own card surface: over a busy scene (the café) shadow alone did not read */
+html.bgimg main > :is(h1, .sub, .note, .lang, .err:not(:empty)) { width: fit-content; max-width: 100%; margin-inline: auto; padding: 4px 16px; border-radius: 14px; background: var(--card); text-shadow: none; }
+html.bgimg main > h1 { margin-bottom: 8px; padding: 6px 18px; }
+html.bgimg main > .sub { margin-bottom: 18px; padding: 4px 18px 6px; }
+html.bgimg main > .note { margin-top: 10px; }
+html.skin-scene main > h1 { color: var(--text); }
+html.skin-scene main > :is(.sub, .note, .lang) { color: var(--muted); }
+html.bgimg #view > button.soft { background: var(--card); }
 </style>
 </head>
 <body>
+<div id="bgImgLayer"></div>
+<script>if (window.__roomBgUrl) document.getElementById('bgImgLayer').style.backgroundImage = 'url("' + String(window.__roomBgUrl).replace(/["\\]/g, '') + '")';</script>
 <main>
   <h1 id="title"></h1>
   <p class="sub" id="sub"></p>
@@ -1326,6 +1388,7 @@ li.ask .acts button { flex: 1 1 0%; min-width: max-content; }
       + '<div class="faces">' + FACES.map(function (f) { return '<button type="button" data-face="' + f + '">' + f + '</button>'; }).join('') + '</div></div>';
   }
   function draw() {
+    window.__roomLive = role === 'host' || role === 'guest' || peers.size > 0;      // v-room-swipe-back: a swipe never drops a live call
     $('err').textContent = error;
     var h = '';
     if (role === 'host') {
@@ -1430,6 +1493,73 @@ li.ask .acts button { flex: 1 1 0%; min-width: max-content; }
     }, 1500);
   }
   window.__ROOM = { get role() { return role; }, get code() { return code; }, get peers() { return peers; }, get asks() { return asks; }, get members() { return members; }, get lines() { return lines; }, poll: poll, setMic: setMic, setCam: setCam, speak: speak, pollRings: pollRings, get contacts() { return contacts; }, get ringIn() { return ringIn; }, get tiles() { return tiles; }, get book() { return book; } };
+})();
+</script>
+<script>
+/* v-room-swipe-back (المالك ١٨ ديسمبر: «السحب الرجوع الي الصفحه الي قبلها»): the room is a page of its own, so the app's swipe
+   (js/app-05-swipe-back.js) never reached it — no way back but the browser. The same gesture as the app and the ads studio: drag right from
+   anywhere (finger or mouse) and the page follows, past a third of the width or a quick flick it slides away to where you came from
+   (window.__roomBack: the tools list, home from the welcome bar, the app for a link guest); Esc does the same on a computer.
+   A live call is never dropped by a gesture — the page springs back and «Leave»/«Close the room» stay the way out. */
+(function () {
+  var st = document.createElement('style');
+  st.textContent = 'body.omranSwiping{transition:none !important} body.omranSwipeSettle{transition:transform .18s ease-out,opacity .18s ease-out !important} html.omranMouseSwipe,html.omranMouseSwipe *{user-select:none !important;cursor:grabbing !important}';
+  document.head.appendChild(st);
+  var t0 = null, dragging = false, w = 0, m0 = null, mDrag = false, guard = 0;
+  function live() { return !!window.__roomLive; }
+  function go() { location.href = window.__roomBack || '/'; }
+  function blocked(t) {
+    for (var e = t, i = 0; e && e !== document.body && i < 12; i++, e = e.parentElement) {
+      var tag = (e.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'video' || e.isContentEditable) return true;
+      try { var cs = getComputedStyle(e); if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && e.scrollWidth > e.clientWidth + 4) return true; } catch (x) { /* detached: not a scroller */ }
+    }
+    return false;
+  }
+  function setX(x, anim) {
+    var b = document.body;
+    b.classList.toggle('omranSwipeSettle', !!anim); b.classList.toggle('omranSwiping', !anim);
+    b.style.transform = x ? 'translateX(' + x + 'px)' : '';
+    b.style.opacity = x ? String(Math.max(.3, 1 - x / Math.max(1, w) * .9)) : '';
+  }
+  function settle() { setX(0, true); setTimeout(function () { document.body.classList.remove('omranSwipeSettle', 'omranSwiping'); }, 220); }
+  function end(dx, dt) {
+    if (!live() && (dx > w * 0.35 || (dt < 300 && dx > 70))) { setX(w + 40, true); setTimeout(go, 190); }
+    else settle();
+  }
+  function start(x, y) { w = window.innerWidth || 360; return { x: x, y: y, ts: Date.now() }; }
+  // a drag right = back; vertical scrolling and leftward drags are left alone; during a call the page only follows a little and springs back
+  function move(p, x, y, isDragging) {
+    var dx = x - p.x, dy = y - p.y;
+    if (!isDragging) { if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy) * 1.4) return 0; if (dx <= 0) return -1; }
+    setX(live() ? Math.min(Math.max(0, dx), 40) : Math.max(0, dx), false);
+    return 1;
+  }
+  document.addEventListener('touchstart', function (e) { t0 = e.touches.length === 1 && !blocked(e.target) ? start(e.touches[0].clientX, e.touches[0].clientY) : null; dragging = false; }, { passive: true });
+  document.addEventListener('touchmove', function (e) { if (!t0) return; var r = move(t0, e.touches[0].clientX, e.touches[0].clientY, dragging); if (r < 0) t0 = null; else if (r) dragging = true; }, { passive: true });
+  function tEnd(e) { if (!t0) return; var was = dragging, p = t0; t0 = null; dragging = false; if (!was) return; end(e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX - p.x : 0, Date.now() - p.ts); }
+  document.addEventListener('touchend', tEnd, { passive: true }); document.addEventListener('touchcancel', tEnd, { passive: true });
+  document.addEventListener('mousedown', function (e) { m0 = e.button === 0 && !blocked(e.target) ? start(e.clientX, e.clientY) : null; mDrag = false; });
+  document.addEventListener('mousemove', function (e) {
+    if (!m0) return;
+    var r = move(m0, e.clientX, e.clientY, mDrag);
+    if (r < 0) { m0 = null; return; }
+    if (!r) return;
+    if (!mDrag) { mDrag = true; document.documentElement.classList.add('omranMouseSwipe'); try { var sel = window.getSelection(); if (sel && sel.removeAllRanges) sel.removeAllRanges(); } catch (x) { /* nothing selected to clear */ } }
+    e.preventDefault();
+  });
+  document.addEventListener('mouseup', function (e) {
+    if (!m0) return; var was = mDrag, p = m0; m0 = null; mDrag = false;
+    document.documentElement.classList.remove('omranMouseSwipe');
+    if (!was) return; guard = Date.now() + 150; end(e.clientX - p.x, Date.now() - p.ts);
+  });
+  document.addEventListener('click', function (e) { if (Date.now() < guard) { e.stopPropagation(); e.preventDefault(); } }, true);      // the click that ends a drag is not a click
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.defaultPrevented || live()) return;
+    var a = document.activeElement, tag = a && (a.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') { a.blur(); return; }      // Esc in a field leaves the field first
+    go();
+  });
 })();
 </script>
 </body>
