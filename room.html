@@ -56,19 +56,18 @@
 </script>
 <style>
 :root { --bg: #000; --card: #101013; --line: rgba(255,255,255,.08); --gold: #e9c766; --btn: linear-gradient(160deg, #e9c766, #b8902a); --btn-ink: #2b1d02;
-  --text: #eef0f6; --muted: #9a9a9e; --field: #101013; --bubble: #1b1d24; --bubble-me: #23281f; --err: #ffb0a6; --live: #3ddc84; --stop: #dc2626; }
+  --text: #eef0f6; --muted: #9a9a9e; --field: #101013; --bubble: #1b1d24; --bubble-me: #3a3016; --err: #ffb0a6; --live: #3ddc84; --stop: #dc2626; }
 /* v-room-app-look: the app's own palettes — light mode (css/tokens.css), a screen photo (the chat bubbles' glass in css/خلفيات.css), a skin (--th-*) */
-html[data-mode="light"] { --bg: #f9f2e4; --card: #e8dec8; --line: #d5c9ad; --gold: #8a6414; --text: #4a4034; --muted: #625a4e; --field: #fbf5e9; --bubble: #efe6d2; --bubble-me: #e2ead2; --err: #b3261e; }
-html.bgimg-dark:not(.skin):not(.skin-wood) { --card: rgba(10,10,12,.58); --line: rgba(255,255,255,.12); --gold: #e9c766; --field: rgba(10,10,12,.58); --bubble: rgba(255,255,255,.1); --bubble-me: rgba(61,220,132,.16); --err: #ffb0a6; }
-html.bgimg-light:not(.skin):not(.skin-wood) { --card: rgba(255,255,255,.68); --line: rgba(0,0,0,.1); --gold: #8a6414; --field: rgba(255,255,255,.82); --bubble: rgba(0,0,0,.06); --bubble-me: rgba(30,140,80,.12); --err: #b3261e; }
+html[data-mode="light"] { --bg: #f9f2e4; --card: #e8dec8; --line: #d5c9ad; --gold: #8a6414; --text: #4a4034; --muted: #625a4e; --field: #fbf5e9; --bubble: #fbf5e9; --bubble-me: #f1e2b8; --err: #b3261e; }
+html.bgimg-dark:not(.skin):not(.skin-wood) { --card: rgba(10,10,12,.58); --line: rgba(255,255,255,.12); --gold: #e9c766; --field: rgba(10,10,12,.58); --bubble: rgba(20,20,24,.78); --bubble-me: rgba(92,72,20,.86); --err: #ffb0a6; }
+html.bgimg-light:not(.skin):not(.skin-wood) { --card: rgba(255,255,255,.68); --line: rgba(0,0,0,.1); --gold: #8a6414; --field: rgba(255,255,255,.82); --bubble: rgba(255,255,255,.9); --bubble-me: rgba(246,231,190,.94); --err: #b3261e; }
 html.skin { --card: var(--th-dlg); --line: var(--th-line2); --gold: var(--th-gold); --btn: var(--th-btn); --btn-ink: var(--th-btn-ink); --field: var(--th-field); --field-ink: var(--th-field-ink);
   --bubble: var(--th-ai); --bubble-ink: var(--th-ai-ink); --bubble-me: var(--th-user); --bubble-me-ink: var(--th-user-ink); }
 html.skin.bgimg-light { --err: #b3261e; }
 html.skin-wood { --card: #f3e9d8; --line: rgba(120,84,50,.28); --gold: var(--wood-copper-text); --btn: var(--wood-copper); --btn-ink: var(--wood-copper-ink); --field: #fbf5ea; --bubble: #efe3cf; --bubble-me: #e6d8bd; --err: #b3261e; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, Tajawal, Tahoma, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
-main { max-width: 520px; margin: 0 auto; padding: 26px 16px calc(26px + env(safe-area-inset-bottom, 0px)); }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: Inter, Tajawal, Tahoma, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
 h1 { font-size: 24px; margin: 0 0 4px; text-align: center; }
 .sub { color: var(--muted); font-size: 14.5px; margin: 0 0 18px; line-height: 1.6; text-align: center; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 10px; }
@@ -94,46 +93,142 @@ li.ask { border-color: var(--gold); flex-wrap: wrap; }
 li.ask span { flex: 1000000 0 auto; max-width: 100%; }
 li.ask .acts { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 auto; }      /* a very narrow phone: one button under the other, never past the edge */
 li.ask .acts button { flex: 1 1 0%; min-width: max-content; }
-.log { display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; padding: 2px; }
-.log div { align-self: flex-start; max-width: 92%; padding: 5px 10px 6px; border-radius: 10px; background: var(--bubble); color: var(--bubble-ink, inherit); line-height: 1.5; overflow-wrap: anywhere; }
-.log div b { color: var(--gold); margin-inline-end: 6px; }
-.log div.me { align-self: flex-end; background: var(--bubble-me); color: var(--bubble-me-ink, inherit); }
-.log div.me b { color: var(--live); }
-.log div.sys { align-self: center; background: none; color: var(--muted); font-size: 13px; }
-.faces { display: flex; flex-wrap: wrap; gap: 4px; }
-.faces button { font-size: 22px; padding: 0 9px; min-height: 40px; background: var(--bubble); color: inherit; }
+/* v-rab3-whatsapp: the chat as in WhatsApp — theirs on the left with the name in its own colour, mine on the right in the app's gold,
+   the room's notes as small pills in the middle (the same sides in every language, as in the approved mockup) */
+.log { --them: flex-start; --mine: flex-end; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; padding: 14px max(12px, 5%); }
+html[dir="rtl"] .log { --them: flex-end; --mine: flex-start; }
+.log div { align-self: var(--them); max-width: min(78%, 560px); padding: 6px 11px 7px; border-radius: 12px; border-top-left-radius: 4px; background: var(--bubble); color: var(--bubble-ink, inherit); line-height: 1.5; overflow-wrap: anywhere; box-shadow: 0 1px 1.5px rgba(0,0,0,.22); }
+.log div b { display: block; font-size: 13px; color: hsl(var(--h, 45) 70% 66%); }
+html:is([data-mode="light"], .bgimg-light, .skin-wood) .log div b { color: hsl(var(--h, 45) 62% 32%); }
+html.skin .log div b { color: color-mix(in srgb, hsl(var(--h, 45) 70% 50%) 62%, var(--bubble-ink, var(--text))); }      /* a skin's bubbles may be light or dark: the name leans to the bubble's own ink */
+.log div.me { align-self: var(--mine); border-top-left-radius: 12px; border-top-right-radius: 4px; background: var(--bubble-me); color: var(--bubble-me-ink, inherit); }
+.log div.me b { display: none; }
+.log div.sys { align-self: center; max-width: 92%; padding: 4px 12px; border-radius: 9px; background: var(--card); color: var(--muted); font-size: 12.5px; text-align: center; box-shadow: none; }
+.log div.lock { color: var(--gold); }
+.faces { display: flex; flex-wrap: nowrap; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.faces button { font-size: 22px; padding: 0 8px; min-height: 40px; background: none; color: inherit; }
 .err { color: var(--err); min-height: 20px; font-size: 14px; text-align: center; margin: 0; }
 .note { color: var(--muted); font-size: 12.5px; line-height: 1.6; text-align: center; margin: 6px 0 0; }
-.vids { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 0 0 12px; }
 .vids[hidden] { display: none !important; }
-.tile { position: relative; border-radius: 14px; overflow: hidden; background: #000; border: 1px solid var(--line); aspect-ratio: 4 / 3; }
+.tile { position: relative; border-radius: 14px; overflow: hidden; background: #000; border: 1px solid rgba(255,255,255,.08); min-height: 0; }
 .tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tile.me video { transform: scaleX(-1); }
 .tile.me.back video { transform: none; }
-.tile span { position: absolute; bottom: 6px; inset-inline-start: 8px; padding: 2px 8px; border-radius: 8px; background: rgba(0,0,0,.6); font-size: 13px; font-weight: 700; }
+.tile span { position: absolute; bottom: 8px; inset-inline-start: 8px; padding: 3px 10px; border-radius: 99px; background: rgba(0,0,0,.6); color: #fff; font-size: 13.5px; font-weight: 700; }
 .lang { display: block; margin: 14px auto 0; color: var(--muted); font-size: 13px; text-align: center; }
-/* v-room-app-look: on a photo (a skin scene or a wallpaper) every line that would sit on the picture itself — title, line,
-   bottom note, language link, error — sits on the page's own card surface: over a busy scene (the café) shadow alone did not read */
-html.bgimg main > :is(h1, .sub, .note, .lang, .err:not(:empty)) { width: fit-content; max-width: 100%; margin-inline: auto; padding: 4px 16px; border-radius: 14px; background: var(--card); text-shadow: none; }
-html.bgimg main > h1 { margin-bottom: 8px; padding: 6px 18px; }
-html.bgimg main > .sub { margin-bottom: 18px; padding: 4px 18px 6px; }
-html.bgimg main > .note { margin-top: 10px; }
-html.skin-scene main > h1 { color: var(--text); }
-html.skin-scene main > :is(.sub, .note, .lang) { color: var(--muted); }
+/* v-rab3-whatsapp (المالك ١٨ ديسمبر: «اريد الصفحه مرتبة نفس الوتساب… تكبر الفيديو يكون مايكون صغير»): two panes like WhatsApp on a
+   computer — the list (friends, contacts, the room's people) on the start side, the room's chat on the other over the screen photo — and two
+   screens on a phone (the list, or the room full screen; the room's name opens its people). The video fills most of the chat pane. */
+main#app { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
+.pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+#listPane { flex: 0 0 400px; background: var(--bg); border-inline-end: 1px solid var(--line); }
+html.bgimg #listPane { background: var(--card); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.bar, .rbar { flex: none; display: flex; align-items: center; gap: 10px; min-height: 62px; padding: 8px 14px; background: var(--card); border-bottom: 1px solid var(--line); }
+html.bgimg :is(.bar, .rbar) { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.bar h1 { flex: 1; margin: 0; font-size: 21px; text-align: start; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 14px calc(18px + env(safe-area-inset-bottom, 0px)); }
+.scroll > .sub { margin-bottom: 14px; }
+#stage { flex: 1; position: relative; }
+.hello { margin: auto; max-width: 460px; padding: 30px 28px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.hello svg { color: var(--gold); }
+.hello b { font-size: 26px; }
+.hello p { margin: 0; color: var(--muted); line-height: 1.7; }
+.hello .lockn { font-size: 13px; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 6px; }
+html.bgimg .hello { background: var(--card); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+html.inroom .hello { display: none; }
+html.inroom .scroll > .sub { display: none; }      /* in a room the line about opening one says nothing */
+#chat { display: contents; }
+/* the room: its bar, (a phone: who asks to come in, the code to send), the pictures, the chat, the faces, the line to write */
+.rbar { order: 0; }
+#stage .asks { order: 1; flex: none; padding: 8px 10px 0; }
+#stage .asks li { background: var(--card); }
+#stage .invite { order: 1; flex: none; margin: 10px 10px 0; }
+#stage .vids { order: 2; }
+#stage .log { order: 3; flex: 1 1 0; min-height: 110px; }
+#stage .faces { order: 4; flex: none; padding: 2px 8px; }
+#stage .say { order: 5; }
+.who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0; min-height: 44px; background: none; color: var(--text); text-align: start; font-weight: 400; }
+.who .tt { display: flex; flex-direction: column; min-width: 0; }
+.who b, .who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.who b { font-size: 16.5px; }
+.who small { color: var(--muted); font-size: 12.5px; }
+.stack { display: flex; flex: none; }
+.stack .av + .av { margin-inline-start: -12px; }
+.stack .av { border: 2px solid var(--card); }
+.av { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 17px; color: #fff; background: hsl(var(--h, 45) 42% 40%); }
+.chip { flex: none; padding: 3px 11px; border-radius: 99px; border: 1px solid var(--gold); color: var(--gold); font-weight: 700; letter-spacing: 2px; font-size: 14px; }
+.ctrls { flex: none; display: flex; gap: 6px; }
+.ib { width: 42px; height: 42px; min-height: 42px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; flex: none; }
+.ib svg { display: block; }
+.ib.soft { background: none; }
+html[dir="rtl"] :is(.send, #infoBack) svg { transform: scaleX(-1); }
+.say { flex: none; display: flex; gap: 8px; align-items: center; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--card); border-top: 1px solid var(--line); }
+html.bgimg .say { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.say input { flex: 1; min-width: 0; border-radius: 24px; padding-inline: 16px; }
+.say .send { width: 46px; height: 46px; min-height: 46px; }
+/* the pictures: a grid that fills the room's pane — the others first (the first one wider when the count leaves a gap), your own last */
+.vids { flex: 3 1 0; min-height: 0; display: grid; grid-template-columns: repeat(var(--c, 1), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 6px; padding: 6px; margin: 0; background: rgba(0,0,0,.55); }
+.vids > .tile:first-child { grid-column: span var(--s, 1); }
+.vids.n2, .vids.n3, .vids.n4 { --c: 2; }
+.vids.n3 { --s: 2; }
+.vids.n5, .vids.n6, .vids.n7, .vids.n8, .vids.n9 { --c: 3; }
+.vids.n5, .vids.n8 { --s: 2; }
+.vids.n7 { --s: 3; }
+.vids.n10 { --c: 4; --s: 3; }
+.tile video { object-position: center 35%; }
+/* the list: rows like WhatsApp's chats — a round letter, the name, a line under it */
+.card li:not(.ask) { border-width: 0 0 1px; border-radius: 0; padding: 9px 2px; }
+.card li:not(.ask):last-child { border-bottom: 0; }
+#infoBack { display: none; }
+@media (max-width: 1100px) { #listPane { flex-basis: 350px; } }
+@media (min-width: 769px) {
+  #stage .asks, #stage .invite { display: none; }      /* a computer: both are in the list beside the room */
+  html:not(.inroom) .scroll > :is(.sub, .note) { display: none; }      /* in the middle of the empty pane instead */
+}
+@media (max-width: 768px) {
+  #listPane { flex: 1 1 100%; border: 0; }
+  #stage { display: none; }
+  html.inroom #listPane { display: none; }
+  html.inroom #stage { display: flex; }
+  html.inroom.info #listPane { display: flex; }
+  html.inroom.info #stage { display: none; }
+  html.inroom.info #infoBack { display: inline-grid; }
+  .rbar { gap: 6px; padding: 6px 8px; }
+  .rbar .chip { display: none; }
+  .ctrls { gap: 4px; }
+  .ib { width: 40px; height: 40px; min-height: 40px; }
+  .stack .av:nth-child(n+3) { display: none; }
+  .av { width: 36px; height: 36px; font-size: 15px; }
+  .vids { gap: 4px; padding: 4px; }
+  .vids.n2 { --c: 1; }
+  .vids.n5, .vids.n6, .vids.n7, .vids.n8 { --c: 2; }
+  .vids.n5, .vids.n7 { --s: 2; }
+  .vids.n6, .vids.n8 { --s: 1; }
+  .vids.n9, .vids.n10 { --c: 3; }
+  .vids.n10 { --s: 2; }
+}
 html.bgimg #view > button.soft { background: var(--card); }
 </style>
 </head>
 <body>
 <div id="bgImgLayer"></div>
 <script>if (window.__roomBgUrl) document.getElementById('bgImgLayer').style.backgroundImage = 'url("' + String(window.__roomBgUrl).replace(/["\\]/g, '') + '")';</script>
-<main>
-  <h1 id="title"></h1>
-  <p class="sub" id="sub"></p>
-  <section class="vids" id="vids" hidden></section>
-  <section id="view"></section>
-  <p class="err" id="err" role="status"></p>
-  <p class="note" id="note"></p>
-  <a class="lang" id="langSwitch" href="?lang=en"></a>
+<main id="app">
+  <aside class="pane" id="listPane">
+    <header class="bar"><button type="button" class="ib soft" id="infoBack" data-info="0"></button><h1 id="title"></h1></header>
+    <div class="scroll">
+      <p class="sub" id="sub"></p>
+      <section id="view"></section>
+      <p class="err" id="err" role="status"></p>
+      <p class="note" id="note"></p>
+      <a class="lang" id="langSwitch" href="?lang=en"></a>
+    </div>
+  </aside>
+  <section class="pane" id="stage">
+    <div class="hello" id="hello"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M8 14a6 6 0 0 1 6-6h24a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6H22l-9 7v-7h1a6 6 0 0 1-6-6z"/><path d="M50 22h2a5 5 0 0 1 5 5v12a5 5 0 0 1-5 5h-1v6l-8-6H32a5 5 0 0 1-5-5v-1"/></svg><b id="helloT"></b><p id="helloS"></p><p class="lockn" id="helloP"></p></div>
+    <section class="vids" id="vids" hidden></section>
+    <div id="chat"></div>
+  </section>
 </main>
 <script>
 (function () {
@@ -323,7 +418,7 @@ html.bgimg #view > button.soft { background: var(--card); }
       .then(function (s) { cam = s; camOn = true; facing = 'user'; afterCam(); countCams(); return true; })
       .catch(function () { return T.camDenied; });
   }
-  function camWant(extra) { var v = { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 } }; for (var k in extra) v[k] = extra[k]; return v; }
+  function camWant(extra) { var v = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15, max: 20 } }; for (var k in extra) v[k] = extra[k]; return v; }      // v-rab3-whatsapp: the tiles are big now (320×240 blurred in them)
   /** How many cameras the device has (known once the camera is allowed): the switch button shows only with two or more. */
   function countCams() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
@@ -352,7 +447,7 @@ html.bgimg #view > button.soft { background: var(--card); }
   function afterCam() {
     if (role === 'host') revideo();
     else if (role === 'guest' || gv.length) {
-      if (gv[0]) gv[0].sender.replaceTrack(camTrack()).catch(function () {});
+      if (gv[0]) { gv[0].sender.replaceTrack(camTrack()).catch(function () {}); capRate(gv[0].sender, 1); }      // the bigger picture under the same cap as the owner's lines
       if (dv) dv.links.forEach(function (l) { if (l.tx) l.tx.sender.replaceTrack(camTrack()).catch(function () {}); });      // the same picture on every straight link (v-talk-room-direct)
       toHost({ t: 'cam', on: camOn });
     }
@@ -463,7 +558,9 @@ html.bgimg #view > button.soft { background: var(--card); }
       want.push(tile('d' + id, cleanName(mb ? mb.name : ''), l.stream));
     });
     tiles.forEach(function (t, k) { if (want.indexOf(t.el) < 0) { t.video.srcObject = null; t.el.remove(); tiles.delete(k); } });
-    want.forEach(function (el) { if (el.parentNode !== box) box.appendChild(el); });
+    var added = false; want.forEach(function (el) { if (el.parentNode !== box) { box.appendChild(el); added = true; } });
+    var me = tiles.get('me'); if (added && me && want.length > 1) { want.splice(want.indexOf(me.el), 1); want.push(me.el); box.appendChild(me.el); }      // v-rab3-whatsapp: your own picture last, the others first
+    box.className = 'vids n' + want.length;      // the grid's columns, and how wide the first one is (the CSS)
     box.hidden = !want.length;
   }
 
@@ -1376,17 +1473,52 @@ html.bgimg #view > button.soft { background: var(--card); }
 
   // ---- the screen
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var view = $('view');
+  var view = $('view'), chat = $('chat'), app = $('app');
   function link() { return location.origin + location.pathname + '?c=' + code; }
-  function talkBox() {
-    return '<div class="card"><div class="row"><button type="button" class="' + (micOn ? 'on' : 'soft') + '" data-mic="' + (micOn ? 0 : 1) + '">' + (micOn ? T.micOn : T.micOff) + '</button>'
-      + '<button type="button" class="soft" data-deaf="' + (deaf ? 0 : 1) + '">' + (deaf ? T.deafOn : T.deafOff) + '</button></div>'
-      + '<div class="row"><button type="button" class="' + (camOn ? 'on' : 'soft') + '" data-cam="' + (camOn ? 0 : 1) + '">' + (camOn ? T.camOn : T.camOff) + '</button>'
-      + (camOn && camCount > 1 ? '<button type="button" class="soft" data-flip="1"' + (flipping ? ' disabled style="opacity:.5"' : '') + '>🔄 ' + esc(T.camFlip) + '</button>' : '') + '</div>'
-      + '<div class="log" id="log"></div>'
-      + '<form class="row" id="say"><input id="line" maxlength="' + MAX_LINE + '" placeholder="' + esc(T.type) + '" autocomplete="off"><button type="submit" style="flex:none">' + T.send + '</button></form>'
-      + '<div class="faces">' + FACES.map(function (f) { return '<button type="button" data-face="' + f + '">' + f + '</button>'; }).join('') + '</div></div>';
+  // ---- v-rab3-whatsapp: the room like a WhatsApp chat — its bar (who is in, the code, the buttons), the pictures, the chat, the line to write
+  function svg(p) { return '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; }
+  var ICON = {
+    mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+    micOff: svg('<path d="M15 9.4V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 5 2.2M19 11a7 7 0 0 1-1.1 3.8M5 11a7 7 0 0 0 11 5.7M12 18v3M3 3l18 18"/>'),
+    cam: svg('<rect x="2.5" y="6.5" width="13" height="11" rx="2.5"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/>'),
+    camOff: svg('<path d="M10 6.5h3a2.5 2.5 0 0 1 2.5 2.5v3M15.5 15.5a2.5 2.5 0 0 1-2 2H5a2.5 2.5 0 0 1-2.5-2.5V9A2.5 2.5 0 0 1 5 6.5M15.5 10.5l6-3.5v10l-4-2.3M3 3l18 18"/>'),
+    flip: svg('<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'),
+    spk: svg('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
+    spkOff: svg('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
+    end: svg('<path d="M2.5 14.5c5.2-5 13.8-5 19 0l-2.4 2.4-3.4-1.5v-2.6a12.5 12.5 0 0 0-7.4 0v2.6l-3.4 1.5z" fill="currentColor"/>'),
+    send: svg('<path d="M4 12l16-8-6 16-2.6-6.4z" fill="currentColor"/>'),
+    back: svg('<path d="M15 5l-7 7 7 7"/>')
+  };
+  /** A name's own colour (its letter's circle, its name in the chat): the same name, the same colour, on every screen. */
+  function hue(v) { var x = 7, t = String(v || ''); for (var i = 0; i < t.length; i++) x = (x * 31 + t.charCodeAt(i)) % 360; return x; }
+  function avatar(name) { var t = String(name || '').trim(), c = Array.from(t)[0] || '?'; return '<i class="av" style="--h:' + hue(t) + '" aria-hidden="true">' + esc(c.toUpperCase()) + '</i>'; }
+  /** Who is in the room, owner first: the owner reads them from its links, a guest from the owner's list. */
+  function roomNames() {
+    if (role === 'host') return [myName || T.owner].concat(Array.from(peers.values()).filter(function (p) { return p.dc && p.dc.readyState === 'open'; }).map(function (p) { return p.name; }));
+    return members.map(function (m) { return m.name; });
   }
+  function talkBox() {
+    var names = roomNames(), lbl = function (t) { return ' aria-label="' + esc(t) + '" title="' + esc(t) + '"'; };
+    return '<header class="rbar"><button type="button" class="who" data-info="1"' + lbl(T.more) + '><span class="stack">' + names.slice(0, 3).map(avatar).join('') + '</span>'
+      + '<span class="tt"><b>' + esc(role === 'host' ? T.title : fmt(T.hostIs, hostName || '…')) + '</b><small>' + esc(names.join(' · ')) + '</small></span></button>'
+      + (role === 'host' && code ? '<span class="chip" dir="ltr">' + esc(code) + '</span>' : '')
+      + '<span class="ctrls"><button type="button" class="ib ' + (micOn ? 'on' : 'soft') + '" data-mic="' + (micOn ? 0 : 1) + '"' + lbl(micOn ? T.micOn : T.micOff) + '>' + (micOn ? ICON.mic : ICON.micOff) + '</button>'
+      + '<button type="button" class="ib soft" data-deaf="' + (deaf ? 0 : 1) + '"' + lbl(deaf ? T.deafOn : T.deafOff) + '>' + (deaf ? ICON.spkOff : ICON.spk) + '</button>'
+      + '<button type="button" class="ib ' + (camOn ? 'on' : 'soft') + '" data-cam="' + (camOn ? 0 : 1) + '"' + lbl(camOn ? T.camOn : T.camOff) + '>' + (camOn ? ICON.cam : ICON.camOff) + '</button>'
+      + (camOn && camCount > 1 ? '<button type="button" class="ib soft" data-flip="1"' + (flipping ? ' disabled style="opacity:.5"' : '') + lbl('🔄 ' + T.camFlip) + '>' + ICON.flip + '</button>' : '')
+      + '<button type="button" class="ib no" ' + (role === 'host' ? 'data-close="1"' + lbl(T.closeRoom) : 'data-leave="1"' + lbl(T.leave)) + '>' + ICON.end + '</button></span></header>'
+      + (role === 'host' && asks.length ? '<ul class="asks">' + asks.map(askRow).join('') + '</ul>' : '')      // a phone: who knocks shows over the chat (a computer: in the list beside it)
+      + (role === 'host' && code && !peers.size && !asks.length ? '<div class="card invite"><h2>' + T.shareIt + '</h2><div class="code">' + esc(code) + '</div><div class="row"><button type="button" data-wa="1">' + T.wa + '</button><button type="button" class="soft" data-share="1">' + T.share + '</button></div></div>' : '')
+      + '<div class="log" id="log"></div>'
+      + '<div class="faces">' + FACES.map(function (f) { return '<button type="button" data-face="' + f + '">' + f + '</button>'; }).join('') + '</div>'
+      + '<form class="say" id="say"><input id="line" maxlength="' + MAX_LINE + '" placeholder="' + esc(T.type) + '" autocomplete="off"><button type="submit" class="ib send"' + lbl(T.send) + '>' + ICON.send + '</button></form>';
+  }
+  function askRow(a) { return '<li class="ask"><span>' + esc(cleanName(a.name)) + '</span><small>' + T.wants + '</small><div class="acts"><button type="button" data-admit="' + a.id + '">' + T.admit + '</button><button type="button" class="no" data-deny="' + a.id + '">' + T.deny + '</button></div></li>'; }
+  /** The list's rows get their round letter (after each draw: the row templates stay as they are). */
+  function decorate(root) { root.querySelectorAll('li:not(.ask) > span:first-child').forEach(function (sp) { sp.insertAdjacentHTML('beforebegin', avatar((sp.firstChild || sp).textContent)); }); }
+  var infoOpen = false;      // a phone in a room: the room's people (the list pane) over the chat
+  $('helloT').textContent = T.title; $('helloS').textContent = T.sub; $('helloP').textContent = '🔒 ' + T.privacy;
+  $('infoBack').innerHTML = ICON.back; $('infoBack').setAttribute('aria-label', T.title);
   function draw() {
     window.__roomLive = role === 'host' || role === 'guest' || peers.size > 0;      // v-room-swipe-back: a swipe never drops a live call
     $('err').textContent = error;
@@ -1394,43 +1526,48 @@ html.bgimg #view > button.soft { background: var(--card); }
     if (role === 'host') {
       h += '<div class="card"><h2>' + T.shareIt + '</h2><div class="code">' + code + '</div><div class="row"><button type="button" data-wa="1">' + T.wa + '</button><button type="button" class="soft" data-share="1">' + T.share + '</button></div>'
         + (leftLine() ? '<p class="note" id="planLeft" style="margin:0">' + esc(leftLine()) + '</p>' : '') + '</div>';
-      h += '<div class="card"><ul>' + asks.map(function (a) { return '<li class="ask"><span>' + esc(cleanName(a.name)) + '</span><small>' + T.wants + '</small><div class="acts"><button type="button" data-admit="' + a.id + '">' + T.admit + '</button><button type="button" class="no" data-deny="' + a.id + '">' + T.deny + '</button></div></li>'; }).join('')
+      h += '<div class="card"><ul>' + asks.map(askRow).join('')
         + '<li><span>' + esc(myName || T.owner) + '</span><small>' + T.you + ' · ' + T.owner + '</small></li>'
         + Array.from(peers).map(function (e) { var p = e[1]; return '<li><span>' + esc(p.name) + '</span><small>' + (p.dc && p.dc.readyState === 'open' ? T.guest : T.connecting) + '</small><button type="button" class="no" data-kick="' + e[0] + '">' + T.kick + '</button></li>'; }).join('') + '</ul>'
         + (!asks.length && !peers.size ? '<p class="note" style="margin:0">' + T.nobody + '</p>' : '') + '</div>';
-      h += talkBox() + contactsCard(true) + '<button type="button" class="no" data-close="1" style="width:100%">' + T.closeRoom + '</button>';
+      h += contactsCard(true) + '<button type="button" class="no" data-close="1" style="width:100%">' + T.closeRoom + '</button>';
     } else if (role === 'guest') {
       h += '<div class="card"><ul>' + members.map(function (m) { return '<li><span>' + esc(m.name) + '</span><small>' + (m.id === myId ? T.you : m.id === 'host' ? T.owner : T.guest) + '</small></li>'; }).join('') + '</ul></div>';
-      h += talkBox() + '<button type="button" class="no" data-leave="1" style="width:100%">' + T.leave + '</button>';
+      h += '<button type="button" class="no" data-leave="1" style="width:100%">' + T.leave + '</button>';
     } else if (busy) {
       h += '<div class="card"><p style="text-align:center;margin:6px 0">' + esc(busy) + '</p>' + (peers.size ? '<button type="button" class="soft" data-leave="1">' + T.leave + '</button>' : '') + '</div>';
     } else if (linkCode) {
       h += '<div class="card"><h2>' + esc(fmt(T.hostIs, hostName || '…')) + '</h2><input class="n" id="nm" maxlength="24" placeholder="' + esc(T.name) + '" value="' + esc(myName) + '"><button type="button" data-ask="1">' + T.ask + '</button></div>';
     } else h += homeView();
+    var inRoom = role === 'host' || role === 'guest', root = document.documentElement;
+    if (!inRoom) infoOpen = false;
+    root.classList.toggle('inroom', inRoom); root.classList.toggle('info', infoOpen);
     // what is being typed survives a redraw (a reply or an incoming call can redraw mid-typing); a saved contact clears its boxes
-    var typed = {}; view.querySelectorAll('input[id]').forEach(function (i) { if (i.value) typed[i.id] = i.value; });
+    var typed = {}; app.querySelectorAll('#view input[id], #chat input[id]').forEach(function (i) { if (i.value) typed[i.id] = i.value; });
     var focused = document.activeElement && document.activeElement.id;
     if (clearTyped) { Object.keys(clearTyped).forEach(function (id) { if (typed[id] === clearTyped[id]) delete typed[id]; }); clearTyped = null; }      // only if the box still holds what was saved
-    view.innerHTML = h;
-    Object.keys(typed).forEach(function (id) { var i = document.getElementById(id); if (i && view.contains(i)) i.value = typed[id]; });
-    if (focused) { var f = document.getElementById(focused); if (f && view.contains(f)) f.focus(); }
+    view.innerHTML = h; chat.innerHTML = inRoom ? talkBox() : '';
+    decorate(view);
+    Object.keys(typed).forEach(function (id) { var i = document.getElementById(id); if (i && app.contains(i)) i.value = typed[id]; });
+    if (focused) { var f = document.getElementById(focused); if (f && app.contains(f)) f.focus(); }
     drawLog();
   }
   function drawLog() {
     var el = $('log'); if (!el) return;
     el.innerHTML = '';
+    var lock = document.createElement('div'); lock.className = 'sys lock'; lock.textContent = '🔒 ' + T.privacy; el.appendChild(lock);
     lines.forEach(function (l) {
       var d = document.createElement('div'); d.className = l.sys ? 'sys' : l.me ? 'me' : '';
-      if (!l.sys) { var b = document.createElement('b'); b.textContent = l.who; d.appendChild(b); }
+      if (!l.sys) { var b = document.createElement('b'); b.textContent = l.who; b.style.setProperty('--h', hue(l.who)); d.appendChild(b); }
       d.appendChild(document.createTextNode(l.text)); el.appendChild(d);
     });
     el.scrollTop = el.scrollHeight;
   }
-  view.addEventListener('change', function (e) {      // v-talk-room-file: the country (the file has its own box: fileInput)
+  app.addEventListener('change', function (e) {      // v-talk-room-file: the country (the file has its own box: fileInput)
     var t = e.target;
     if (t.id === 'bookcc') { fileCC = t.value; lsSet('room-cc', fileCC); if (fileCC && error === T.fileCountry) { error = ''; $('err').textContent = ''; } }
   });
-  view.addEventListener('click', function (e) {
+  app.addEventListener('click', function (e) {
     var t = e.target.closest('button'); if (!t || t.disabled) return;
     var d = t.dataset;
     if (d.host) { var nm = $('nm'); if (nm && nm.value) myName = cleanName(nm.value, ''); host(); }
@@ -1442,6 +1579,7 @@ html.bgimg #view > button.soft { background: var(--card); }
     else if (d.filex) { fileOpen = false; draw(); }
     else if (d.plinkx) linkCancel();
     else if (d.more) { moreOpen = !moreOpen; draw(); }
+    else if (d.info) { infoOpen = d.info === '1' && !infoOpen; draw(); }
     else if (d.plopen) { linkOpen = true; draw(); }
     else if (d.wdone) { lsDel('room-welcome'); location.href = '/'; }
     else if (d.delc) delContact(d.delc);
@@ -1473,8 +1611,8 @@ html.bgimg #view > button.soft { background: var(--card); }
     else if (d.share) { var u = link(); if (navigator.share) navigator.share({ title: T.title, text: T.shareIt + ' ' + code, url: u }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { error = T.copied; draw(); }).catch(function () {}); }
     else if (d.wa) window.open('https://wa.me/?text=' + encodeURIComponent(T.title + ' — ' + code + '\n' + link()), '_blank', 'noopener');
   });
-  view.addEventListener('input', function (e) { if (e.target && e.target.id === 'bookq') { inviteQ = e.target.value; var l = $('invlist'); if (l) l.innerHTML = inviteRows(); } });
-  view.addEventListener('submit', function (e) { e.preventDefault(); var inp = $('line'); if (inp && speak(inp.value)) { inp.value = ''; inp.focus(); } });
+  app.addEventListener('input', function (e) { if (e.target && e.target.id === 'bookq') { inviteQ = e.target.value; var l = $('invlist'); if (l) { l.innerHTML = inviteRows(); decorate(l); } } });
+  app.addEventListener('submit', function (e) { e.preventDefault(); var inp = $('line'); if (inp && speak(inp.value)) { inp.value = ''; inp.focus(); } });
   window.addEventListener('pagehide', function () { if (role === 'host' && code) { try { navigator.sendBeacon(API, new Blob([JSON.stringify({ op: 'close', code: code, key: key })], { type: 'application/json' })); } catch (e) { /* the room ends by itself in a quarter of an hour */ } } });
   if (linkCode) { peek(linkCode); if (ringLink && token) setTimeout(function () { if (!role && !busy) join(linkCode, myName || T.guest); }, 600); }
   if (welcome) { linkOpen = true; if ((bridge || androidUA) && !book && !syncOk()) syncAsk = true; }
