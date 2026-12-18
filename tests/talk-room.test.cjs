@@ -95,12 +95,44 @@ test('الصفحة ‎/room‎: الكلام يُعرض نصًّا لا HTML، �
   assert.equal((fs.readFileSync(path.join(root, 'js/app-03-i18n-data.js'), 'utf8').match(/talkRoomTitle: '/g) || []).length, 2, 'العربيّة والإنجليزيّة');
 });
 
-test('بطاقة «غرفة الربع» بصورتين: الفاتحة في الوضع الفاتح والداكنة في الداكن، وتتبدّل مع تبديل الوضع', () => {
+// v-rab3-card (المالك ١٨ ديسمبر: «احذف الصوره الي غرفة الربع وحط هذي مع 14 لغة الاسامي»): صورة المالك الواحدة للوضعين بدل صورتَي
+//   v-talk-room-themes، مقصوصة بلا كتابتها المرسومة، والاسم نصّ التطبيق المترجم فوقها.
+function jpegSize(file) {
+  const b = fs.readFileSync(file);
+  for (let i = 2; i < b.length;) {
+    if (b[i] !== 0xff) { i++; continue; }
+    const m = b[i + 1], len = b.readUInt16BE(i + 2);
+    if (m >= 0xc0 && m <= 0xc3) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+    i += 2 + len;
+  }
+  return null;
+}
+test('بطاقة «غرفة الربع»: صورتا المالك — العربيّة كما أرسلها والباقي بلا أسماء — نفسها في الوضعين، والفاتحة القديمة محذوفة', () => {
   const root = path.join(__dirname, '..'), js = fs.readFileSync(path.join(root, 'js/tool-card-images.js'), 'utf8');
-  assert.match(js, /var THEMED = \{ btnTalkRoom: 1 \};/);
-  assert.match(js, /getAttribute\('data-mode'\) === 'light'\) return '\/assets\/tool-cards\/s\/' \+ id \+ '-light\.jpg\?v=' \+ CLEAN_V/);
-  assert.match(js, /attributeFilter:\['lang', 'data-mode'\]/, 'تبديل الوضع يعيد اختيار الصورة');
-  for (const f of ['s/btnTalkRoom.jpg', 's/btnTalkRoom-light.jpg', 'clean/btnTalkRoom.jpg', 'clean/btnTalkRoom-light.jpg']) assert.ok(fs.existsSync(path.join(root, 'assets/tool-cards', f)), f);
+  assert.doesNotMatch(js, /THEMED|-light\.jpg/, 'لا صورة ثانية للوضع الفاتح');
+  assert.match(js, /'btnTalkRoom'\]/, 'البطاقة ما زالت في قائمة الصور');
+  assert.match(js, /var CLEAN_V = '5';/, 'وسم جديد للصورة الجديدة بالاسم نفسه');
+  for (const f of ['s/btnTalkRoom-light.jpg', 'clean/btnTalkRoom-light.jpg']) assert.ok(!fs.existsSync(path.join(root, 'assets/tool-cards', f)), f + ' محذوفة');
+  assert.deepEqual(jpegSize(path.join(root, 'assets/tool-cards/s/btnTalkRoom.jpg')), [600, 360]);
+  assert.deepEqual(jpegSize(path.join(root, 'assets/tool-cards/clean/btnTalkRoom.jpg')), [1200, 720]);
+  assert.ok(fs.statSync(path.join(root, 'assets/tool-cards/full/btnTalkRoom-original.webp')).size > 1e6, 'أصل المالك (بلا أسماء) محفوظ بلا ضغط فوقه');
+  // «الي بي العربي خلها نفسها لا تغير اي شي فيها»: بالعربيّة صورته الأولى بنسبتها كاملة (تصغير فقط، بلا قصّ)، واسم التطبيق فوقها يختفي
+  assert.ok(fs.statSync(path.join(root, 'assets/tool-cards/full/btnTalkRoom-ar-original.webp')).size > 1e6, 'أصل العربيّة محفوظ');
+  const [aw, ah] = jpegSize(path.join(root, 'assets/tool-cards/s/btnTalkRoom-ar.jpg'));
+  assert.ok(aw >= 600 && aw * ah * 4 / 1048576 < 0.9, 'نسخة العرض بحدّ ذاكرة الرسم (v-gpu-lite)');
+  assert.ok(Math.abs(aw / ah - 2096 / 1184) < 0.01, 'نسبة الأصل نفسها — لا قصّ');
+  assert.deepEqual(jpegSize(path.join(root, 'assets/tool-cards/clean/btnTalkRoom-ar.jpg')), [1200, 678]);
+  assert.match(js, /var AR_ART = \{ btnTalkRoom: 1 \};/);
+  assert.match(js, /function srcFor\(id\)\{ return arArt\(id\) \? '\/assets\/tool-cards\/s\/' \+ id \+ '-ar\.jpg\?v=' \+ CLEAN_V : TOOL_PHOTOS\[id\]; \}/);
+  assert.match(js, /m\.style\.opacity = arArt\(id\) \? '0' : '';/, 'الاسم لا يتكرّر فوق خطّ الصورة، ويبقى للقارئ الصوتيّ');
+  assert.match(js, /nameOverArt\(id, btn\);/);
+  assert.match(js, /im\.style\.setProperty\('object-position', '0% 45%', 'important'\)/, 'إطار البطاقة على حافّة الصورة اليسرى: اللافتة كاملة');
+  assert.equal((js.match(/nameOverArt\(id, button\);/g) || []).length, 2, 'بعد التحميل الأوّل وبعد تبديل الصورة');
+  assert.match(js, /attributeFilter:\['lang', 'data-mode'\]/, 'تبديل اللغة يبدّل الصورة');
+  const ui = fs.readFileSync(path.join(root, 'js/ui-wiring.js'), 'utf8'), idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const v = (ui.match(/tool-card-images\.js\?v=(\d+)/) || [])[1];
+  assert.ok(Number(v) >= 21, 'وسم ملفّ البطاقات ارتفع');
+  assert.ok(Number((idx.match(/ui-wiring\.js\?v=(\d+)/) || [])[1]) >= 673, 'وسم ui-wiring ارتفع');
 });
 
 test('الكاميرا: خطوط فيديو من البداية (كاميرا الضيف ↔ صاحب الغرفة + ضيفان عبره)، ووصف الاتّصال الأكبر يمرّ', async () => {
