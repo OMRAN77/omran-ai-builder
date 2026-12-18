@@ -15,6 +15,7 @@ const crypto = require('crypto');
 const { isOwnerSession } = require('./_owner.js'); // v-audit-agent (srv-agent-3)
 const { safeParse } = require('./safe-parse.js');
 const CAT = require('./app-catalog.js');
+const DV = require('./director-variety.js'); // v-director-ideas
 
 /* v-app-director-reliable (المالك بلقطة «plan 502 plan_failed»: «شكل فقط ما يشتغل»): نداء واحد بلا إعادة ولا بديل كان يُسقط
    الفيديو كلّه عند أوّل زحام عابر أو مهلة عند المزوّد، والسبب لا يظهر. الآن: أحدث Pro أوّلًا، إعادة على الأعطال العابرة
@@ -118,6 +119,12 @@ function buildPrompt(o) {
     L.push('اكتب الآن مشاهد الجزء ' + part + ' فقط: ' + scenes + ' مشهدًا (±٢)' + (cur.focus ? ' عن: ' + cur.focus : '') + ' — أهدافه: ' + cur.targets.join(', ') + '. لا ترحّب ولا تُعِد ما غطّته الأجزاء الأخرى؛ ابدأ ببطاقة عنوان قصيرة للجزء أو بجملة انتقال.' +
       (part === parts ? ' هذا الجزء الأخير: اختم بدعوة واضحة للتجربة وبطاقة عنوان ختاميّة.' : ' لا تختم الفيديو؛ بعده جزء آخر.'));
   }
+  /* v-director-ideas: توجيه إخراجيّ مختلف لكلّ فيديو + ما صُنع قبله (director-variety.js) — بلا عدّاد من العميل = الأمر القديم حرفيًّا */
+  if (o.direction) {
+    L.push.apply(L, DV.directionLines(o.direction, { part, parts }));
+    if (part === 1) L.push('إن كان الطلب عامًّا عن التطبيق فوزّع المشاهد على أقسام متنوّعة من الكتالوج كلّه (محادثة وصور وفيديو وتصميم وأدوات…) ولا تحصر الفيديو في ميزة واحدة، والترتيب تفرضه الزاوية لا ترتيب القائمة.');
+  }
+  if (part === 1) L.push.apply(L, DV.avoidLines(o.avoid));
   L.push('أنواع المشاهد: "title" بطاقة عنوان (text ≤ ٦ كلمات، للافتتاح والفواصل والختام)، "screen" لقطة شاشة حقيقيّة (target = معرّف شاشة من الكتالوج)، "style_sample" صورة حقيقيّة تُولَّد بنمط صور (target = مفتاح نمط من PORTRAIT STYLES). نوّع بينها: افتح ببطاقة عنوان، ولا تضع أكثر من ثلاث لقطات متتالية للشاشة نفسها.');
   L.push('الصيغة المطلوبة: ' + shape + '{"type":"title|screen|style_sample","target":"screen id or style key","text":"نصّ قصير على الشاشة (اختياريّ لغير title)","highlight":"عنوان فرعيّ قصير يراه المشاهد تحت بطاقة العنوان — جملة للمشاهد لا ملاحظة إخراج","narration":"التعليق الصوتيّ لهذا المشهد","seconds":8}]}');
   L.push('كتالوج التطبيق:');
@@ -352,7 +359,7 @@ async function requestPlan(opts) {
   const parts = o.parts || 1, part = o.part || 1;
   const story = o.kind === 'story';
   const prompt = story ? buildStoryPrompt({ chunks: o.chunks, lang: o.lang })
-    : buildPrompt({ request: o.request, lang: o.lang, speaker: o.speaker, minutes: o.minutes, silent: !!o.silent, part, parts, outline: o.outline, title: o.title, idea: o.idea, catalog, catalogText: CAT.catalogText(catalog) });
+    : buildPrompt({ request: o.request, lang: o.lang, speaker: o.speaker, minutes: o.minutes, silent: !!o.silent, part, parts, outline: o.outline, title: o.title, idea: o.idea, direction: o.direction, avoid: o.avoid, catalog, catalogText: CAT.catalogText(catalog) });
   const system = story ? STORY_SYSTEM : SYSTEM;
   const deadline = Date.now() + (o.budgetMs || PLAN_BUDGET_MS);
   const left = () => deadline - Date.now();
@@ -387,6 +394,7 @@ async function requestPlan(opts) {
         break; /* 400/401/403/404…: النموذج التالي */
       }
       const plan = story ? normalizeStory(extractJson(r.text), o.chunks) : normalizePlan(extractJson(r.text), catalog, { parts, part, outline: o.outline });
+      if (plan && !story) plan.scenes = DV.dedupeNarration(plan.scenes); /* v-director-ideas: «ويعيد اخر شي الكلام» — تعليق مكرّر حرفيًّا يسقط */
       if (plan) return { ok: true, plan, model, fallback: !(model === pinned || /(^|-)pro(-|$)/i.test(model)), attempts };
       why = rec.why = 'bad_json' + (r.finish && r.finish !== 'STOP' ? ':' + r.finish : '') + (r.block ? ':' + r.block : '');
       if (++jsonTries >= 2) break;
@@ -609,7 +617,8 @@ async function handler(req, res) {
     let r;
     try {
       r = await requestPlan({ request, lang, speaker, minutes, catalog, apiKey, env: process.env, part, parts, silent: body.voice === false,
-        outline: part > 1 ? body.outline : undefined, title: clip(body.title, 120), idea: clip(body.idea, 400) });
+        outline: part > 1 ? body.outline : undefined, title: clip(body.title, 120), idea: clip(body.idea, 400),
+        direction: DV.directionFor(body.variant), avoid: body.avoid });
     } catch (e) { r = { ok: false, why: 'exception', attempts: [{ model: '-', why: 'exception', ms: 0, msg: clip(e && e.message, 100) }] }; }
     if (!r.ok) {
       /* السبب الحقيقيّ يُرى من أوّل فشل: في سجلّ المالك، وفي الردّ (المسار للمالك وحده) فتعرضه الواجهة بين قوسين */
@@ -619,6 +628,8 @@ async function handler(req, res) {
       return;
     }
     const out = { plan: r.plan, lang, speaker, minutes, part, parts, model: r.model, fallback: !!r.fallback, attempts: r.attempts.length };
+    const dir = DV.directionFor(body.variant);
+    if (dir) out.direction = dir.key; /* للسجلّ في العميل («الفكرة»): ما الزاوية التي كُتب بها */
     if (part === 1) {
       const styles = {};
       catalog.portraitStyles.forEach((s, i) => { styles[s.key] = { desc: s.desc, prompt: CAT.samplePrompt(s.key, s.desc, i) }; });
