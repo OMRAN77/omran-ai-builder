@@ -1889,6 +1889,27 @@
   }
   function drFail(code){ return Object.assign(new Error(code),{code:code}); }
   function drPlanCall(body){ return drJson('/api/ai?action=app-director-plan',body); }
+  /* v-director-ideas + v-director-app-looks (المالك ١٨ ديسمبر: «سويت ٣ فيديوهات وكلهم نفس الافكار… ويعيد اخر شي الكلام… بي استايل ١ الخلفيه
+     الداكنه»): رقم لكلّ فيديو (يبدأ عشوائيًّا على الجهاز ثمّ +١) يختار به الخادم توجيهًا إخراجيًّا (زاوية وخطّاف ونبرة وخاتمة) والجسرُ مظهرًا من
+     مظاهر التطبيق نفسه (ثيم أو خلفيّة أو ثلاثيّة)، وآخر ستّة فيديوهات تُرسل ليختلف عنها الجديد. عرض التطبيق وحده — القصّة كلام المالك حرفيًّا. */
+  var DRV_KEY='aiapp_vd_variant', DRH_KEY='aiapp_vd_history';
+  function drVariant(){
+    var n=NaN; try{ n=parseInt(localStorage.getItem(DRV_KEY),10); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:drv-read'); /* guard-ok — تخزين ممنوع */ }
+    if(!(n>=0)) n=Math.floor(Math.random()*1000);
+    try{ localStorage.setItem(DRV_KEY,String(n+1)); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:drv-save'); /* guard-ok — تخزين ممنوع: رقم عشوائيّ كلّ مرّة */ }
+    return n;
+  }
+  function drHistory(){
+    try{ var a=JSON.parse(localStorage.getItem(DRH_KEY)||'[]'); return Array.isArray(a)?a.slice(-6):[]; }
+    catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:drh-read'); /* guard-ok — سجلّ تالف = بلا سجلّ */ return []; }
+  }
+  function drRemember(plan){
+    var sc=(plan&&plan.scenes)||[], said=sc.filter(function(s){ return s.narration; });
+    var e={title:String(plan.title||'').slice(0,100),idea:String(plan.idea||'').slice(0,200),hook:said.length?String(said[0].narration).slice(0,140):'',
+      end:said.length>1?String(said[said.length-1].narration).slice(0,140):'',screens:sc.filter(function(s){ return s.type==='screen'; }).map(function(s){ return s.target; }).slice(0,4)};
+    try{ localStorage.setItem(DRH_KEY,JSON.stringify(drHistory().concat([e]).slice(-6))); }catch(x){ typeof __swallow === 'function' && __swallow(x, 'video:drh-save'); /* guard-ok — السجلّ تحسين لا شرط */ }
+  }
+  try{ window.__drVariety={variant:drVariant,history:drHistory,remember:drRemember}; }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:drv-expose'); /* guard-ok — بيئة بلا window */ }
   async function drRun(){
     if(DR.busy||!drOwner()) return;
     if(drTimed()) return drTimedRun(); /* v-director-timed */
@@ -1911,6 +1932,7 @@
       var labels=await drLabels(lang); if(my!==DR.run) return;
       var base={request:req,lang:lang,speaker:speaker,minutes:minutes,voice:voiceOn,token:tk,labels:labels};
       if(story) base.kind='story'; /* v-director-story: القصّة كاملة بكلام المالك، والخادم يقسّمها حرفيًّا */
+      var look=null; if(!story){ look=drVariant(); base.variant=look; base.avoid=drHistory(); } /* v-director-ideas: الأجزاء التالية تأخذ الرقم نفسه */
       var pr=await drPlanCall(base); if(my!==DR.run) return;
       if(!pr.ok||!pr.json||!pr.json.plan){ drStep('plan','err'); throw drFail('plan '+pr.status+(pr.json&&pr.json.error?' '+pr.json.error:'')+(pr.json&&pr.json.diag?' · '+pr.json.diag:'')); }
       var plan=pr.json.plan, parts=pr.json.parts||1, cat=pr.json.catalog||{screens:[],styles:{}}, screens={}; (cat.screens||[]).forEach(function(s){ screens[s.id]=s; });
@@ -1940,6 +1962,7 @@
         return o;
       });
       drStep('plan','ok',plan.title+' · '+drT('vdScene',{i:scenes.length,n:scenes.length})+(backup?' · '+backup:''));
+      if(!story) drRemember(plan);
       /* ٢) التعليق أوّلًا (v-app-director-voice-first — لقطة المالك «voice 15/15 401» بعد أن وُلّدت النماذج): الصوت أرخص وأسرع من الصور،
          فمزوّد صوت يرفض (مفتاح مرفوض، رصيد منتهٍ) يُعلَن قبل الصرف على النماذج، ونصّ ردّ الخادم نفسه في سطر السبب.
          حدّ الطلبات في الدقيقة (فيديو ١٠ دقائق = ٧٥ طلبًا): الرفض العابر يوقف العاملَين معًا مهلة تتصاعد ثمّ يعيد حتّى ستّ مرّات؛
@@ -2030,6 +2053,7 @@
       /* ٤) المانيفست إلى الجسر مباشرة (رمز المهمّة وعنوان الجسر أُخذا في الخطوة ٠) */
       drStep('shots','on');
       var manifest={lang:lang,title:plan.title,scenes:scenes.map(function(s){ return {type:(s.type==='story'?'style_sample':s.type),target:s.target,text:(s.type==='screen'?s.cap:s.text),sub:s.sub,steps:s.steps||undefined,image:s.image||undefined,mime:s.mime||undefined,audio:s.audio||undefined,seconds:s.seconds}; })};
+      if(look!==null) manifest.look=look; /* v-director-app-looks: الجسر يلبس التطبيق مظهرًا من مظاهره بهذا الرقم (الجسر القديم يتجاهله) */
       var post;
       try{ post=await fetch(bridge+'/render',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},auth),body:JSON.stringify(manifest)}); }
       catch(e){ drStep('shots','err'); throw drFail('bridge offline (browser)'); } /* الخادم وصله قبل قليل: المتصفّح هو من مُنع (أصل الصفحة أو الشبكة) */
