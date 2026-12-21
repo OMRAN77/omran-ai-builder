@@ -12,7 +12,7 @@
 // والناجح يُحفظ في ذاكرة العملية فلا تتكرّر المحاولات في كل رسالة.
 'use strict';
 
-const { freeChain } = require('./tier.js');
+const { freeChain } = require('./tier.js'); const { makeRunawayGuard, cleanCut } = require('./_runaway.js'); // v-free-runaway
 
 // ملاحظة النظام للطبقة المجانية — بلا اسم أي مزوّد (قرار المالك: «بدون اسم كلاود»).
 const FREE_NOTE = '\n\n[الوضع المجاني — إلزامي]: أنت «عمران» مساعد التطبيق. في هذا الوضع تردّ نصًّا فقط: لا تملك بحثًا حيًّا ولا توليد صور ولا تشغيل كود، فلا تدّعِ أنك بحثت أو رسمت. ما يأتي في رسالة المستخدم تحت «[قرأ التطبيق هذا المحتوى الآن من …]» قُرئ فعلًا: اقرأه كاملًا وحلّله قبل أن تجيب، واستشهد بما فيه (اسم الملفّ أو السطر أو العبارة) دليلًا على كلامك، ولا تقل إنك لا تستطيع فتح الروابط. إن طلب المستخدم بحثًا حيًّا أو صورة أو بناء تطبيق فأجب بما تعرفه باختصار ثم قل بلطف إن هذه الميزة في النسخة الاحترافية. لا تذكر اسم النموذج أو الشركة المزوّدة أبدًا. أجب بلغة المستخدم ولهجته.'; /* v-plan-models (خريطة الباقات ١٥ أكتوبر، أُعيد إنتاجه محلّيًّا): هذه السلسلة احتياط المشترك وVIP أيضًا حين تسقط مسارات باقته قبل أوّل حرف (chat.js)،    فكانت FREE_NOTE تقول لمن يدفع إنّ البحث والصور «في النسخة الاحترافيّة». له صيغة محايدة: نصّ فقط مؤقّتًا، بلا ترقية ولا ادّعاء. */ const PAID_NOTE = '\n\n[تنبيه — إلزامي]: أنت «عمران» مساعد التطبيق. هذا الردّ نصّيّ فقط لتعذّر الأدوات مؤقّتًا: لا بحث حيّ ولا توليد صور ولا تشغيل كود في هذا الردّ، فلا تدّعِ أنك بحثت أو رسمت. ما يأتي في رسالة المستخدم تحت «[قرأ التطبيق هذا المحتوى الآن من …]» قُرئ فعلًا فحلّله واستشهد به. إن طلب المستخدم بحثًا أو صورة أو بناء فأجب بما تعرفه باختصار ثم قل بلطف إنّ هذه الميزة متعذّرة في هذه اللحظة وإنّه يستطيع إعادة المحاولة بعد قليل.';
@@ -97,6 +97,7 @@ async function streamOne(spec, model, messages, send, opts) {
   let slow = false;
   const firstTimer = spec.firstTextMs ? setTimeout(() => { slow = true; ctrl.abort(); }, spec.firstTextMs) : null;
   let text = '';
+  const guard = makeRunawayGuard(); // v-free-runaway: ذيل الحرف المكرَّر يُحجز، والعالق يُقطع قبل أن يُعرض
   try {
     const r = await fetchImpl(spec.url, {
       method: 'POST',
@@ -122,9 +123,15 @@ async function streamOne(spec, model, messages, send, opts) {
         let ev;
         try { ev = JSON.parse(line.slice(6)); } catch (e) { continue; }
         const d = ev.choices && ev.choices[0] && ev.choices[0].delta && ev.choices[0].delta.content;
-        if (d) { if (firstTimer) clearTimeout(firstTimer); text += d; send({ delta: d }); }
+        if (d) {
+          if (firstTimer) clearTimeout(firstTimer);
+          const g = guard.push(d);
+          if (g.out) { text += g.out; send({ delta: g.out }); }
+          if (g.runaway) { const er = new Error('free-chain ' + spec.id + ' runaway repeat'); er.runaway = true; er.model = model; ctrl.abort(); throw er; }
+        }
       }
     }
+    { const rest = guard.flush(); if (rest) { text += rest; send({ delta: rest }); } }
     return text;
   } catch (e) {
     if (slow && !text) { const er = new Error('free-chain ' + spec.id + ' no text in ' + spec.firstTextMs + 'ms'); er.slow = true; er.model = model; throw er; }
@@ -200,12 +207,34 @@ async function streamFreeChain(args) {
   const scrub = (s) => String(s || '').replace(/[A-Za-z0-9_-]{24,}/g, '…').replace(/\s+/g, ' ').slice(0, 160);
   // v-free-vision-next: سبب الفشل كاملًا لسجلّ الخادم (المقصوص عند ١٦٠ حرفًا أخفى سبب Gemma 26B) — جسم الردّ بلا مفاتيح.
   const detail = (e) => String(e && e.status ? 'http ' + e.status + ' ' + (e.body || '') : (e && e.message) || e).replace(/[A-Za-z0-9_-]{24,}/g, '…').replace(/\s+/g, ' ').slice(0, 800);
+  /* v-free-runaway (شكوى مستخدم ٢١ ديسمبر: الردّ انقلب أسطر تطويل تملأ الشاشة): نموذج علق يكرّر حرفًا (streamOne يرمي runaway)
+     لا يُعاد ما بثّه ردًّا «مقطوعًا» — يُجرَّب التالي مرّة واحدة وردّه يستبدل الأوّل عند العميل (patch مع أوّل نصّ منه). علق مرّتين
+     أو لم يردّ غيره: يبقى الجزء السليم بلا سطره الناقص (cut). cut === null = لم يعلق أحد، والمسار كما كان حرفيًّا. */
+  let cut = null, cutBy = null, cutN = 0, swapped = false;
+  const finish = () => {
+    if (cut !== null && cut.trim()) { args.send({ patch: cut }); return { ok: true, provider: cutBy.provider, model: cutBy.model, text: cut, attempts, truncated: true, errors }; }
+    return { ok: false, provider: null, model: null, text: '', attempts, errors };
+  };
   for (const spec of chain) {
     attempts++;
     const messages = toOpenAIMessages(system, args.convo, spec.vision);
     if (!messages.some((m) => m.role === 'user')) return { ok: false, provider: null, model: null, text: '', attempts, errors: ['no-user-message'] };
-    let partial = '';
-    const send = (ev) => { partial += ev.delta || ''; args.send(ev); };
+    let partial = '', redo = '';
+    const send = (ev) => {
+      const d = ev.delta || '';
+      partial += d;
+      if (cut !== null && !swapped) { redo += d; if (!redo.trim()) return; swapped = true; args.send({ patch: redo }); return; }
+      args.send(ev);
+    };
+    // يسجّل العلوق ويجهّز المحاولة التالية؛ true = علق مرّتين فتُنهى السلسلة بما سلم
+    const stuck = (model) => {
+      const c = cleanCut(partial);
+      if (cut === null || c.trim()) { cut = c; cutBy = { provider: spec.id, model }; }
+      cutN++; partial = ''; redo = ''; swapped = false;
+      errors.push(spec.id + '/' + model + ': runaway repeat');
+      log(spec.id + '/' + model + ' runaway repeat — cut');
+      return cutN >= 2;
+    };
     const tryModel = async (model) => {
       const text = await streamOne(spec, model, messages, send, args);
       if (text && text.trim()) {
@@ -224,6 +253,7 @@ async function streamFreeChain(args) {
         const res = await tryModel(model);
         if (res) return res;
       } catch (e) {
+        if (e && e.runaway) { if (stuck(model)) return finish(); tried.push(model); continue; }
         if (partial.trim()) return { ok: true, provider: spec.id, model, text: partial, attempts, truncated: true, errors };
         if (needVision) log(spec.id + '/' + model + ' ' + detail(e)); // v-free-vision-next: كلّ محاولة فاشلة في دور الصورة بسببها كاملًا
         if (isModelError(e)) { tried.push(model); errors.push(spec.id + '/' + model + ': ' + scrub(e.message)); continue; } if ((spec.id === 'groq' && (e.status === 429 || e.status === 413)) || (spec.visionOnly && ((e.status === 429 && !/free-models-per-/i.test(e.body || '')) || e.slow))) { busyN++; tried.push(model); errors.push(spec.id + '/' + model + ': ' + scrub(e.message)); continue; } // v-plan-models: حدود Groq لكلّ موديل — المزدحم يجرّب التالي قبل الخروج من Groq؛ v-free-vision-next: ونماذج الرؤية المجّانيّة في الوسيط كذلك (429 «rate-limited upstream» زحمة نموذج واحد)، إلّا حدّ الحساب نفسه (free-models-per-day/min) فلا فائدة من التالي
@@ -242,6 +272,7 @@ async function streamFreeChain(args) {
         const res = await tryModel(found);
         if (res) { log(spec.id + ' discovered model ' + found); return res; }
       } catch (e) {
+        if (e && e.runaway) { if (stuck(found)) return finish(); continue; }
         if (partial.trim()) return { ok: true, provider: spec.id, model: found, text: partial, attempts, truncated: true, errors };
         errors.push(spec.id + '/' + found + ': ' + scrub(e.message));
       }
@@ -249,7 +280,7 @@ async function streamFreeChain(args) {
       errors.push(spec.id + ': no usable model in /models');
     }
   }
-  return { ok: false, provider: null, model: null, text: '', attempts, errors };
+  return finish();
 }
 
 // آخر دور للمستخدم يحمل صورة؟ (كتلة image بصيغة Anthropic)

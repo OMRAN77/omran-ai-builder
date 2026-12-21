@@ -184,7 +184,7 @@ PERSONA_NOTE هو ميثاق الشخصيّة (الهويّة · اللغة · �
 
 ```
 if (__freeLane || !__visionRoute)                 chat.js:1631
-   للمجانيّ: send({tier}) ثمّ streamFreeChain(...) free-chain.js:175
+   للمجانيّ: send({tier}) ثمّ streamFreeChain(...) free-chain.js:182
    بلا أدوات · بلا بحث حيّ · الصورة تُمرَّر فقط لمزوّد يرى (Gemini)، وينتهي الطلب
    الصورة تطلب الرؤية تلقائيًّا؛ لا تُرسل إلى مزوّد نصّيّ أعمى
    فشل السلسلة كلّها → logError + tierDiag + FREE_TEXT.busy
@@ -206,27 +206,31 @@ groq · cohere (v-cohere-tools: Cohere عبر الوسيط `cohere/command-a`). 
 ## ٤. سلسلة الاحتياط المجانيّة
 
 ```
-streamFreeChain(args)                             free-chain.js:175
+streamFreeChain(args)                             free-chain.js:182
 │
 ├─ الترتيب: freeChain(env)                        tier.js:235
 │     من FREE_CHAIN في البيئة، وإلّا DEFAULT_CHAIN  tier.js:145
 │     ['groq','gemini','mistral','openrouter']   ← v-plan-routing: Groq أوّلًا (المجّاني ٥ رسائل عليه)
 │     ومزوّد بلا مفتاح يُستبعد من القائمة أصلًا
 │
-├─ لكلّ مزوّد: modelsToTry                         free-chain.js:277
+├─ لكلّ مزوّد: modelsToTry                         free-chain.js:308
 │     المفضّل من البيئة أوّلًا، ثمّ مرشّحو المزوّد، ثمّ استكشاف /models
 │     والمتقاعدون مستبعَدون (RETIRED_MODELS)
 │
-├─ نجح → rememberWorking(id, model)               free-chain.js:284
+├─ نجح → rememberWorking(id, model)               free-chain.js:315
 │     يُحفظ في ذاكرة العمليّة فلا تتكرّر المحاولات كلّ رسالة
+│
+├─ علق يكرّر حرفًا (runaway — v-free-runaway)       _lib/_runaway.js
+│     يُقطع ولا يُعرض؛ التالي مرّة واحدة وردّه يستبدل الأوّل (patch)،
+│     وإلّا يبقى الجزء السليم بلا سطره الناقص
 │
 ├─ فشل (429 أو أيّ عطل) → المزوّد التالي **بصمت**
 └─ فشل الجميع → {ok:false, errors}
 ```
 
-في دور الصورة تُشتقّ ضرورة الرؤية تلقائيًّا من المحادثة في `free-chain.js:183`؛
-تُستبعد كلّ الوجهات العمياء في `free-chain.js:188`، ولو لم يبقَ مزوّد رؤية يُعاد
-`no-vision-provider` صراحةً (`free-chain.js:199`). لا تحاول السلسلة نصًّا بديلًا بلا بكسلات.
+في دور الصورة تُشتقّ ضرورة الرؤية تلقائيًّا من المحادثة في `free-chain.js:190`؛
+تُستبعد كلّ الوجهات العمياء في `free-chain.js:195`، ولو لم يبقَ مزوّد رؤية يُعاد
+`no-vision-provider` صراحةً (`free-chain.js:206`). لا تحاول السلسلة نصًّا بديلًا بلا بكسلات.
 كلّها بصيغة OpenAI المتوافقة (`chat/completions` + SSE) فدالّة بثّ واحدة تكفي.
 ملاحظة نظامها `FREE_NOTE` — `free-chain.js:18` (بلا اسم أيّ مزوّد — قرار المالك).
 
