@@ -21,7 +21,7 @@ export const MAX_CHARS = 7000;
 const LIB_PURPOSE = {
   'chat': 'المحادثة الرئيسيّة: النظام، الأدوات، حلقة المالك، المسارات',
   'agent': 'وكيل التطبيق (مهامّ طويلة)',
-  'agent-delegate': 'التفويض إلى GitHub Actions',
+  'agent-delegate': 'التفويض إلى Actions',
   'owner-loop': 'حلقة المالك: الخطوات والمهل والإعادة واستئناف «كمل»',
   'owner-think': 'التفكير والجهد لكلّ مزوّد عند المالك',
   'owner-carry': 'حمل «نفّذ الآن» بعد القراءة',
