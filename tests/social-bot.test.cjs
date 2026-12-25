@@ -110,13 +110,12 @@ test('٨) الترند: عربيّ/إنجليزيّ فقط، والفكرة تُ
   assert.match(ask, /السياسة/);
 });
 
-test('٩) النصّ يحمل رقم الحلقة والترند وموعد الحلقة الجاية، والنشر يوسم الحلقة', async () => {
+test('٩) النصّ يحمل الموقع والترند، ورقم الحلقة في وسم النشر لا في النصّ (v-bot-sell)', async () => {
   const { buildCaption } = await load();
-  const c = buildCaption({ name: 'مقهى «رذاذ»', tags: ['#شتاء'], label: 'أجواء شتوية' }, 40, 5);
-  assert.match(c.ig, /^🎬 الحلقة 5 من سوّها بـ OM Ai/);
+  const c = buildCaption({ name: 'مقهى «رذاذ»', tags: ['#شتاء'], label: 'أجواء شتوية' }, 40);
   assert.match(c.ig, /سوّيت موقع مقهى «رذاذ» كامل في 40 ثانية/);
   assert.match(c.ig, /🔥 الفكرة من ترند اليوم: أجواء شتوية/);
-  assert.match(c.ig, /الحلقة 6 بعد يومين/);
+  assert.doesNotMatch(c.ig, /الحلقة/);
   assert.ok((c.ig.match(/#/g) || []).length <= 30);
   assert.match(src, /fd\.append\('external_id', extId \|\| EP_ID\(epN, kind\)\)/);
   assert.match(src, /process\.argv\.includes\('--gate'\)/);
@@ -127,9 +126,9 @@ test('١٠) آخر الفيديو فيه باركود حقيقيّ لرابط ا
   const svg = qrSVG('https://omran-ai-builder.vercel.app/app?ref=omran');
   assert.match(svg, /^<svg[^>]+viewBox="0 0 \d+ \d+"/);
   assert.ok((svg.match(/h1v1h-1z/g) || []).length > 300, 'وحدات الباركود مرسومة');
-  const html = studioHTML({ name: 'مقهى «رذاذ»' }, 40, 1);
+  const html = studioHTML({ name: 'مقهى «رذاذ»' }, 40);
   assert.match(html, /<div class="qr"><svg/);
-  assert.match(html, /الحلقة 2 بعد يومين/);
+  assert.doesNotMatch(html, /الحلقة/);
 });
 
 test('١١) نوع الحلقة من خانة idea: video · video:legofy · styles:falcon، والرقم يبقى فكرة موقع', async () => {
@@ -158,8 +157,7 @@ test('١٢) فكرة فيديو الترند: موقف خليجيّ قصير ب�
   assert.equal(validVideoIdea({ ...good, trend: 'حرب', label: 'أخبار الحرب' }), null);
   assert.equal(validVideoIdea(null), null);
   assert.match(videoAsk([{ title: 'المطر', news: 'أمطار' }], 'الجمعة'), /بيكسار[\s\S]*المطر \| أمطار[\s\S]*ممنوع/);
-  const c = buildVideoCaption({ ...v, key: 'pixarsketch' }, 84, 2);
-  assert.match(c.ig, /^🎬 الحلقة 2 من سوّها بـ OM Ai/);
+  const c = buildVideoCaption({ ...v, key: 'pixarsketch' }, 84);
   assert.match(c.ig, /دقيقة و24 ثانية/);
   assert.match(c.ig, /🎭 الموقف: أم راشد/);
   assert.match(c.fb, /\?src=facebook/);
@@ -175,18 +173,18 @@ test('١٣) أنماط الصور: خمسة أنماط مختلفة تدور ك�
   assert.notDeepEqual(stylesPlan(2, '').styles, p1.styles);
   assert.equal(stylesPlan(1, 'falcon').subject.key, 'falcon');
   assert.ok(p1.styles.every((s) => s.label && /\p{Script=Arabic}/u.test(s.label)));
-  const c = buildStylesCaption(p1, { items: p1.styles.slice(0, 4), avg: 12 }, 3);
+  const c = buildStylesCaption(p1, { items: p1.styles.slice(0, 4), avg: 12 });
   assert.match(c.ig, /صارت 4 أنماط، كل نمط في 12 ثانية/);
   assert.match(c.ig, /مولّد بالذكاء الاصطناعي/);
   const tl = stylesTimeline(5);
   assert.ok(tl.total >= 15 && tl.total <= 30, String(tl.total));
 });
 
-test('١٤) الاستوديو بنصوص النوع الجديد ما زال فيه الباركود والحلقة الجاية', async () => {
+test('١٤) الاستوديو بنصوص النوع الجديد ما زال فيه الباركود والسعر', async () => {
   const { studioHTML, videoTimeline } = await load();
-  const html = studioHTML({ name: '' }, 84, 4, { endH: 'سوّ فيديو الترند حقّك', hook1: 'ترند «x»' });
+  const html = studioHTML({ name: '' }, 84, { endH: 'سوّ فيديو الترند حقّك', hook1: 'ترند «x»' });
   assert.match(html, /<div class="qr"><svg/);
-  assert.match(html, /الحلقة 5 بعد يومين/);
+  assert.match(html, /<div class="nx">الاشتراك من/);
   assert.ok(html.includes('سوّ فيديو الترند حقّك'));
   const tl = videoTimeline({ a0: 0, send: 30 }, 8);
   assert.equal(tl.dA, 9);
@@ -273,9 +271,9 @@ test('٢٠) X وThreads (v-social-xthreads): X ≤٢٨٠ موزونة بلا ر�
   const m = await load();
   const long = { name: 'متجر عطور وبخور فاخر لكلّ المناسبات في الإمارات والخليج', label: 'ترند طويل جدًّا عن موضوع اليوم في الخليج كلّه', tags: ['#عطور', '#بخور'] };
   const caps = [
-    m.buildCaption(ideas[0], 45, 3), m.buildCaption(long, 120, 29),
-    m.buildVideoCaption({ key: 'pixarsketch', cardTitle: 'اسكتش', label: long.label, scene: 'موقف طويل جدًّا في البيت مع الأهل والجيران في ليلة العيد', tags: [] }, 75, 8),
-    m.buildStylesCaption({}, { items: [{ label: 'جيبلي' }, { label: 'بيكسار' }, { label: 'زيتي' }, { label: 'كرتون' }, { label: 'أبيض وأسود' }], avg: 9 }, 9),
+    m.buildCaption(ideas[0], 45), m.buildCaption(long, 120),
+    m.buildVideoCaption({ key: 'pixarsketch', cardTitle: 'اسكتش', label: long.label, scene: 'موقف طويل جدًّا في البيت مع الأهل والجيران في ليلة العيد', tags: [] }, 75),
+    m.buildStylesCaption({}, { items: [{ label: 'جيبلي' }, { label: 'بيكسار' }, { label: 'زيتي' }, { label: 'كرتون' }, { label: 'أبيض وأسود' }], avg: 9 }),
   ];
   for (const c of caps) {
     assert.ok(c.x && m.xLen(c.x) <= 280, 'X: ' + m.xLen(c.x));

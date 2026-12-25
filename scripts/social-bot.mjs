@@ -143,41 +143,43 @@ export function shortCaptions(top, cta, next, tags) {
   return { x, threads };
 }
 
-export function buildCaption(idea, secs, epN) {
+// v-bot-sell: النصّ والشاشة يبدآن بصاحب الحاجة لا برقم الحلقة، ودعوة واحدة، وسعر الاشتراك بدل «ببلاش».
+// السعر يطابق priceFor('basic','aed') في الخادم — يثبّته tests/social-bot-sell.test.cjs.
+export const PRICE_AED = 37.5;
+export const PRICE_LINE = 'الاشتراك من ' + PRICE_AED + ' درهم بالشهر';
+// «مقهى «رذاذ»» ← «مقهى». الأنواع التي يصحّ معها «عندك …؟» فقط («عندك مدرّس؟» و«عندك سياحة؟» لا معنى لهما)، وغيرها = «مشروع».
+const OWNED = /^(مقهى|كافيه|صالون|مطعم|نادي|متجر|عيادة|محل|معرض|مغسلة|مخبز|مركز|كراج|حضانة|مكتب|فود ترك|شركة|استوديو)(?= |$)/;
+export function audienceOf(name) {
+  const t = (/^\s*([^«»]+?)\s*«/.exec(String(name || '')) || [])[1] || '';
+  return OWNED.test(t) && t.split(/\s+/).length <= 3 ? t : 'مشروع';
+}
+export function buildCaption(idea, secs) {
   const base = ['#ذكاء_اصطناعي', '#تصميم_مواقع', '#برمجة', '#مواقع', '#مشاريع', '#OMAi', '#AI', '#الامارات', '#السعودية', '#الكويت', '#قطر', '#عمان', '#البحرين'];
-  const ep = epN ? epLabel(epN) : null;
-  const tags = [...new Set([...(idea.tags || []), ...base])].slice(0, 20).join(' ');
-  const head = 'سوّيت موقع ' + idea.name + ' كامل في ' + secWord(secs) + ' بس 🤯';
-  const top = [ep ? '🎬 ' + ep.full : '', head, idea.label ? '🔥 الفكرة من ترند اليوم: ' + idea.label : '', 'كتبت جملة وحدة… وOM Ai سوّى الباقي ✨'].filter(Boolean);
-  const next = ep ? ['تابعنا… ' + epLabel(epN + 1).short + ' بعد يومين 👀'] : [];
-  const ig = [...top, '', 'جرّب تسوّي موقعك ببلاش 👈 الرابط في البايو 🔗', ...next, '', tags].join('\n');
-  const fb = [...top, '', 'جرّب تسوّي موقعك ببلاش 👈 https://' + SITE + '/?src=facebook', ...next, '', tags].join('\n');
-  return { ig, fb, head, ...shortCaptions(top, 'جرّب تسوّي موقعك ببلاش', next, ['#OMAi', '#ذكاء_اصطناعي', '#تصميم_مواقع']) };
+  const tags = [...new Set([...(idea.tags || []), ...base])].slice(0, 20);
+  return captionOf(['عندك ' + audienceOf(idea.name) + ' وما عندك موقع؟ شوف كيف يطلع 👇', 'سوّيت موقع ' + idea.name + ' كامل في ' + secWord(secs) + '، من جملة وحدة',
+    idea.label ? '🔥 الفكرة من ترند اليوم: ' + idea.label : ''], 'سوّ موقع مشروعك', tags, ['#OMAi', '#ذكاء_اصطناعي', '#تصميم_مواقع']);
 }
 
 const GULF_TAGS = ['#OMAi', '#AI', '#ذكاء_اصطناعي', '#الامارات', '#السعودية', '#الكويت', '#قطر', '#عمان', '#البحرين'];
-function captionOf(epN, kind, top, cta, tags) {
-  const ep = epN ? epLabel(epN, KINDS[kind].series) : null;
-  const t = [...new Set(tags)].slice(0, 20).join(' ');
-  const head = top[0];
-  const lines = [ep ? '🎬 ' + ep.full : '', ...top].filter(Boolean);
-  const next = ep ? ['تابعنا… ' + epLabel(epN + 1).short + ' بعد يومين 👀'] : [];
-  return { ig: [...lines, '', cta + ' 👈 الرابط في البايو 🔗', ...next, '', t].join('\n'), fb: [...lines, '', cta + ' 👈 https://' + SITE + '/?src=facebook', ...next, '', t].join('\n'), head,
-    ...shortCaptions(lines, cta, next, ['#OMAi', ...[...new Set(tags)].filter((x) => x !== '#OMAi')]) };
+function captionOf(top, cta, tags, shortTags) {
+  const t = [...new Set(tags)].slice(0, 20).join(' '), lines = top.filter(Boolean);
+  const text = (link) => [...lines, '', cta + ' 👈 ' + link, PRICE_LINE, '', t].join('\n');
+  return { ig: text('الرابط في البايو 🔗'), fb: text('https://' + SITE + '/?src=facebook'), head: lines[0],
+    ...shortCaptions(lines, cta, [PRICE_LINE], shortTags || ['#OMAi', ...[...new Set(tags)].filter((x) => x !== '#OMAi')]) };
 }
 
-export function buildVideoCaption(vi, secs, epN) {
+export function buildVideoCaption(vi, secs) {
   const sketch = vi.key === SKETCH_KEY;
   const head = sketch ? 'كتبت سطر واحد… وطلع اسكتش بيكسار خليجي بالصوت في ' + durWord(secs) + ' 🤯' : 'ترند «' + vi.cardTitle + '» جاهز في ' + durWord(secs) + ' 🤯';
-  return captionOf(epN, 'video', [head, vi.label ? '🔥 الفكرة من ترند اليوم: ' + vi.label : '', sketch ? '🎭 الموقف: ' + vi.scene : '', 'اخترت الترند من صانع الفيديو في OM Ai… والباقي عليه ✨'],
-    'سوّ فيديو الترند حقّك ببلاش', ['#ترند', '#فيديو_ذكاء_اصطناعي', ...(sketch ? ['#بيكسار', '#اسكتش'] : []), ...(vi.tags || []), ...GULF_TAGS]);
+  return captionOf(['تبي فيديو لحسابك وما تعرف تصوّر ولا تمنتج؟ 👇', head, vi.label ? '🔥 الفكرة من ترند اليوم: ' + vi.label : '', sketch ? '🎭 الموقف: ' + vi.scene : '', 'اخترت الترند من صانع الفيديو في OM Ai… والباقي عليه ✨'],
+    'سوّ فيديوك', ['#ترند', '#فيديو_ذكاء_اصطناعي', ...(sketch ? ['#بيكسار', '#اسكتش'] : []), ...(vi.tags || []), ...GULF_TAGS]);
 }
 
-export function buildStylesCaption(plan, res, epN) {
+export function buildStylesCaption(plan, res) {
   const n = res.items.length;
   const head = 'صورة وحدة… صارت ' + n + ' أنماط، كل نمط في ' + secWord(res.avg) + ' 🤯';
-  return captionOf(epN, 'styles', [head, '🎨 ' + res.items.map((x) => x.label).join(' · '), 'ارفع صورتك واختر النمط… وOM Ai يسوّي الباقي ✨', '📸 الشخص في الفيديو مولّد بالذكاء الاصطناعي'],
-    'حوّل صورتك ببلاش', ['#أنماط_الصور', '#جيبلي', '#تعديل_الصور', '#صور_ذكاء_اصطناعي', ...GULF_TAGS]);
+  return captionOf(['عندك صورة تحبّها وتبيها بشكل ما حد سوّاه؟ 👇', head, '🎨 ' + res.items.map((x) => x.label).join(' · '), 'ارفع صورتك واختر النمط… وOM Ai يسوّي الباقي ✨', '📸 الشخص في الفيديو مولّد بالذكاء الاصطناعي'],
+    'حوّل صورتك', ['#أنماط_الصور', '#جيبلي', '#تعديل_الصور', '#صور_ذكاء_اصطناعي', ...GULF_TAGS]);
 }
 
 // ───────── السلسلة: رقم الحلقة والموعد من سجلّ النشر ─────────
@@ -802,15 +804,14 @@ export function qrSVG(url) {
 // نصوص الشاشة لكلّ نوع حلقة (الافتراضيّ: الموقع كما كان).
 function screenText(idea, secs, o) {
   return {
-    tag: KINDS.site.tag, hookS: 'بجملة وحدة بس ✍️', hook1: 'موقع ' + idea.name, hook2: 'في ' + secWord(secs) + ' ⚡',
+    tag: KINDS.site.tag, hookS: 'عندك ' + audienceOf(idea.name) + '؟', hook1: 'هذا موقعه', hook2: 'من جملة وحدة بس ✍️',
     timerL: 'OM Ai يبني الموقع…', readyPre: 'جاهز في', readyGold: secWord(secs),
-    endH: 'سوّ موقعك أنت', endS: 'اكتب فكرتك… والذكاء الاصطناعي يسوّيها', ...(o || {}),
+    endH: 'سوّ موقع مشروعك', endG: 'اليوم', endS: 'اكتب فكرتك… والذكاء الاصطناعي يسوّيها', ...(o || {}),
   };
 }
 
-export function studioHTML(idea, secs, epN, o) {
+export function studioHTML(idea, secs, o) {
   const x = screenText(idea, secs, o);
-  const ep = epN ? epLabel(epN) : null;
   const icon = pathToFileURL(path.join(ROOT, 'icons/icon-512-v2.png')).href;
   const brand = pathToFileURL(path.join(ROOT, 'icons/brand-om-s.png')).href;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -863,6 +864,7 @@ html,body{width:${W}px;height:${H}px;overflow:hidden;background:#000;font-family
 #grid .gi span{position:absolute;inset:auto 0 0 0;padding:10px 0 12px;font-size:32px;font-weight:800;background:linear-gradient(0deg,rgba(0,0,0,.85),rgba(0,0,0,0))}
 #grid .gs{margin-top:56px;font-size:52px;font-weight:800;color:#efe7d2}
 #ep{position:absolute;top:40px;right:34px;max-width:600px;white-space:nowrap;overflow:hidden;padding:12px 30px;border-radius:999px;background:linear-gradient(180deg,#ffe9a8,#e7b54a 55%,#b9822a);color:#1a1205;font-size:40px;font-weight:900;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+${x.styles ? '#hook{top:1230px}' : '' /* تحت الوجه وفوق أزرار التطبيق: أعلى البطاقة هو الوجه */}
 </style></head><body><div id="stage">
 <img id="bg"><div id="site"><img id="siteImg"></div>
 ${x.styles ? stylesLayer(x.styles) : ''}
@@ -870,9 +872,9 @@ ${x.styles ? stylesLayer(x.styles) : ''}
 <div id="timer"><div class="n gold">0</div><div class="l">${esc(x.timerL)}</div></div>
 <div id="ready">✅ ${esc(x.readyPre)} <span class="gold">${esc(x.readyGold)}</span></div>
 <div id="wm"><img class="i" src="${icon}"><img class="t" src="${brand}"></div>
-${ep ? '<div id="ep">🎬 ' + esc(ep.short) + ' · ' + esc(x.tag) + '</div>' : ''}
+<div id="ep">${esc(x.tag)}</div>
 <div id="tap"></div><div id="flash"></div>
-<div id="end"><img class="t" src="${brand}"><div class="h">${esc(x.endH)}<br><span class="gold">ببلاش</span></div><div class="s">${esc(x.endS)}</div><div class="qr">${qrSVG(QR_URL)}<img src="${icon}"></div><div class="u">${SITE}</div>${ep ? '<div class="nx">تابعنا… ' + esc(epLabel(epN + 1).short) + ' بعد يومين 👀</div>' : ''}</div>
+<div id="end"><img class="t" src="${brand}"><div class="h">${esc(x.endH)}<br><span class="gold">${esc(x.endG)}</span></div><div class="s">${esc(x.endS)}</div><div class="qr">${qrSVG(QR_URL)}<img src="${icon}"></div><div class="u">${SITE}</div><div class="nx">${esc(PRICE_LINE)}</div></div>
 </div><script>
 const $=(id)=>document.getElementById(id);
 let curBg='', curSite='';
@@ -914,6 +916,9 @@ const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const ease = (x) => { x = clamp(x); return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; };
 const ramp = (t, a, b, fade = 0.3) => clamp(Math.min((t - a) / fade, (b - t) / fade));
 
+// v-bot-sell: أوّل ثانيتين = النتيجة نفسها والسؤال من أوّل إطار، ثمّ «كيف انعمل». تحلّ محلّ بداية المقطع فلا تتحرّك المدّة ولا الصوت.
+export const coldOpen = (dA) => Math.min(2, dA * 0.35);
+
 function frameAt(list, r) {
   let lo = 0, hi = list.length - 1, ans = 0;
   while (lo <= hi) { const mid = (lo + hi) >> 1; if (list[mid].t <= r) { ans = mid; lo = mid + 1; } else hi = mid - 1; }
@@ -930,7 +935,7 @@ export function timeline(m, siteH) {
   return { realA, dA, dB, dC, dD, scroll, total: dA + dB + dC + dD };
 }
 
-async function compose(browser, cap, idea, outDir, epN) {
+async function compose(browser, cap, idea, outDir) {
   const { frames, m, sitePng, siteH } = cap;
   const tl = timeline(m, siteH);
   const A = frames.filter((f) => f.seg === 'A'), B = frames.filter((f) => f.seg === 'B');
@@ -938,7 +943,7 @@ async function compose(browser, cap, idea, outDir, epN) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   const sp = await ctx.newPage();
   const studio = path.join(outDir, 'studio.html');
-  fs.writeFileSync(studio, studioHTML(idea, m.secs, epN));
+  fs.writeFileSync(studio, studioHTML(idea, m.secs));
   await sp.goto(pathToFileURL(studio).href, { waitUntil: 'load' });
   await sp.evaluate(() => document.fonts.ready).catch(() => {});
   await sp.evaluate(() => { const r = document.getElementById('ready'); r.style.display = ''; window.fitAll(); r.style.display = 'none'; return true; });
@@ -950,12 +955,15 @@ async function compose(browser, cap, idea, outDir, epN) {
   const typeT = (m.type0 - m.a0) * (tl.dA / tl.realA);
   const ZOOM = 1.08, OX = W / 2, OY = H * 0.86;
   const tapXY = m.tap ? { x: OX + (m.tap.x - OX) * ZOOM, y: OY + (m.tap.y - OY) * ZOOM } : null;
+  const tO = coldOpen(tl.dA);
   const st = (t) => {
     const s = { bg: '', bgZ: 1, site: '', siteY: 0, siteZ: 1, hook: 0, timer: 0, timerN: '0', ready: 0, wm: 0, tap: 0, tapXY, flash: 0, end: 0 };
-    if (t < tC) {
+    if (t < tO) {
+      s.site = siteURL; s.siteZ = 1 + 0.05 * ease(t / tO); s.hook = 1; s.wm = 1; s.flash = clamp((t - (tO - 0.12)) / 0.12);
+    } else if (t < tC) {
       const r = t < tB ? m.a0 + t * (tl.realA / tl.dA) : (m.send + 0.45) + (t - tB) / tl.dB * (m.b1 - (m.send + 0.45));
       s.bg = pathToFileURL(frameAt(t < tB ? A : B.length ? B : A, r).fn).href;
-      s.hook = t < tB ? ramp(t, 0.15, tB - 0.05, 0.35) : 0;
+      s.hook = t < tB ? ramp(t, -1, tB - 0.05, 0.35) : 0;
       s.bgZ = 1 + (ZOOM - 1) * (ease((t - (typeT - 0.5)) / 0.6) - ease((t - (tapT + 0.1)) / 0.5));
       if (t >= tB) { const p = clamp((t - tB) / (tl.dB - 0.5)); s.timer = ramp(t, tB, tC, 0.25); s.timerN = String(Math.min(m.secs, Math.round(p * m.secs))); }
       if (tapXY && t > tapT - 0.05 && t < tapT + 0.5) s.tap = clamp(1 - (t - tapT) / 0.5);
@@ -1029,7 +1037,7 @@ export function videoTimeline(m, clipDur) {
 }
 
 // 🎬 تطبيق (مسرَّع) ← عدّاد التوليد ← الفيديو الناتج ملء الشاشة بصوته ← بطاقة النهاية.
-export async function composeVideo(browser, cap, vi, outDir, epN) {
+export async function composeVideo(browser, cap, vi, outDir) {
   const { frames, m, clip } = cap;
   const A = frames.filter((f) => f.seg === 'A'), B = frames.filter((f) => f.seg === 'B');
   if (!A.length) throw new Error('no frames captured');
@@ -1040,21 +1048,24 @@ export async function composeVideo(browser, cap, vi, outDir, epN) {
   const clipDur = cf.length / FPS;
   const tl = videoTimeline(m, clipDur);
   const sketch = vi.key === SKETCH_KEY;
-  const html = studioHTML({ name: '' }, m.secs, epN, {
-    tag: KINDS.video.tag, hookS: sketch ? 'سطر واحد بس ✍️' : 'ترند فيديو بضغطة وحدة 👆', hook1: sketch ? 'اسكتش بيكسار خليجي' : cap.title, hook2: sketch ? 'بالصوت والصورة 🎬' : 'من صانع الفيديو 🎬',
-    timerL: 'OM Ai يصوّر الفيديو…', readyPre: 'جاهز في', readyGold: durWord(m.secs), endH: 'سوّ فيديو الترند حقّك', endS: 'اختر الترند… واكتب فكرتك',
+  const html = studioHTML({ name: '' }, m.secs, {
+    tag: KINDS.video.tag, hookS: 'تبي فيديو لحسابك؟', hook1: sketch ? 'هذا من سطر واحد' : 'هذا بضغطة وحدة', hook2: 'بلا تصوير ولا مونتاج 🎬',
+    timerL: 'OM Ai يصوّر الفيديو…', readyPre: 'جاهز في', readyGold: durWord(m.secs), endH: 'سوّ فيديوك', endG: 'بلا تصوير', endS: 'اختر الترند… واكتب فكرتك',
   });
   const { ctx, sp, fdir, shot } = await studioPage(browser, outDir, html);
   const k = tl.dA / tl.realA;
   const tB = tl.dA, tC = tB + tl.dB, tD = tC + tl.dC, N = Math.round(tl.total * FPS);
   const hookEnd = Math.min(tB - 0.2, Math.max(2.4, (m.open - m.a0) * k));
   const taps = m.taps.filter((p) => p.t < m.send + 0.5).map((p) => ({ t: (p.t - m.a0) * k, xy: p }));
+  const tO = coldOpen(tl.dA), oF = Math.floor(cf.length * 0.4); // من وسط الناتج: أوّل إطاراته قد تكون ساكنة
   const st = (t) => {
     const s = S0();
-    if (t < tC) {
+    if (t < tO) {
+      s.bg = pathToFileURL(path.join(cdir, cf[Math.min(cf.length - 1, oF + Math.floor(t * FPS))])).href; s.hook = 1; s.flash = clamp((t - (tO - 0.12)) / 0.12);
+    } else if (t < tC) {
       const r = t < tB ? m.a0 + t / k : (m.send + 0.45) + (t - tB) / tl.dB * (m.b1 - (m.send + 0.45));
       s.bg = pathToFileURL(frameAt(t < tB || !B.length ? A : B, r).fn).href;
-      s.hook = ramp(t, 0.15, hookEnd, 0.3);
+      s.hook = ramp(t, -1, Math.max(hookEnd, tO + 0.6), 0.3);
       for (const p of taps) if (t > p.t - 0.05 && t < p.t + 0.5) { s.tap = clamp(1 - (t - p.t) / 0.5); s.tapXY = { x: p.xy.x, y: p.xy.y }; }
       if (t >= tB) { const p = clamp((t - tB) / (tl.dB - 0.5)); s.timer = ramp(t, tB, tC, 0.25); s.timerN = clock(Math.min(m.secs, Math.round(p * m.secs))); }
       if (t > tC - 0.12) s.flash = clamp((t - (tC - 0.12)) / 0.12);
@@ -1086,6 +1097,7 @@ export async function composeVideo(browser, cap, vi, outDir, epN) {
   return { mp4, cover, tl };
 }
 
+const shapeWord = (n) => (n >= 3 && n <= 10 ? n + ' أشكال' : n + ' شكل');
 function stylesLayer(x) {
   return '<div id="sty"><img class="bl" id="blr"><div id="card"><img id="ia"><img id="ib"><div id="divd"></div><div class="tg" id="tgA">قبل</div><div class="tg" id="tgB">بعد</div></div><div id="lbl"></div>' +
     '<div id="grid"><div class="gt">✨ <span class="gold">كلها من صورة وحدة</span></div><div class="gw">' +
@@ -1099,12 +1111,12 @@ export function stylesTimeline(n) {
 }
 
 // 🖼️ الصورة الأصليّة ← كشف كلّ نمط بخطّ ذهبيّ (قبل/بعد) ← شبكة الكلّ ← بطاقة النهاية.
-export async function composeStyles(browser, res, plan, outDir, epN) {
+export async function composeStyles(browser, res, plan, outDir) {
   const url = (f) => pathToFileURL(f).href;
   const items = res.items, n = items.length, tl = stylesTimeline(n);
-  const html = studioHTML({ name: '' }, res.avg, epN, {
-    tag: KINDS.styles.tag, hookS: 'صورة وحدة بس 📸', hook1: n + ' أنماط', hook2: 'كل نمط في ' + secWord(res.avg) + ' ⚡',
-    endH: 'حوّل صورتك', endS: 'ارفع صورتك… واختر النمط',
+  const html = studioHTML({ name: '' }, res.avg, {
+    tag: KINDS.styles.tag, hookS: 'عندك صورة تحبّها؟', hook1: 'شوفها بـ' + shapeWord(n), hook2: 'من صورة وحدة 📸',
+    endH: 'حوّل صورتك', endG: 'بأي نمط', endS: 'ارفع صورتك… واختر النمط',
     styles: { grid: [{ src: url(res.src), label: 'الأصلية' }, ...items.slice(0, 5).map((x) => ({ src: url(x.file), label: x.label }))], foot: 'كل نمط في ' + secWord(res.avg) + ' ⚡ — من OM Ai' },
   });
   const { ctx, sp, fdir, shot } = await studioPage(browser, outDir, html);
@@ -1114,8 +1126,8 @@ export async function composeStyles(browser, res, plan, outDir, epN) {
     const s = S0();
     const y = { a: url(res.src), b: url(items[0].file), p: 0, z: 1, tagA: 0, tagB: 0, lbl: '', lblO: 0, grid: 0 };
     if (t < tS) {
-      y.z = 1 + 0.03 * ease(t / tl.dH); s.hook = ramp(t, 0.15, tS - 0.1, 0.3);
-      y.lbl = '📸 الصورة الأصلية'; y.lblO = ramp(t, 0.4, tS - 0.1, 0.3);
+      y.p = 0.5 * (1 - ease((t - (tS - 0.6)) / 0.6)); y.tagA = 1; y.tagB = clamp(y.p * 4); // قبل/بعد من أوّل إطار
+      y.z = 1 + 0.03 * ease(t / tl.dH); s.hook = ramp(t, -1, tS - 0.1, 0.3);
     } else if (t < tG) {
       const i = Math.min(n - 1, Math.floor((t - tS) / tl.dS)), lt = t - tS - i * tl.dS;
       y.b = url(items[i].file); // كلّ نمط يُكشف من الصورة الأصليّة نفسها: قبل ← بعد
@@ -1333,7 +1345,7 @@ async function gate() {
 // idea=accounts: فحص بلا تكلفة — يقرأ الموصول من Upload-Post (GET فقط) ويطبع نصّي X وThreads لحلقة مثال بأطوالهما.
 async function accountsCheck() {
   const platforms = await resolvePlatforms();
-  const c = buildCaption({ name: 'مطعم شاورما', tags: ['#مطاعم'] }, 42, 7);
+  const c = buildCaption({ name: 'مطعم شاورما', tags: ['#مطاعم'] }, 42);
   log('platforms for the next episode: ' + platforms.join(','));
   log('x (' + xLen(c.x) + '/280):\n' + c.x);
   log('threads (' + threadsLen(c.threads) + '/500):\n' + c.threads);
@@ -1442,10 +1454,10 @@ async function makeSite(browser, acct, epN, st, ideas, fr, fixedIdea) {
       WEAK.push({ name: idea.name, prompt: idea.prompt, why, code: cap.code, diag: cap.diag });
       avoid.push(idea.name); continue;
     }
-    const res = await compose(browser, cap, idea, OUT, epN);
+    const res = await compose(browser, cap, idea, OUT);
     res.secs = cap.m.secs;
     return {
-      res, caption: buildCaption(idea, res.secs, epN), note: 'site · ' + idea.name + ' · build ' + res.secs + 's · ' + cap.codeLen + ' chars',
+      res, caption: buildCaption(idea, res.secs), note: 'site · ' + idea.name + ' · build ' + res.secs + 's · ' + cap.codeLen + ' chars',
       meta: { kind: 'site', episode: epN, idea: idx, source: idea.src || 'list', trend: idea.trend || '', name: idea.name, prompt: idea.prompt, secs: res.secs, codeLen: cap.codeLen },
     };
   }
@@ -1463,17 +1475,17 @@ async function makeMedia(browser, kind, arg, acct, epN, fr) {
     if (vi.key !== SKETCH_KEY) photo = (await makePhoto(acct, PHOTO_SUBJECTS[(epN - 1) % PHOTO_SUBJECTS.length], OUT)).file;
     const cap = await captureVideo(browser, acct, vi, fr, { photo });
     vi.cardTitle = cap.title;
-    const res = await composeVideo(browser, cap, vi, OUT, epN);
+    const res = await composeVideo(browser, cap, vi, OUT);
     res.secs = cap.m.secs;
-    return { res, caption: buildVideoCaption(vi, res.secs, epN), note: 'video · ' + vi.title + ' · ' + res.secs + 's', meta: { kind, episode: epN, trendKey: vi.key, source: vi.src, trend: vi.trend || '', title: vi.title, scene: vi.scene, secs: res.secs } };
+    return { res, caption: buildVideoCaption(vi, res.secs), note: 'video · ' + vi.title + ' · ' + res.secs + 's', meta: { kind, episode: epN, trendKey: vi.key, source: vi.src, trend: vi.trend || '', title: vi.title, scene: vi.scene, secs: res.secs } };
   }
   const plan = stylesPlan(epN, arg);
   log('styles plan: ' + plan.subject.key + ' · ' + plan.styles.map((x) => x.key).join(','));
   gh('notice', ep.short + ' · styles: ' + plan.subject.ar + ' → ' + plan.styles.map((x) => x.label).join('، '));
   const made = await makeStyles(acct, plan, path.join(OUT, 'styles'));
-  const res = await composeStyles(browser, made, plan, OUT, epN);
+  const res = await composeStyles(browser, made, plan, OUT);
   res.secs = made.avg;
-  return { res, caption: buildStylesCaption(plan, made, epN), note: 'styles · ' + made.items.length + ' · ' + res.secs + 's each', meta: { kind, episode: epN, subject: plan.subject.key, styles: made.items.map((x) => ({ key: x.key, secs: +x.secs.toFixed(1) })), avg: made.avg } };
+  return { res, caption: buildStylesCaption(plan, made), note: 'styles · ' + made.items.length + ' · ' + res.secs + 's each', meta: { kind, episode: epN, subject: plan.subject.key, styles: made.items.map((x) => ({ key: x.key, secs: +x.secs.toFixed(1) })), avg: made.avg } };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
