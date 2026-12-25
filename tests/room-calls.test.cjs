@@ -93,7 +93,7 @@ test('الطرف الآخر: شاشة الرنين كاملة (فيديو أو �
   assert.match(fnSrc(html, 'function answer('), /media\(!!ringIn\.video\); ringIn = null;/);
   assert.match(fnSrc(html, 'function pollRings('), /if \(rg && !ringIn\) buzz\(\);/, 'يهتزّ مرّة لكلّ مكالمة');
   assert.match(fnSrc(html, 'function join('), /if \(micOn\) setMic\(false\); if \(camOn\) setCam\(false\);/);
-  assert.match(html, /if \(ringLink && token\) setTimeout\(function \(\) \{ if \(!role && !busy\) \{ media\(ringVid\); join/, 'من الإشعار: الردّ بالكاميرا لمكالمة الفيديو');
+  assert.match(html, /if \(ringLink && token\) setTimeout\(function \(\) \{ if \(!role && !busy\) \{ answered = true; media\(ringVid\); join/, 'من الإشعار: الردّ بالكاميرا لمكالمة الفيديو');
 });
 
 test('إنهاء المكالمة: صاحبها يسكّر = «end» للآخر (لا «انقطع الاتصال»)، ومكالمة الاثنين تنتهي حين يطلع الآخر — والغرفة الجماعيّة تبقى', () => {
@@ -102,6 +102,17 @@ test('إنهاء المكالمة: صاحبها يسكّر = «end» للآخر 
   assert.match(fnSrc(html, 'function drop('), /if \(role === 'host' && callWho && callAt && !peers\.size\) setTimeout\(function \(\) \{ if \(role === 'host' && !peers\.size\) closeRoom\(\); \}, 0\);/);
   assert.match(fnSrc(html, 'function fromHost('), /else if \(m\.t === 'end'\) left\(''\);/);
   for (const f of ['function closeRoom(', 'function left(']) assert.match(fnSrc(html, f), /callWho = ''; callAt = 0; chatOpen = false; unread = 0;/, f);
+});
+
+test('بعد مكالمة رددت عليها: ترجع للمكالمات لا لصفحة «اطلب الدخول» — ومن دخل برابط غرفة يبقى له رابطه', () => {
+  const urls = [], ctx = { answered: true, linkCode: '4821', q: 'ar', location: { pathname: '/room' }, history: { replaceState: (a, b, u) => urls.push(u) } };
+  vm.runInNewContext(fnSrc(html, 'function callOver('), ctx);
+  ctx.callOver(); assert.equal(ctx.linkCode, ''); assert.equal(ctx.answered, false); assert.deepEqual(urls, ['/room?lang=ar'], 'تحديث الصفحة لا يعيد الردّ');
+  ctx.linkCode = '1111'; ctx.callOver(); assert.equal(ctx.linkCode, '1111'); assert.equal(urls.length, 1);
+  assert.match(fnSrc(html, 'function answer('), /answered = true;/);
+  assert.match(html, /\{ answered = true; media\(ringVid\);/, 'والردّ من الإشعار');
+  assert.match(fnSrc(html, 'function left('), /callOver\(\);/);
+  assert.match(fnSrc(html, 'function join('), /error = text; callOver\(\);/);
 });
 
 test('HD: الكاميرا 1280×720 بـ30 إطارًا، ومكالمة الاثنين 1.8 ميغابت بلا تصغير — وكلّما كبرت الغرفة صورة أصغر بسرعة أقلّ', () => {

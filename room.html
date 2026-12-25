@@ -845,7 +845,7 @@ html.bgimg #view > button.soft { background: var(--card); }
     peers.set('host', { pc: pc, dc: dc, tx: tx });
     dc.onmessage = function (e) { var m = null; try { m = JSON.parse(e.data); } catch (err) { m = null; } fromHost(m); };
     dc.onclose = function () { if (role === 'guest') left(T.lost); };
-    var fail = function (text) { peers.delete('host'); try { pc.close(); } catch (e) { /* closed */ } busy = ''; code = ''; error = text; if (micOn) setMic(false); if (camOn) setCam(false); draw(); };      // v-rab3-calls: an answered call that did not connect leaves nothing on
+    var fail = function (text) { peers.delete('host'); try { pc.close(); } catch (e) { /* closed */ } busy = ''; code = ''; error = text; callOver(); if (micOn) setMic(false); if (camOn) setCam(false); draw(); };      // v-rab3-calls: an answered call that did not connect leaves nothing on
     pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).then(function () { return gathered(pc); })
       .then(function () { return call({ op: 'join', code: c, name: myName || T.guest, offer: pc.localDescription.sdp, token: token || undefined }); })
       .then(function (r) {
@@ -877,7 +877,7 @@ html.bgimg #view > button.soft { background: var(--card); }
     var h = peers.get('host'); peers.clear(); if (h) { try { h.pc.close(); } catch (e) { /* closed */ } }
     heard.forEach(function (v, id) { gone(id); }); setMic(false);
     dvStop(); gv = []; gstreams = []; slots = []; setCam(false);
-    role = null; code = ''; members = []; busy = ''; error = text || ''; callWho = ''; callAt = 0; chatOpen = false; unread = 0; draw(); drawVids();
+    role = null; code = ''; members = []; busy = ''; callOver(); error = text || ''; callWho = ''; callAt = 0; chatOpen = false; unread = 0; draw(); drawVids();
   }
 
   // ---- the guest's straight picture links (v-talk-room-direct). Of every two guests the one with the smaller id calls; the owner
@@ -1027,9 +1027,11 @@ html.bgimg #view > button.soft { background: var(--card); }
   }
   function answer() {
     if (!ringIn) return;
-    var c = ringIn.code; hostName = ringIn.from; media(!!ringIn.video); ringIn = null; linkCode = c;
+    var c = ringIn.code; hostName = ringIn.from; media(!!ringIn.video); ringIn = null; linkCode = c; answered = true;
     join(c, myName || T.guest);
   }
+  /** An answered call is over (or did not connect): back to the calls, not to «ask to come in» at a room that is gone. A room opened by its link keeps that page. */
+  function callOver() { if (!answered) return; answered = false; linkCode = ''; history.replaceState(null, '', location.pathname + (q ? '?lang=' + q : '')); }
   function decline() { if (!ringIn) return; ringStop = ringIn.code; ringIn = null; call({ op: 'ring-end', token: token }).catch(function () {}); draw(); }
   function contactsCard(hostMode) {
     if (!token) return '';
@@ -1656,6 +1658,7 @@ html.bgimg #view > button.soft { background: var(--card); }
   function decorate(root) { root.querySelectorAll('li:not(.ask) > span:first-child').forEach(function (sp) { sp.insertAdjacentHTML('beforebegin', avatar((sp.firstChild || sp).textContent)); }); }
   var infoOpen = false;      // in a room: the room's people (the list) over the chat
   var facesOpen = false;      // the faces' row, opened from the + beside the line
+  var answered = false;      // v-rab3-calls: this visit's room is a call I answered (not a room link)
   var chatOpen = false, unread = 0, callWho = '', callAt = 0, ringT = 0, findQ = '';      // v-rab3-calls: the messages behind 💬 (and how many came in shut), who this call rings, since when it is on, the calls' search
   $('infoBack').innerHTML = ICON.back; $('infoBack').setAttribute('aria-label', T.title);
   function draw() {
@@ -1763,7 +1766,7 @@ html.bgimg #view > button.soft { background: var(--card); }
   app.addEventListener('input', function (e) { if (e.target && e.target.id === 'find') { findQ = e.target.value; var ls = $('lists'); if (ls) { ls.innerHTML = callLists(); decorate(ls); } return; } if (e.target && e.target.id === 'bookq') { inviteQ = e.target.value; var l = $('invlist'); if (l) { l.innerHTML = inviteRows(); decorate(l); } } });
   app.addEventListener('submit', function (e) { e.preventDefault(); var inp = $('line'); if (inp && speak(inp.value)) { inp.value = ''; inp.focus(); } });
   window.addEventListener('pagehide', function () { if (role === 'host' && code) { try { navigator.sendBeacon(API, new Blob([JSON.stringify({ op: 'close', code: code, key: key })], { type: 'application/json' })); } catch (e) { /* the room ends by itself in a quarter of an hour */ } } });
-  if (linkCode) { peek(linkCode); if (ringLink && token) setTimeout(function () { if (!role && !busy) { media(ringVid); join(linkCode, myName || T.guest); } }, 600); }
+  if (linkCode) { peek(linkCode); if (ringLink && token) setTimeout(function () { if (!role && !busy) { answered = true; media(ringVid); join(linkCode, myName || T.guest); } }, 600); }
   if (welcome) { linkOpen = true; if ((bridge || androidUA) && !book && !syncOk()) syncAsk = true; }
   loadContacts();
   loadPlan();      // signed in and not opened as a guest (a room link): the owner's plan card
