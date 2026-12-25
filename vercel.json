@@ -432,6 +432,10 @@
       "destination": "/download.html"
     },
     {
+      "source": "/antar",
+      "destination": "/antar.html"
+    },
+    {
       "source": "/v",
       "destination": "/v.html"
     },
