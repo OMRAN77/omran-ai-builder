@@ -148,7 +148,9 @@ test('٧. الشعارات رسميّة (مسارات Simple Icons CC0) بألو
   assert.ok(SRC.includes('"telegram": "M11.944 0A12 12'), 'تيليجرام الرسميّ');
   assert.ok(SRC.includes('"snapchat": "M12.206.793'), 'سناب الرسميّ');
   for (const hex of ['#25D366', '#26A5E4', '#0866FF', '#FFFC00', '#1A73E8']) assert.ok(SRC.includes(hex), hex);
-  assert.ok(!/instagram/i.test(SRC.replace(/\/\*[\s\S]*?\*\//g, '')), 'لا زرّ إنستغرام');
+  // v-follow-share: إنستغرام في صفّ «تابعنا» (حسابنا) لا في تطبيقات المشاركة
+  const share = SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/var FOLLOW = \[[\s\S]*?\n  \];/, '');
+  assert.ok(!/instagram/i.test(share), 'لا زرّ إنستغرام');
 });
 
 test('٨. كلّ مسار مشاركة يمرّ بالنافذة أوّلًا (والقديم احتياط إن لم يُحمَّل الجزء)', () => {

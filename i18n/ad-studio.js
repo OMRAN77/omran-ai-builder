@@ -43,7 +43,7 @@ ar: {
   copyBtn: "انسخ نصّ الإعلان", copyDone: "نُسخ", resumeBtn: "استعد إعلاني السابق",
   edHint: "اضغط على أيّ نصّ لتكتبه، وعلى أيّ صورة لترفعها، و× يمسح العنصر.", addBox: "مربّع نصّ", zoomB: "تكبير", resetBoard: "رجّع اللوحة", newBoxTxt: "اكتب هنا",
   /* v-share-next — نافذة المشاركة (js/share-sheet.js) بنصوص التطبيق نفسها */
-  shareSheetTitle: "مشاركة", closeTitle: "إغلاق", shareMessages: "الرسائل", shareEmail: "البريد", shareMore: "المزيد", sharePreparing: "جارٍ تجهيز الرابط…", shareFail: "تعذّرت المشاركة — جرّب نسخ الرابط", shareCopy: "نسخ", shareSheetCopied: "تمّ النسخ", sheetCopyFail: "تعذّر النسخ", shareLinkFail: "تعذّر تجهيز الرابط", shareFileBig: "الملفّ أكبر من حدّ رابط المشاركة — حمّله وأرسله، أو من «المزيد» في الجوّال", imgDlBtn: "⬇️ تحميل", shareNextBtn: "↗️ مشاركة",
+  socialTitle: "📱 تابعنا على مواقع التواصل الاجتماعي", shareSheetTitle: "مشاركة", closeTitle: "إغلاق", shareMessages: "الرسائل", shareEmail: "البريد", shareMore: "المزيد", sharePreparing: "جارٍ تجهيز الرابط…", shareFail: "تعذّرت المشاركة — جرّب نسخ الرابط", shareCopy: "نسخ", shareSheetCopied: "تمّ النسخ", sheetCopyFail: "تعذّر النسخ", shareLinkFail: "تعذّر تجهيز الرابط", shareFileBig: "الملفّ أكبر من حدّ رابط المشاركة — حمّله وأرسله، أو من «المزيد» في الجوّال", imgDlBtn: "⬇️ تحميل", shareNextBtn: "↗️ مشاركة",
 },
 en: {
   axStud2AdPaused: "This service is temporarily unavailable — please try again shortly.", axStud2AdLimit: "You have reached today's limit ({n} images) for ad images. Try again tomorrow.", axStud2AdFailed: "Could not generate the ad right now — please try again.",
@@ -96,7 +96,7 @@ en: {
   copyBtn: "Copy ad text", copyDone: "Copied", resumeBtn: "Resume my last ad",
   edHint: "Tap any text to type it, any image to upload it, and × removes the element.", addBox: "Text box", zoomB: "Zoom", resetBoard: "Reset board", newBoxTxt: "Type here",
   /* v-share-next — نافذة المشاركة (js/share-sheet.js) بنصوص التطبيق نفسها */
-  shareSheetTitle: "Share", closeTitle: "Close", shareMessages: "Messages", shareEmail: "Email", shareMore: "More", sharePreparing: "Preparing the link…", shareFail: "Couldn't share — try copying the link", shareCopy: "Copy", shareSheetCopied: "Copied", sheetCopyFail: "Copy failed", shareLinkFail: "Couldn't prepare the link", shareFileBig: "The file is too big for a share link — download it and send it, or use More on your phone", imgDlBtn: "⬇️ Download", shareNextBtn: "↗️ Share",
+  socialTitle: "📱 Follow us on social media", shareSheetTitle: "Share", closeTitle: "Close", shareMessages: "Messages", shareEmail: "Email", shareMore: "More", sharePreparing: "Preparing the link…", shareFail: "Couldn't share — try copying the link", shareCopy: "Copy", shareSheetCopied: "Copied", sheetCopyFail: "Copy failed", shareLinkFail: "Couldn't prepare the link", shareFileBig: "The file is too big for a share link — download it and send it, or use More on your phone", imgDlBtn: "⬇️ Download", shareNextBtn: "↗️ Share",
 },
 fr: {
   axStud2AdPaused: "Ce service est temporairement indisponible — réessayez dans un instant.", axStud2AdLimit: "Vous avez atteint la limite du jour ({n} images) pour les visuels publicitaires. Réessayez demain.", axStud2AdFailed: "Impossible de générer la publicité pour le moment — réessayez.",
@@ -150,7 +150,7 @@ fr: {
   copyBtn: "Copier le texte", copyDone: "Copié", resumeBtn: "Reprendre ma dernière annonce",
   edHint: "Touchez un texte pour l’écrire, une image pour l’envoyer ; × supprime l’élément.", addBox: "Zone de texte", zoomB: "Agrandir", resetBoard: "Réinitialiser", newBoxTxt: "Écrivez ici",
   /* v-share-next — نافذة المشاركة (js/share-sheet.js) بنصوص التطبيق نفسها */
-  shareSheetTitle: "Partager", closeTitle: "Fermer", shareMessages: "Messages", shareEmail: "E-mail", shareMore: "Plus", sharePreparing: "Préparation du lien…", shareFail: "Partage impossible — copiez le lien", shareCopy: "Copier", shareSheetCopied: "Copié", sheetCopyFail: "Échec de la copie", shareLinkFail: "Impossible de préparer le lien", shareFileBig: "Le fichier est trop lourd pour un lien de partage — téléchargez-le et envoyez-le, ou utilisez « Plus » sur votre téléphone", imgDlBtn: "⬇️ Télécharger", shareNextBtn: "↗️ Partager",
+  socialTitle: "📱 Suivez-nous sur les réseaux sociaux", shareSheetTitle: "Partager", closeTitle: "Fermer", shareMessages: "Messages", shareEmail: "E-mail", shareMore: "Plus", sharePreparing: "Préparation du lien…", shareFail: "Partage impossible — copiez le lien", shareCopy: "Copier", shareSheetCopied: "Copié", sheetCopyFail: "Échec de la copie", shareLinkFail: "Impossible de préparer le lien", shareFileBig: "Le fichier est trop lourd pour un lien de partage — téléchargez-le et envoyez-le, ou utilisez « Plus » sur votre téléphone", imgDlBtn: "⬇️ Télécharger", shareNextBtn: "↗️ Partager",
 },
 hi: {
   axStud2AdPaused: "यह सेवा अस्थायी रूप से उपलब्ध नहीं है — थोड़ी देर बाद फिर कोशिश करें।", axStud2AdLimit: "विज्ञापन चित्रों की आज की सीमा ({n} चित्र) पूरी हो गई है। कल फिर कोशिश करें।", axStud2AdFailed: "अभी विज्ञापन नहीं बन सका — फिर से कोशिश करें।",
@@ -197,7 +197,7 @@ hi: {
   copyBtn: "विज्ञापन टेक्स्ट कॉपी करें", copyDone: "कॉपी हुआ", resumeBtn: "पिछला विज्ञापन फिर से खोलें",
   edHint: "किसी भी टेक्स्ट पर टैप करके लिखें, किसी भी तस्वीर पर टैप करके अपलोड करें, × से हटाएँ।", addBox: "टेक्स्ट बॉक्स", zoomB: "बड़ा करें", resetBoard: "बोर्ड रीसेट", newBoxTxt: "यहाँ लिखें",
   /* v-share-next — نافذة المشاركة (js/share-sheet.js) بنصوص التطبيق نفسها */
-  shareSheetTitle: "शेयर करें", closeTitle: "बंद करें", shareMessages: "संदेश", shareEmail: "ईमेल", shareMore: "और", sharePreparing: "लिंक तैयार हो रहा है…", shareFail: "शेयर नहीं हो सका — लिंक कॉपी करें", shareCopy: "कॉपी", shareSheetCopied: "कॉपी हो गया", sheetCopyFail: "कॉपी विफल", shareLinkFail: "लिंक तैयार नहीं हो सका", shareFileBig: "फ़ाइल शेयर लिंक के लिए बहुत बड़ी है — डाउनलोड करके भेजें, या फ़ोन पर «और» इस्तेमाल करें", imgDlBtn: "⬇️ डाउनलोड", shareNextBtn: "↗️ शेयर करें",
+  socialTitle: "📱 सोशल मीडिया पर हमें फॉलो करें", shareSheetTitle: "शेयर करें", closeTitle: "बंद करें", shareMessages: "संदेश", shareEmail: "ईमेल", shareMore: "और", sharePreparing: "लिंक तैयार हो रहा है…", shareFail: "शेयर नहीं हो सका — लिंक कॉपी करें", shareCopy: "कॉपी", shareSheetCopied: "कॉपी हो गया", sheetCopyFail: "कॉपी विफल", shareLinkFail: "लिंक तैयार नहीं हो सका", shareFileBig: "फ़ाइल शेयर लिंक के लिए बहुत बड़ी है — डाउनलोड करके भेजें, या फ़ोन पर «और» इस्तेमाल करें", imgDlBtn: "⬇️ डाउनलोड", shareNextBtn: "↗️ शेयर करें",
 },
 ur: {
   axStud2AdPaused: "یہ سروس عارضی طور پر دستیاب نہیں — تھوڑی دیر بعد دوبارہ کوشش کریں۔", axStud2AdLimit: "اشتہاری تصاویر کی آج کی حد ({n} تصاویر) پوری ہو گئی ہے۔ کل دوبارہ کوشش کریں۔", axStud2AdFailed: "ابھی اشتہار نہیں بن سکا — دوبارہ کوشش کریں۔",
@@ -243,7 +243,7 @@ ur: {
   copyBtn: "اشتہار کا متن کاپی کریں", copyDone: "کاپی ہوگیا", resumeBtn: "پچھلا اشتہار دوبارہ کھولیں",
   edHint: "کسی بھی متن پر ٹیپ کر کے لکھیں، کسی بھی تصویر پر ٹیپ کر کے اپ لوڈ کریں، × سے ہٹائیں۔", addBox: "ٹیکسٹ باکس", zoomB: "بڑا کریں", resetBoard: "بورڈ ری سیٹ", newBoxTxt: "یہاں لکھیں",
   /* v-share-next — نافذة المشاركة (js/share-sheet.js) بنصوص التطبيق نفسها */
-  shareSheetTitle: "شیئر کریں", closeTitle: "بند کریں", shareMessages: "پیغامات", shareEmail: "ای میل", shareMore: "مزید", sharePreparing: "لنک تیار ہو رہا ہے…", shareFail: "شیئر نہیں ہو سکا — لنک کاپی کریں", shareCopy: "کاپی", shareSheetCopied: "کاپی ہو گیا", sheetCopyFail: "کاپی ناکام", shareLinkFail: "لنک تیار نہیں ہو سکا", shareFileBig: "فائل شیئر لنک کے لیے بہت بڑی ہے — ڈاؤن لوڈ کر کے بھیجیں، یا فون پر «مزید» استعمال کریں", imgDlBtn: "⬇️ ڈاؤن لوڈ", shareNextBtn: "↗️ شیئر کریں",
+  socialTitle: "📱 سوشل میڈیا پر ہمیں فالو کریں", shareSheetTitle: "شیئر کریں", closeTitle: "بند کریں", shareMessages: "پیغامات", shareEmail: "ای میل", shareMore: "مزید", sharePreparing: "لنک تیار ہو رہا ہے…", shareFail: "شیئر نہیں ہو سکا — لنک کاپی کریں", shareCopy: "کاپی", shareSheetCopied: "کاپی ہو گیا", sheetCopyFail: "کاپی ناکام", shareLinkFail: "لنک تیار نہیں ہو سکا", shareFileBig: "فائل شیئر لنک کے لیے بہت بڑی ہے — ڈاؤن لوڈ کر کے بھیجیں، یا فون پر «مزید» استعمال کریں", imgDlBtn: "⬇️ ڈاؤن لوڈ", shareNextBtn: "↗️ شیئر کریں",
 },
 bn: {
   axStud2AdPaused: "এই সেবাটি সাময়িকভাবে বন্ধ আছে — একটু পরে আবার চেষ্টা করুন।", axStud2AdLimit: "বিজ্ঞাপনের ছবির আজকের সীমা ({n}টি ছবি) পূর্ণ হয়েছে। আগামীকাল আবার চেষ্টা করুন।", axStud2AdFailed: "এখন বিজ্ঞাপন তৈরি করা যায়নি — আবার চেষ্টা করুন।",
@@ -289,7 +289,7 @@ bn: {
   copyBtn: "বিজ্ঞাপনের লেখা কপি করুন", copyDone: "কপি হয়েছে", resumeBtn: "আগের বিজ্ঞাপন ফিরে আনুন",
   edHint: "যেকোনো লেখায় ট্যাপ করে লিখুন, যেকোনো ছবিতে ট্যাপ করে আপলোড করুন, × দিয়ে সরান।", addBox: "টেক্সট বক্স", zoomB: "বড় করুন", resetBoard: "বোর্ড রিসেট", newBoxTxt: "এখানে লিখুন",
   /* v-share-next — نافذة المشاركة (js/share-sheet.js) بنصوص التطبيق نفسها */
-  shareSheetTitle: "শেয়ার", closeTitle: "বন্ধ করুন", shareMessages: "বার্তা", shareEmail: "ইমেল", shareMore: "আরও", sharePreparing: "লিংক তৈরি হচ্ছে…", shareFail: "শেয়ার করা যায়নি — লিংক কপি করুন", shareCopy: "কপি", shareSheetCopied: "কপি হয়েছে", sheetCopyFail: "কপি ব্যর্থ", shareLinkFail: "লিংক তৈরি করা যায়নি", shareFileBig: "ফাইলটি শেয়ার লিংকের জন্য অনেক বড় — ডাউনলোড করে পাঠান, অথবা ফোনে «আরও» ব্যবহার করুন", imgDlBtn: "⬇️ ডাউনলোড", shareNextBtn: "↗️ শেয়ার",
+  socialTitle: "📱 সামাজিক মিডিয়াতে আমাদের অনুসরণ করুন", shareSheetTitle: "শেয়ার", closeTitle: "বন্ধ করুন", shareMessages: "বার্তা", shareEmail: "ইমেল", shareMore: "আরও", sharePreparing: "লিংক তৈরি হচ্ছে…", shareFail: "শেয়ার করা যায়নি — লিংক কপি করুন", shareCopy: "কপি", shareSheetCopied: "কপি হয়েছে", sheetCopyFail: "কপি ব্যর্থ", shareLinkFail: "লিংক তৈরি করা যায়নি", shareFileBig: "ফাইলটি শেয়ার লিংকের জন্য অনেক বড় — ডাউনলোড করে পাঠান, অথবা ফোনে «আরও» ব্যবহার করুন", imgDlBtn: "⬇️ ডাউনলোড", shareNextBtn: "↗️ শেয়ার",
 },
 ml: {
   axStud2AdPaused: "ഈ സേവനം താൽക്കാലികമായി ലഭ്യമല്ല — അൽപ്പസമയം കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കൂ.", axStud2AdLimit: "പരസ്യ ചിത്രങ്ങളുടെ ഇന്നത്തെ പരിധി ({n} ചിത്രങ്ങൾ) എത്തി. നാളെ വീണ്ടും ശ്രമിക്കുക.", axStud2AdFailed: "ഇപ്പോൾ പരസ്യം സൃഷ്ടിക്കാനായില്ല — വീണ്ടും ശ്രമിക്കുക.",
@@ -348,7 +348,7 @@ ml: {
   copyBtn: "പരസ്യ വാചകം പകർത്തുക", copyDone: "പകർത്തി", resumeBtn: "മുൻ പരസ്യം തുടരുക",
   edHint: "ഏതു വാചകത്തിലും ടാപ്പ് ചെയ്ത് എഴുതുക, ഏതു ചിത്രത്തിലും ടാപ്പ് ചെയ്ത് അപ്‌ലോഡ് ചെയ്യുക, × നീക്കും.", addBox: "ടെക്സ്റ്റ് ബോക്സ്", zoomB: "വലുതാക്കുക", resetBoard: "ബോർഡ് പുനഃസജ്ജം", newBoxTxt: "ഇവിടെ എഴുതുക",
   /* v-share-next — نافذة المشاركة (js/share-sheet.js) بنصوص التطبيق نفسها */
-  shareSheetTitle: "പങ്കിടുക", closeTitle: "അടയ്ക്കുക", shareMessages: "സന്ദേശങ്ങൾ", shareEmail: "ഇമെയിൽ", shareMore: "കൂടുതൽ", sharePreparing: "ലിങ്ക് തയ്യാറാക്കുന്നു…", shareFail: "പങ്കിടാനായില്ല — ലിങ്ക് പകർത്തുക", shareCopy: "പകർത്തുക", shareSheetCopied: "പകർത്തി", sheetCopyFail: "പകർത്തൽ പരാജയപ്പെട്ടു", shareLinkFail: "ലിങ്ക് തയ്യാറാക്കാനായില്ല", shareFileBig: "പങ്കിടൽ ലിങ്കിന് ഫയൽ വളരെ വലുതാണ് — ഡൗൺലോഡ് ചെയ്ത് അയയ്ക്കുക, അല്ലെങ്കിൽ ഫോണിൽ «കൂടുതൽ» ഉപയോഗിക്കുക", imgDlBtn: "⬇️ ഡൗൺലോഡ്", shareNextBtn: "↗️ പങ്കിടുക",
+  socialTitle: "📱 സോഷ്യൽ മീഡിയയിൽ ഞങ്ങളെ ഫോളോ ചെയ്യുക", shareSheetTitle: "പങ്കിടുക", closeTitle: "അടയ്ക്കുക", shareMessages: "സന്ദേശങ്ങൾ", shareEmail: "ഇമെയിൽ", shareMore: "കൂടുതൽ", sharePreparing: "ലിങ്ക് തയ്യാറാക്കുന്നു…", shareFail: "പങ്കിടാനായില്ല — ലിങ്ക് പകർത്തുക", shareCopy: "പകർത്തുക", shareSheetCopied: "പകർത്തി", sheetCopyFail: "പകർത്തൽ പരാജയപ്പെട്ടു", shareLinkFail: "ലിങ്ക് തയ്യാറാക്കാനായില്ല", shareFileBig: "പങ്കിടൽ ലിങ്കിന് ഫയൽ വളരെ വലുതാണ് — ഡൗൺലോഡ് ചെയ്ത് അയയ്ക്കുക, അല്ലെങ്കിൽ ഫോണിൽ «കൂടുതൽ» ഉപയോഗിക്കുക", imgDlBtn: "⬇️ ഡൗൺലോഡ്", shareNextBtn: "↗️ പങ്കിടുക",
 },
 ne: {
   axStud2AdPaused: "यो सेवा अस्थायी रूपमा उपलब्ध छैन — केही बेरपछि फेरि प्रयास गर्नुहोस्।", axStud2AdLimit: "विज्ञापन तस्बिरको आजको सीमा ({n} तस्बिर) पुगिसक्यो। भोलि फेरि प्रयास गर्नुहोस्।", axStud2AdFailed: "अहिले विज्ञापन बनाउन सकिएन — फेरि प्रयास गर्नुहोस्।",
@@ -399,7 +399,7 @@ ne: {
   copyBtn: "विज्ञापन पाठ प्रतिलिपि", copyDone: "प्रतिलिपि भयो", resumeBtn: "अघिल्लो विज्ञापन फेरि ल्याउनुहोस्",
   edHint: "कुनै पनि पाठमा ट्याप गरेर लेख्नुहोस्, कुनै पनि तस्बिरमा ट्याप गरेर अपलोड गर्नुहोस्, × ले हटाउँछ।", addBox: "पाठ बाकस", zoomB: "ठूलो पार्नुहोस्", resetBoard: "बोर्ड रिसेट", newBoxTxt: "यहाँ लेख्नुहोस्",
   /* v-share-next — نافذة المشاركة (js/share-sheet.js) بنصوص التطبيق نفسها */
-  shareSheetTitle: "सेयर", closeTitle: "बन्द गर्नुहोस्", shareMessages: "सन्देश", shareEmail: "इमेल", shareMore: "थप", sharePreparing: "लिंक तयार हुँदैछ…", shareFail: "सेयर गर्न सकिएन — लिंक प्रतिलिपि गर्नुहोस्", shareCopy: "प्रतिलिपि", shareSheetCopied: "प्रतिलिपि भयो", sheetCopyFail: "प्रतिलिपि असफल", shareLinkFail: "लिंक तयार गर्न सकिएन", shareFileBig: "फाइल सेयर लिंकका लागि धेरै ठूलो छ — डाउनलोड गरेर पठाउनुहोस्, वा फोनमा «थप» प्रयोग गर्नुहोस्", imgDlBtn: "⬇️ डाउनलोड", shareNextBtn: "↗️ सेयर",
+  socialTitle: "📱 हामीलाई सोशल मिडियामा पछ्याउनुहोस्", shareSheetTitle: "सेयर", closeTitle: "बन्द गर्नुहोस्", shareMessages: "सन्देश", shareEmail: "इमेल", shareMore: "थप", sharePreparing: "लिंक तयार हुँदैछ…", shareFail: "सेयर गर्न सकिएन — लिंक प्रतिलिपि गर्नुहोस्", shareCopy: "प्रतिलिपि", shareSheetCopied: "प्रतिलिपि भयो", sheetCopyFail: "प्रतिलिपि असफल", shareLinkFail: "लिंक तयार गर्न सकिएन", shareFileBig: "फाइल सेयर लिंकका लागि धेरै ठूलो छ — डाउनलोड गरेर पठाउनुहोस्, वा फोनमा «थप» प्रयोग गर्नुहोस्", imgDlBtn: "⬇️ डाउनलोड", shareNextBtn: "↗️ सेयर",
 },
 fil: {
   axStud2AdPaused: "Pansamantalang hindi available ang serbisyong ito — subukan ulit mamaya.", axStud2AdLimit: "Naabot mo na ang limit ngayong araw ({n} larawan) para sa mga larawan ng ad. Subukan ulit bukas.", axStud2AdFailed: "Hindi magawa ang ad ngayon — pakisubukan ulit.",
@@ -458,7 +458,7 @@ fil: {
   copyBtn: "Kopyahin ang teksto", copyDone: "Nakopya", resumeBtn: "Ipagpatuloy ang huling ad",
   edHint: "Pindutin ang alinmang teksto para isulat, alinmang larawan para i-upload, at × ang nagtatanggal.", addBox: "Text box", zoomB: "Palakihin", resetBoard: "I-reset ang board", newBoxTxt: "Isulat dito",
   /* v-share-next — نافذة المشاركة (js/share-sheet.js) بنصوص التطبيق نفسها */
-  shareSheetTitle: "Ibahagi", closeTitle: "Isara", shareMessages: "Mga Mensahe", shareEmail: "Email", shareMore: "Higit pa", sharePreparing: "Inihahanda ang link…", shareFail: "Hindi maibahagi — kopyahin ang link", shareCopy: "Kopyahin", shareSheetCopied: "Nakopya", sheetCopyFail: "Nabigo ang pagkopya", shareLinkFail: "Hindi maihanda ang link", shareFileBig: "Masyadong malaki ang file para sa share link — i-download at ipadala, o gamitin ang «Higit pa» sa phone", imgDlBtn: "⬇️ I-download", shareNextBtn: "↗️ Ibahagi",
+  socialTitle: "📱 Sundan kami sa social media", shareSheetTitle: "Ibahagi", closeTitle: "Isara", shareMessages: "Mga Mensahe", shareEmail: "Email", shareMore: "Higit pa", sharePreparing: "Inihahanda ang link…", shareFail: "Hindi maibahagi — kopyahin ang link", shareCopy: "Kopyahin", shareSheetCopied: "Nakopya", sheetCopyFail: "Nabigo ang pagkopya", shareLinkFail: "Hindi maihanda ang link", shareFileBig: "Masyadong malaki ang file para sa share link — i-download at ipadala, o gamitin ang «Higit pa» sa phone", imgDlBtn: "⬇️ I-download", shareNextBtn: "↗️ Ibahagi",
 },
 id: {
   axStud2AdPaused: "Layanan ini sementara tidak tersedia — coba lagi sebentar lagi.", axStud2AdLimit: "Anda telah mencapai batas hari ini ({n} gambar) untuk gambar iklan. Coba lagi besok.", axStud2AdFailed: "Iklan tidak dapat dibuat saat ini — silakan coba lagi.",
@@ -511,7 +511,7 @@ id: {
   copyBtn: "Salin teks iklan", copyDone: "Tersalin", resumeBtn: "Lanjutkan iklan terakhir",
   edHint: "Ketuk teks mana pun untuk menulisnya, gambar mana pun untuk mengunggahnya, × menghapus elemen.", addBox: "Kotak teks", zoomB: "Perbesar", resetBoard: "Atur ulang papan", newBoxTxt: "Tulis di sini",
   /* v-share-next — نافذة المشاركة (js/share-sheet.js) بنصوص التطبيق نفسها */
-  shareSheetTitle: "Bagikan", closeTitle: "Tutup", shareMessages: "Pesan", shareEmail: "Email", shareMore: "Lainnya", sharePreparing: "Menyiapkan tautan…", shareFail: "Gagal membagikan — salin tautannya", shareCopy: "Salin", shareSheetCopied: "Tersalin", sheetCopyFail: "Gagal menyalin", shareLinkFail: "Gagal menyiapkan tautan", shareFileBig: "File terlalu besar untuk tautan berbagi — unduh lalu kirim, atau pakai «Lainnya» di ponsel", imgDlBtn: "⬇️ Unduh", shareNextBtn: "↗️ Bagikan",
+  socialTitle: "📱 Ikuti kami di media sosial", shareSheetTitle: "Bagikan", closeTitle: "Tutup", shareMessages: "Pesan", shareEmail: "Email", shareMore: "Lainnya", sharePreparing: "Menyiapkan tautan…", shareFail: "Gagal membagikan — salin tautannya", shareCopy: "Salin", shareSheetCopied: "Tersalin", sheetCopyFail: "Gagal menyalin", shareLinkFail: "Gagal menyiapkan tautan", shareFileBig: "File terlalu besar untuk tautan berbagi — unduh lalu kirim, atau pakai «Lainnya» di ponsel", imgDlBtn: "⬇️ Unduh", shareNextBtn: "↗️ Bagikan",
 },
 zh: {
   axStud2AdPaused: "该服务暂时不可用 — 请稍后再试。", axStud2AdLimit: "您已达到今日广告图片上限（{n} 张）。请明天再试。", axStud2AdFailed: "暂时无法生成广告 — 请重试。",
@@ -541,7 +541,7 @@ zh: {
   copyBtn: "复制广告文案", copyDone: "已复制", resumeBtn: "继续上一则广告",
   edHint: "点任意文字即可编辑，点任意图片即可上传，× 删除元素。", addBox: "文字框", zoomB: "放大", resetBoard: "重置版面", newBoxTxt: "在此输入",
   /* v-share-next — نافذة المشاركة (js/share-sheet.js) بنصوص التطبيق نفسها */
-  shareSheetTitle: "分享", closeTitle: "关闭", shareMessages: "信息", shareEmail: "邮件", shareMore: "更多", sharePreparing: "正在准备链接…", shareFail: "无法分享——请复制链接", shareCopy: "复制", shareSheetCopied: "已复制", sheetCopyFail: "复制失败", shareLinkFail: "无法准备链接", shareFileBig: "文件太大，无法生成分享链接——请下载后发送，或在手机上使用「更多」", imgDlBtn: "⬇️ 下载", shareNextBtn: "↗️ 分享",
+  socialTitle: "📱 在社交媒体上关注我们", shareSheetTitle: "分享", closeTitle: "关闭", shareMessages: "信息", shareEmail: "邮件", shareMore: "更多", sharePreparing: "正在准备链接…", shareFail: "无法分享——请复制链接", shareCopy: "复制", shareSheetCopied: "已复制", sheetCopyFail: "复制失败", shareLinkFail: "无法准备链接", shareFileBig: "文件太大，无法生成分享链接——请下载后发送，或在手机上使用「更多」", imgDlBtn: "⬇️ 下载", shareNextBtn: "↗️ 分享",
 },
 ru: {
   axStud2AdPaused: "Сервис временно недоступен — попробуйте чуть позже.", axStud2AdLimit: "Вы достигли дневного лимита рекламных изображений ({n}). Попробуйте завтра.", axStud2AdFailed: "Не удалось создать рекламу сейчас — попробуйте ещё раз.",
@@ -594,7 +594,7 @@ ru: {
   copyBtn: "Скопировать текст", copyDone: "Скопировано", resumeBtn: "Вернуться к прошлому объявлению",
   edHint: "Нажмите на любой текст, чтобы ввести его, на изображение — чтобы загрузить; × удаляет элемент.", addBox: "Текстовый блок", zoomB: "Увеличить", resetBoard: "Сбросить макет", newBoxTxt: "Введите здесь",
   /* v-share-next — نافذة المشاركة (js/share-sheet.js) بنصوص التطبيق نفسها */
-  shareSheetTitle: "Поделиться", closeTitle: "Закрыть", shareMessages: "Сообщения", shareEmail: "Почта", shareMore: "Ещё", sharePreparing: "Готовлю ссылку…", shareFail: "Не удалось поделиться — скопируйте ссылку", shareCopy: "Копировать", shareSheetCopied: "Скопировано", sheetCopyFail: "Не удалось скопировать", shareLinkFail: "Не удалось подготовить ссылку", shareFileBig: "Файл слишком большой для ссылки — скачайте и отправьте его или используйте «Ещё» на телефоне", imgDlBtn: "⬇️ Скачать", shareNextBtn: "↗️ Поделиться",
+  socialTitle: "📱 Следите за нами в соцсетях", shareSheetTitle: "Поделиться", closeTitle: "Закрыть", shareMessages: "Сообщения", shareEmail: "Почта", shareMore: "Ещё", sharePreparing: "Готовлю ссылку…", shareFail: "Не удалось поделиться — скопируйте ссылку", shareCopy: "Копировать", shareSheetCopied: "Скопировано", sheetCopyFail: "Не удалось скопировать", shareLinkFail: "Не удалось подготовить ссылку", shareFileBig: "Файл слишком большой для ссылки — скачайте и отправьте его или используйте «Ещё» на телефоне", imgDlBtn: "⬇️ Скачать", shareNextBtn: "↗️ Поделиться",
 },
 tr: {
   axStud2AdPaused: "Bu hizmet geçici olarak kullanılamıyor — birazdan tekrar deneyin.", axStud2AdLimit: "Reklam görselleri için bugünkü sınıra ({n} görsel) ulaştınız. Yarın tekrar deneyin.", axStud2AdFailed: "Reklam şu anda oluşturulamadı — lütfen tekrar deneyin.",
@@ -646,7 +646,7 @@ tr: {
   copyBtn: "İlan metnini kopyala", copyDone: "Kopyalandı", resumeBtn: "Son ilanıma devam et",
   edHint: "Yazmak için herhangi bir metne, yüklemek için herhangi bir görsele dokunun; × öğeyi siler.", addBox: "Metin kutusu", zoomB: "Büyüt", resetBoard: "Panoyu sıfırla", newBoxTxt: "Buraya yazın",
   /* v-share-next — نافذة المشاركة (js/share-sheet.js) بنصوص التطبيق نفسها */
-  shareSheetTitle: "Paylaş", closeTitle: "Kapat", shareMessages: "Mesajlar", shareEmail: "E-posta", shareMore: "Daha fazla", sharePreparing: "Bağlantı hazırlanıyor…", shareFail: "Paylaşılamadı — bağlantıyı kopyalayın", shareCopy: "Kopyala", shareSheetCopied: "Kopyalandı", sheetCopyFail: "Kopyalama başarısız", shareLinkFail: "Bağlantı hazırlanamadı", shareFileBig: "Dosya paylaşım bağlantısı için çok büyük — indirip gönderin ya da telefonda «Daha fazla»yı kullanın", imgDlBtn: "⬇️ İndir", shareNextBtn: "↗️ Paylaş",
+  socialTitle: "📱 Bizi sosyal medyada takip edin", shareSheetTitle: "Paylaş", closeTitle: "Kapat", shareMessages: "Mesajlar", shareEmail: "E-posta", shareMore: "Daha fazla", sharePreparing: "Bağlantı hazırlanıyor…", shareFail: "Paylaşılamadı — bağlantıyı kopyalayın", shareCopy: "Kopyala", shareSheetCopied: "Kopyalandı", sheetCopyFail: "Kopyalama başarısız", shareLinkFail: "Bağlantı hazırlanamadı", shareFileBig: "Dosya paylaşım bağlantısı için çok büyük — indirip gönderin ya da telefonda «Daha fazla»yı kullanın", imgDlBtn: "⬇️ İndir", shareNextBtn: "↗️ Paylaş",
 },
 es: {
   axStud2AdPaused: "Este servicio no está disponible temporalmente — inténtalo de nuevo en un momento.", axStud2AdLimit: "Alcanzaste el límite de hoy ({n} imágenes) para imágenes de anuncios. Inténtalo de nuevo mañana.", axStud2AdFailed: "No se pudo generar el anuncio ahora — inténtalo de nuevo.",
@@ -699,6 +699,6 @@ es: {
   copyBtn: "Copiar texto del anuncio", copyDone: "Copiado", resumeBtn: "Retomar mi último anuncio",
   edHint: "Toca cualquier texto para escribirlo, cualquier imagen para subirla; × elimina el elemento.", addBox: "Cuadro de texto", zoomB: "Ampliar", resetBoard: "Restablecer panel", newBoxTxt: "Escribe aquí",
   /* v-share-next — نافذة المشاركة (js/share-sheet.js) بنصوص التطبيق نفسها */
-  shareSheetTitle: "Compartir", closeTitle: "Cerrar", shareMessages: "Mensajes", shareEmail: "Correo", shareMore: "Más", sharePreparing: "Preparando el enlace…", shareFail: "No se pudo compartir — copia el enlace", shareCopy: "Copiar", shareSheetCopied: "Copiado", sheetCopyFail: "No se pudo copiar", shareLinkFail: "No se pudo preparar el enlace", shareFileBig: "El archivo es demasiado grande para un enlace — descárgalo y envíalo, o usa «Más» en tu teléfono", imgDlBtn: "⬇️ Descargar", shareNextBtn: "↗️ Compartir",
+  socialTitle: "📱 Síguenos en redes sociales", shareSheetTitle: "Compartir", closeTitle: "Cerrar", shareMessages: "Mensajes", shareEmail: "Correo", shareMore: "Más", sharePreparing: "Preparando el enlace…", shareFail: "No se pudo compartir — copia el enlace", shareCopy: "Copiar", shareSheetCopied: "Copiado", sheetCopyFail: "No se pudo copiar", shareLinkFail: "No se pudo preparar el enlace", shareFileBig: "El archivo es demasiado grande para un enlace — descárgalo y envíalo, o usa «Más» en tu teléfono", imgDlBtn: "⬇️ Descargar", shareNextBtn: "↗️ Compartir",
 },
 };

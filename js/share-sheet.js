@@ -32,6 +32,14 @@
     download: '<path d="M12 3v11m0 0l-4-4m4 4l4-4M5 17v2a2 2 0 002 2h10a2 2 0 002-2v-2"/>',
     copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/>'
   };
+  /* v-follow-share: حسابات التطبيق نفسها التي في «عن البرنامج» (روابطها وأيقوناتها — يثبّت التطابقَ tests/follow-share.test.cjs) */
+  var FOLLOW = [
+    { n: 'TikTok', u: 'https://www.tiktok.com/@omranaibuilderver', bg: '#000', d: 'M16.6 2h-3.3v13.5a3 3 0 11-2.1-2.9V9.2a6.1 6.1 0 104.4 5.9V8.5a7.8 7.8 0 004.6 1.5V6.8a4.6 4.6 0 01-3.6-4.8z' },
+    { n: 'Instagram', u: 'https://www.instagram.com/omranaibuilder/', bg: 'linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)', d: 'M12 2.2c3.2 0 3.6 0 4.9.07 1.2.06 2 .25 2.6.5.7.28 1.2.6 1.7 1.1.5.5.9 1 1.1 1.7.25.6.44 1.4.5 2.6.06 1.3.07 1.7.07 4.9s0 3.6-.07 4.9c-.06 1.2-.25 2-.5 2.6-.28.7-.6 1.2-1.1 1.7-.5.5-1 .9-1.7 1.1-.6.25-1.4.44-2.6.5-1.3.06-1.7.07-4.9.07s-3.6 0-4.9-.07c-1.2-.06-2-.25-2.6-.5-.7-.28-1.2-.6-1.7-1.1-.5-.5-.9-1-1.1-1.7-.25-.6-.44-1.4-.5-2.6C2.2 15.6 2.2 15.2 2.2 12s0-3.6.07-4.9c.06-1.2.25-2 .5-2.6.28-.7.6-1.2 1.1-1.7.5-.5 1-.9 1.7-1.1.6-.25 1.4-.44 2.6-.5C8.4 2.2 8.8 2.2 12 2.2zm0 1.8c-3.14 0-3.5 0-4.75.07-1 .05-1.6.2-1.98.35-.5.2-.85.42-1.22.8-.38.37-.6.72-.8 1.22-.15.38-.3.98-.35 1.98C2.8 8.5 2.8 8.86 2.8 12s0 3.5.07 4.75c.05 1 .2 1.6.35 1.98.2.5.42.85.8 1.22.37.38.72.6 1.22.8.38.15.98.3 1.98.35 1.25.07 1.61.07 4.75.07s3.5 0 4.75-.07c1-.05 1.6-.2 1.98-.35.5-.2.85-.42 1.22-.8.38-.37.6-.72.8-1.22.15-.38.3-.98.35-1.98.07-1.25.07-1.61.07-4.75s0-3.5-.07-4.75c-.05-1-.2-1.6-.35-1.98-.2-.5-.42-.85-.8-1.22-.37-.38-.72-.6-1.22-.8-.38-.15-.98-.3-1.98-.35C15.5 4 15.14 4 12 4zm0 3.4a4.6 4.6 0 110 9.2 4.6 4.6 0 010-9.2zm0 1.8a2.8 2.8 0 100 5.6 2.8 2.8 0 000-5.6zm4.8-2.2a1.08 1.08 0 110 2.16 1.08 1.08 0 010-2.16z' },
+    { n: 'YouTube', u: 'https://www.youtube.com/@omran-ai-builder', bg: '#FF0000', d: 'M23.5 6.2a3 3 0 00-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 00.5 6.2 31 31 0 000 12a31 31 0 00.5 5.8 3 3 0 002.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 002.1-2.1A31 31 0 0024 12a31 31 0 00-.5-5.8zM9.6 15.5v-7l6.3 3.5-6.3 3.5z' },
+    { n: 'Facebook', u: 'https://www.facebook.com/61595409062427', bg: '#1877F2', d: 'M13.5 22v-8.2h2.8l.4-3.2h-3.2V8.5c0-.9.3-1.6 1.6-1.6h1.7V4.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.4H7.3v3.2h2.8V22h3.4z' },
+    { n: 'X', u: 'https://x.com/omranalsamxa3p', bg: '#000', d: 'M18.9 2H22l-7.6 8.7L23.3 22h-6.9l-5.4-6.9L4.7 22H1.6l8.2-9.3L1 2h7.1l4.9 6.4L18.9 2zm-1.2 18h1.9L7.4 4H5.4l12.3 16z' }
+  ];
   function tt(k, ar, en){
     try{ var v = (typeof window.t === 'function') ? window.t(k) : ''; if(typeof v === 'string' && v && v !== k) return v; }catch(e){ sw(e, 'share-sheet:t'); }
     var l = ''; try{ l = (typeof lang !== 'undefined' && lang) ? lang : (document.documentElement.lang || 'ar'); }catch(e){ l = 'ar'; }
@@ -75,12 +83,14 @@
       + '.omShLk button{-webkit-appearance:none;appearance:none;border:0;cursor:pointer;background:#3ea6ff;color:#0f0f0f;font:inherit;font-weight:700;border-radius:999px;padding:8px 16px;font-size:13.5px;white-space:nowrap}'
       + '.omShLk button[disabled]{opacity:.5;cursor:default}'
       + '.omShNote{margin-top:10px;font-size:12.5px;color:#bdbdbd;min-height:1em}'
+      + '.omShFw{margin-top:8px;padding-top:14px;border-top:1px solid #3d3d3d;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 14px;font-size:13.5px;font-weight:700}'
+      + '.omShFw div{display:flex;gap:10px}.omShFw a{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;text-decoration:none}.omShFw svg{width:20px;height:20px}'
       /* omShPh: هاتف في صفحة مستقلّة بلا html.mobile-ui (استوديو الإعلانات) — الورقة نفسها بلا تمرير أفقيّ */
       + 'html.mobile-ui .omShOv,.omShOv.omShPh{align-items:flex-end}html.mobile-ui .omSh,.omShPh .omSh{width:100%;border-radius:18px 18px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}'
       + 'html.mobile-ui .omShRow,.omShPh .omShRow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 4px;overflow:visible}html.mobile-ui .omShIt,.omShPh .omShIt{min-width:0}html.mobile-ui .omShArr,.omShPh .omShArr{display:none}'
       + 'html[data-mode="light"] .omSh{background:#fff;color:#0f0f0f}html[data-mode="light"] .omShIt span{color:#0f0f0f}html[data-mode="light"] .omShX{color:#333}'
       + 'html[data-mode="light"] .omShLk{background:#f2f2f2;border-color:#e0e0e0}html[data-mode="light"] .omShLk input{color:#0f0f0f}html[data-mode="light"] .omShC.ln{background:#e8e8e8 !important;color:#0f0f0f}'
-      + 'html[data-mode="light"] .omShNote{color:#555}';
+      + 'html[data-mode="light"] .omShNote{color:#555}html[data-mode="light"] .omShFw{border-color:#e0e0e0}';
     document.head.appendChild(st);
   }
   function host(){ try{ var ds = document.querySelectorAll('dialog[open]'); if(ds.length) return ds[ds.length - 1]; }catch(e){ sw(e, 'share-sheet:host'); } return document.body; }
@@ -188,6 +198,14 @@
     lk.appendChild(inp); lk.appendChild(cp);
     if(url || text || pending) sh.appendChild(lk);
     sh.appendChild(note);
+    /* v-follow-share: من يشارك نتيجته راضٍ عنها — هنا يُدعى للمتابعة، لا بنافذة تقطع عليه. الرمز البادئ في العنوان يُحذف كتسميات الإضافات */
+    var fw = el('div', 'omShFw'), fi = el('div');
+    fw.appendChild(el('span', '', tt('socialTitle', 'تابعنا على مواقع التواصل الاجتماعي', 'Follow us on social media').replace(/^\s*📱\s*/, '')));
+    FOLLOW.forEach(function(f){
+      var a = el('a'); a.href = f.u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = f.n; a.setAttribute('aria-label', f.n);
+      a.style.background = f.bg; a.innerHTML = '<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="' + f.d + '"/></svg>'; fi.appendChild(a);
+    });
+    fw.appendChild(fi); sh.appendChild(fw);
     setUrl(url);
     if(pending){
       inp.value = tt('sharePreparing', 'جارٍ تجهيز الرابط…', 'Preparing the link…'); cp.disabled = true;
