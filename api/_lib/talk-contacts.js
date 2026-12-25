@@ -11,10 +11,11 @@
                                                (no number: me.linkVia = the channels the room can link it through — v-talk-room-phone)
      contact-add  { phone, name }           -> { ok, contact }       | bad-phone | self | full | slow-down
      contact-del  { phone }                 -> { ok }
-     ring         { code, key, phone }      -> { ok, pushed }        صاحب الغرفة يتّصل بجهة على التطبيق (غرفته وبسرّها)
+     ring         { code, key, phone, video? } -> { ok, pushed }     صاحب الغرفة يتّصل بجهة على التطبيق (غرفته وبسرّها)؛ video: مكالمة فيديو (v-rab3-calls)
                   { code, key, callee }     -> { ok, pushed }        أو برمز المتّصَل به من مطابقة جهات الهاتف (v-talk-contacts-sync، talk-sync.js):
                                                                      الرمز مربوط بالمتّصل، وصاحب الرقم يُعاد فحصه — وإلّا not-on-app
-     rings        {}                        -> { ring: { code, from } | null }   مكالمة واردة لهذا الحساب (تُقرأ والصفحة مفتوحة)
+     rings        {}                        -> { ring: { code, from, video? } | null }   مكالمة واردة لهذا الحساب (تُقرأ والصفحة مفتوحة)؛
+                                               غرفتها أُغلقت (المتّصل أنهى قبل الردّ) = لا مكالمة، فيقف الرنين فورًا لا بعد دقيقة
      ring-end     { code }                  -> { ok }                رفض/انتهى: تُمحى المكالمة الواردة */
 const MAX_CONTACTS = 200, ADDS_PER_DAY = 40, RING_TTL = 60, LANG_TTL = 180 * 86400;
 const listKey = (u) => 'talk/contacts/' + encodeURIComponent(u);
@@ -146,16 +147,18 @@ async function contactsAct(b, ip, K, who, opts) {
     if (n > 6) return bad('slow-down', 429);
     let from = me;
     try { const u = await d.auth.getUser(me); from = cleanLabel((u && (u.displayName || u.name)) || me) || me; } catch (e) { from = me; }
-    await K.kvSetRaw(ringKey(callee), JSON.stringify({ code: String(b.code), from, by: me, at: Date.now() }), RING_TTL);
+    const video = b.video === 1 || b.video === true;      // v-rab3-calls: شاشة الرنين تقول «مكالمة فيديو»، والردّ يفتح الكاميرا
+    await K.kvSetRaw(ringKey(callee), JSON.stringify({ code: String(b.code), from, by: me, at: Date.now(), v: video ? 1 : 0 }), RING_TTL);
     let lang = '';
     try { lang = ringLang(await K.kvGetRaw(langKey(callee))); } catch (e) { lang = ''; /* لغته غير معروفة: العربيّة كما كانت */ }
-    const pushed = await d.push(K, callee, { title: '📞 ' + from, body: RING_BODY[lang || 'ar'], url: '/room?c=' + b.code + '&ring=1', tag: 'talk-ring' });
+    const pushed = await d.push(K, callee, { title: '📞 ' + from, body: RING_BODY[lang || 'ar'], url: '/room?c=' + b.code + '&ring=1' + (video ? '&v=1' : ''), tag: 'talk-ring' });
     return { status: 200, json: { ok: true, pushed: !!pushed } };
   }
   if (op === 'rings') {
     let r = null;
     try { r = JSON.parse((await K.kvGetRaw(ringKey(me))) || 'null'); } catch (e) { r = null; }
-    return { status: 200, json: { ring: r && /^\d{4}$/.test(String(r.code)) ? { code: String(r.code), from: cleanLabel(r.from) || '…' } : null } };
+    if (r && /^\d{4}$/.test(String(r.code)) && opts.roomOpen && !(await opts.roomOpen(String(r.code)))) { await K.kvPipeline([['DEL', ringKey(me)]]); r = null; }      // v-rab3-calls: المتّصل أنهى قبل الردّ
+    return { status: 200, json: { ring: r && /^\d{4}$/.test(String(r.code)) ? Object.assign({ code: String(r.code), from: cleanLabel(r.from) || '…' }, r.v ? { video: true } : {}) : null } };
   }
   // ring-end
   await K.kvPipeline([['DEL', ringKey(me)]]);

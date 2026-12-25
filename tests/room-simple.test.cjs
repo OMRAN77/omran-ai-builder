@@ -24,61 +24,75 @@ const fns = (src, ...heads) => heads.map((h) => fnSrc(src, h)).join('\n');
 const count = (s, re) => (s.match(re) || []).length;
 
 const T = { callBtn: 'Call', friendsTitle: 'FRIENDS', open: 'OPEN', openHint: 'HINT', needLogin: 'LOGIN', more: 'MORE', welTitle: 'FINDME', linkOpenBtn: 'LINKNUM', welDone: 'CONTINUE',
-  joinCode: 'JOINCODE', name: 'Name', join: 'JOIN' };
+  joinCode: 'JOINCODE', name: 'Name', join: 'JOIN', voiceCall: 'VOICE', videoCall: 'VIDEO', groupCall: 'GROUP', notOnAppTitle: 'NOTONAPP', noFriends: 'NOFRIENDS',
+  signTitle: 'SIGNTITLE', signBtn: 'SIGNIN', byCode: 'BYCODE', inviteBtn: 'Invite', searchPh: 'Search', contactsTitle: 'CONTACTS', moreHidden: '{n} more' };
 function page(over) {
   const ctx = Object.assign({
     T, token: 'tok', book: null, contacts: [], myPhone: '+971•••••01', myName: 'Omran', linkVia: ['telegram'], linkedNow: false, plink: null,
-    bridge: false, androidUA: false, syncAsk: false, syncBusy: '', syncGo: '', installNote: false, syncHome: true,
+    bridge: false, androidUA: false, syncAsk: false, syncBusy: '', syncGo: '', installNote: false, syncHome: true, findQ: '',
     welcome: false, linkOpen: false, moreOpen: false, plan: { plan: 'free', left: 3600 }, timeUp: false, capHit: false, noPoints: false, quote: null, planBusy: false, planUp: false,
+    ICON: { phone: '[P]', cam: '[V]', group: '[G]' }, fmt: (s, n) => String(s).replace('{n}', n),
     manualPhones() { const m = {}; (ctx.contacts || []).forEach((c) => { m[c.phone] = 1; }); return m; },
-    ringCard: () => '[RING]', syncBox: () => '[SYNC]', phoneBox: () => '[PHONE]', planCard: () => '[PLAN]', contactsCard: () => '[CONTACTS]',
+    syncBox: () => '[SYNC]', phoneBox: () => '[PHONE]', planCard: () => '[PLAN]', contactsCard: () => '[CONTACTS]',
   }, over || {});
-  vm.runInNewContext(fns(html, 'function friendsCard(', 'function needSync(', 'function needPhone(', 'function setupCard(', 'function planNeed(', 'function homeView(', 'var esc = function'), ctx);
+  vm.runInNewContext(fns(html, 'function findHit(', 'function friendRows(', 'function inviteHome(', 'function callLists(', 'function codeCard(', 'function inviteFilter(',
+    'function needSync(', 'function needPhone(', 'function setupCard(', 'function planNeed(', 'function homeView(', 'var esc = function'), ctx);
   return ctx;
 }
 
-test('الشاشة الأولى لمن كلّ شي عنده جاهز: زرّ «افتح غرفة» وشرحه و«أكثر» مطويّة — لا اشتراك ولا كود ولا إدارة جهات', () => {
-  const h = page({ syncHome: false }).homeView();
-  assert.ok(h.startsWith('[RING]<div class="card"><button'), 'المكالمة الواردة أوّلًا');
-  assert.match(h, /<button type="button" data-host="1">OPEN<\/button><p class="note" style="margin:0">HINT<\/p>/);
-  assert.match(h, /data-more="1" aria-expanded="false"[^>]*>MORE ▾</);
-  for (const gone of ['[PLAN]', 'JOINCODE', '[CONTACTS]', '[SYNC]', '[PHONE]', 'FINDME', 'FRIENDS']) assert.ok(!h.includes(gone), gone + ' لا يظهر');
-  assert.equal(count(h, /<button/g), 2, 'زرّان فقط');
+// v-rab3-calls (المالك ٢٥ ديسمبر: «عطني فكره اسهل… نفس بوتم ونفس الوتساب… المستخدمون يقولون التطبيق جميل لكن معقد»): الشاشة الأولى هي
+// المكالمات — ربعك وزرّا الصوت والفيديو، ومن ليس على التطبيق بـ«ادعه»، و«مكالمة جماعية» تحت؛ الباقي خلف ⋮. حلّت محلّ «افتح غرفة/أكثر».
+test('الشاشة الأولى مكالمات: ربعك بزرّي صوت وفيديو، و«مكالمة جماعية» — لا «افتح غرفة» ولا اشتراك ولا كود ولا إدارة جهات', () => {
+  const h = page({ syncHome: false, contacts: [{ phone: '+971500000004', name: 'سالم', onApp: true }] }).homeView();
+  assert.ok(!h.includes('data-host="1" disabled') && !h.includes('OPEN') && !h.includes('data-more'), 'لا زرّ غرفة ولا «أكثر» في الصفحة (⋮ في الرأس)');
+  assert.match(h, /<h3 class="sec">FRIENDS<\/h3><ul class="calls" id="flist"><li><span>سالم<small dir="ltr">\+971500000004<\/small><\/span><button type="button" class="cb" data-ring="\+971500000004" data-v="0" aria-label="VOICE" title="VOICE">\[P\]<\/button><button type="button" class="cb" data-ring="\+971500000004" data-v="1" aria-label="VIDEO" title="VIDEO">\[V\]<\/button><\/li><\/ul>/);
+  assert.ok(h.endsWith('<button type="button" class="fab" data-host="1">[G]GROUP</button>'), 'مكالمة جماعية تحت');
+  for (const gone of ['[PLAN]', 'BYCODE', '[CONTACTS]', '[SYNC]', '[PHONE]', 'FINDME', 'id="find"']) assert.ok(!h.includes(gone), gone + ' لا يظهر');
 });
 
-test('«أكثر» مفتوحة: الاشتراك، الدخول بكود، وإدارة الجهات — والاشتراك مرّة واحدة', () => {
+test('⋮ مفتوحة: الاشتراك، الدخول بكود، وإدارة الجهات — بلا قائمة المكالمات، والاشتراك مرّة واحدة', () => {
   const p = page({ moreOpen: true });
   let h = p.homeView();
-  assert.match(h, /aria-expanded="true"[^>]*>MORE ▴</);
-  assert.ok(h.indexOf('[PLAN]') > h.indexOf('MORE') && h.indexOf('JOINCODE') > h.indexOf('[PLAN]') && h.indexOf('[CONTACTS]') > h.indexOf('JOINCODE'));
-  assert.match(h, /<input class="c" id="cd"[^>]*><input id="nm"[^>]*value="Omran"><button type="button" data-join="1">JOIN</);
+  assert.equal(h, '[PLAN]' + p.codeCard() + '[CONTACTS]');
+  assert.match(p.codeCard(), /<h2>BYCODE<\/h2><input class="c" id="cd"[^>]*><input id="nm"[^>]*value="Omran"><button type="button" data-join="1">JOIN</);
   p.timeUp = true; h = p.homeView();
-  assert.equal(count(h, /\[PLAN\]/g), 1, 'عند الحدّ و«أكثر» مفتوحة: لا تتكرّر');
+  assert.equal(count(h, /\[PLAN\]/g), 1, 'عند الحدّ و⋮ مفتوحة: لا تتكرّر');
 });
 
-test('بلا حساب: الزرّ معطّل مع «سجّل دخولك»، و«أكثر» تبدأ مفتوحة (الدخول بكود هو كلّ ما عنده)', () => {
-  const h = page({ token: '', moreOpen: true, contacts: null, plan: null }).homeView();
-  assert.match(h, /data-host="1" disabled style="opacity:\.5">OPEN<\/button><p class="note" style="margin:0">LOGIN</);
-  assert.match(h, /data-join="1"/);
-  assert.ok(!h.includes('FINDME') && !h.includes('FRIENDS'));
-  assert.match(html, /var moreOpen = !token, linkOpen = false, capHit = false, planUp = false, syncHome = !book;/);
+test('بلا حساب: «سجّل دخول» واحد (يأخذ لدخول التطبيق) و«ادخل بكود» — لا زرّ معطّل', () => {
+  let p = page({ token: '', contacts: null, plan: null });
+  let h = p.homeView();
+  assert.equal(h, '<div class="card signin"><h2>SIGNTITLE</h2><button type="button" data-login="1">SIGNIN</button><button type="button" class="soft" data-more="1">BYCODE</button></div>');
+  p.moreOpen = true; h = p.homeView();
+  assert.ok(h.includes('data-login="1"') && h.includes('data-join="1"') && !h.includes('class="soft" data-more'), 'الكود مفتوح تحت الدخول');
+  assert.ok(!h.includes('disabled') && !h.includes('FINDME') && !h.includes('FRIENDS'));
+  assert.match(html, /var moreOpen = false, linkOpen = false, capHit = false, planUp = false, syncHome = !book;/);
+  assert.match(html, /else if \(d\.login\) location\.href = '\/';/);
 });
 
-test('ربعك الجاهزون فوق بزرّ اتصل: من جهات الهاتف (بالرمز) ومن المحفوظين على التطبيق — والأسماء مهرَّبة', () => {
+test('ربعك: من جهات الهاتف (بالرمز) ومن المحفوظين على التطبيق، والباقون بـ«ادعه» — مهرَّبة، والبحث بالاسم أو الرقم', () => {
   const h64 = 'a'.repeat(64);
   const p = page({ book: { list: [{ n: '<b>سالم</b>', p: '+971500000002', h: h64, t: 'tok1' }, { n: 'مو على التطبيق', p: '+971500000003', h: 'b'.repeat(64) },
     { n: 'محفوظ يدويًّا', p: '+971500000004', h: 'c'.repeat(64), t: 'tok2' }] },
     contacts: [{ phone: '+971500000004', name: 'فاطمة"', onApp: true }, { phone: '+971500000005', name: 'علي', onApp: false }] });
-  const f = p.friendsCard();
-  assert.match(f, /<h2>FRIENDS<\/h2>/);
-  assert.match(f, new RegExp('<li><span>&lt;b&gt;سالم&lt;/b&gt;</span><button type="button" data-ringt="' + h64 + '">Call</button></li>'));
-  assert.match(f, /<li><span>فاطمة&quot;<\/span><button type="button" data-ring="\+971500000004">Call<\/button><\/li>/);
-  assert.equal(count(f, /<li>/g), 2, 'غير الجاهز لا يظهر، والمحفوظ يدويًّا لا يتكرّر');
+  const f = p.friendRows('');
+  assert.equal(f.all, 2, 'غير الجاهز لا يظهر، والمحفوظ يدويًّا لا يتكرّر');
+  assert.ok(f.html.includes('<li><span>&lt;b&gt;سالم&lt;/b&gt;<small dir="ltr">+971500000002</small></span><button type="button" class="cb" data-ringt="' + h64 + '" data-v="0"'));
+  assert.ok(f.html.includes('data-ringt="' + h64 + '" data-v="1"'));
+  assert.ok(f.html.includes('<li><span>فاطمة&quot;<small dir="ltr">+971500000004</small></span><button type="button" class="cb" data-ring="+971500000004" data-v="0"'));
+  const n = p.inviteHome('');
+  assert.equal(n.all, 2);
+  assert.ok(n.html.indexOf('علي') < n.html.indexOf('مو على التطبيق'), 'المحفوظ بيده أوّلًا');
+  assert.ok(n.html.includes('<button type="button" class="inv" data-invite="+971500000005">Invite</button>') && n.html.includes('data-invite="+971500000003"'));
+  assert.equal(p.friendRows('فاط').all, 2); assert.equal(count(p.friendRows('فاط').html, /<li>/g), 1, 'البحث بالاسم');
+  assert.equal(count(p.friendRows('٠٥٠٠٠٠٠٠٠٢').html, /<li>/g), 1, 'وبالرقم بالأرقام العربيّة');
   const home = p.homeView();
-  assert.ok(home.includes('<h2>FRIENDS</h2>') && home.includes('data-ringt="' + h64 + '"'), 'في الشاشة الأولى');
-  assert.ok(home.indexOf('FRIENDS') < home.indexOf('data-host'), 'قبل زرّ الغرفة');
-  assert.equal(page({ token: '' }).friendsCard(), '');
-  assert.equal(page().friendsCard(), '', 'لا أحد: لا بطاقة');
+  assert.ok(home.includes('<h3 class="sec">NOTONAPP</h3>') && home.indexOf('FRIENDS') < home.indexOf('NOTONAPP'));
+  assert.ok(!home.includes('id="find"'), 'قائمة قصيرة: بلا بحث');
+  p.findQ = 'x'; assert.ok(p.homeView().includes('id="find"'), 'البحث يبقى ما دام فيه نصّ');
+  const empty = page({ token: 'tok' }).callLists();
+  assert.match(empty, /<li class="empty"><small>NOFRIENDS<\/small> <button type="button" class="inv" data-more="1">CONTACTS<\/button><\/li>/, 'لا أحد: كيف يضيف ربعه');
+  assert.ok(!empty.includes('NOTONAPP'));
 });
 
 test('«خل ربعك يلقونك»: فقط ما بقي — جهات الأندرويد التي لم تُقرأ، ورقم غير مربوط (مطويّ خلف زرّ) — وتختفي حين يتمّان', () => {
@@ -128,7 +142,7 @@ test('الاشتراك يطلع وحده عند الحدّ فقط — ويبقى
     p = page(hit);
     assert.equal(p.planNeed(), true, JSON.stringify(hit));
     const h = p.homeView();
-    assert.ok(h.indexOf('[PLAN]') > h.indexOf('data-host') && h.indexOf('[PLAN]') < h.indexOf('data-more'), 'بين الزرّ و«أكثر»');
+    assert.ok(h.startsWith('[PLAN]') && h.indexOf('[PLAN]') < h.indexOf('FRIENDS'), 'فوق المكالمات (v-rab3-calls)');
   }
   p = page({ timeUp: true }); p.planNeed();
   p.timeUp = false; p.plan = { plan: 'sub' };

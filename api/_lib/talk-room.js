@@ -57,7 +57,7 @@ async function act(body, ip, K, who, ice, cOpts) {
   const bad = (error, status = 400) => ({ status, json: { error } });
 
   // جهات الاتّصال والمكالمات (v-talk-contacts — api/_lib/talk-contacts.js)
-  const cr = await require('./talk-contacts.js').contactsAct(b, ip, K, who, Object.assign({ ownsRoom: async (c, k) => { const r = /^\d{4}$/.test(c) ? await readRoom(K, c) : null; return !!(r && sameKey(r.k, k)); } }, cOpts || {}));
+  const cr = await require('./talk-contacts.js').contactsAct(b, ip, K, who, Object.assign({ ownsRoom: async (c, k) => { const r = /^\d{4}$/.test(c) ? await readRoom(K, c) : null; return !!(r && sameKey(r.k, k)); }, roomOpen: async (c) => !!(/^\d{4}$/.test(c) && await readRoom(K, c)) }, cOpts || {}));
   if (cr) return cr;
   // مزامنة جهات الهاتف (v-talk-contacts-sync — api/_lib/talk-sync.js): تذكرة الرفع المشفّر، ومطابقة البصمات
   const sr = await require('./talk-sync.js').syncAct(b, ip, K, who, Object.assign({ overRate: (what) => overRate(K, ip, what) }, cOpts || {}));
