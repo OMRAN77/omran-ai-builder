@@ -231,7 +231,7 @@ test('client wiring: tier flows from the stream to the stored message to the bad
 
 test('points: image 20 (4K 30), maha minute 15; refunds return the charged amount', () => {
   const { COSTS } = require('../api/_lib/points.js');
-  assert.equal(COSTS.image, 20); assert.equal(COSTS.image_4k, 30); assert.equal(COSTS.maha_minute, 15);
+  assert.equal(COSTS.image, 20); assert.equal(COSTS.song, 20); /* v-song */ assert.equal(COSTS.image_4k, 30); assert.equal(COSTS.maha_minute, 15);
   assert.equal(COSTS.runway_video, 55); assert.equal(COSTS.veo_video, 175); assert.equal(COSTS.omni_video, 120); assert.equal(COSTS.premium_claude, 20); // v-plan-routing · v-fair-video (175/120)
   const mi = read('api/_lib/maha-image.js');
   assert.match(mi, /const __imgCost = __ask4K \? pointsLib\.COSTS\.image_4k : pointsLib\.COSTS\.image;/);

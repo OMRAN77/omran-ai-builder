@@ -15026,7 +15026,7 @@ async function mahaAppTool(name, args){
     officeSubscribe: 'اشترك الآن', officeLogin: 'تسجيل الدخول', officeEditHint: 'للتعديل اكتب طلبك تحت — مثل: كبّر الخط، زد ١٠ أسماء',
     officeFreeHint: 'التعديل عليه أو ملفّ آخر هذا الشهر بالاشتراك', officeTotal: 'المجموع',
     shareNextBtn: '↗️ مشاركة',
-    officeHint1: 'جرّب: سوّ لي كشف حضور جاهز للطباعة 📄', officeHint2: 'جرّب: عرض بوربوينت عن أي موضوع 📊', officeHint3: 'جرّب: جدول مصاريف البيت الشهرية 📄'
+    officeHint1: 'جرّب: سوّ لي كشف حضور جاهز للطباعة 📄', officeHint2: 'جرّب: عرض بوربوينت عن أي موضوع 📊', officeHint3: 'جرّب: جدول مصاريف البيت الشهرية 📄', songHint: 'جرّب: سوّ أغنية لأمي 🎵'
   };
 
   /* ── أدوات صغيرة ── */
@@ -15737,9 +15737,9 @@ async function mahaAppTool(name, args){
   var MADE_KEY = 'omranOfficeMade', HINT_MS = 5000, HINT_FIRST_MS = 3500;
   var hintTimer = null, hintIdx = 0;
   function made(){ try{ return localStorage.getItem(MADE_KEY) === '1'; }catch(e){ return false; } }
-  function hints(){ return [tt('officeHint1'), tt('officeHint2'), tt('officeHint3')]; }
+  function hints(){ return [tt('officeHint1'), tt('officeHint2'), tt('officeHint3'), tt('songHint')]; /* songHint: v-song */ }
   function basePh(){ try{ var v = (typeof t === 'function') ? t('promptPlaceholder') : ''; return (typeof v === 'string' && v && v !== 'promptPlaceholder') ? v : ''; }catch(e){ return ''; } }
-  function ours(p){ var cur = p.getAttribute('placeholder') || ''; return cur === basePh() || hints().indexOf(cur) !== -1 || Object.keys(DEF).some(function(k){ return /^officeHint/.test(k) && DEF[k] === cur; }); }
+  function ours(p){ var cur = p.getAttribute('placeholder') || ''; return cur === basePh() || hints().indexOf(cur) !== -1 || Object.keys(DEF).some(function(k){ return /^(?:office|song)Hint/.test(k) && DEF[k] === cur; }); }
   function stopHint(){
     if(hintTimer){ clearInterval(hintTimer); hintTimer = null; }
     try{ var p = document.getElementById('prompt'); if(p && ours(p) && basePh()) p.setAttribute('placeholder', basePh()); }catch(e){ __swallow(e, 'office:hint-stop'); }
@@ -15785,5 +15785,692 @@ async function mahaAppTool(name, args){
   };
   /* للاختبار والمسابر: البناء نفسه بلا بطاقة */
   window.omranOffice = { buildXlsx: buildXlsx, buildPptx: buildPptx, xlsxPdfBlocks: xlsxPdfBlocks, sheetPlan: sheetPlan, hintTick: hintTick, stopHint: stopHint, fxEval: fxEval, fmtCell: fmtCell };
+})();
+/* ───────── v-song: «لحّن كلماتي» في المحادثة (المالك ٢٥ ديسمبر ٢٠٢٦: «في المحادثة أحط كلمات وأقول له لحّن، مع الأغاني أو نشيد»،
+ * ثمّ «افتحها للناس جميع… من الاشتراكات نفسها، من النقاط») ─────────
+ * الإرسال ينادي omranSongSend قبل أيّ مسار وسائط (app-09، سطر الفيديو المرفق): طلب أغنية ← بطاقة في المحادثة، بلا خصم.
+ * البطاقة (m.cards.song، يرسمها app-37 كبطاقتي المكالمة والملفّ):
+ *   form     الكلمات (تُعدَّل؛ أو «اكتب لي الكلمات» مجّانًا)، النوع والصوت والجوّ، وزرّ واحد عليه السعر — الخصم بضغطته وحدها.
+ *   writing · working   الخادم يكتب / يلحّن. معرّف الطلب (job) يُحفظ قبل الإرسال: انقطاع أو إعادة فتح = سؤال عن النتيجة لا دفع ثانٍ.
+ *   done     رسالة جديدة: مشغّل تمشي فيه الكلمات، تحميل، مشاركة، «رابط إهداء» (صفحة ‎/song‎)، ولحن ثانٍ بسعره.
+ * الصوت في IndexedDB على الجهاز (idbSet 'song-…'، لا مخزن 'images' الذي يُكنس) — لا بايتات في m.cards لأنّها تُزامَن مع الخادم.
+ * DOM فقط بـtextContent. ١٤ لغة بمفاتيح song*. لا اسم مزوّد في أيّ نصّ. */
+(function(){
+  'use strict';
+  var API = '/api/media?action=song&op=';
+  var TYPES = [['gulf', '🪕'], ['shela', '🐪'], ['nasheed', '🌙'], ['kids', '🧸'], ['pop', '🎹'], ['ad', '📣']];
+  var VOICES = ['male', 'female', 'group'];
+  var MOODS = ['happy', 'calm', 'love', 'sad', 'strong'];
+  var MAX = 1000; // = MAX_LYRICS في الخادم
+  var mounted = {}, live = {}, blobs = {}, homes = {};
+
+  /* ── أدوات صغيرة ── */
+  function tt(k){ try{ var v = (typeof t === 'function') ? t(k) : ''; return (typeof v === 'string' && v) ? v : k; }catch(e){ return k; } }
+  function fill(s, map){ s = String(s); for(var k in map) s = s.split('{' + k + '}').join(String(map[k])); return s; }
+  function cap(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
+  function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = String(text); return e; }
+  function btn(cls, label, fn){
+    var b = el('button', 'omSgBtn ' + (cls || ''), label); b.type = 'button';
+    b.addEventListener('click', function(ev){ try{ if(ev && ev.stopPropagation) ev.stopPropagation(); fn(b); }catch(e){ __swallow(e, 'song:click'); } });
+    return b;
+  }
+  function token(){ try{ return (typeof authGet === 'function' && authGet('aiapp_auth_token')) || ''; }catch(e){ return ''; } }
+  function isOwner(){ try{ return typeof omranOwnerUi === 'function' && !!omranOwnerUi(); }catch(e){ return false; } }
+  function price(){ return Number(window.__omranCosts && window.__omranCosts.song) || 0; }
+  function priced(k){ return isOwner() || !price() ? tt(k) : tt(k) + ' — ' + fill(tt('songPts'), { n: price() }); }
+  function wallet(){ try{ if(typeof window.refreshPointsWallet === 'function') window.refreshPointsWallet(); }catch(e){ __swallow(e, 'song:wallet'); } }
+  function newJob(){
+    var a = new Uint8Array(12), s = '';
+    (window.crypto || window.msCrypto).getRandomValues(a);
+    for(var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
+    return s;
+  }
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  function mark(job, on){ try{ if(on) localStorage.setItem('aiapp_song_' + job, '1'); else localStorage.removeItem('aiapp_song_' + job); }catch(e){ __swallow(e, 'song:mark'); } }
+  function marked(job){ try{ return localStorage.getItem('aiapp_song_' + job) === '1'; }catch(e){ return false; } }
+
+  /* ── الحالة في الرسالة: كلّ بطاقة بنفس المعرّف في كلّ المحادثات (كـapp-42) ── */
+  function each(id, fn){
+    if(!id) return;
+    try{
+      var ps = (typeof state !== 'undefined' && state && Array.isArray(state.projects)) ? state.projects : [], hits = [];
+      ps.forEach(function(p){ (p && Array.isArray(p.messages) ? p.messages : []).forEach(function(m){
+        var c = m && m.cards && m.cards.kind === 'song' && m.cards.song;
+        if(c && c.id === id) hits.push([c, p]);
+      }); });
+      hits.forEach(function(h){ fn(h[0], h[1]); });
+    }catch(e){ __swallow(e, 'song:find'); }
+  }
+  function find(id){ var out = null; each(id, function(c){ if(!out) out = c; }); return out; }
+  function projOf(id){ var out = null; each(id, function(c, p){ if(!out) out = p; }); return out; }
+  function touch(p){ try{ if(typeof __projJsonCache !== 'undefined' && __projJsonCache && typeof __projJsonCache.delete === 'function') __projJsonCache.delete(p); }catch(e){ __swallow(e, 'song:cache'); } }
+  function patch(id, obj){ each(id, function(c, p){ Object.assign(c, obj); touch(p); }); }
+  function persist(){ try{ if(typeof saveState === 'function') saveState(); }catch(e){ __swallow(e, 'song:save'); } }
+  function refresh(id){ var w = mounted[id], c = find(id); if(w && c) fillCard(w, c); }
+  function set(id, obj){ patch(id, obj); persist(); refresh(id); }
+
+  /* ───── هل يطلب أغنية؟ ───── */
+  function flat(s){
+    return String(s || '').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و')
+      .replace(/ş/g, 's').replace(/ı/g, 'i').normalize('NFC');
+  }
+  var POLITE = /^(?:(?:السلام عليكم(?: ورحمه الله(?: وبركاته)?)?|هلا|مرحبا|هاي|ممكن|تكفي|تكفون|لو سمحت|لو سمحتي|من فضلك|يا ?ريت|تقدر|تقدرين|عندي كلمات|الحين|يلا|طيب|اوك|ok|okay|هل|please|pls|can you|could you|hi|hey|hello)[\s،,.!]+)+/;
+  var WANT = '(?:ابي|ابا|اباي|ابغي|ابغا|اريد|اريدك|ابيك|ابغاك|اباك|ودي|بغيت|احتاج|عطني|اعطني|اعطيني)';
+  var MAKE = '(?:سو|سوي|سوو|سولي|سويلي|سوولي|تسوي|تسويلي|تسولي|اسوي|اعمل|اعملي|اعمللي|تعمل|تعملي|اصنع|صمم|انشي|انشئ|الف|الفلي|ولد|جهز|جهزلي|سجل|سجلي|لحن|لحنلي|غن|غني)';
+  var DOES = '(?:تسوي|تسويلي|تسولي|تعمل|تعمللي|تصنع|تصنعلي|تولف|تجهز|تجهزلي)';
+  var LI = '(?:\\s+(?:لي|لنا|لك))?';
+  var NOUN = '(?:اغنيه|اغنيتي|انشوده|انشودتي|نشيد|شيله|شيلات|لحن|موسيقي|جنجل)';
+  var WORDS = '(?:ال)?(?:كلمات|كلماتي|كلام|قصيده|قصيدتي|شعر|شعري|ابيات|ابياتي|نص)';
+  var THIS = '(?:ها|هذا|هذي|هذه|هاي|هالـ?|هاذي|هاذا|ذي|ذا)';
+  var A_LAHHIN = new RegExp('^(?:(?:لحن|غن|غني|انشد|تلحن|تغني|تنشد)' + LI + '\\s*(?:' + THIS + '\\s*)?' + WORDS + '|(?:لحنلي|لحن لي|لحنها|لحنه|لحنهم|لحنيها|لحنيه|تلحنلي|تلحن لي|تلحنها|تلحنه|غنها|غنيها|غنه|غنيلي|غنلي|غني لي|غن لي|تغنيلي|تغني لي|تغنيها|انشدها|انشدلي|انشد لي|نشدلي)|(?:لحن|غن|انشد)\\s*' + THIS + '?\\s*$|(?:' + WANT + '|ممكن)\\s+(?:تلحين|تلحن|تلحنلي|تلحنها|تلحن لي|تغني لي|الحان))(?=$|[\\s:،,.!؟?])');
+  var A_NOUN = new RegExp('^(?:' + MAKE + '|' + WANT + LI + '(?:\\s+' + DOES + ')?|(?:اكتب|اكتبلي)' + LI + '\\s+و(?:لحن|غن|غني))' + LI + '\\s+(?:مقطع\\s+|مقطوعه\\s+)?' + NOUN + '(?=$|[\\s:،,.!؟?])');
+  /* الطلب ثمّ القصيدة كلّها في سطر واحد طويل: لا يُقبل إلّا بفعل التلحين وكلمة «كلمات/قصيدة/شعر» */
+  var A_LONG = new RegExp('^(?:(?:' + WANT + '|ممكن)\\s+)?(?:لحن|غن|غني|انشد|تلحن|تغني|تنشد|لحنلي|تلحنلي)' + LI + '\\s*(?:' + THIS + '\\s*)?' + WORDS + '(?=[\\s:،,.!])');
+  /* «سوي منها شيلة»، «سو من هذي الكلمات نشيد»: كلمات في المحادثة */
+  var A_FROM = new RegExp('^' + MAKE + LI + '\\s+(?:منها|منه|من\\s+(?:' + THIS + '\\s*)?' + WORDS + ')\\s+' + NOUN + '(?=$|[\\s:،,.!؟?])');
+  var HIS = /(?:هذي|هذا|هذه|ها)\s*(?:ا?ل)?(?:كلمات|كلام|قصيده|شعر|ابيات|نص)|من كلماتي|(?:من|ب)\s*(?:ال)?(?:كلمات|قصيده|ابيات)(?= (?:اللي|الذي|التي|السابق)|$)/; // «من هالكلمات»، «بالقصيدة اللي فوق»
+  /* ما بعد الطلب في سطره: وصف للأغنية أو مجاملة، لا بيت منها. «عن…» و«لـ…» وصف إن قصُر، وإلّا فقد يكون بيتًا — والبيت الزائد يُرى في البطاقة ويُحذف، والضائع لا يُلاحَظ */
+  var CUE = /^(?:حق|باسم|بمناسبه|بصوت|باسلوب|بطريقه|بشكل|بلهجه|باللهجه|بلحن|لحن|بايقاع|بال(?:خليجي|اماراتي|عربي|فصحي)|مع (?:موسيقي|عود|ايقاع)|في اغنيه|كاغنيه|كانشوده|كنشيد|كشيله|اغنيه|انشوده|نشيد|شيله|خليجي\S*|حزين\S*|هادي\S*|حماسي\S*|رومانسي\S*|وطني\S*|لنا|لي (?:بصوت|باسلوب|بلحن|شيله|نشيد|اغنيه|لو|تكفي)|لي|(?:ال)?(?:سابق|موجود|مرفق)\S*|(?:اللي|الذي|التي) (?:كتب|فوق|قبل|ارسل|رسل|عطي|سو|الف|طرش)\S*|لو سمحت\S*|من فضلك|تكفي|و?شكرا|الله يعافيك|الله يعطيك|الحين|الان|مره ثانيه|علي (?:طريقه|شكل|لحن|ايقاع|اسلوب)|و?(?:ابيها|اباها|ابغاها|اريدها|خلها|خليها)|و(?:غنها|غنيها|سوها))(?=$|[\s،,.!؟?])/;
+  function isDesc(s){
+    if(/^لي\s/.test(s) && !/^لي (?:بصوت|باسلوب|بلحن|شيله|نشيد|اغنيه|لو|تكفي|الحين)/.test(s)) return false; // «لي خليلٍ…» مطلع قصيدة
+    return CUE.test(s) || (/^(?:عن\s|ل\S{2})/.test(s) && (s.split(/\s+/).length <= 3 || /^\S+(?: \S+){1,3} (?:بمناسبه|بصوت|باسلوب|تكفي|لو سمحت)/.test(s)));
+  }
+  var ITS = /(?:لحنها|لحنه|لحنهم|لحنيها|لحنيه|غنها|غنيها|غنه|انشدها)$/; // «لحنها جميل» رأي لا طلب
+  function itsOk(s){ s = s.replace(/^[\s:،,.!؟?]+/, ''); return !s || isDesc(s) || /^(?:لي|عن|يا|ل\S{2,})(?:\s|$)/.test(s); }
+  /* «ابي أغنية …» بلا فعل صنع: أغنية موجودة يبحث عنها، أو وصف لأغنية تُصنع */
+  var OLD = /^(?:اسمها|(?:ال)?قديم|مكتوب)|يوتيوب|للفنان|حق (?:ال)?فنان|(?:^|\s)(?:اسمعها|احملها|انزلها|احمل|انزل)(?:\s|$)/;
+  var FOR = /^(?:[:،,.!]|ل\S|عن\s|حق\s|باسم|بمناسبه|بصوت|بهال|بال?كلمات|من (?:ال)?كلمات|من ه|كلماتها|هذي كلمات|هديه|اهديها|فيها|تكون|راب|مدح|بلهجه|باللهجه|جديد|عيد|ميلاد|تخرج|زواج|عرس|رمضان|هادي|حزين|حلو|جميل|فرح|خليجي|وطني|امارات|سعودي|ديني|اطفال|رومانس|حب|حماس|قصير|خاص)/;
+  var NOT = /فيديو|كليب|تطبيق|موقع|برنامج|لعبه|قائمه|رابط|صوره|بوستر|video|clip|\bapp\b|website|game|playlist|poster|image|picture|\blist\b|\blyrics\b/;
+  /* بغير العربيّة: سؤال عن أغنية، أو عمل آخر عليها (ترجمة، تلخيص)، أو أغنية موجودة («هذه الأغنية») */
+  var ASKS = /\bkim\b|\bnasil\b|ne zaman|\bbu (?:sarki|ninni|ilahi)|(?:sarki|ninni|ilahi)n[iı]n|किसने|कैसे|कब|अनुवाद|(?:यह|ये|इस|यो) (?:गाना|गाने|गीत)|کیسے|کس نے|کب|ترجمہ|خلاصہ|(?:یہ|اس) (?:گانا|گانے|گیت|نظم)|(?:^|\s)কে\s|কিভাবে|কবে|অনুবাদ|এই গান|ആരാ|ഈ (?:പാട്ട|ഗാന)|谁|什么|怎么|吗|哪|翻译|歌单|歌手|歌词|[这那]首歌|\b(?:lagu|nasyid)(?: ini|nya)\b|перевод|анализ|описани/;
+  /* «هذه الكلمات» بكلّ لغة: الكلمات كلماته ولو كانت سطرين */
+  var OWN = /\b(?:these|this|my) (?:words|poem|text)\b|\bfrom this\b|ces paroles|ce po[eè]me|ce texte|est[ae]s? (?:letra|palabras|poema|texto)|\bbu (?:s[oö]z|siir)\S*|эт(?:и|их) слов\S*|эт(?:от|ого) текст\S*|(?:lirik|kata|kata-kata|puisi) ini|इन शब्द\S*|(?:इस|यह|यो) कविता|यी शब्द\S*|ان الفاظ|(?:اس|یہ) نظم|এই (?:কথা|কবিতা)\S*|[这那]些(?:歌词|文字|话)|[这那]段(?:歌词|文字)|这首诗|(?:salitang|liriko|tulang) ito|ഈ (?:വരിക|കവിത)\S*/;
+  /* بقيّة اللغات: فعل الصنع ثمّ اسم الأغنية (أو العكس حيث الفعل آخر الجملة). «اكتب أغنية» بالإنجليزيّة كلمات فقط — تبقى للمحادثة. */
+  var MID = '(?: (?!(?:of|to|this|that|the|my|for|from|about|with|sense|title|name|email)\\b)[\\w\'-]+){0,3}';
+  var EN = '(?:song|nasheed|anthem|jingle|melody|tune|lullaby)\\b(?! (?:shorter|longer|louder|better|title|name|by|called|named|player|page|quiz|form|request|generator|maker|class|function|component|database|system|detector|recommendations?|suggestions?|ideas?|logo|cover|art|description|caption|review|table|library|book|up)\\b)';
+  var OTHER = [
+    new RegExp('^(?:make|create|compose|generate|sing|produce)(?: me| us| (?:my|our) [\\w\'-]+(?= an? ))?(?: an?| some)?' + MID + ' ' + EN),
+    new RegExp('^(?:i want|i need|i\'d like|i would like)(?: you)?(?: to (?:make|create|compose|sing))?(?: me| us)? an?' + MID + ' ' + EN),
+    /^sing (?:me |us )?(?:these|this|my) (?:words|poem|text)\b/, /^(?:put|set) (?:these|this|my) (?:words|poem|text) to music\b/,
+    /^compose (?:music|a melody|a tune) for (?:these|this|my) (?:words|poem|text)\b/, /^(?:turn|make) (?:these|this|my) (?:words|poem|text) into an? (?:song|nasheed)\b/,
+    /^(?:fais|faites|cree|crée|compose|chante)(?:-moi|z-moi)?(?: une?)?(?: (?!(?:de|du|cette|la|ma|ta)(?: |$))[\wà-ÿ'-]+){0,2} (?:chanson|berceuse|mélodie|nasheed)/,
+    /^(?:haz|hazme|crea|créame|creame|compón|componme|canta|cántame)(?: una?)?(?: (?!(?:de|esta|la|mi)(?: |$))[\wà-ÿ-]+){0,2} (?:canción|cancion|nana|melodía)/,
+    /^(?=.*(?:\bbir\b|için|sarkisi|ninnisi)).{0,80}(?:sarki|ninni|ilahi)\S*(?: [^\s]+){0,2} (?:yap|bestele|olustur|soyle)(?!\w*(?:di|mis)\b)/,
+    /^(?:buatkan|buat|bikin|bikinkan|ciptakan|nyanyikan)(?: aku| saya)?(?: sebuah)? (?:lagu|nasyid)/,
+    /^(?:gumawa|gawan|gawin|igawa|kantahan)(?: mo)?(?: ako| ng| mo ako ng)*(?: [\w-]+){0,2} (?:kanta|awit)/,
+    /^(?:сделай|создай|сочини|спой|придумай)(?: мне| нам)?(?: (?!эт)[\u0400-\u04ff]+){0,2} (?:песн|нашид|колыбельн)/,
+    /(?:गाना|गीत|भजन|लोरी).{0,30}(?:बनाओ|बनाइए|बनाएं|बनाएँ|बना दो|बना दीजिए|बनाऊ|गाओ|बनाउ)/, /(?:গান|গজল).{0,30}(?:বানাও|বানিয়ে|বানান|তৈরি কর|গাও)/,
+    /(?:گانا|گیت|نظم|نعت).{0,30}(?:بناو|بنا دو|بنا دیں|بنائیں|بنائیے|بنایے|گاو)/, /(?:പാട്ട്|ഗാനം).{0,30}(?:ഉണ്ടാക്ക|തയ്യാറാക്ക)/, /(?:做|写|创作|生成|唱|来)[^，。]{0,10}[首支个][^，。]{0,8}(?:歌|曲子)/
+  ];
+  function typeOf(s){
+    if(/شيل[هة]/.test(s) || /شيلات/.test(s)) return 'shela';
+    if(/نشيد وطن/.test(s)) return 'gulf';
+    if(/نشيد|انشوده|انشودتي|انشد|nasheed|nasyid|ilahi|нашид|نعت/.test(s)) return 'nasheed';
+    if(/اطفال|للاطفال|طفل|هدهده|kids|child|children|lullaby|berceuse|\bnana\b|ninni|लोरी|колыбельн/.test(s)) return 'kids';
+    if(/اعلان|دعايه|جنجل|لمحل|محلي|متجر|jingle|advert|commercial/.test(s)) return 'ad';
+    return /[\u0600-\u06ff]/.test(s) && !/[ٹپچڈڑکگںھہیے]/.test(s) ? 'gulf' : 'pop';
+  }
+  function voiceOf(s){ return /بصوت (?:بنت|امراه|حرمه|مطربه|انثي|نسائي|بنات)|صوت نسائي|female|woman/.test(s) ? 'female' : (/كورال|جماعي|مجموعه|choir|group/.test(s) ? 'group' : 'male'); }
+  function moodOf(s){
+    if(/حزين|حزن|فراق|رثاء|\bsad\b/.test(s)) return 'sad';
+    if(/حماس|حماسيه|قوي|وطن|energetic|powerful/.test(s)) return 'strong';
+    if(/هادي|هاديه|هدوء|نوم|calm|gentle|lullaby/.test(s)) return 'calm';
+    if(/(?:^|\s)(?:و|ل|ب)?(?:ال)?ا?حب|غزل|رومانس|زوجتي|زوجي|حبيب|love|romantic/.test(s)) return 'love';
+    return 'happy';
+  }
+  function cleanWords(s){ return String(s || '').replace(/\r\n?/g, '\n').replace(/```[\s\S]*?```/g, '').replace(/[*#_`>]+/g, '').split('\n').map(function(l){ return l.trim(); }).join('\n').replace(/\n{3,}/g, '\n\n').replace(/^[\s:،,.«"“]+|[\s»"”]+$/g, ''); }
+  /* التطبيع يحذف التشكيل فتختلف الأطوال: موضع القطع في النصّ الأصليّ يُحسب حرفًا حرفًا */
+  function rawFrom(raw, n){ var i = raw.length, k = 0; while(i > 0 && k < n){ i--; k += flat(raw.charAt(i)).length; } return raw.slice(i); }
+  function rawTo(raw, n){ var i = 0, k = 0; while(i < raw.length && k < n){ k += flat(raw.charAt(i)).length; i++; } return raw.slice(0, i); }
+  /** null أو { lyrics, topic, type, voice, mood, ref } — يُفحص رأس الرسالة (أو ذيلها) وحده: الكلمات نفسها فيها «صورة» و«دعوة» وعلامات سؤال. */
+  function ask(text){
+    var raw = String(text || '').trim();
+    if(!raw || raw.length > 6000) return null;
+    var cut = raw.search(/[:：\n]/), head = cut < 0 ? raw : raw.slice(0, cut), rest = cut < 0 ? '' : cleanWords(raw.slice(cut + 1)), many = rest.split('\n').length > 1;
+    var out = function(o, ctx){ ctx = flat(ctx); return { lyrics: o.lyrics || '', topic: o.topic || '', ref: !!o.ref, type: typeOf(ctx), voice: voiceOf(ctx), mood: moodOf(ctx) }; };
+    var own = function(after){ return rawFrom(head.trim(), after.length); };
+    /* بيت على سطر الطلب نفسه من الأغنية: يُضمّ إلى ما بعده. ونقطتان ثمّ سطر جديد = تقديم للكلمات؛ ونقطتان وسط السطر قد تكونان من البيت */
+    var withHead = function(after){
+      after = after.replace(/^[\s،,.!]+/, '');
+      if(after.length < 12 || after.split(/\s+/).length < 3 || isDesc(after) || (raw.charAt(cut) !== '\n' && /^[:：]\s*\n/.test(raw.slice(cut)))) return rest;
+      return cleanWords(own(after) + raw.slice(cut));
+    };
+    if(head.length > 260){
+      var g = flat(head).trim().replace(POLITE, ''), lg = A_LONG.exec(g);
+      if(lg && !NOT.test(lg[0])) return out({ lyrics: cleanWords(own(g.slice(lg[0].length)) + (cut < 0 ? '' : raw.slice(cut))) }, lg[0]);
+    }
+    if(head.length <= 260){
+      var h0 = flat(head).trim(), h = h0.replace(POLITE, ''), polite = h !== h0;
+      h = h.replace(/\b(these|this|my|the following) lyrics\b/g, function(x, a){ return (a === 'the following' ? 'these' : a) + ' words'; });
+      var q = /[؟?]\s*$/.test(head) && !polite;
+      if(!q && !NOT.test(h)){
+        var m = A_LAHHIN.exec(h) || A_FROM.exec(h);
+        if(m){
+          var its = ITS.test(m[0]), tail = h.slice(m[0].length);
+          if(its && !many && !itsOk(tail)) return null;
+          var nm = new RegExp('^[\\s:،,.!؟?]*(?:' + THIS + '\\s*)?(' + WORDS + '(?=$|[\\s:،,.!؟?]))?[\\s:،,.!؟?]*').exec(tail), named = its || !!nm[1] || new RegExp(WORDS).test(m[0]) || A_FROM.test(h);
+          tail = tail.slice(nm[0].length);
+          if(rest) return out({ lyrics: withHead(tail) }, h);
+          if(!named && !HIS.test(h) && /^(?:عن\s|حق\s|ل(?:ا?م|اب|بنت|ولد|زوج|اخ)|باسم|بمناسبه|اغنيه|انشوده|نشيد|شيله)/.test(tail)) return out({ topic: raw }, h);
+          if(tail.length >= 24 && !isDesc(tail)) return out({ lyrics: cleanWords(own(tail)) }, h);
+          return out({ ref: true }, h);
+        }
+        var an = A_NOUN.exec(h), aft = an ? h.slice(an[0].length).trim() : '';
+        if(an && !new RegExp('(?:^|\\s)(?:' + MAKE + '|' + DOES + ')(?=\\s)').test(an[0]) && !many && (OLD.test(aft) || (aft && !FOR.test(aft)))) return null;
+        if(an && !(/^(?:ابي|ابا|ابغي|ابغا|اريد|شيل)\s+شيله/.test(h) && !/شيلة/.test(head))){
+          var words = new RegExp(WORDS).test(h);
+          var wm = new RegExp('(?:^|\\s)(?:ب|هال|بهال)?' + WORDS + '(?=$|[\\s،,.])').exec(h);
+          if(rest && !(brief(rest) && !words) && (words || rest.split('\n').length > 2)) return out({ lyrics: wm ? withHead(h.slice(wm.index + wm[0].length)) : rest }, h);
+          if(!rest && /^(?:منها|منه)(?=$|\s)/.test(aft)) return out({ ref: true }, h);
+          if(!rest && words && HIS.test(h)){
+            var af = wm ? h.slice(wm.index + wm[0].length).replace(/^[\s،,.!]+/, '') : '';
+            return out(af.length >= 24 && !isDesc(af) ? { lyrics: cleanWords(own(af)) } : { ref: true }, h);
+          }
+          return out({ topic: raw.slice(0, 600) }, h + ' ' + flat(rest).slice(0, 400));
+        }
+        var om = OWN.exec(h), hz = om ? h.replace(om[0], ' ') : h;
+        if(!ASKS.test(hz)) for(var i = 0; i < OTHER.length; i++){
+          var x = OTHER[i].exec(h); if(!x) continue;
+          /* ما بعد «هذه الكلمات» بيت حين تأتي بعد اسم الأغنية؛ وقبله (التركيّة والهنديّة…) بقيّة الطلب */
+          var aw = om && om.index >= x.index + x[0].length - 1 ? h.slice(om.index + om[0].length).replace(/^[\s،,.!]+/, '') : '';
+          if(om && !rest) return out(aw.length >= 24 ? { lyrics: cleanWords(own(aw)) } : { ref: true }, h);
+          return rest && (om || (rest.split('\n').length > 2 && !brief(rest))) ? out({ lyrics: om ? withHead(aw) : rest }, h) : out({ topic: raw.slice(0, 600) }, h + ' ' + flat(rest).slice(0, 400));
+        }
+        /* «هذي كلمات كتبتها لأمي، لحنها لي» ثمّ الأبيات */
+        if(many && tailAsk(head)) return out({ lyrics: rest }, h);
+      }
+    }
+    /* الكلمات أوّلًا والطلب في آخرها: سطر أخير وحده، أو «… اريد تلحين هذا الشعر» */
+    var nl = raw.lastIndexOf('\n');
+    if(nl > 0){
+      var r = ask(raw.slice(nl + 1)), up = cleanWords(raw.slice(0, nl));
+      if(r && r.ref && up.length >= 16){ r.lyrics = up; r.ref = false; return r; }
+    }
+    var end = tailAsk(raw);
+    if(end){
+      var before = cleanWords(rawTo(raw, end.index));
+      if(before.length >= 24) return out({ lyrics: before }, end[1]);
+    }
+    return null;
+  }
+  /** بيانات عن صاحب الأغنية («اسمها نورة»، «عمرها ٥») لا أبيات: منها تُكتب الكلمات */
+  function brief(s){
+    return flat(s).split('\n').some(function(l){ return /^(?:[-•]|\d+[.)-])\s|^[^\s:]+(?: [^\s:]+)?\s*:\s*\S|^(?:اسمه|اسمها|الاسم|عمره|عمرها|المناسبه|و?بصوت|(?:his|her|their) name is|(?:s?he|they) (?:is|are) \d)/.test(l); });
+  }
+  /** الطلب في ذيل الكلام، صريحًا — «ومن لحنها؟» و«بس ما عجبني لحنها» كلام عن أغنية. */
+  function tailAsk(s){
+    var f = flat(s), end = /(?:^|[\s،,.])((?:و\s?)?(?:ابي|ابغي|ابغا|اريد|اريدك|اباك|ابيك|ابيكم|ممكن|لو سمحت|تكفي)?\s*(?:تلحين|تلحن|تلحنلي|تلحنها|لحن|لحنلي|لحنها|لحنه|غنها|غنيها|غنيلي)(?:\s+(?:لي|هذا|هذي|هذه|ها|الشعر|القصيده|الكلمات|هالشعر|هالكلمات|هالقصيده|القصيد|الابيات)){0,3})[\s.!؟?]*$/.exec(f);
+    if(!end || !/تلحين|تلحن|لحنها|لحنه|لحنلي|غنها|غنيها|غنيلي|لحن\s+(?:لي|هذ|ها|ال)/.test(end[1])) return null;
+    var b = f.slice(0, end.index).trim();
+    if(!/ابي|ابغ|اريد|اباك|ممكن|لو سمحت|تكفي|\sلي|لحنلي|غنيلي|^لحن\s+(?:هذ|ها)/.test(end[1])) return null;
+    if(/^(?:من|مين|وش|ايش|شو|ما|كيف|هل|ليش|متي|اشرح|عندي سوال)\s/.test(b) && /[؟?]\s*$|كيف|سوال/.test(f)) return null;
+    return end;
+  }
+  window.omranSongAsk = ask;
+
+  /* ───── الإرسال: بطاقة بدل نموذج المحادثة ───── */
+  /* أبيات لا كلام: سطران فأكثر وأغلبها قصير (الطول بلا تشكيل: بيت كامل مشكّل في سطر يبلغ المئة) */
+  function verse(s){ var l = s.split('\n').filter(Boolean); return l.length >= 2 && l.filter(function(x){ return flat(x).length <= 80; }).length > l.length / 2; }
+  /* ردّ المساعد بلا تقديمه («تفضّل قصيدتك:») ولا سؤاله الأخير («تحب أعدّل عليها؟») */
+  function poemOf(w){
+    var b = w.split(/\n\s*\n/);
+    while(b.length && b[0].indexOf('\n') < 0 && (b.length > 1 && /[:؟?!.]\s*$/.test(b[0]))) b.shift();
+    while(b.length && /[؟?]\s*$/.test(b[b.length - 1])) b.pop();
+    var s = b.join('\n\n'), l = s.split('\n').filter(Boolean), bul = l.filter(function(x){ return /^(?:[-•]|\d+[.)-])\s/.test(x); }).length;
+    return verse(s) && bul <= l.length / 2 ? s : '';
+  }
+  /* أقرب قصيدة في آخر المحادثة: من المساعد، أو ألصقها هو (لا طلبه «اكتب لي قصيدة…») — «العفو!» بينهما لا يحجبها */
+  function lastWords(cur){
+    var ms = (cur && cur.messages) || [], plain = null;
+    for(var i = ms.length - 1; i >= 0 && i >= ms.length - 8; i--){
+      var m = ms[i];
+      if(!m || m._sys || m._loading || m.cards || typeof m.content !== 'string') continue;
+      var w = cleanWords(m.content);
+      if(m.role === 'assistant'){
+        var p = poemOf(w);
+        if(p.length >= 24) return p;
+        if(plain === null) plain = w.length >= 24 && !/[؟?]\s*$/.test(w) ? w : '';
+      }
+      else if(m.role === 'user' && verse(w) && w.length >= 24 && !/^(?:اكتب|سو|الف|ابي|ابغي|اريد|عطني|ترجم|صحح|ممكن|write|make|create|translate)/.test(flat(w))) return w;
+    }
+    return plain || '';
+  }
+  function send(text){
+    var want = ask(text);
+    if(!want) return false;
+    try{
+      /* مرفق: ملفّ نصّ واحد و«لحّن هذي القصيدة» = الكلمات منه؛ وغير ذلك للمسار العاديّ الذي يقرأ المرفقات */
+      var at = (typeof pendingAttachments !== 'undefined' && pendingAttachments) || [];
+      if(at.length){
+        var a0 = at[0], tx = at.length === 1 && a0 && !a0.isImage && !a0.isVideoWatch && !a0.error && typeof a0.text === 'string' ? cleanWords(a0.text) : '';
+        if(!want.ref || tx.length < 24 || tx.length > 6000 || tx.indexOf('⚠️') === 0) return false;
+        want.lyrics = tx; want.ref = false; want.file = at.slice();
+      }
+      var mode = String(window.__omMode || '');
+      if(mode === 'cc' || mode.indexOf('image') === 0 || window.__agentModeOn === true) return false;
+    }catch(e){ __swallow(e, 'song:mode'); }
+    if(!token()){ if(typeof window.requireLogin === 'function') window.requireLogin('guestLimit'); return true; } // نصّه يبقى في الخانة
+    var cur = getCurrent();
+    if(!cur){ cur = { id: 'p_' + Date.now(), title: '', messages: [], code: '', codeType: 'html' }; state.projects.push(cur); state.currentId = cur.id; }
+    if(cur.messages.length === 0) cur.title = String(text).slice(0, 30);
+    if(want.ref) want.lyrics = lastWords(cur);
+    var um = { role: 'user', content: text }; if(want.file) um.attachments = want.file;
+    var ed = window.__chatEditRequest;
+    if(ed && ed.projectId === cur.id && ed.index >= 0 && ed.index < cur.messages.length) cur.messages.splice(ed.index, cur.messages.length - ed.index, um);
+    else cur.messages.push(um);
+    var song = { id: 'sg' + newJob(), state: want.topic && !want.lyrics ? 'writing' : 'form', lyrics: want.lyrics, topic: want.topic, type: want.type, voice: want.voice, mood: want.mood };
+    if(want.lyrics.length > MAX) song.err = 'songELong';
+    cur.messages.push({ role: 'assistant', _sys: 'song', content: tt('songIntro'), cards: { kind: 'song', song: song } });
+    cur.updatedAt = Date.now(); cur.lastMsgWasImageEdit = false;
+    window.__chatEditRequest = null;
+    try{ if(typeof setChatEditNotice === 'function') setChatEditNotice(false); }catch(e){ __swallow(e, 'song:edit'); }
+    var p = $('#prompt'); if(p) p.value = '';
+    try{ if(window.__promptAutoGrow) window.__promptAutoGrow(); }catch(e){ __swallow(e, 'song:grow'); }
+    if(pendingAttachments.length){ pendingAttachments = []; renderAttachStrip(); }
+    document.body.classList.remove('omranWelcome');
+    if(song.state === 'writing') write(song.id, want.topic);
+    renderAll(); saveState();
+    return true;
+  }
+  window.omranSongSend = send;
+
+  /* ───── الخادم ───── */
+  function errKey(code, status){
+    return ({ song_quran: 'songEQuran', song_unsafe: 'songEUnsafe', song_copy: 'songECopy', song_blocked: 'songEBlocked', song_too_long: 'songELong', song_no_lyrics: 'songEShort', song_no_topic: 'songEShort',
+      song_busy: 'songEBusy', song_full: 'songEFull', song_write_limit: 'songEWriteLimit', song_write_failed: 'songEWrite', points_insufficient: 'songEPoints', song_share_full: 'songEShareFull',
+      song_share_big: 'songEShareBig', song_photo_bad: 'songEPhoto', daily_limit: 'songEShareLimit', daily_bytes: 'songEShareLimit', auth_required: 'songELogin' })[code] || (status === 401 ? 'songELogin' : 'songEFail');
+  }
+  function post(op, body, ms, raw){
+    return fetch(API + op, { method: 'POST', headers: { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' }, signal: AbortSignal.timeout(ms),
+      body: raw ? new Blob([JSON.stringify(body) + '\n', raw]) : JSON.stringify(body) });
+  }
+  async function json(r){ try{ return (await r.json()) || {}; }catch(e){ return {}; } }
+  async function write(id, idea){
+    if(live[id]) return;
+    live[id] = true; set(id, { state: 'writing', err: '' });
+    var up = { state: 'form' };
+    try{
+      var c = find(id) || {}, r = await post('write', { token: token(), topic: idea, type: c.type, mood: c.mood }, 45000), d = await json(r);
+      if(r.ok && d.lyrics){ up.lyrics = d.lyrics; up.title = d.title || ''; up.to = d.to || ''; up.topic = idea; } else up.err = errKey(d.error, r.status);
+    }catch(e){ __swallow(e, 'song:write'); up.err = 'songEWrite'; }
+    delete live[id];
+    set(id, up);
+  }
+  /** ردّ التوليد: سطر JSON ثمّ «\n» ثمّ mp3 */
+  async function unframe(r){
+    var a = new Uint8Array(await r.arrayBuffer()), nl = a.indexOf(10);
+    if(nl < 2) throw new Error('song frame');
+    var meta = JSON.parse(new TextDecoder().decode(a.subarray(0, nl)));
+    var body = a.subarray(nl + 1);
+    if(body.length < 2000) throw new Error('song short');
+    return { meta: meta, blob: new Blob([body], { type: meta.mime || 'audio/mpeg' }) };
+  }
+  async function make(id){
+    var c = find(id);
+    if(!c || live[id] || c.state !== 'form') return;
+    if(!token()){ if(typeof window.requireLogin === 'function') window.requireLogin('guestLimit'); return; }
+    for(var k in live) if(live[k] === 'make'){ set(id, { err: 'songEBusy' }); return; }
+    var lyr = cleanWords(c.lyrics);
+    if(lyr.replace(/\s/g, '').length < 8){ set(id, { err: 'songEShort' }); return; }
+    if(lyr.length > MAX){ set(id, { err: 'songELong' }); return; }
+    var job = newJob(), home = projOf(id);
+    homes[job] = home && home.id;
+    live[id] = 'make'; mark(job, true);
+    set(id, { state: 'working', job: job, t0: Date.now(), err: '' });
+    try{
+      var r = await post('create', { token: token(), confirmed: true, job: job, lyrics: lyr, type: c.type, voice: c.voice, mood: c.mood, title: c.title || '', to: c.to || '' }, 295000);
+      if(r.ok && r.headers.get('X-Song')){ var got = await unframe(r); await done(id, job, got.meta, got.blob); return; }
+      var d = await json(r);
+      if(r.ok || (r.status >= 500 && !d.error)) await follow(id, job); // المعرّف نفسه يعمل بعد، أو بوّابة قطعت الردّ
+      else over(id, job, errKey(d.error, r.status));
+    }catch(e){ __swallow(e, 'song:make'); await follow(id, job); }
+    finally{ delete live[id]; refresh(id); wallet(); }
+  }
+  function over(id, job, err){ mark(job, false); set(id, { state: 'form', job: '', err: err || '' }); }
+  /** انقطع الردّ: نسأل عن المعرّف حتّى يُحسم. لا توليد جديد هنا أبدًا. بلا شبكة تبقى البطاقة «يلحّن» ومعها «شوف النتيجة» — لا نحكم على ما لم نره. */
+  async function follow(id, job){
+    var c = find(id), until = Math.max(Date.now() + 20000, ((c && c.t0) || Date.now()) + 330000), miss = 0;
+    while(Date.now() < until){
+      var d = null;
+      try{ var q = await post('status', { token: token(), job: job }, 20000); d = q.ok ? await json(q) : null; }catch(e){ __swallow(e, 'song:status'); }
+      if(d && d.state === 'done' && d.id){
+        try{
+          var r = await fetch(API + 'audio&id=' + encodeURIComponent(d.id), { signal: AbortSignal.timeout(90000) });
+          if(r.ok){ await done(id, job, d, await r.blob()); return; }
+          if(r.status === 404) break;
+        }catch(e){ __swallow(e, 'song:fetch'); }
+      }
+      else if(d && d.state === 'failed'){ over(id, job, errKey(d.error)); return; }
+      else if(d && d.state === 'sent') break;
+      else if(d && d.state === 'unknown' && ++miss >= 3) break;
+      d = null;
+      await sleep(5000);
+    }
+    if(d) over(id, job, 'songELost'); else set(id, { err: 'songOffline' });
+  }
+  function recheck(id){
+    var c = find(id); if(!c || live[id] || !c.job) return;
+    live[id] = 'make'; set(id, { err: '', t0: Math.max(c.t0 || 0, Date.now() - 300000) });
+    follow(id, c.job).catch(function(e){ __swallow(e, 'song:resume'); }).then(function(){ delete live[id]; refresh(id); wallet(); });
+  }
+  async function done(id, job, meta, blob){
+    /* حُذفت البطاقة أثناء التلحين: الأغنية تنزل في محادثتها؛ وحُذفت المحادثة: لا تأكيد استلام فترجع نقاطه */
+    var sid = 'sd' + job, p = projOf(id) || (homes[job] && state.projects.filter(function(x){ return x && x.id === homes[job]; })[0]) || null, kept = false;
+    blobs[sid] = blob;
+    try{ await idbSet('song-' + sid, blob); kept = true; }catch(e){ __swallow(e, 'song:keep'); }
+    if(meta.ack && kept && p) post('ack', { token: token(), job: job }, 20000).catch(function(e){ __swallow(e, 'song:ack'); });
+    mark(job, false);
+    if(p && !find(sid)){
+      var lines = (Array.isArray(meta.lines) ? meta.lines : []).map(function(l){ return typeof l.s === 'number' ? { t: String(l.t || ''), s: l.s } : { t: String((l && l.t) || '') }; });
+      p.messages.push({ role: 'assistant', content: '🎵 ' + (meta.title || tt('songReady')), cards: { kind: 'song', song: { id: sid, state: 'done', from: id, title: meta.title || '', to: meta.to || '', type: meta.type, voice: meta.voice, mood: meta.mood, lines: lines, sid: meta.id || '', bytes: blob.size } } });
+      p.updatedAt = Date.now(); p.lastMsgWasImageEdit = false; touch(p);
+    }
+    patch(id, { state: 'form', job: '', err: '', made: 1 });
+    persist(); refresh(id);
+    try{ if(typeof renderAll === 'function') renderAll(true); }catch(e){ __swallow(e, 'song:render'); }
+  }
+
+  /* ───── الصوت ───── */
+  var player = null, playing = '', url = '', raf = 0;
+  async function blobOf(c){
+    if(blobs[c.id]) return blobs[c.id];
+    var b = null;
+    try{ b = await idbGet('song-' + c.id); }catch(e){ __swallow(e, 'song:idb'); }
+    var from = c.gift || c.sid;
+    if(!b && from){ try{ var r = await fetch(API + 'audio&id=' + encodeURIComponent(from), { signal: AbortSignal.timeout(60000) }); if(r.ok){ b = await r.blob(); idbSet('song-' + c.id, b).catch(function(e){ __swallow(e, 'song:rekeep'); }); } }catch(e){ __swallow(e, 'song:refetch'); } }
+    if(b) blobs[c.id] = b;
+    return b || null;
+  }
+  function busyVoice(){
+    try{ return (typeof mahaCallActive !== 'undefined' && !!mahaCallActive) || (typeof mahaCallStarting !== 'undefined' && !!mahaCallStarting) || (typeof callAgentBusy === 'function' && !!callAgentBusy()); }
+    catch(e){ return false; }
+  }
+  function pause(){ try{ if(player && !player.paused) player.pause(); }catch(e){ __swallow(e, 'song:pause'); } }
+  window.omranSongPause = pause; // stopAllSpeaking (app-02): صوت الردود ومها والمكالمات يوقف الأغنية
+  /* بلا أزمنة من الخادم: تُوزَّع الأسطر على المدّة بطول نصّها بعد مقدّمة قصيرة */
+  function starts(c, dur){
+    var ls = c.lines || [];
+    if(ls.length && ls.every(function(l){ return typeof l.s === 'number'; })) return ls.map(function(l){ return l.s; });
+    if(!(dur > 0)) return [];
+    var lead = Math.min(8, dur * 0.08), sum = 0, at = 0;
+    ls.forEach(function(l){ sum += l.t.length + 6; });
+    return ls.map(function(l){ var s = lead + (dur * 0.95 - lead) * at / (sum || 1); at += l.t.length + 6; return s; });
+  }
+  function clock(s){ s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  function tick(){
+    if(raf){ cancelAnimationFrame(raf); raf = 0; }
+    var w = mounted[playing], u = w && w.__ui, c = find(playing);
+    if(!player || !u || !c) return;
+    var dur = isFinite(player.duration) ? player.duration : 0, now = player.currentTime;
+    u.play.textContent = player.paused ? '▶' : '❚❚';
+    u.play.setAttribute('aria-label', tt(player.paused ? 'songPlay' : 'songPause'));
+    if(!u.drag) u.seek.value = dur ? String(Math.round(now / dur * 1000)) : '0';
+    u.time.textContent = clock(now) + (dur ? ' / ' + clock(dur) : '');
+    var st = starts(c, dur), on = -1;
+    for(var i = 0; i < st.length; i++) if(now >= st[i] - 0.15) on = i;
+    if(on !== u.on){
+      if(u.rows[u.on]) u.rows[u.on].classList.remove('on');
+      u.on = on;
+      var row = u.rows[on];
+      if(row){ row.classList.add('on'); u.box.scrollTop = Math.max(0, row.offsetTop - u.box.clientHeight / 2 + row.offsetHeight / 2); }
+    }
+    if(!player.paused) raf = requestAnimationFrame(tick);
+  }
+  async function load(id){
+    var c = find(id), b = c && await blobOf(c);
+    if(!b){ var w = mounted[id]; if(w && w.__ui) w.__ui.note.textContent = tt('songGone'); return false; }
+    if(playing === id && player) return true;
+    pause();
+    if(url){ try{ URL.revokeObjectURL(url); }catch(e){ __swallow(e, 'song:revoke'); } }
+    var old = playing;
+    url = URL.createObjectURL(b); playing = id;
+    if(!player){ player = new Audio(); ['play', 'pause', 'ended', 'loadedmetadata', 'seeked', 'timeupdate'].forEach(function(ev){ player.addEventListener(ev, tick); }); }
+    player.src = url;
+    if(old && old !== id) refresh(old);
+    return true;
+  }
+  async function toggle(id, at){
+    if(playing === id && player && !player.paused && at == null){ pause(); return; }
+    if(busyVoice()) return;
+    if(!(await load(id))) return;
+    try{ if(typeof stopAllSpeaking === 'function') stopAllSpeaking(); }catch(e){ __swallow(e, 'song:hush'); }
+    if(at != null) player.currentTime = at;
+    try{ await player.play(); }catch(e){ __swallow(e, 'song:play'); }
+  }
+
+  /* ───── البطاقة ───── */
+  function css(){
+    if(document.getElementById('omranSongCss')) return;
+    var st = el('style'); st.id = 'omranSongCss';
+    st.textContent = '.omSgWrap{margin:6px 0 10px;max-width:560px;white-space:normal;}'
+      + '.msg .omSg{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--border,rgba(255,255,255,.14));border-radius:var(--r-3,14px);background:rgba(127,127,127,.10);color:var(--text,#eee) !important;}'
+      + '.msg .omSgT{font-size:15px;font-weight:800;line-height:1.4;color:var(--text,#eee) !important;overflow-wrap:anywhere;}'
+      + '.msg .omSgS{font-size:12.5px;line-height:1.55;color:var(--muted,#9aa3b2) !important;}'
+      + '.msg .omSgErr{font-size:13px;line-height:1.55;font-weight:700;color:#f87171 !important;}'
+      + '.omSgArea{box-sizing:border-box;width:100%;min-height:150px;resize:vertical;padding:10px 12px;border-radius:12px;border:1px solid var(--border,rgba(255,255,255,.18));background:rgba(127,127,127,.10);color:var(--text,#eee);font:inherit;font-size:15px;line-height:1.8;}'
+      + '.omSgIn{box-sizing:border-box;flex:1 1 180px;min-width:0;min-height:42px;padding:8px 12px;border-radius:12px;border:1px solid var(--border,rgba(255,255,255,.18));background:rgba(127,127,127,.10);color:var(--text,#eee);font:inherit;font-size:15px;}'
+      + '.omSgRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}'
+      + '.msg .omSgChip,.msg .omSgBtn{-webkit-appearance:none;appearance:none;font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--border,rgba(255,255,255,.18)) !important;background:rgba(127,127,127,.12) !important;color:var(--text,#eee) !important;}'
+      + '.msg .omSgChip{min-height:36px;padding:6px 13px;border-radius:999px;font-size:13px;}'
+      + '.msg .omSgChip[aria-pressed="true"]{background:rgba(16,185,129,.20) !important;border-color:#10b981 !important;}'
+      + '.msg .omSgBtn{min-height:42px;padding:9px 18px;border-radius:999px;font-size:13.5px;}'
+      + '.msg .omSgMain{background:#059669 !important;border-color:transparent !important;color:#fff !important;}'
+      + '.msg .omSgBtn:disabled,.msg .omSgChip:disabled{opacity:.55;cursor:default;}'
+      + '.msg .omSgPlay{flex:0 0 auto;width:52px;height:52px;min-height:0;padding:0;border-radius:50%;font-size:18px;line-height:1;}'
+      + '.omSgSeek{flex:1 1 120px;min-width:0;accent-color:#10b981;height:28px;direction:ltr;}'
+      + '.msg .omSgTime{font-size:12.5px;direction:ltr;font-variant-numeric:tabular-nums;color:var(--muted,#9aa3b2) !important;}'
+      + '.omSgLines{position:relative;max-height:216px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;}'
+      + '.msg .omSgLine{-webkit-appearance:none;appearance:none;border:0 !important;background:none !important;cursor:pointer;text-align:start;font:inherit;font-size:15.5px;line-height:1.7;padding:4px 8px;border-radius:8px;color:var(--muted,#9aa3b2) !important;}'
+      + '.msg .omSgLine.on{color:var(--text,#fff) !important;font-weight:800;background:rgba(16,185,129,.16) !important;}'
+      + '.omSgBar{height:6px;border-radius:99px;overflow:hidden;background:rgba(127,127,127,.22);} .omSgBar i{display:block;height:100%;width:35%;border-radius:99px;background:#10b981;animation:omSgGo 1.6s ease-in-out infinite;}'
+      + '@keyframes omSgGo{0%{transform:translateX(-110%)}100%{transform:translateX(300%)}} @media (prefers-reduced-motion:reduce){.omSgBar i{animation:none;width:100%;opacity:.6}}'
+      + '.omSgPic{width:52px;height:52px;border-radius:12px;object-fit:cover;}'
+      + 'html.mobile-ui .omSgWrap{max-width:100%;} html.mobile-ui .omSgActs .omSgBtn{flex:1 1 auto;}'
+      + 'html[data-mode="light"] .msg .omSg{background:#fff;border-color:rgba(0,0,0,.12);} html[data-mode="light"] .msg .omSgErr{color:#b91c1c !important;}';
+    document.head.appendChild(st);
+  }
+  function chips(box, c, field, list, label){
+    box.appendChild(el('div', 'omSgS', label));
+    var row = el('div', 'omSgRow'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', label);
+    list.forEach(function(x){
+      var b = el('button', 'omSgChip', x[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(c[field] === x[0]));
+      b.addEventListener('click', function(ev){
+        ev.stopPropagation(); var o = {}; o[field] = x[0]; patch(c.id, o); persist();
+        for(var i = 0; i < row.children.length; i++) row.children[i].setAttribute('aria-pressed', String(row.children[i] === b));
+      });
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+  }
+  function formCard(box, c){
+    box.appendChild(el('div', 'omSgT', '🎵 ' + tt('songTitle')));
+    var ta = el('textarea', 'omSgArea'); ta.dir = 'auto'; ta.maxLength = MAX; ta.value = c.lyrics || ''; ta.placeholder = tt('songPh'); ta.setAttribute('aria-label', tt('songPh'));
+    var keep = 0;
+    ta.addEventListener('input', function(){ patch(c.id, { lyrics: ta.value, title: '' }); clearTimeout(keep); keep = setTimeout(persist, 600); });
+    ta.addEventListener('keydown', function(ev){ ev.stopPropagation(); });
+    box.appendChild(ta);
+    var wr = el('div', 'omSgRow');
+    /* الخانة فيها فكرة قصيرة أو الفكرة محفوظة من الطلب — كلمات طويلة كتبها بنفسه لا تُستبدل */
+    var idea = function(){ var v = ta.value.trim(); return c.topic && (!v || v.indexOf('\n') !== -1) ? c.topic : (v.indexOf('\n') === -1 && v.length <= 300 ? v : ''); };
+    var w = btn('', '✍️ ' + tt(c.topic && c.lyrics ? 'songRewrite' : 'songWrite'), function(){ var i = idea(); if(i.length < 3){ set(c.id, { err: 'songEIdea' }); return; } write(c.id, i); });
+    wr.appendChild(w); wr.appendChild(el('span', 'omSgS', tt('songWriteFree'))); box.appendChild(wr);
+    chips(box, c, 'type', TYPES.map(function(x){ return [x[0], x[1] + ' ' + tt('songT' + cap(x[0]))]; }), tt('songType'));
+    chips(box, c, 'voice', VOICES.map(function(v){ return [v, tt('songV' + cap(v))]; }), tt('songVoice'));
+    chips(box, c, 'mood', MOODS.map(function(v){ return [v, tt('songM' + cap(v))]; }), tt('songMood'));
+    if(c.err) { var er = el('div', 'omSgErr', fill(tt(c.err), { n: MAX })); er.setAttribute('role', 'alert'); box.appendChild(er); }
+    var go = el('div', 'omSgRow omSgActs'), b = btn('omSgMain', priced(c.made ? 'songAgain' : 'songMake'), function(){ make(c.id); });
+    go.appendChild(b); box.appendChild(go);
+    if(!price() && typeof window.omranLoadCosts === 'function') window.omranLoadCosts().then(function(){ b.textContent = priced(c.made ? 'songAgain' : 'songMake'); }, function(e){ __swallow(e, 'song:cost'); });
+  }
+  function waitCard(box, title, sub){
+    box.appendChild(el('div', 'omSgT', title)).setAttribute('role', 'status');
+    var bar = el('div', 'omSgBar'); bar.appendChild(el('i')); box.appendChild(bar);
+    if(sub) box.appendChild(el('div', 'omSgS', sub));
+  }
+  function fileName(c){ return (String(c.title || 'om ai').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 60) || 'om ai') + '.mp3'; }
+  function doneCard(box, c, w){
+    var ui = w.__ui = { rows: [], on: -1, drag: false };
+    box.appendChild(el('div', 'omSgT', '🎵 ' + (c.title || tt('songReady')))).dir = 'auto';
+    if(c.to) box.appendChild(el('div', 'omSgS', '🎁 ' + c.to));
+    var row = el('div', 'omSgRow');
+    ui.play = btn('omSgMain omSgPlay', '▶', function(){ toggle(c.id); }); ui.play.setAttribute('aria-label', tt('songPlay'));
+    ui.seek = el('input', 'omSgSeek'); ui.seek.type = 'range'; ui.seek.min = '0'; ui.seek.max = '1000'; ui.seek.value = '0'; ui.seek.setAttribute('aria-label', tt('songSeek'));
+    ui.seek.addEventListener('input', function(){ ui.drag = true; });
+    ui.seek.addEventListener('change', function(){ ui.drag = false; if(playing === c.id && player && isFinite(player.duration)) player.currentTime = player.duration * Number(ui.seek.value) / 1000; });
+    ui.time = el('span', 'omSgTime', '0:00');
+    row.appendChild(ui.play); row.appendChild(ui.seek); row.appendChild(ui.time); box.appendChild(row);
+    ui.box = el('div', 'omSgLines');
+    (c.lines || []).forEach(function(l, i){
+      var b = el('button', 'omSgLine', l.t); b.type = 'button'; b.dir = 'auto';
+      b.addEventListener('click', function(ev){ ev.stopPropagation(); var dur = playing === c.id && player && isFinite(player.duration) ? player.duration : 0, st = starts(c, dur); toggle(c.id, st[i] != null ? st[i] : 0).catch(function(e){ __swallow(e, 'song:line'); }); });
+      ui.rows.push(b); ui.box.appendChild(b);
+    });
+    box.appendChild(ui.box);
+    ui.note = el('div', 'omSgS', ''); ui.note.setAttribute('role', 'status');
+    var withBlob = function(fn){ return function(){ blobOf(c).then(function(b){ if(b) fn(b); else ui.note.textContent = tt('songGone'); }).catch(function(e){ __swallow(e, 'song:blob'); }); }; };
+    var acts = el('div', 'omSgRow omSgActs');
+    acts.appendChild(btn('omSgMain', '🎁 ' + tt('songGift'), function(){ patch(c.id, { giftOpen: !(find(c.id) || {}).giftOpen }); refresh(c.id); }));
+    acts.appendChild(btn('', '⬇️ ' + tt('officeDownload'), withBlob(function(b){ msgSaveExport(b, fileName(c)); })));
+    acts.appendChild(btn('', tt('shareNextBtn'), withBlob(function(b){ window.omranShareMedia({ src: b, name: fileName(c), kind: 'file', download: function(){ msgSaveExport(b, fileName(c)); } }); })));
+    var from = find(c.from);
+    if(from){
+      var ag = btn('', '🔁 ' + priced('songAgain'), function(){
+        var f = find(c.from); if(!f || f.state !== 'form') return;
+        make(c.from); var m = mounted[c.from]; if(m && m.isConnected) m.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      });
+      if(!price() && typeof window.omranLoadCosts === 'function') window.omranLoadCosts().then(function(){ ag.textContent = '🔁 ' + priced('songAgain'); }, function(e){ __swallow(e, 'song:cost'); });
+      acts.appendChild(ag);
+    }
+    box.appendChild(acts);
+    if(c.giftOpen || c.giftUrl) gift(box, c, ui);
+    box.appendChild(ui.note);
+    if(playing === c.id) setTimeout(tick, 0);
+  }
+
+  /* ───── رابط الإهداء ───── */
+  var pics = {};
+  /** صورة الإهداء: تصغير فقط (لا تكبير) إلى ١٢٠٠ وJPEG تحت سقف الخادم — نسبة الأبعاد كما هي */
+  function shrink(file){
+    return new Promise(function(res, rej){
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onerror = function(){ URL.revokeObjectURL(u); rej(new Error('photo')); };
+      im.onload = function(){
+        try{
+          var side = 1200, out = null;
+          for(var i = 0; i < 4 && !out; i++, side = Math.round(side * 0.8)){
+            var k = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+            cv.width = Math.max(1, Math.round(im.naturalWidth * k)); cv.height = Math.max(1, Math.round(im.naturalHeight * k));
+            var x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height);
+            var d = cv.toDataURL('image/jpeg', 0.88);
+            if(d.length < 400000) out = { data: d.slice(d.indexOf(',') + 1), src: d, w: cv.width, h: cv.height };
+          }
+          URL.revokeObjectURL(u);
+          if(out) res(out); else rej(new Error('photo big'));
+        }catch(e){ rej(e); }
+      };
+      im.src = u;
+    });
+  }
+  function giftText(c){ return fill(tt(c.to ? 'songGiftMsgTo' : 'songGiftMsg'), { n: c.to || '', t: c.title || '' }); }
+  function gift(box, c, ui){
+    var g = el('div', 'omSgRow');
+    if(c.giftUrl){
+      box.appendChild(el('div', 'omSgS', tt('songGiftNote')));
+      g.appendChild(btn('omSgMain', tt('songGiftSend'), function(){ window.omranShareSheet({ text: giftText(c), url: c.giftUrl }); }));
+      g.appendChild(btn('', tt('songGiftOpen'), function(){ window.open(c.giftUrl, '_blank', 'noopener'); }));
+      g.appendChild(btn('', tt('songGiftOff'), function(b){
+        b.disabled = true;
+        post('unpublish', { token: token(), id: c.gift }, 20000).then(function(r){ if(!r.ok) throw new Error('unpublish ' + r.status); set(c.id, { gift: '', giftUrl: '', giftOpen: false }); })
+          .catch(function(e){ __swallow(e, 'song:off'); b.disabled = false; ui.note.textContent = tt('songEShare'); });
+      }));
+      box.appendChild(g); return;
+    }
+    var to = el('input', 'omSgIn'); to.type = 'text'; to.maxLength = 40; to.dir = 'auto'; to.value = c.to || ''; to.placeholder = tt('songGiftTo'); to.setAttribute('aria-label', tt('songGiftTo'));
+    to.addEventListener('input', function(){ patch(c.id, { to: to.value }); });
+    to.addEventListener('keydown', function(ev){ ev.stopPropagation(); });
+    g.appendChild(to);
+    var f = el('input'); f.type = 'file'; f.accept = 'image/*'; f.style.display = 'none';
+    var pic = el('img', 'omSgPic'); pic.alt = ''; pic.style.display = 'none';
+    var show = function(){ if(pics[c.id]){ pic.src = pics[c.id].src; pic.style.display = ''; } };
+    f.addEventListener('change', function(){
+      if(!f.files || !f.files[0]) return;
+      shrink(f.files[0]).then(function(p){ pics[c.id] = p; ui.note.textContent = ''; show(); }, function(e){ __swallow(e, 'song:photo'); ui.note.textContent = tt('songEPhoto'); });
+    });
+    g.appendChild(btn('', '🖼️ ' + tt('songGiftPhoto'), function(){ f.click(); })); g.appendChild(pic); g.appendChild(f); show();
+    box.appendChild(g);
+    var row = el('div', 'omSgRow omSgActs');
+    row.appendChild(btn('omSgMain', tt('songGiftMake'), function(b){
+      b.disabled = true; ui.note.textContent = tt('songGiftWait');
+      publish(c.id).then(function(err){ if(err){ var w = mounted[c.id]; if(w && w.__ui) w.__ui.note.textContent = tt(err); b.disabled = false; } });
+    }));
+    box.appendChild(row);
+    box.appendChild(el('div', 'omSgS', tt('songGiftNote')));
+  }
+  async function publish(id){
+    if(live[id]) return '';
+    live[id] = true;
+    try{
+      var c = find(id), b = await blobOf(c), p = pics[id];
+      if(!b) return 'songGone';
+      var r = await post('publish', { token: token(), title: c.title, to: String(c.to || '').trim(), type: c.type, lines: c.lines, photo: p ? p.data : '', pw: p ? p.w : 0, ph: p ? p.h : 0 }, 120000, b), d = await json(r);
+      if(r.status === 413) return 'songEShareBig';
+      if(!r.ok || !d.url) return r.status >= 500 && !d.error ? 'songEShare' : (d.error ? errKey(d.error, r.status).replace('songEFail', 'songEShare') : 'songEShare');
+      delete pics[id];
+      set(id, { gift: d.id, giftUrl: d.url });
+      return '';
+    }catch(e){ __swallow(e, 'song:publish'); return 'songEShare'; }
+    finally{ delete live[id]; }
+  }
+
+  function fillCard(w, c){
+    var a = document.activeElement, typing = a && w.contains(a) && /^(TEXTAREA|INPUT)$/.test(a.tagName) && a.type !== 'range';
+    if(typing && w.__state === c.state && !c.err && c.state === 'form') return; // لا تُسحب الخانة من تحت أصابعه
+    w.textContent = ''; w.__ui = null; w.__state = c.state;
+    var box = el('div', 'omSg'); w.appendChild(box);
+    if(c.state === 'done') doneCard(box, c, w);
+    else if(c.state === 'writing') waitCard(box, '✍️ ' + tt('songWriting'));
+    else if(c.state === 'working' && c.err){
+      box.appendChild(el('div', 'omSgT', '🎵 ' + tt('songTitle'))); box.appendChild(el('div', 'omSgErr', tt(c.err)));
+      var again = el('div', 'omSgRow'); again.appendChild(btn('omSgMain', tt('songCheck'), function(){ recheck(c.id); })); box.appendChild(again);
+    }
+    else if(c.state === 'working') waitCard(box, '🎶 ' + tt('songWorking'), tt('songWorkingSub'));
+    else formCard(box, c);
+  }
+  window.omranSongCard = function(song){
+    css();
+    var c = song || {}, w = mounted[c.id];
+    if(w && w.__song === c && w.__state === c.state && w.__lang === tt('songTitle')) return w; // العقدة نفسها: الصوت والكتابة لا ينقطعان
+    w = mounted[c.id] = el('div', 'omSgWrap'); w.setAttribute('data-keep-emoji', '1'); w.__song = c; w.__lang = tt('songTitle');
+    /* حالة علقت من جلسة سابقة: كتابة الكلمات تُعاد بضغطة، والتلحين يُسأل عنه بمعرّفه على الجهاز الذي طلبه */
+    if(!live[c.id]){
+      if(c.state === 'writing') patch(c.id, { state: 'form' });
+      else if(c.state === 'working'){
+        if(c.job && marked(c.job))setTimeout(function(){ recheck(c.id); }, 0);
+        else if(!(Date.now() - (c.t0 || 0) < 330000)) patch(c.id, { state: 'form', job: '' });
+      }
+    }
+    fillCard(w, c);
+    return w;
+  };
+
+  /* ───── «سوّ مثلها» من صفحة الإهداء: ‎/?song=1‎ يملأ خانة الكتابة، والإرسال بيده ───── */
+  try{
+    var u = new URL(location.href);
+    if(u.searchParams.get('song')){
+      u.searchParams.delete('song');
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+      var seed = function(){
+        try{
+          var p = $('#prompt'); if(!p || p.value) return;
+          p.value = tt('songSeed') + ' ';
+          p.dispatchEvent(new Event('input', { bubbles: true }));
+          p.focus();
+        }catch(e){ __swallow(e, 'song:seed'); }
+      };
+      var ready = (typeof loadLangFile === 'function' && typeof lang === 'string') ? loadLangFile(lang) : null;
+      if(ready && typeof ready.then === 'function') ready.then(seed, seed); else setTimeout(seed, 0);
+    }
+  }catch(e){ __swallow(e, 'song:open'); }
+  window.__omranSong = { starts: starts, flat: flat, cleanWords: cleanWords, errKey: errKey }; // للاختبار
 })();
 window.__omLatePartsOk = true;
