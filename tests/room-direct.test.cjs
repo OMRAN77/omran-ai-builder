@@ -23,7 +23,7 @@ const T = I18N.en;
 const tick = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
 const FNS = ['function camTrack(', 'function afterCam(', 'function pickOthers(', 'function revideo(', 'function directOn(', 'function isSdp(',
   'function dvRate(', 'function passDv(', 'function dvOk(', 'function capRate(', 'function guestsNow(', 'function tile(', 'function drawVids(', 'function fromHost(',
-  'function left(', 'function dvFrom(', 'function dvRtc(', 'function dvSync(', 'function dvReport(', 'function dvSees(', 'function dvLink(',
+  'function sit(', 'function seats(', 'function people(', 'function left(', 'function dvFrom(', 'function dvRtc(', 'function dvSync(', 'function dvReport(', 'function dvSees(', 'function dvLink(',
   'function dvCall(', 'function dvLost(', 'function dvClose(', 'function dvStop(', 'function dvSig(',
   'function gathered(', 'function poll(', 'function admit(', 'function drop(', 'function capOf(', 'var send = function', 'var toHost = function'];
 const SRC = FNS.map((h) => fnSrc(html, h)).join('\n');
@@ -95,7 +95,8 @@ function page(init) {
     peers: new Map(), members: [], callAt: 0, callWho: '', callOver() {}, chatOpen: false, unread: 0, dv: null, dvStamps: new Map(), cam: null, camOn: false, facing: 'user', gv: [], gstreams: [], slots: [],
     tiles: new Map(), heard: new Map(), draws: 0, plans: 0,
     draw() { ctx.draws++; }, say() {}, fmt: (s, n) => String(s).replace('{n}', n), cleanName: (v) => String(v || 'guest'),
-    $: (id) => (id === 'vids' ? vids : null), setMic: () => Promise.resolve(true), setCam: () => Promise.resolve(true), gone() {}, hear() {}, remix() {},
+    $: (id) => (id === 'vids' ? vids : null), callWho: 'x', hang: false, game: null, quizT: 0, pass: '', nonce: () => 'a'.repeat(24),      // v-rab3-sit: these rooms are calls (a hangout's seats: tests/room-sit.test.cjs)
+    setMic: () => Promise.resolve(true), setCam: () => Promise.resolve(true), gone() {}, hear() {}, remix() {},
     tellRoster() {}, loadPlan() { ctx.plans++; }, leftLine: () => '', endFree() {}, clearInterval() {},
     call(b) { calls.push(J(b)); return Promise.resolve(reply(b)); },
     setTimeout(fn, ms) { const id = ++tid; timers.push({ id, fn, at: now + (ms || 0) }); return id; },

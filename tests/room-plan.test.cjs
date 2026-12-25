@@ -31,6 +31,7 @@ function page(reply, init) {
     MAX: 10, T, fmt, L: 'en', token: 'tok', linkCode: '', role: null, code: '', key: '', myId: '', myName: 'Omran', error: '', busy: '', q: '',
     plan: null, cap: 10, roomPlan: '', roomLeft: null, roomLeftAt: 0, timeUp: false, quote: null, noPoints: false, planBusy: false,
     peers: new Map(), asks: [], lines: [], pollT: null, quiet: 0, iceFor: '', icePromise: null, RTC: {},
+    game: null, quizT: 0, pass: '', nonce: () => 'a'.repeat(24),      // v-rab3-sit
     callWho: '', callAt: 0, chatOpen: false, unread: 0, ringT: 0, clearTimeout: () => {},      // v-rab3-calls: the call's own state (closeRoom clears it)
     Date: class extends Date { static now() { return now; } }, draws: 0,
     call: (b) => { sent.push(JSON.parse(JSON.stringify(b))); return Promise.resolve(reply(b)); },
@@ -149,8 +150,8 @@ test('صاحب الغرفة المجّانيّة يرى الدقائق البا�
   assert.ok(!sc.includes('data-sub='), 'لا زرّ اشتراك للمشترك');
   c.ctx.setPlan({ plan: 'own', cap: 10, left: null, sub: null, cost: 37 });
   assert.equal(c.ctx.planCard(), '', 'صاحب التطبيق وVIP: لا بطاقة');
-  assert.match(fnSrc(html, 'function homeView('), /if \(moreOpen\) return planCard\(\) \+ codeCard\(\) \+ contactsCard\(false\);/, 'البطاقة في الشاشة الأولى خلف ⋮ (v-rab3-calls)');
-  assert.match(fnSrc(html, 'function homeView('), /return setupCard\(\) \+ \(planNeed\(\) \? planCard\(\) : ''\)/, 'وتطلع وحدها عند الحدّ');
+  assert.match(fnSrc(html, 'function homeView('), /if \(token && moreOpen\) return planCard\(\) \+ codeCard\(\) \+ contactsCard\(false\);/, 'البطاقة في الشاشة الأولى خلف ⋮ (v-rab3-calls)');
+  assert.match(fnSrc(html, 'function homeView('), /return \(token && planNeed\(\) \? planCard\(\) : ''\) \+/, 'وتطلع وحدها عند الحدّ');
 });
 
 test('{timeUp:true}: الغرفة تُسكَّر للكلّ (closeRoom) وتظهر «خلصت ساعتك المجانية» مع زرّ الاشتراك؛ وفتح غرفة بعدها يُرفض بالرسالة نفسها', async () => {

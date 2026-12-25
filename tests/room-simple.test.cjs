@@ -24,29 +24,39 @@ const fns = (src, ...heads) => heads.map((h) => fnSrc(src, h)).join('\n');
 const count = (s, re) => (s.match(re) || []).length;
 
 const T = { callBtn: 'Call', friendsTitle: 'FRIENDS', open: 'OPEN', openHint: 'HINT', needLogin: 'LOGIN', more: 'MORE', welTitle: 'FINDME', linkOpenBtn: 'LINKNUM', welDone: 'CONTINUE',
-  joinCode: 'JOINCODE', name: 'Name', join: 'JOIN', voiceCall: 'VOICE', videoCall: 'VIDEO', groupCall: 'GROUP', notOnAppTitle: 'NOTONAPP', noFriends: 'NOFRIENDS',
+  joinCode: 'JOINCODE', name: 'Name', join: 'JOIN', voiceCall: 'VOICE', videoCall: 'VIDEO', sitTitle: 'HANGOUT', sitSub: 'SITSUB', sitStart: 'STARTSIT', haveCode: 'HAVECODE', callOne: 'CALLONE', notOnAppTitle: 'NOTONAPP', noFriends: 'NOFRIENDS',
   signTitle: 'SIGNTITLE', signBtn: 'SIGNIN', byCode: 'BYCODE', inviteBtn: 'Invite', searchPh: 'Search', contactsTitle: 'CONTACTS', moreHidden: '{n} more' };
 function page(over) {
   const ctx = Object.assign({
     T, token: 'tok', book: null, contacts: [], myPhone: '+971•••••01', myName: 'Omran', linkVia: ['telegram'], linkedNow: false, plink: null,
     bridge: false, androidUA: false, syncAsk: false, syncBusy: '', syncGo: '', installNote: false, syncHome: true, findQ: '',
-    welcome: false, linkOpen: false, moreOpen: false, plan: { plan: 'free', left: 3600 }, timeUp: false, capHit: false, noPoints: false, quote: null, planBusy: false, planUp: false,
-    ICON: { phone: '[P]', cam: '[V]', group: '[G]' }, fmt: (s, n) => String(s).replace('{n}', n),
+    welcome: false, linkOpen: false, moreOpen: false, codeOpen: false, callsOpen: false, plan: { plan: 'free', left: 3600 }, timeUp: false, capHit: false, noPoints: false, quote: null, planBusy: false, planUp: false,
+    ICON: { phone: '[P]', cam: '[V]' }, fmt: (s, n) => String(s).replace('{n}', n),
     manualPhones() { const m = {}; (ctx.contacts || []).forEach((c) => { m[c.phone] = 1; }); return m; },
     syncBox: () => '[SYNC]', phoneBox: () => '[PHONE]', planCard: () => '[PLAN]', contactsCard: () => '[CONTACTS]',
   }, over || {});
   vm.runInNewContext(fns(html, 'function findHit(', 'function friendRows(', 'function inviteHome(', 'function callLists(', 'function codeCard(', 'function inviteFilter(',
-    'function needSync(', 'function needPhone(', 'function setupCard(', 'function planNeed(', 'function homeView(', 'var esc = function'), ctx);
+    'function needSync(', 'function needPhone(', 'function setupCard(', 'function planNeed(', 'function homeView(', 'function callsView(', 'var esc = function'), ctx);
   return ctx;
 }
 
 // v-rab3-calls (المالك ٢٥ ديسمبر: «عطني فكره اسهل… نفس بوتم ونفس الوتساب… المستخدمون يقولون التطبيق جميل لكن معقد»): الشاشة الأولى هي
-// المكالمات — ربعك وزرّا الصوت والفيديو، ومن ليس على التطبيق بـ«ادعه»، و«مكالمة جماعية» تحت؛ الباقي خلف ⋮. حلّت محلّ «افتح غرفة/أكثر».
-test('الشاشة الأولى مكالمات: ربعك بزرّي صوت وفيديو، و«مكالمة جماعية» — لا «افتح غرفة» ولا اشتراك ولا كود ولا إدارة جهات', () => {
-  const h = page({ syncHome: false, contacts: [{ phone: '+971500000004', name: 'سالم', onApp: true }] }).homeView();
+// المكالمات — ربعك وزرّا الصوت والفيديو، ومن ليس على التطبيق بـ«ادعه»؛ الباقي خلف ⋮. حلّت محلّ «افتح غرفة/أكثر».
+// v-rab3-sit («ابدأ بالجلسة والأسئلة»): الشاشة الأولى «ابدأ جلسة» و«عندي كود»، والمكالمات سطر تحت (callsOpen)؛ والجلسة حلّت محلّ «مكالمة جماعية».
+test('الشاشة الأولى: «ابدأ جلسة» و«عندي كود» و«اتّصل بواحد من ربعك» — لا قائمة ولا اشتراك ولا إعداد', () => {
+  const p = page({ contacts: [{ phone: '+971500000004', name: 'سالم', onApp: true }], androidUA: true, myPhone: null });
+  let h = p.homeView();
+  assert.ok(h.startsWith('<div class="hero">') && h.includes('<h2>HANGOUT</h2><p>SITSUB</p><button type="button" class="cta" data-host="1">STARTSIT</button><button type="button" class="soft cta" data-code="1">HAVECODE</button><button type="button" class="lnk" data-calls="1">[P]CALLONE</button>'));
+  for (const gone of ['[PLAN]', 'BYCODE', '[CONTACTS]', '[SYNC]', '[PHONE]', 'FINDME', 'FRIENDS', 'data-ring', 'disabled']) assert.ok(!h.includes(gone), gone + ' لا يظهر');
+  p.codeOpen = true; h = p.homeView();
+  assert.ok(h.includes('id="cd"') && !h.includes('HAVECODE'), 'الكود ينفتح مكان زرّه');
+});
+
+test('المكالمات (خلف «اتّصل بواحد من ربعك»): ربعك بزرّي صوت وفيديو — لا «افتح غرفة» ولا اشتراك ولا كود ولا إدارة جهات', () => {
+  const h = page({ callsOpen: true, syncHome: false, contacts: [{ phone: '+971500000004', name: 'سالم', onApp: true }] }).homeView();
   assert.ok(!h.includes('data-host="1" disabled') && !h.includes('OPEN') && !h.includes('data-more'), 'لا زرّ غرفة ولا «أكثر» في الصفحة (⋮ في الرأس)');
   assert.match(h, /<h3 class="sec">FRIENDS<\/h3><ul class="calls" id="flist"><li><span>سالم<small dir="ltr">\+971500000004<\/small><\/span><button type="button" class="cb" data-ring="\+971500000004" data-v="0" aria-label="VOICE" title="VOICE">\[P\]<\/button><button type="button" class="cb" data-ring="\+971500000004" data-v="1" aria-label="VIDEO" title="VIDEO">\[V\]<\/button><\/li><\/ul>/);
-  assert.ok(h.endsWith('<button type="button" class="fab" data-host="1">[G]GROUP</button>'), 'مكالمة جماعية تحت');
+  assert.ok(!h.includes('data-host'), 'الجلسة في الشاشة الأولى لا هنا');
   for (const gone of ['[PLAN]', 'BYCODE', '[CONTACTS]', '[SYNC]', '[PHONE]', 'FINDME', 'id="find"']) assert.ok(!h.includes(gone), gone + ' لا يظهر');
 });
 
@@ -62,9 +72,9 @@ test('⋮ مفتوحة: الاشتراك، الدخول بكود، وإدارة 
 test('بلا حساب: «سجّل دخول» واحد (يأخذ لدخول التطبيق) و«ادخل بكود» — لا زرّ معطّل', () => {
   let p = page({ token: '', contacts: null, plan: null });
   let h = p.homeView();
-  assert.equal(h, '<div class="card signin"><h2>SIGNTITLE</h2><button type="button" data-login="1">SIGNIN</button><button type="button" class="soft" data-more="1">BYCODE</button></div>');
-  p.moreOpen = true; h = p.homeView();
-  assert.ok(h.includes('data-login="1"') && h.includes('data-join="1"') && !h.includes('class="soft" data-more'), 'الكود مفتوح تحت الدخول');
+  assert.ok(h.endsWith('<h2>HANGOUT</h2><p>SIGNTITLE</p><button type="button" class="cta" data-login="1">SIGNIN</button><button type="button" class="soft cta" data-code="1">HAVECODE</button></div>'));
+  p.codeOpen = true; h = p.homeView();
+  assert.ok(h.includes('data-login="1"') && h.includes('data-join="1"') && !h.includes('data-host') && !h.includes('data-calls'), 'الكود مفتوح تحت الدخول');
   assert.ok(!h.includes('disabled') && !h.includes('FINDME') && !h.includes('FRIENDS'));
   assert.match(html, /var moreOpen = false, linkOpen = false, capHit = false, planUp = false, syncHome = !book;/);
   assert.match(html, /else if \(d\.login\) location\.href = '\/';/);
@@ -72,7 +82,7 @@ test('بلا حساب: «سجّل دخول» واحد (يأخذ لدخول ال�
 
 test('ربعك: من جهات الهاتف (بالرمز) ومن المحفوظين على التطبيق، والباقون بـ«ادعه» — مهرَّبة، والبحث بالاسم أو الرقم', () => {
   const h64 = 'a'.repeat(64);
-  const p = page({ book: { list: [{ n: '<b>سالم</b>', p: '+971500000002', h: h64, t: 'tok1' }, { n: 'مو على التطبيق', p: '+971500000003', h: 'b'.repeat(64) },
+  const p = page({ callsOpen: true, book: { list: [{ n: '<b>سالم</b>', p: '+971500000002', h: h64, t: 'tok1' }, { n: 'مو على التطبيق', p: '+971500000003', h: 'b'.repeat(64) },
     { n: 'محفوظ يدويًّا', p: '+971500000004', h: 'c'.repeat(64), t: 'tok2' }] },
     contacts: [{ phone: '+971500000004', name: 'فاطمة"', onApp: true }, { phone: '+971500000005', name: 'علي', onApp: false }] });
   const f = p.friendRows('');
@@ -130,7 +140,7 @@ test('بعد التسجيل (?welcome=1): الخطوتان مفتوحتان، و
   const strip = (q) => q.replace(/([?&])welcome=1(&|$)/, (m, a, b) => (b ? a : ''));
   assert.match(html, /search\.replace\(\/\(\[\?&\]\)welcome=1\(&\|\$\)\/, function \(m, a, b\) \{ return b \? a : ''; \}\)/, 'العلامة تخرج من العنوان فورًا');
   assert.deepEqual(['?welcome=1', '?welcome=1&lang=ar', '?lang=ar&welcome=1', '?c=1234&welcome=1&lang=en'].map(strip), ['', '?lang=ar', '?lang=ar', '?c=1234&lang=en']);
-  assert.match(html, /if \(welcome\) \{ linkOpen = true; if \(\(bridge \|\| androidUA\) && !book && !syncOk\(\)\) syncAsk = true; \}\n  loadContacts\(\);/, 'الإفصاح أوّلًا كما هو — لا قراءة قبل «اسمح»');
+  assert.match(html, /if \(welcome \|\| syncHash\) callsOpen = true;[^\n]*\n  if \(welcome\) \{ linkOpen = true; if \(\(bridge \|\| androidUA\) && !book && !syncOk\(\)\) syncAsk = true; \}\n  loadContacts\(\);/, 'الإفصاح أوّلًا كما هو — لا قراءة قبل «اسمح»');
   assert.match(html, /else if \(d\.wdone\) \{ lsDel\('room-welcome'\); location\.href = '\/'; \}/);
 });
 
@@ -142,7 +152,7 @@ test('الاشتراك يطلع وحده عند الحدّ فقط — ويبقى
     p = page(hit);
     assert.equal(p.planNeed(), true, JSON.stringify(hit));
     const h = p.homeView();
-    assert.ok(h.startsWith('[PLAN]') && h.indexOf('[PLAN]') < h.indexOf('FRIENDS'), 'فوق المكالمات (v-rab3-calls)');
+    assert.ok(h.startsWith('[PLAN]') && h.indexOf('[PLAN]') < h.indexOf('STARTSIT'), 'فوق «ابدأ جلسة»');
   }
   p = page({ timeUp: true }); p.planNeed();
   p.timeUp = false; p.plan = { plan: 'sub' };
@@ -160,7 +170,7 @@ test('موصولة: الرسم، الأزرار، الجهات والرقم في
   assert.match(html, /else if \(d\.plopen\) \{ linkOpen = true; draw\(\); \}/);
   assert.match(fnSrc(html, 'function contactsCard('), /\(needPhone\(\) \? '' : phoneBox\(\)\) \+ \(needSync\(\) \? '' : syncBox\(\)\)/, 'لا خانتان بالمعرّف نفسه في الصفحة');
   assert.match(fnSrc(html, 'function handleSyncHash('), /syncHome = true;/, 'الرجوع من التطبيق: النتيجة في الشاشة الأولى');
-  assert.match(fnSrc(html, 'function peek('), /linkCode = ''; moreOpen = true; \}/, 'رابط غرفة ميّت: خانة الكود تنفتح');
+  assert.match(fnSrc(html, 'function peek('), /linkCode = ''; codeOpen = true; \}/, 'رابط غرفة ميّت: خانة الكود تنفتح');
   assert.match(fnSrc(html, 'function syncDone('), /if \(msg && msg === T\.syncDenied\) moreOpen = true;/, '«أضف الأرقام بيدك» تفتح مكانها');
   assert.match(d, /<div class="row"><button type="button" data-wa="1">' \+ T\.wa \+ '<\/button><button type="button" class="soft" data-share="1">' \+ T\.share/);
   for (const [k, ar] of [['more', 'أكثر'], ['friendsTitle', 'ربعك على التطبيق'], ['welTitle', 'خل ربعك يلقونك'], ['linkOpenBtn', 'اربط رقمك'], ['welDone', 'كمّل للتطبيق']]) {
