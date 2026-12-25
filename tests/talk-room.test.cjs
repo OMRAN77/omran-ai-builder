@@ -237,10 +237,24 @@ test('المكالمة: صاحب الغرفة يتّصل بجهة على الت�
 test('عشرة في الغرفة: الحدّ ١٠، وطابور الطلبات يتّسع لهم، وصورة كلّ ضيف تُخفَّض كلّما زاد العدد', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'room.html'), 'utf8');
   assert.match(html, /MAX = 10, MAX_LINE = 300;/);
-  assert.match(html, /var max = n <= 3 \? 450000 : n <= 6 \? 180000 : 110000/, 'رفع صاحب الغرفة يبقى صغيرًا مع تسعة ضيوف');
+  assert.match(html, /var max = n <= 1 \? 1800000 : n <= 3 \? 600000 : n <= 6 \? 250000 : 150000, down = n <= 1 \? 1 : n <= 3 \? 1\.5 : n <= 6 \? 2 : 3/, 'رفع صاحب الغرفة يبقى صغيرًا مع تسعة ضيوف (v-rab3-calls: مكالمة الاثنين HD)');
   assert.match(html, /var others = pickOthers\(g\.id, ids, camIsOn\)/, 'revideo يختار بالدور لا بترتيب واحد للكلّ');
   assert.match(html, /tile\('s' \+ i, cleanName\(sl\.name\), gstreams\[i\]\)/, 'مربّع الضيف مربوط بالخطّ لا بالشخص: تغيّر الدور لا يومض أسود');
   assert.ok(MAX_PENDING >= 9, 'تسعة يطلبون معًا بلا «زحمة»');
+});
+
+test('v-rab3-calls: مكالمة الفيديو تقول نفسها (شاشة الرنين والإشعار)، وإن أنهى المتّصل قبل الردّ يقف الرنين فورًا', async () => {
+  const K = contactsKV(), pushed = [], o = fakes(pushed);
+  await act({ op: 'contact-add', phone: '+971500000002', name: 'فاطمة' }, 'ip', K, 'omran', null, o);
+  const { code, key } = (await act({ op: 'open' }, 'h', K, 'omran')).json;
+  await act({ op: 'ring', code, key, phone: '+971500000002', video: 1 }, 'h', K, 'omran', null, o);
+  assert.equal(pushed[0].payload.url, '/room?c=' + code + '&ring=1&v=1', 'الإشعار يفتح الكاميرا مع الردّ');
+  assert.deepEqual((await act({ op: 'rings' }, 'g', K, 'fatima', null, o)).json, { ring: { code, from: 'عمران', video: true } });
+  await act({ op: 'ring', code, key, phone: '+971500000002', video: 'yes' }, 'h', K, 'omran', null, o);
+  assert.deepEqual((await act({ op: 'rings' }, 'g', K, 'fatima', null, o)).json, { ring: { code, from: 'عمران' } }, 'غير 1/true = صوت');
+  await act({ op: 'close', code, key }, 'h', K, 'omran');
+  assert.deepEqual((await act({ op: 'rings' }, 'g', K, 'fatima', null, o)).json, { ring: null }, 'الغرفة سُكّرت: لا رنين');
+  assert.deepEqual((await act({ op: 'rings' }, 'g', K, 'fatima', null, o)).json, { ring: null }, 'وتُمحى');
 });
 
 // استخراج دالّة من room.html لتشغيلها كما هي (طريقة tests/del-stick.test.cjs)

@@ -178,9 +178,10 @@ function pipeCtx(matchFor) {
     token: 'tok', book: null, syncBusy: 'x', CC: null,
     call: (body) => { sent.push(JSON.parse(JSON.stringify(body))); return Promise.resolve(matchFor(body)); },
     draw: () => {}, lsSet: () => true, lsGet: (k) => (k === 'aiapp_username' ? ' Omran ' : null),
+    localStorage: { getItem: (k) => (k === 'aiapp_username' ? ' Omran ' : null) },      // v-rab3-calls: the account's name read where the app keeps it (authRead)
   };
   vm.runInNewContext(fns('function ccMap(', 'function toE164(', 'function cleanLabel(', 'function bookRows(', 'function mergeMatches(', 'function hex(', 'function hashHex(',
-    'function matchAll(', 'function saveBook(', 'function bookUser(', 'function gotPayload(') + '\nvar CC = null;', ctx);
+    'function matchAll(', 'function saveBook(', 'function authRead(', 'function bookUser(', 'function gotPayload(') + '\nvar CC = null;', ctx);
   return { ctx, sent };
 }
 
@@ -270,7 +271,7 @@ test('رابط من التطبيق بلا مزامنة منتظرة: «ما قد
 test('الموافقة للحساب لا للجهاز: room-sync-ok يحمل اسم من ضغط «اسمح»، وحساب آخر على الجوال نفسه يرى الإفصاح', () => {
   const store = new Map();
   const ctx = { localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) } };
-  vm.runInNewContext(fns('function lsGet(', 'function lsSet(', 'function bookUser(', 'function syncOk('), ctx);
+  vm.runInNewContext(fns('function lsGet(', 'function lsSet(', 'function authRead(', 'function bookUser(', 'function syncOk('), ctx);
   store.set('aiapp_username', ' Omran ');
   assert.equal(ctx.syncOk(), false, 'قبل «اسمح»');
   ctx.lsSet('room-sync-ok', ctx.bookUser());
@@ -295,7 +296,7 @@ test('الاتّصال بصديق من جهات الهاتف يرسل رمز ا�
     role: 'host', code: '1234', key: 'k'.repeat(24), token: 'tok', error: '', contacts: [{ phone: '+971500000009', name: 'Saved', onApp: true }],
     book: { at: 1, list: [{ n: 'Ali', p: '+971551234567', h, t: 'CALLEE-TOKEN' }, { n: 'Nope', p: '+971551234568', h: 'd'.repeat(64) }] },
     T: { calling: 'Calling {n}…', pushOff: '{n} off', offline: 'offline', notOnAppErr: 'not on app' }, say: () => {}, draw: () => {},
-    fmt: (s, n) => s.replace('{n}', n), host: () => Promise.resolve(), lsSet: () => { saved++; return true; },
+    fmt: (s, n) => s.replace('{n}', n), host: () => Promise.resolve(), lsSet: () => { saved++; return true; }, callWho: '', callAt: 0, ringT: 0, peers: new Map(), media: () => {}, clearTimeout, setTimeout: () => 0,
     call: (b) => { sent.push(JSON.parse(JSON.stringify(b))); return Promise.resolve(reply); },
   };
   ctx.WHY = { 'not-on-app': 'not on app' };
@@ -303,14 +304,14 @@ test('الاتّصال بصديق من جهات الهاتف يرسل رمز ا�
   const tick = () => new Promise((r) => setImmediate(r));
 
   ctx.ring('', h); await tick();
-  assert.deepEqual(sent[0], { op: 'ring', token: 'tok', code: '1234', key: 'k'.repeat(24), callee: 'CALLEE-TOKEN' });
+  assert.deepEqual(sent[0], { op: 'ring', token: 'tok', code: '1234', key: 'k'.repeat(24), video: 0, callee: 'CALLEE-TOKEN' });
   assert.ok(!('phone' in sent[0]) && !JSON.stringify(sent[0]).includes('+971551234567'), 'الرقم لا يخرج');
 
   ctx.ring('', 'd'.repeat(64)); await tick();
   assert.equal(sent.length, 1, 'من ليس على التطبيق (بلا رمز) لا يُتّصل به');
 
   ctx.ring('+971500000009'); await tick();
-  assert.deepEqual(sent[1], { op: 'ring', token: 'tok', code: '1234', key: 'k'.repeat(24), phone: '+971500000009' }, 'الرقم المحفوظ يدويًّا كما كان');
+  assert.deepEqual(sent[1], { op: 'ring', token: 'tok', code: '1234', key: 'k'.repeat(24), video: 0, phone: '+971500000009' }, 'الرقم المحفوظ يدويًّا كما كان');
 
   reply = { error: 'not-on-app' };
   ctx.ring('', h); await tick(); await tick();
@@ -481,7 +482,7 @@ test('الأسماء من الهاتف لا تُحقن في الصفحة، وس�
     fmt: (s, n) => s.replace('{n}', n), syncBox: () => '', linkVia: [], linkPw: false, plink: null, linkedNow: false,      // v-talk-room-phone
     bridge: false, androidUA: false, syncHome: false, book: null,      // v-talk-room-simple (needSync/needPhone)
   };
-  vm.runInNewContext(fns('function lsGet(', 'function bookUser(', 'function loadBook(', 'function manualPhones(', 'function inviteFilter(', 'function inviteRows(', 'function inviteBox(', 'function contactsCard(', 'function needSync(', 'function needPhone(', 'function phoneBox(', 'var esc = function'), ctx);
+  vm.runInNewContext(fns('function lsGet(', 'function authRead(', 'function bookUser(', 'function loadBook(', 'function manualPhones(', 'function inviteFilter(', 'function inviteRows(', 'function inviteBox(', 'function contactsCard(', 'function needSync(', 'function needPhone(', 'function phoneBox(', 'var esc = function'), ctx);
   store.set('aiapp_username', 'someone-else');
   assert.equal(ctx.loadBook(), null, 'حساب آخر على الجوال نفسه لا يرى قائمة الأوّل');
   store.set('aiapp_username', 'Omran');

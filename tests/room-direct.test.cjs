@@ -22,7 +22,7 @@ const I18N = new Function(html.slice(html.indexOf('var I18N = {'), html.indexOf(
 const T = I18N.en;
 const tick = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
 const FNS = ['function camTrack(', 'function afterCam(', 'function pickOthers(', 'function revideo(', 'function directOn(', 'function isSdp(',
-  'function dvRate(', 'function passDv(', 'function dvOk(', 'function capRate(', 'function tile(', 'function drawVids(', 'function fromHost(',
+  'function dvRate(', 'function passDv(', 'function dvOk(', 'function capRate(', 'function guestsNow(', 'function tile(', 'function drawVids(', 'function fromHost(',
   'function left(', 'function dvFrom(', 'function dvRtc(', 'function dvSync(', 'function dvReport(', 'function dvSees(', 'function dvLink(',
   'function dvCall(', 'function dvLost(', 'function dvClose(', 'function dvStop(', 'function dvSig(',
   'function gathered(', 'function poll(', 'function admit(', 'function drop(', 'function capOf(', 'var send = function', 'var toHost = function'];
@@ -92,7 +92,7 @@ function page(init) {
   const ctx = {
     T, MAX: 10, RTC: { iceServers: [{ urls: 'stun:x' }] }, role: 'guest', myId: 'g2', myName: 'Omran', roomPlan: 'sub', code: '1234', key: 'k',
     quiet: 0, asks: [], cap: 10, iceFor: '1234', icePromise: Promise.resolve(), token: '', error: '', busy: '', pollT: null,
-    peers: new Map(), members: [], dv: null, dvStamps: new Map(), cam: null, camOn: false, facing: 'user', gv: [], gstreams: [], slots: [],
+    peers: new Map(), members: [], callAt: 0, callWho: '', chatOpen: false, unread: 0, dv: null, dvStamps: new Map(), cam: null, camOn: false, facing: 'user', gv: [], gstreams: [], slots: [],
     tiles: new Map(), heard: new Map(), draws: 0, plans: 0,
     draw() { ctx.draws++; }, say() {}, fmt: (s, n) => String(s).replace('{n}', n), cleanName: (v) => String(v || 'guest'),
     $: (id) => (id === 'vids' ? vids : null), setMic: () => Promise.resolve(true), setCam: () => Promise.resolve(true), gone() {}, hear() {}, remix() {},

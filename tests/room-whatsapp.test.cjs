@@ -5,6 +5,8 @@
 //   ٤) v-rab3-one-page («انته سويت صفحتين الي اريده صفحه ١ فقط… الوجوه ورا +… الغرفة تنفتح فورًا»): صفحة واحدة في كلّ شاشة كالجوّال،
 //      والوجوه خلف زرّ + جنب سطر الكتابة، وزرّ الغرفة في التطبيق يفتح غرفة على طول.
 //   ٣) الفيديو كبير: شبكة تملأ معظم لوحة الغرفة، صورتك آخرها، والأولى أعرض حين يترك العدد فراغًا؛ والكاميرا 640×480 لا 320×240.
+//   ٥) v-rab3-calls («نفس بوتم ونفس الوتساب… معقد قليلي»): الغرفة شاشة مكالمة — الصورة تملأ الشاشة، فوقها من معك والوقت، وتحتها خمسة
+//      أزرار مدوّرة (الصوت، الكاميرا، القلب، الرسائل، إنهاء)؛ المحادثة خلف 💬؛ واثنان = الآخر على الشاشة وأنت في زاوية. حلّ محلّ ٣ وجزء من ١.
 // الدوالّ الحقيقيّة من room.html تجري في vm (طريقة fnSrc في tests/room-flip.test.cjs).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -24,7 +26,7 @@ function fnSrc(src, head) {
 const I18N = new Function(html.slice(html.indexOf('var I18N = {'), html.indexOf('var T = Object.assign')) + '; return I18N;')();
 const T = Object.assign({}, I18N.en, I18N.ar);
 const FNS = ['var esc = function', 'function svg(', 'var ICON = {', 'function hue(', 'function avatar(', 'function roomNames(', 'function askRow(', 'function talkBox(',
-  'function tile(', 'function drawVids('];
+  'function tile(', 'function drawVids(', 'function otherNames(', 'function clockText('];
 
 function el() {
   const cls = new Set();
@@ -44,7 +46,7 @@ function page(over) {
   const ctx = Object.assign({
     T, MAX_LINE: 300, FACES: ['👋', '😂'], role: 'host', code: '4821', myName: 'عمران', hostName: '', asks: [], members: [],
     peers: new Map([['g1', { name: 'سالم', dc: open }], ['g2', { name: '<b>نورة</b>', dc: open }], ['g3', { name: 'يتّصل', dc: { readyState: 'connecting' } }]]),
-    facesOpen: false, micOn: false, deaf: false, camOn: false, camCount: 0, flipping: false, cam: null, facing: 'user', slots: [], gstreams: [], dv: null, tiles: new Map(),
+    facesOpen: false, chatOpen: false, unread: 0, callWho: '', callAt: 0, error: '', myId: 'host', micOn: false, deaf: false, camOn: false, camCount: 0, flipping: false, cam: null, facing: 'user', slots: [], gstreams: [], dv: null, tiles: new Map(),
     fmt: (s, n) => s.replace('{n}', n), cleanName: (v) => String(v || 'guest'), $: (id) => (id === 'vids' ? vids : null), document: { createElement: el },
   }, over || {});
   vm.runInNewContext(FNS.map((h) => fnSrc(html, h)).join('\n'), ctx);
@@ -68,32 +70,58 @@ test('الصفحة لوحتان: القائمة (#view) في #listPane، وال�
   assert.match(html, /else if \(d\.info\) \{ infoOpen = d\.info === '1' && !infoOpen; draw\(\); \}/);
 });
 
-test('شريط الغرفة: من معك (مهرَّبة، المتّصل فقط)، الكود، المايك والصوت والكاميرا وإنهاء — والمالك يسكّر والضيف يطلع', () => {
+test('شاشة المكالمة: فوق من معك (مهرَّبة، المتّصل فقط) والكود والصوت وإضافة أحد؛ تحت المايك والكاميرا والرسائل وإنهاء — والمالك يسكّر والضيف يطلع', () => {
   const p = page();
   const h = p.talkBox();
   assert.ok(h.startsWith('<header class="rbar"><button type="button" class="who" data-info="1"'));
-  assert.match(h, /<small>عمران · سالم · &lt;b&gt;نورة&lt;\/b&gt;<\/small>/);
+  assert.match(h, /<b>غرفة الربع · 3<\/b><small class="clk">عمران · سالم · &lt;b&gt;نورة&lt;\/b&gt;<\/small>/);
   assert.ok(!h.includes('يتّصل'), 'من لم يتّصل بعد لا يُعدّ');
   assert.match(h, /<span class="chip" dir="ltr">4821<\/span>/);
-  for (const k of ['data-mic="1"', 'data-deaf="1"', 'data-cam="1"', 'data-close="1"', 'aria-label="' + T.closeRoom + '"']) assert.ok(h.includes(k), k);
+  assert.ok(h.indexOf('data-deaf="1"') < h.indexOf('</header>') && h.indexOf('aria-label="' + T.callMore + '"') < h.indexOf('</header>'), 'الصوت وإضافة أحد فوق');
+  const bar = h.slice(h.indexOf('<nav class="cbar">'));
+  assert.ok(bar.endsWith('</nav>'), 'الأزرار آخر الشاشة');
+  const order = ['data-mic="1"', 'data-cam="1"', 'data-chat="1"', 'data-close="1"'].map((k) => bar.indexOf(k));
+  assert.ok(order.every((x, i) => x > 0 && (!i || x > order[i - 1])), 'المايك، الكاميرا، الرسائل، إنهاء: ' + order);
+  assert.ok(bar.includes('class="cb no" data-close="1" aria-label="' + T.closeRoom + '"'));
   assert.ok(!h.includes('data-leave') && !h.includes('data-flip'));
-  assert.ok(h.includes('<div class="log" id="log"></div>') && h.includes('<form class="say" id="say">') && h.includes('<input id="line"'));
+  assert.ok(!h.includes('class="log"') && !h.includes('<form class="say"'), 'المحادثة مطويّة خلف 💬');
+  assert.match(h, /<i class="badge" id="unread" hidden>0<\/i>/);
   assert.ok(!h.includes('invite'), 'معه ربعه: لا بطاقة إرسال الكود');
   const alone = page({ peers: new Map() }).talkBox();
-  assert.ok(alone.includes('class="card invite"') && alone.includes('<div class="code">4821</div>') && alone.includes('data-wa="1"'), 'لا أحد بعد: الكود للإرسال فوق المحادثة (الجوّال)');
-  p.micOn = true; p.camOn = true; p.camCount = 2;
+  assert.ok(alone.includes('class="card invite"') && alone.includes('<div class="code">4821</div>') && alone.includes('data-wa="1"'), 'غرفة جماعيّة لا أحد فيها: الكود للإرسال');
+  assert.ok(!alone.includes('class="voice'), 'بدل وجوه من فيها');
+  p.micOn = true; p.camOn = true; p.camCount = 2; p.chatOpen = true; p.unread = 12;
   const on = p.talkBox();
-  assert.match(on, /class="ib on" data-mic="0"/); assert.match(on, /class="ib on" data-cam="0"/); assert.ok(on.includes('data-flip="1"'));
-  const g = page({ role: 'guest', code: '', hostName: 'سالم', peers: new Map(), members: [{ id: 'host', name: 'سالم' }, { id: 'g1', name: 'أنا' }] }).talkBox();
-  assert.ok(g.includes('data-leave="1"') && !g.includes('data-close') && !g.includes('class="chip"') && !g.includes('invite'));
-  assert.ok(g.includes('<b>' + T.hostIs.replace('{n}', 'سالم') + '</b>'));
+  assert.match(on, /class="cb on" data-mic="0"/); assert.match(on, /class="cb on" data-cam="0"/); assert.ok(on.includes('class="cb" data-flip="1"'));
+  assert.ok(on.includes('<div class="sheet"><div class="log" id="log"></div>') && on.includes('<form class="say" id="say">') && on.includes('<input id="line"'), 'الرسائل مفتوحة');
+  assert.match(on, /class="cb on" data-chat="1" aria-expanded="true"/); assert.match(on, /id="unread">9\+<\/i>/);
+  const g = page({ role: 'guest', code: '', hostName: 'سالم', peers: new Map(), myId: 'g1', members: [{ id: 'host', name: 'سالم' }, { id: 'g1', name: 'أنا' }] }).talkBox();
+  assert.ok(g.includes('data-leave="1"') && !g.includes('data-close') && !g.includes('class="chip"') && !g.includes('invite') && !g.includes(T.callMore));
+  assert.ok(g.includes('<b>سالم</b>'), 'مكالمة اثنين: اسمه فوق');
+});
+
+test('المكالمة: «يرن…» حتّى يدخل، ثمّ الوقت يعدّ؛ بلا صورة وجهه في الوسط؛ والخطأ يطلع فوقها ويختفي بلمسة', () => {
+  const p = page({ peers: new Map(), callWho: 'نورة' });
+  let h = p.talkBox();
+  assert.ok(h.includes('<b>نورة</b><small class="clk">' + T.ringing + '</small>'), 'يرن');
+  assert.ok(h.includes('<div class="voice ring"><span class="vstack">' + p.avatar('نورة') + '</span><b>نورة</b>'));
+  assert.ok(!h.includes('class="chip"') && !h.includes('invite'), 'مكالمة لا غرفة: لا كود');
+  p.peers = new Map([['g1', { name: 'نورة', dc: { readyState: 'open' } }]]);
+  p.callAt = Date.now() - 204000;
+  h = p.talkBox();
+  assert.ok(h.includes('<small class="clk">03:24</small>') && h.includes('<div class="voice"><span class="vstack">'));
+  p.callAt = Date.now() - 3723000; assert.equal(p.clockText(), '1:02:03');
+  p.error = '<x>'; h = p.talkBox();
+  assert.ok(h.includes('<button type="button" class="toast" data-errx="1" role="status">&lt;x&gt;</button>'));
+  assert.match(html, /else if \(d\.errx\) \{ error = ''; draw\(\); \}/);
+  assert.match(html, /if \(callAt\) document\.querySelectorAll\('\.clk'\)\.forEach\(function \(c\) \{ c\.textContent = clockText\(\); \}\);/, 'يعدّ بلا إعادة رسم');
 });
 
 test('من يطرق الباب: فوق المحادثة بالقالب نفسه (الجوّال)، ولا بطاقة إرسال الكود حينها', () => {
   const h = page({ asks: [{ id: 'a1', name: 'خالد' }], peers: new Map() }).talkBox();
   assert.ok(h.includes('<ul class="asks"><li class="ask"><span>خالد</span>') && h.includes('data-admit="a1"') && h.includes('data-deny="a1"'));
   assert.ok(!h.includes('invite'));
-  assert.doesNotMatch(css, /min-width: 769px/, 'صفحة واحدة: الطارق والكود فوق المحادثة في الحاسوب أيضًا');
+  assert.match(css, /#stage \.asks \{ position: absolute; z-index: 5;/, 'فوق المكالمة في كلّ شاشة');
 });
 
 test('الحرف الدائريّ: أوّل حرف مهرَّب، ولون ثابت للاسم نفسه', () => {
@@ -124,32 +152,41 @@ test('الفيديو: الآخرون أوّلًا وصورتك آخرها، وص
   assert.equal(p.vids.hidden, true);
 });
 
-test('الفيديو كبير: يأخذ ثلاثة أرباع لوحة الغرفة والمحادثة الربع، والشبكة بلا نسبة 4:3 صغيرة، والكاميرا 640×480', () => {
-  assert.match(css, /\n\.vids \{ flex: 3 1 0; min-height: 0; display: grid; grid-template-columns: repeat\(var\(--c, 1\), minmax\(0, 1fr\)\); grid-auto-rows: minmax\(0, 1fr\);/);
-  assert.match(css, /#stage \.log \{ order: 3; flex: 1 1 0; min-height: 110px; \}/);
-  assert.doesNotMatch(css, /aspect-ratio: 4 \/ 3/);
-  assert.doesNotMatch(css, /minmax\(140px, 1fr\)/);
-  assert.doesNotMatch(css, /max-height: 40vh/);
+test('الفيديو يملأ المكالمة: الشبكة على الشاشة كلّها، واثنان = الآخر على الشاشة وأنت في زاوية (الحاسوب: صورته كاملة)، والكاميرا HD', () => {
+  assert.match(css, /#stage \.vids \{ position: absolute; inset: 0;/);
+  assert.match(css, /#stage \.vids\.n1, #stage \.vids\.pip \{ display: block; padding: 0; \}/);
+  assert.match(css, /#stage \.vids\.pip > \.tile\.me \{ position: absolute; z-index: 3;[^}]*width: 112px; height: 160px;/);
+  assert.match(css, /@media \(min-width: 769px\) \{[^@]*#stage \.vids\.pip > \.tile:not\(\.me\) video \{ object-fit: contain; \}/);
   assert.match(css, /\.vids\.n2, \.vids\.n3, \.vids\.n4 \{ --c: 2; \}/);
   assert.match(css, /\.vids\.n10 \{ --c: 4; --s: 3; \}/);
-  assert.match(fnSrc(html, 'function camWant('), /width: \{ ideal: 640 \}, height: \{ ideal: 480 \}/);
-  assert.match(fnSrc(html, 'function afterCam('), /capRate\(gv\[0\]\.sender, 1\);/, 'صورة الضيف الأكبر تحت الحدّ نفسه');
+  assert.doesNotMatch(css, /aspect-ratio: 4 \/ 3/);
+  const p = page({ camOn: true, cam: { id: 'me' } });
+  p.peers.get('g1').cam = true; p.peers.get('g1').vstream = { id: 's1' };
+  p.drawVids();
+  assert.equal(p.vids.className, 'vids n2 pip');
+  assert.equal(p.vids.kids[1], p.tiles.get('me').el, 'أنت آخرها (فوق)');
+  p.peers.get('g2').cam = true; p.peers.get('g2').vstream = { id: 's2' }; p.drawVids();
+  assert.equal(p.vids.className, 'vids n3', 'ثلاثة: شبكة');
+  p.camOn = false; p.cam = null; p.drawVids();
+  assert.equal(p.vids.className, 'vids n2', 'اثنان بلا صورتك: شبكة لا زاوية');
+  assert.match(fnSrc(html, 'function camWant('), /width: \{ ideal: 1280 \}, height: \{ ideal: 720 \}, frameRate: \{ ideal: 30, max: 30 \}/);
+  assert.match(fnSrc(html, 'function afterCam('), /capRate\(gv\[0\]\.sender, guestsNow\(\)\);/, 'صورة الضيف بحجم الغرفة');
 });
 
 test('صفحة واحدة في كلّ شاشة: القائمة عمودًا، أو الغرفة كاملة — اسم الغرفة يفتح من فيها وسهم يرجع، ولا لوحة فارغة', () => {
-  for (const r of ['#stage { flex: 1 1 100%; position: relative; display: none; }', '\nhtml.inroom #listPane { display: none; }', '\nhtml.inroom #stage { display: flex; }',
+  for (const r of ['#stage { flex: 1 1 100%; position: relative; display: none; }', '\nhtml.inroom #listPane { display: none; }', '\nhtml.inroom #stage { display: block; }',
     '\nhtml.inroom.info #listPane { display: flex; }', '\nhtml.inroom.info #stage { display: none; }', '\nhtml.inroom.info #infoBack { display: inline-grid; }']) assert.ok(css.includes(r), r + ' (خارج أيّ @media)');
   assert.match(css, /#listPane \{ flex: 1 1 100%; background: var\(--bg\); \}/);
   assert.doesNotMatch(css, /400px|350px/, 'لا قائمة جانبيّة');
   assert.ok(!html.includes('id="hello"') && !html.includes('helloT'), 'لا لوحة فارغة');
-  assert.ok(css.includes('html.inroom .scroll > .sub { display: none; }'), 'في الغرفة: سطر «افتح غرفة» لا يظهر فوق من فيها');
+  assert.ok(css.includes('.scroll > .sub { display: none; }'), 'سطر «افتح غرفة» لا يظهر (v-rab3-calls: لا غرفة تُفتح بزرّ)');
   assert.match(css, /padding: 14px max\(14px, calc\(\(100% - 680px\) \/ 2\)\)/, 'عمود القائمة بعرض جوّال في وسط الحاسوب');
   assert.match(html, /<button type="button" class="ib soft" id="infoBack" data-info="0"><\/button>/);
   assert.match(css, /main#app \{ display: flex; height: 100vh; height: 100dvh; overflow: hidden; \}/);
 });
 
 test('الوجوه خلف +: مخفيّة حتّى يُضغط، والزرّ يقول حاله، والكلمة باللغات الـ١٤', () => {
-  const p = page();
+  const p = page({ chatOpen: true });
   let h = p.talkBox();
   assert.ok(!h.includes('class="faces"') && !h.includes('data-face='), 'مطويّة');
   assert.match(h, /<form class="say" id="say"><button type="button" class="ib soft plus" data-faces="1" aria-expanded="false" aria-label="الوجوه"/);
@@ -161,11 +198,10 @@ test('الوجوه خلف +: مخفيّة حتّى يُضغط، والزرّ ي�
   assert.equal(Object.keys(I18N).length, 14);
 });
 
-test('زرّ «غرفة الربع» في التطبيق يفتح غرفة على طول — إلّا بلا حساب، أو برابط غرفة، أو بعد التسجيل', () => {
+test('زرّ «غرفة الربع» في التطبيق يفتح المكالمات على طول (v-rab3-calls: لا غرفة فارغة تُفتح وحدها)', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'js/app-10-features.js'), 'utf8');
-  assert.match(app, /btnTalkRoom\.onclick = \(\) => \{ window\.location\.href = '\/room\?go=1'; \};/);
-  assert.match(html, /var goNow = \/\[\?&\]go=1\/\.test\(search\);/);
-  assert.match(html, /if \(goNow && token && !linkCode && !welcome\) host\(\);/);
+  assert.match(app, /btnTalkRoom\.onclick = \(\) => \{ window\.location\.href = '\/room'; \};/);
+  assert.ok(!html.includes('goNow'), 'لا فتح غرفة تلقائيّ');
 });
 
 test('المحادثة كواتساب: فقاعاتهم يسار وفقاعاتي يمين بذهب التطبيق، وسطر الخصوصيّة أوّلها، ولا نصّ واجهة جديد', () => {
