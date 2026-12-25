@@ -89,6 +89,12 @@ const SPEC = {
   RUNWAY_API_KEY_3:       ['tunable', 'الفيديو — مفتاح احتياطي'],
   AZURE_SPEECH_KEY:       ['feature', 'الصوت'],
   AZURE_SPEECH_REGION:    ['feature', 'الصوت'],
+  // v-song: «لحّن كلماتي» — بمفتاح GEMINI_API_KEY نفسه؛ الخمسة لها بديل آمن في song.js وsong-share.js
+  SONG:                   ['tunable', 'بديل: شغّال للجميع — off يوقف توليد الأغاني (الروابط المنشورة تبقى)'],
+  SONG_MODEL:             ['tunable', 'بديل: lyria-4 — محرّك الأغاني'],
+  SONG_TEXT_MODEL:        ['tunable', 'بديل: gemini-flash-latest — كتابة الكلمات وفحصها'],
+  SONG_CAP_CENTS:         ['tunable', 'بديل: ١٠٠٠ — سقف صرف الأغاني اليوميّ بالسنت (يوم UTC، ١٠ للأغنية)؛ ٠ يغلق'],
+  SONG_STORE_MB:          ['tunable', 'بديل: ٦٠ — سقف ما تشغله الأغاني المشارَكة ونسخ الاسترجاع في قاعدة البيانات (م.ب)'],
   // v-allah-tafkhim: الكلام العربيّ بصوتَي مها وعبدالله من Gemini (يفخّم لفظ الجلالة)، وصوت Azure احتياط تلقائيّ
   MAHA_VOICE:             ['tunable', 'azure يرجع صوت مها/عبدالله العربيّ إلى Azure القديم — بلا ضبط شغّال ما دام GEMINI_API_KEY موجودًا'],
   MAHA_VOICE_CAP_CENTS:   ['tunable', 'بديل: ٣٠٠ — سقف صرف صوت مها العربيّ اليوميّ بالسنت (يوم UTC)؛ بعده صوت Azure، و٠ يغلقه'],

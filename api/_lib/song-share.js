@@ -1,0 +1,276 @@
+'use strict';
+/* v-song: حفظ الأغنية وتشغيلها وصفحة الإهداء ‎/song?id=…‎ (المسار نفسه /api/media?action=song).
+   putDraft   نسخة استرجاع DRAFT_TTL لمن انقطع ردّه — أفضل جهد: الميزانيّة ممتلئة = لا نسخة (الأغنية وصلت الجهاز أصلًا).
+   publish    صاحب الأغنية ينشر رابطًا أسبوعًا: الصوت من جهازه بايتات خامًا (النسخة عندنا قصيرة العمر) + اسم المُهدى إليه وصورة اختياريّة.
+   audio      البايتات بمدى (206) — مشغّل iPhone لا يعمل بلا مدى.
+   photo      صورة الإهداء من سجلّ الأغنية نفسه لا من ‎/i/…‎ العامّ المخزَّن سنة: إيقاف الرابط يوقفها.
+   page       HTML بوسوم og لكلّ أغنية (زاحف واتساب لا ينفّذ سكربتًا)، والتشغيل وحركة الكلمات في js/song-page.js.
+   القاعدة ٢٥٦ م.ب مشتركة مع الحسابات والمحادثات، وامتلأت مرّة — فكلّ ما هنا تحت ميزانيّة بايت واحدة حيّة (زِد‌سِت بأعمار). */
+const crypto = require('crypto');
+const KV = require('./kv.js');
+const { setIfAbsentWithRoom } = require('./media-purge.js');
+
+const DRAFT_TTL = 3600;               // عمر سجلّ الطلب نفسه (JOB_TTL_SEC في song.js)
+const SHARE_TTL = 7 * 86400;
+const RAW = 510 * 1024;               // بايتات القطعة (من مضاعفات ٣ فلا حشو base64 في الوسط)
+const MAX_AUDIO = 3.9 * 1024 * 1024;  // للنشر: مع الصورة دون سقف جسم الطلب ٤٫٥ م.ب (≈ ٢:٥٠ دقيقة)
+const MAX_DRAFT = 6 * 1024 * 1024;
+const MAX_PHOTO_B64 = 420 * 1024;
+const DAILY_SHARES = 5;
+const IDX = 'db/song/idx';
+const KEY = (id) => 'db/song/' + id;
+const idOk = (id) => /^[a-f0-9]{20}$/.test(String(id || ''));
+const envMb = (name, dflt) => { const raw = String(process.env[name] == null ? '' : process.env[name]).trim(); const n = Number(raw); return (raw && Number.isFinite(n) && n >= 0 ? n : dflt) * 1048576; };
+
+/* ───── ميزانيّة البايت: عضو «id|kind|bytes|بصمة صاحبه» بعمره درجةً — ما انتهى عمره يسقط من الحساب مع انتهاء مفاتيحه ───── */
+/** نسخ الاسترجاع ثلث الميزانيّة والروابط ثلثاها، ولكلّ حساب ربعها من الروابط: حساب واحد لا يغلق الإهداء على الناس. */
+async function takeRoom(id, kind, bytes, ttl, owner) {
+  const who = crypto.createHash('sha256').update(String(owner || '').toLowerCase()).digest('hex').slice(0, 12);
+  const now = Math.floor(Date.now() / 1000), member = [id, kind, bytes, who].join('|');
+  const r = await KV.kvPipeline([['ZREMRANGEBYSCORE', IDX, '-inf', String(now)], ['ZADD', IDX, String(now + ttl), member], ['ZRANGE', IDX, '0', '-1']]);
+  if (!Array.isArray(r[2])) return null; // عدّ لا يُقرأ = لا حفظ
+  let mine = 0, all = 0, his = 0;
+  for (const m of r[2]) { const p = String(m).split('|'), b = Number(p[2]) || 0; all += b; if (p[1] === kind) { mine += b; if (p[3] === who) his += b; } }
+  const cap = envMb('SONG_STORE_MB', 60);
+  if (all > cap || mine > (kind === 'd' ? cap / 3 : cap * 2 / 3) || (kind === 's' && his > cap / 4)) { await KV.kvPipeline([['ZREM', IDX, member]]); return null; }
+  return member;
+}
+async function put(kind, meta, buf, ttl) {
+  const id = crypto.randomBytes(10).toString('hex');
+  const n = Math.ceil(buf.length / RAW), bytes = Math.ceil(buf.length / 3) * 4 + 4096;
+  let member = null;
+  try {
+    member = await takeRoom(id, kind, bytes, ttl, meta.owner);
+    if (!member) return '';
+    for (let i = 0; i < n; i++) if (!(await setIfAbsentWithRoom(KV, KEY(id) + ':' + i, buf.subarray(i * RAW, (i + 1) * RAW).toString('base64'), ttl))) throw new Error('chunk');
+    if (!(await setIfAbsentWithRoom(KV, KEY(id), JSON.stringify(Object.assign({}, meta, { id, bytes: buf.length, n, member })), ttl))) throw new Error('meta');
+    return id;
+  } catch (e) {
+    console.error('[song-share] store: ' + (e && e.message));
+    await drop(id, n, member);
+    return '';
+  }
+}
+async function drop(id, n, member) {
+  const cmds = [['DEL', KEY(id)].concat(Array.from({ length: n }, (_, i) => KEY(id) + ':' + i))];
+  if (member) cmds.push(['ZREM', IDX, member]);
+  try { await KV.kvPipeline(cmds); } catch (e) { require('./_swallow.js').swallow(e, '_lib/song-share:drop'); /* تنتهي أعمارها وحدها */ }
+}
+async function putDraft(owner, meta, buf) {
+  if (!buf || buf.length > MAX_DRAFT) return '';
+  return put('d', Object.assign({ owner }, meta), buf, DRAFT_TTL);
+}
+async function load(id) { return idOk(id) ? KV.kvGetJSON(KEY(id), { strict: true }) : null; }
+
+/* ───── الصوت بمدى ───── */
+function parseRange(h, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(h || '').trim());
+  if (!m || (!m[1] && !m[2])) return null;
+  let start, end;
+  if (!m[1]) { const n = Number(m[2]); if (!(n > 0)) return false; start = Math.max(0, size - n); end = size - 1; }
+  else { start = Number(m[1]); end = m[2] ? Math.min(Number(m[2]), size - 1) : size - 1; }
+  return start <= end && start < size ? { start, end } : false;
+}
+async function audio(req, res) {
+  let meta = null;
+  try { meta = await load(req.query.id); } catch (e) { res.status(503).json({ error: 'unavailable' }); return; }
+  if (!meta || !(meta.bytes > 0)) { res.status(404).json({ error: 'not_found' }); return; }
+  const rg = parseRange(req.headers && req.headers.range, meta.bytes);
+  res.setHeader('Accept-Ranges', 'bytes');
+  if (rg === false) { res.setHeader('Content-Range', 'bytes */' + meta.bytes); res.status(416).end(); return; }
+  const start = rg ? rg.start : 0, end = rg ? rg.end : meta.bytes - 1;
+  const piece = async (i) => {
+    const s = await KV.kvGetRaw(KEY(meta.id) + ':' + i);
+    if (!s) throw new Error('chunk_missing');
+    const b = Buffer.from(String(s), 'base64'), at = i * RAW;
+    return b.subarray(Math.max(0, start - at), Math.min(b.length, end + 1 - at));
+  };
+  let i = Math.floor(start / RAW);
+  const last = Math.floor(end / RAW);
+  let first;
+  try { first = await piece(i); } catch (e) { res.status(503).json({ error: 'unavailable' }); return; } // قبل الرؤوس
+  res.setHeader('Content-Type', meta.mime || 'audio/mpeg');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Disposition', 'inline');
+  res.setHeader('Cache-Control', meta.pub ? 'private, max-age=600' : 'private, no-store');
+  res.setHeader('Content-Length', String(end - start + 1));
+  if (rg) res.setHeader('Content-Range', 'bytes ' + start + '-' + end + '/' + meta.bytes);
+  res.status(rg ? 206 : 200);
+  if (i === last || typeof res.write !== 'function') {
+    const all = [first];
+    for (i++; i <= last; i++) all.push(await piece(i));
+    res.end(Buffer.concat(all));
+    return;
+  }
+  if (res.flushHeaders) res.flushHeaders();
+  res.write(first);
+  try { for (i++; i <= last; i++) res.write(await piece(i)); res.end(); }
+  catch (e) { console.error('[song-share] stream: ' + (e && e.message)); if (res.destroy) res.destroy(); else res.end(); } // طول ناقص يفشل عند العميل ولا يُحسب أغنية كاملة
+}
+
+async function photo(req, res) {
+  let meta = null, im = null;
+  try { meta = await load(req.query.id); if (meta && meta.pub && meta.photo) im = await require('./img-share.js').getImage(meta.photo); } catch (e) { res.status(503).json({ error: 'unavailable' }); return; }
+  if (!im || !im.b64) { res.status(404).json({ error: 'not_found' }); return; }
+  res.setHeader('Content-Type', 'image/jpeg');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'private, max-age=600');
+  res.status(200).send(Buffer.from(im.b64, 'base64'));
+}
+const photoPath = (meta) => '/api/media?action=song&op=photo&id=' + meta.id;
+
+/* ───── النشر ───── */
+const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
+function isMp3(b) { return b.length > 2000 && ((b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) || (b[0] === 0xFF && (b[1] & 0xE0) === 0xE0)); }
+function cleanLines(lines) {
+  const { clip } = require('./song.js');
+  let prev = 0;
+  return (Array.isArray(lines) ? lines : []).slice(0, 80).map((l) => {
+    const o = { t: clip(l && l.t, 160) }, s = Number(l && l.s);
+    if (l && l.s != null && Number.isFinite(s) && s >= prev && s < 900) { o.s = Math.round(s * 100) / 100; prev = s; }
+    return o;
+  }).filter((l) => l.t);
+}
+async function publish(req, res, body) {
+  const { clip, isQuran, TYPES } = require('./song.js');
+  const { gateShare, refundShare } = require('./share-gate.js');
+  const buf = Buffer.isBuffer(body.audio) ? body.audio : Buffer.alloc(0); // إطار song.js: JSON ثمّ «\n» ثمّ البايتات
+  if (buf.length > MAX_AUDIO) { res.status(413).json({ error: 'song_share_big' }); return; }
+  const lines = cleanLines(body.lines);
+  if (!isMp3(buf) || !lines.length || isQuran(lines.map((l) => l.t).join(' '))) { res.status(400).json({ error: 'bad_data' }); return; }
+  let photo = typeof body.photo === 'string' ? body.photo : '';
+  if (photo && (photo.length > MAX_PHOTO_B64 || !B64.test(photo) || photo.slice(0, 4) !== '/9j/')) { res.status(400).json({ error: 'song_photo_bad' }); return; }
+  const user = await gateShare(req, res, body, 'share-song', DAILY_SHARES, Math.ceil(buf.length * 4 / 3) + photo.length);
+  if (!user) return;
+  const img = require('./img-share.js');
+  let photoId = '';
+  if (photo) {
+    photoId = await img.putImage(photo, 'image/jpeg', body.pw, body.ph, SHARE_TTL);
+    if (!photoId) { await refundShare(req, body, 'share-song'); res.status(503).json({ error: 'song_share_full' }); return; }
+  }
+  const id = await put('s', {
+    owner: user, pub: 1, mime: 'audio/mpeg', title: clip(body.title, 60), to: clip(body.to, 40),
+    type: Object.prototype.hasOwnProperty.call(TYPES, String(body.type)) ? String(body.type) : '', lines, photo: photoId, at: Date.now(),
+  }, buf, SHARE_TTL);
+  if (!id) {
+    if (photoId) { try { await img.delImage(photoId); } catch (e) { require('./_swallow.js').swallow(e, '_lib/song-share:photo'); } }
+    await refundShare(req, body, 'share-song');
+    res.status(503).json({ error: 'song_share_full' });
+    return;
+  }
+  res.status(200).json({ id, url: require('./_site.js').siteUrl() + '/song?id=' + id, days: 7 });
+}
+async function unpublish(req, res, body, user) {
+  const meta = await load(body.id);
+  if (!meta) { res.status(200).json({ ok: true }); return; }
+  const me = String(user).toLowerCase();
+  let own = String(meta.owner).toLowerCase();
+  if (own !== me) own = (await require('./auth.js').liveAccount(own)).key; // غيّر اسمه بعد النشر: الاسم القديم يشير إلى الجديد
+  if (own !== me) { res.status(403).json({ error: 'forbidden' }); return; }
+  /* الصورة ثمّ السجلّ حذف صارم: تعذّر = يرمي فـ503، ويبقى زرّ الإيقاف عند صاحبها — لا «توقّف» والصفحة تعمل */
+  if (meta.photo) await require('./img-share.js').delImage(meta.photo, { strict: true });
+  await KV.kvDel(KEY(meta.id), { strict: true });
+  await drop(meta.id, Number(meta.n) || 0, meta.member);
+  res.status(200).json({ ok: true });
+}
+
+/** لحذف الحساب: مفاتيح كلّ أغنية له (رابط أو نسخة استرجاع) بصوتها وصورتها. قراءة وحدها؛ عطل القراءة يرمي. */
+async function ownedSongKeys(kv, keys) { // { keys للحذف، members أعضاؤها في فهرس الميزانيّة }
+  const metas = (await kv.kvList('db/song/')).filter((k) => /^db\/song\/[a-f0-9]{20}$/.test(k)), out = [], members = [];
+  for (let i = 0; i < metas.length; i += 16) {
+    const part = metas.slice(i, i + 16), recs = await Promise.all(part.map((k) => kv.kvGetJSON(k, { strict: true })));
+    recs.forEach((m, j) => {
+      if (!m || !keys.has(String(m.owner || '').trim().toLowerCase())) return;
+      out.push(part[j]);
+      if (m.member) members.push(String(m.member));
+      for (let c = 0; c < (Number(m.n) || 0); c++) out.push(part[j] + ':' + c);
+      if (/^[a-f0-9]{6,24}$/.test(String(m.photo || ''))) out.push('db/img/' + m.photo);
+    });
+  }
+  return { keys: out, members };
+}
+
+/* ───── الصفحة ───── */
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function page(req, res) {
+  let meta = null;
+  try { meta = await load(req.query.id); } catch (e) { meta = null; }
+  if (meta && !meta.pub) meta = null; // نسخة الاسترجاع ليست صفحة
+  const site = require('./_site.js').siteUrl();
+  const title = meta ? (meta.title || 'om ai') + (meta.to ? ' — 🎁 ' + meta.to : '') : 'om ai';
+  const desc = meta ? meta.lines.slice(0, 2).map((l) => l.t).join(' · ') : 'om ai';
+  const image = meta && meta.photo ? site + photoPath(meta) : site + '/icons/og-omran.jpg';
+  const pub = meta ? { id: meta.id, title: meta.title, to: meta.to, lines: meta.lines, photo: meta.photo ? photoPath(meta) : '', audio: '/api/media?action=song&op=audio&id=' + meta.id } : null;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=60');
+  res.setHeader('X-Robots-Tag', 'noindex');
+  res.status(meta ? 200 : 404).send('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+    + '<title>' + esc(title) + '</title><meta name="robots" content="noindex"><meta name="description" content="' + esc(desc) + '">'
+    + '<meta property="og:type" content="website"><meta property="og:site_name" content="om ai"><meta property="og:title" content="' + esc('🎵 ' + title) + '"><meta property="og:description" content="' + esc(desc) + '">'
+    + (meta ? '<meta property="og:url" content="' + esc(site + '/song?id=' + meta.id) + '">' : '')
+    + '<meta property="og:image" content="' + esc(image) + '"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0d0b14">'
+    + '<link rel="icon" href="/icons/icon-192.png"><link rel="stylesheet" href="/css/song-page.css?v=1"></head><body>'
+    + '<main id="app"></main><script type="application/json" id="song">' + JSON.stringify(pub).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ') + '</script>'
+    + '<script src="/js/song-page.js?v=1"></script></body></html>');
+}
+
+/* ───── توقيت الأسطر: التفريغ للأزمنة وحدها، والمعروض كلمات صاحب الأغنية دائمًا ───── */
+/** words: [{w, s}] بالترتيب. محاذاة كلمات الأسطر بكلمات التفريغ (أطول تتابع مشترك متسامح) ثمّ زمن أوّل كلمة مطابقة في كلّ سطر.
+    أقلّ من ٤٠٪ من الأسطر مطابقة = null (توزيع العميل أصدق من توقيت مخترَع). الأزمنة لا ترجع إلى الوراء. */
+function alignLines(lines, words, dur) {
+  const { norm } = require('./song.js');
+  const L = [];
+  lines.forEach((t, li) => norm(t).split(' ').filter(Boolean).forEach((w, wi) => L.push({ w, li, wi })));
+  const W = (words || []).map((x) => ({ w: norm(x && x.w).replace(/ /g, ''), s: Number(x && x.s) })).filter((x) => x.w && Number.isFinite(x.s));
+  if (!L.length || !W.length) return null;
+  const same = (a, b) => {
+    if (a === b) return 1;
+    const x = a.replace(/^(?:وال|ال|و|ف|ب|ل)(?=..)/, ''), y = b.replace(/^(?:وال|ال|و|ف|ب|ل)(?=..)/, '');
+    if (x === y) return 0.9;
+    const n = Math.min(x.length, y.length);
+    if (n < 3) return 0;
+    let k = 0; while (k < n && x[k] === y[k]) k++;
+    return k >= 3 && k / Math.max(x.length, y.length) >= 0.6 ? 0.6 : 0;
+  };
+  const n = L.length, m = W.length, D = Array.from({ length: n + 1 }, () => new Float32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) {
+    const q = same(L[i].w, W[j].w);
+    D[i][j] = Math.max(D[i + 1][j], D[i][j + 1], q ? q + D[i + 1][j + 1] : 0);
+  }
+  const at = new Array(lines.length).fill(null);
+  for (let i = 0, j = 0; i < n && j < m;) {
+    const q = same(L[i].w, W[j].w);
+    if (q && Math.abs(D[i][j] - (q + D[i + 1][j + 1])) < 1e-4) { if (at[L[i].li] == null) at[L[i].li] = Math.max(0, W[j].s - L[i].wi * 0.4); i++; j++; }
+    else if (D[i + 1][j] >= D[i][j + 1]) i++;
+    else j++;
+  }
+  if (at.filter((x) => x != null).length < Math.max(1, Math.ceil(lines.length * 0.4))) return null;
+  const len = lines.map((t) => norm(t).length + 4), out = at.slice();
+  for (let i = 0, prev = 0; i < out.length; i++) { if (out[i] != null) { if (out[i] < prev) out[i] = null; else prev = out[i]; } }
+  for (let i = 0; i < out.length; i++) {
+    if (out[i] != null) continue;
+    let b = i; while (b < out.length && out[b] == null) b++;
+    const from = i ? out[i - 1] : 0, to = b < out.length ? out[b] : Math.max(from + (b - i) * 3, Number(dur) || 0);
+    const startLen = i ? len[i - 1] : 0;
+    let total = startLen; for (let k = i; k < b; k++) total += len[k];
+    let acc = startLen;
+    for (let k = i; k < b; k++) { out[k] = from + (to - from) * (acc / (total || 1)); acc += len[k]; }
+    i = b - 1;
+  }
+  return out.map((x) => Math.round(x * 100) / 100);
+}
+async function timeLines(buf, mime, lines) {
+  const key = process.env.GROQ_API_KEY;
+  if (!key) return null;
+  const form = new FormData();
+  form.append('file', new Blob([buf], { type: mime || 'audio/mpeg' }), 'song.mp3');
+  form.append('model', 'whisper-large-v3');
+  form.append('response_format', 'verbose_json');
+  form.append('timestamp_granularities[]', 'word');
+  const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: form, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) { console.error('[song-share] timing ' + r.status); return null; }
+  const d = await r.json();
+  return alignLines(lines, (d.words || []).map((w) => ({ w: w.word, s: w.start })), d.duration);
+}
+
+module.exports = { DRAFT_TTL, SHARE_TTL, RAW, MAX_AUDIO, DAILY_SHARES, IDX, put, putDraft, load, parseRange, audio, photo, publish, unpublish, ownedSongKeys, page, alignLines, timeLines, cleanLines };

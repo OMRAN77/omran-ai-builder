@@ -38,6 +38,7 @@ const REVIEWED = {
   __STUDIO_MORE: 'يُتبنّى في مستمع om:late-ready (app-13)',
   callAgentBusy: 'بدء مكالمة مها بحارس typeof', omranCallCard: 'omranRenderCards يحجز مكانها حتّى om:late-ready',
   omranOfficeCard: 'omranRenderCards يحجز مكانها حتّى om:late-ready',
+  omranSongCard: 'omranRenderCards يحجز مكانها حتّى om:late-ready', omranSongSend: 'الإرسال', omranSongPause: 'stopAllSpeaking بحارس typeof', /* v-song */
   omranOfficeLast: 'الإرسال ينتظر om:late-ready', omranOfficeHintWanted: 'الإرسال ينتظر om:late-ready',
 };
 

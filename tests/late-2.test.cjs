@@ -56,6 +56,7 @@ test('٢ بطاقة المكالمة/الملفّ قبل الجاهزيّة: م�
   const ph = win.omranRenderCards(cards);
   assert.match(ph.className, /omCardsLate/);
   body.appendChild(ph);
+  assert.match(win.omranRenderCards({ kind: 'song', song: { id: 'x' } }).className, /omCardsLate/); // v-song
   const detached = win.omranRenderCards({ kind: 'call', call: {} }); // رسم أُلغي قبل الجاهزيّة (renderAll ثانٍ)
   /* اكتمال app.late.js: الدالّتان صارتا موجودتين */
   win.omranOfficeCard = (o) => ({ tagName: 'office', o, childNodes: [], parent: null });
