@@ -26,7 +26,8 @@ function fnSrc(src, head) {
 const I18N = new Function(html.slice(html.indexOf('var I18N = {'), html.indexOf('var T = Object.assign')) + '; return I18N;')();
 const T = Object.assign({}, I18N.en, I18N.ar);
 const FNS = ['var esc = function', 'function svg(', 'var ICON = {', 'function hue(', 'function avatar(', 'function roomNames(', 'function askRow(', 'function talkBox(',
-  'function tile(', 'function drawVids(', 'function otherNames(', 'function clockText('];
+  'function tile(', 'function drawVids(', 'function otherNames(', 'function clockText(',
+  'function sit(', 'function people(', 'function roster(', 'function inviter(', 'function seats(', 'function pointsOf(', 'function quizBox('];      // v-rab3-sit
 
 function el() {
   const cls = new Set();
@@ -46,7 +47,8 @@ function page(over) {
   const ctx = Object.assign({
     T, MAX_LINE: 300, FACES: ['👋', '😂'], role: 'host', code: '4821', myName: 'عمران', hostName: '', asks: [], members: [],
     peers: new Map([['g1', { name: 'سالم', dc: open }], ['g2', { name: '<b>نورة</b>', dc: open }], ['g3', { name: 'يتّصل', dc: { readyState: 'connecting' } }]]),
-    facesOpen: false, chatOpen: false, unread: 0, callWho: '', callAt: 0, error: '', myId: 'host', micOn: false, deaf: false, camOn: false, camCount: 0, flipping: false, cam: null, facing: 'user', slots: [], gstreams: [], dv: null, tiles: new Map(),
+    facesOpen: false, chatOpen: false, unread: 0, callWho: 'سالم', hang: false, game: null, gamesOpen: true, window: {}, callAt: 0, error: '', myId: 'host',      // a call; a hangout (callWho ''): tests/room-sit.test.cjs
+     micOn: false, deaf: false, camOn: false, camCount: 0, flipping: false, cam: null, facing: 'user', slots: [], gstreams: [], dv: null, tiles: new Map(),
     fmt: (s, n) => s.replace('{n}', n), cleanName: (v) => String(v || 'guest'), $: (id) => (id === 'vids' ? vids : null), document: { createElement: el },
   }, over || {});
   vm.runInNewContext(FNS.map((h) => fnSrc(html, h)).join('\n'), ctx);
@@ -74,9 +76,8 @@ test('شاشة المكالمة: فوق من معك (مهرَّبة، المتّ
   const p = page();
   const h = p.talkBox();
   assert.ok(h.startsWith('<header class="rbar"><button type="button" class="who" data-info="1"'));
-  assert.match(h, /<b>غرفة الربع · 3<\/b><small class="clk">عمران · سالم · &lt;b&gt;نورة&lt;\/b&gt;<\/small>/);
+  assert.match(h, /<b>غرفة الربع · 3<\/b><small class="clk">يرن…<\/small>/); assert.ok(h.includes('&lt;') && !h.includes('<b>نورة</b>'), 'مهرَّبة');
   assert.ok(!h.includes('يتّصل'), 'من لم يتّصل بعد لا يُعدّ');
-  assert.match(h, /<span class="chip" dir="ltr">4821<\/span>/);
   assert.ok(h.indexOf('data-deaf="1"') < h.indexOf('</header>') && h.indexOf('aria-label="' + T.callMore + '"') < h.indexOf('</header>'), 'الصوت وإضافة أحد فوق');
   const bar = h.slice(h.indexOf('<nav class="cbar">'));
   assert.ok(bar.endsWith('</nav>'), 'الأزرار آخر الشاشة');
@@ -87,8 +88,8 @@ test('شاشة المكالمة: فوق من معك (مهرَّبة، المتّ
   assert.ok(!h.includes('class="log"') && !h.includes('<form class="say"'), 'المحادثة مطويّة خلف 💬');
   assert.match(h, /<i class="badge" id="unread" hidden>0<\/i>/);
   assert.ok(!h.includes('invite'), 'معه ربعه: لا بطاقة إرسال الكود');
-  const alone = page({ peers: new Map() }).talkBox();
-  assert.ok(alone.includes('class="card invite"') && alone.includes('<div class="code">4821</div>') && alone.includes('data-wa="1"'), 'غرفة جماعيّة لا أحد فيها: الكود للإرسال');
+  const alone = page({ peers: new Map(), callWho: '' }).talkBox();
+  assert.ok(alone.includes('class="card invite"') && alone.includes('<div class="code">4821</div>') && alone.includes('data-wa="1"'), 'جلسة لا أحد فيها بعد: الكود للإرسال');
   assert.ok(!alone.includes('class="voice'), 'بدل وجوه من فيها');
   p.micOn = true; p.camOn = true; p.camCount = 2; p.chatOpen = true; p.unread = 12;
   const on = p.talkBox();
@@ -118,7 +119,7 @@ test('المكالمة: «يرن…» حتّى يدخل، ثمّ الوقت يع
 });
 
 test('من يطرق الباب: فوق المحادثة بالقالب نفسه (الجوّال)، ولا بطاقة إرسال الكود حينها', () => {
-  const h = page({ asks: [{ id: 'a1', name: 'خالد' }], peers: new Map() }).talkBox();
+  const h = page({ asks: [{ id: 'a1', name: 'خالد' }], peers: new Map(), callWho: '' }).talkBox();
   assert.ok(h.includes('<ul class="asks"><li class="ask"><span>خالد</span>') && h.includes('data-admit="a1"') && h.includes('data-deny="a1"'));
   assert.ok(!h.includes('invite'));
   assert.match(css, /#stage \.asks \{ position: absolute; z-index: 5;/, 'فوق المكالمة في كلّ شاشة');

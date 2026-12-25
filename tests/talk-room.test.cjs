@@ -239,7 +239,7 @@ test('عشرة في الغرفة: الحدّ ١٠، وطابور الطلبات 
   assert.match(html, /MAX = 10, MAX_LINE = 300;/);
   assert.match(html, /var max = n <= 1 \? 1800000 : n <= 3 \? 600000 : n <= 6 \? 250000 : 150000, down = n <= 1 \? 1 : n <= 3 \? 1\.5 : n <= 6 \? 2 : 3/, 'رفع صاحب الغرفة يبقى صغيرًا مع تسعة ضيوف (v-rab3-calls: مكالمة الاثنين HD)');
   assert.match(html, /var others = pickOthers\(g\.id, ids, camIsOn\)/, 'revideo يختار بالدور لا بترتيب واحد للكلّ');
-  assert.match(html, /tile\('s' \+ i, cleanName\(sl\.name\), gstreams\[i\]\)/, 'مربّع الضيف مربوط بالخطّ لا بالشخص: تغيّر الدور لا يومض أسود');
+  assert.match(html, /add\('s' \+ i, sl\.id, cleanName\(sl\.name\), gstreams\[i\]\)/, 'مربّع الضيف مربوط بالخطّ لا بالشخص: تغيّر الدور لا يومض أسود');
   assert.ok(MAX_PENDING >= 9, 'تسعة يطلبون معًا بلا «زحمة»');
 });
 

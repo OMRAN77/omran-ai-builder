@@ -130,7 +130,7 @@ test('HD: الكاميرا 1280×720 بـ30 إطارًا، ومكالمة الا
 });
 
 test('الكلمات الجديدة باللغات الـ١٤، بلا اسم مزوّد', () => {
-  const keys = ['calls', 'voiceCall', 'videoCall', 'groupCall', 'notOnAppTitle', 'noFriends', 'ringing', 'chatBtn', 'signTitle', 'signBtn', 'byCode', 'noReply'];
+  const keys = ['calls', 'voiceCall', 'videoCall', 'notOnAppTitle', 'noFriends', 'ringing', 'chatBtn', 'signTitle', 'signBtn', 'byCode', 'noReply'];
   assert.equal(Object.keys(I18N).length, 14);
   for (const L of Object.keys(I18N)) for (const k of keys) {
     assert.equal(typeof I18N[L][k], 'string', L + '.' + k); assert.ok(I18N[L][k].length > 1, L + '.' + k);

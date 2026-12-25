@@ -22,7 +22,7 @@ const tick = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => 
 const CAM_FNS = ['function camTrack(', 'function setCam(', 'function camWant(', 'function countCams(', 'function flipCam(', 'function afterCam(',
   'function tile(', 'function drawVids(', 'function talkBox(', 'var esc = function', 'function capRate(',
   'function svg(', 'var ICON = {', 'function hue(', 'function avatar(', 'function roomNames(', 'function askRow(',      // v-rab3-whatsapp: the room's bar
-  'function otherNames(', 'function clockText(', 'function guestsNow('];      // v-rab3-calls: the call screen
+  'function otherNames(', 'function clockText(', 'function guestsNow(', 'function sit('];      // v-rab3-calls: the call screen
 
 let sid = 0;
 /** A fake camera stream: one video track that remembers stop() and says which device it is. */
@@ -67,7 +67,7 @@ function page(plan, init) {
   const ctx = {
     T, MAX_LINE: 300, FACES: ['😀'], role: 'host', myName: 'Omran', cam: null, camOn: false, facing: 'user', camCount: 0, flipping: false,
     micOn: false, deaf: false, gv: [], gstreams: [], slots: [], peers: new Map(), tiles: new Map(), draws: 0, dv: null,
-    asks: [], code: '1234', members: [], hostName: '', facesOpen: false, chatOpen: false, unread: 0, callWho: '', callAt: 0, error: '', myId: 'host', fmt: (t, n) => t.replace('{n}', n),
+    asks: [], code: '1234', members: [], hostName: '', facesOpen: false, chatOpen: false, unread: 0, callWho: 'x', hang: false, callAt: 0, error: '', myId: 'host', fmt: (t, n) => t.replace('{n}', n),
     draw() { ctx.draws++; }, $: (id) => (id === 'vids' ? vids : null), cleanName: (v) => String(v || 'guest'),
     revideo() { revideos.push(ctx.camTrack()); },
     toHost(m) { toHost.push(JSON.parse(JSON.stringify(m))); },

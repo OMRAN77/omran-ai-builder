@@ -8,7 +8,7 @@
      open    { token, name? }                -> { code, key, plan, cap, left } فتح غرفة يحتاج حسابًا (key سرّ صاحب الغرفة)؛ 403 free-time
      ice     { code }                        -> { iceServers }                خوادم الاتّصال (STUN + ترحيل TURN إن ضُبط) لغرفة قائمة
      peek    { code }                        -> { name } | 404 no-room        اسم صاحب الغرفة لصفحة الضيف
-     join    { code, name, offer }           -> { id } | no-room | busy       الضيف بلا حساب: الكود هو الدعوة، وصاحب الغرفة يقرّر
+     join    { code, name, offer, pass? }    -> { id } | no-room | busy       الضيف بلا حساب: الكود هو الدعوة، وصاحب الغرفة يقرّر (pass: سرّ رابط الدعوة، يمرّ كما هو لصفحة صاحب الغرفة وهي التي تطابقه — v-rab3-sit)
      answer  { code, id }                    -> { wait } | { answer } | { denied }
      pending { code, key, keep? }            -> { joins: [{ id, name, offer }] }   (تُسحب مرّة واحدة؛ ومع keep: left/timeUp للمجّانيّة، plan/cap إن انتهى الاشتراك)
      admit   { code, key, id, answer }       -> { ok }
@@ -27,6 +27,7 @@ const outKey = (code, id) => 'talk/room/' + code + '/out/' + id;
 
 const isCode = (v) => typeof v === 'string' && /^\d{4}$/.test(v);
 const isId = (v) => typeof v === 'string' && /^[0-9a-f]{12}$/.test(v);
+const isPass = (v) => typeof v === 'string' && /^[0-9a-f]{12}$/.test(v);
 const isSdp = (v) => typeof v === 'string' && v.length > 20 && v.length <= MAX_SDP && v.startsWith('v=0');
 const cleanName = (v, d = 'ضيف') => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>&"'`]/g, '').trim().slice(0, 24) || d;
 function sameKey(a, b) {
@@ -115,7 +116,7 @@ async function act(body, ip, K, who, ice, cOpts) {
     if (!room) return bad('no-room', 404);
     const id = crypto.randomBytes(6).toString('hex');
     const inv = await require('./talk-contacts.js').invited(K, who, code);      // من تتّصل به هذه الغرفة يدخل بلا انتظار
-    const out = await K.kvPipeline([['RPUSH', inKey(code), JSON.stringify({ id, name: cleanName(b.name), offer: b.offer, ...(inv ? { inv: 1 } : {}) })], ['EXPIRE', inKey(code), String(ROOM_TTL)]]);
+    const out = await K.kvPipeline([['RPUSH', inKey(code), JSON.stringify({ id, name: cleanName(b.name), offer: b.offer, ...(inv ? { inv: 1 } : {}), ...(isPass(b.pass) ? { pass: b.pass } : {}) })], ['EXPIRE', inKey(code), String(ROOM_TTL)]]);
     if (Number(out && out[0]) > MAX_PENDING) { await K.kvPipeline([['RPOP', inKey(code)]]); return bad('busy', 429); }
     return { status: 200, json: { id } };
   }
@@ -133,7 +134,7 @@ async function act(body, ip, K, who, ice, cOpts) {
     if (kp && kp.day) cmds.push(['INCRBY', kp.day, String(kp.delta)]);
     const out = await K.kvPipeline(cmds);
     const joins = [];
-    for (const raw of Array.isArray(out && out[0]) ? out[0] : []) { try { const j = JSON.parse(raw); if (j && isId(j.id) && isSdp(j.offer)) joins.push({ id: j.id, name: cleanName(j.name), offer: j.offer, ...(j.inv ? { inv: 1 } : {}) }); } catch (e) { require('./_swallow.js').swallow({ message: 'bad pending line' }, 'talk-room:pending'); /* سطر تالف يُتجاوز؛ رسالته لا تُطبع: قد تقتبس العرض وفيه عناوين شبكة الضيف */ } }
+    for (const raw of Array.isArray(out && out[0]) ? out[0] : []) { try { const j = JSON.parse(raw); if (j && isId(j.id) && isSdp(j.offer)) joins.push({ id: j.id, name: cleanName(j.name), offer: j.offer, ...(j.inv ? { inv: 1 } : {}), ...(isPass(j.pass) ? { pass: j.pass } : {}) }); } catch (e) { require('./_swallow.js').swallow({ message: 'bad pending line' }, 'talk-room:pending'); /* سطر تالف يُتجاوز؛ رسالته لا تُطبع: قد تقتبس العرض وفيه عناوين شبكة الضيف */ } }
     const extra = kp ? Object.assign({}, kp.reply) : {};
     if (kp && kp.day) {
       const used = Number(out && out[2]);
