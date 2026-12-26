@@ -17315,7 +17315,7 @@ async function mahaAppTool(name, args){
   'use strict';
   var S = window.__omranSong; if(!S || !S.kit) return;
   var K = S.kit, API = '/api/media?action=song&op=', KEPT = 'aiapp_song_cloud', DAY = 'aiapp_song_cloud_at', WAIT = 'aiapp_song_wait', NEED = 'aiapp_song_need', STOP = 'aiapp_song_stop', MAX = 40 * 1024 * 1024, PART = 4 * 1024 * 1024; // = الخادم
-  var off = false, pass = 0, known = false, looked = 0, late = {}, have = {}, took = {}, more = false, full = 0, waitFor = -1, turn = 0, who = '', filling = null, busy = null, q = {}, fly = {}, todo = {}, since = 0, polling = false, at = {}, tried = {}, half = {}, line = Promise.resolve(), oldForget = window.omranClipForget; // at: go · done · full · big · pass
+  var off = false, pass = 0, known = false, looked = 0, late = {}, have = {}, took = {}, more = false, full = 0, waitFor = -1, turn = 0, who = '', filling = null, busy = null, q = {}, silent = [], pump = null, fly = {}, todo = {}, since = 0, polling = false, at = {}, tried = {}, half = {}, line = Promise.resolve(), oldForget = window.omranClipForget; // at: go · done · full · big · pass
   function list(k){ try{ var a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a.filter(function(x){ return typeof x === 'string'; }) : []; }catch(e){ __swallow(e, 'cloud:list'); return []; } }
   function put(k, a){ try{ localStorage.setItem(k, JSON.stringify(a.slice(-800))); }catch(e){ __swallow(e, 'cloud:put'); } }
   function post(op, body, raw, ms){
@@ -17382,7 +17382,7 @@ async function mahaAppTool(name, args){
       }catch(e){ __swallow(e, 'cloud:get'); if(++bad > 2) return false; await K.sleep(1000 * bad); }
     }
     delete half[c.id]; if(!K.token() || !K.find(c.id)) return false; // خرج من حسابه أو حذفها أثناء التنزيل: لا تُكتب على الجهاز
-    if(h.pass){ pass = h.pass; var o = needs(); o[c.id] = Date.now(); keepNeeds(o); } else { mark(c.id); say(c.id, 'done'); }
+    if(h.pass){ pass = h.pass; var o = needs(); if(!(o[c.id] < 0)) o[c.id] = Date.now(); keepNeeds(o); } else { mark(c.id); say(c.id, 'done'); }
     return new Blob(h.parts, { type: h.type });
   }
   /* ── v-song-pass: بلا مفتاح تعبر الأغنية القديمة بالطلب. ▶ هنا يسجّل الطلب ثمّ يسأل حتّى تصل؛ والجهاز الذي فيه الملفّ يرى الطلب حين
@@ -17390,7 +17390,7 @@ async function mahaAppTool(name, args){
   function waits(){ var o = {}; try{ o = JSON.parse(localStorage.getItem(WAIT) || '{}') || {}; }catch(e){ __swallow(e, 'cloud:waits'); } return o; }
   function keepWaits(o){ try{ localStorage.setItem(WAIT, JSON.stringify(o)); }catch(e){ __swallow(e, 'cloud:keepwaits'); } }
   /** ما تناديه البطاقة: كلّ ضغطة تجدّد الانتظار وتعيد السؤال السريع */
-  async function want(c){ var b = await get(c); if(b === 'ask'){ var o = waits(); o[c.id] = Date.now(); keepWaits(o); back(); } return b; }
+  async function want(c){ var b = await get(c); if(b === 'ask'){ var o = waits(); o[c.id] = Date.now(); keepWaits(o); o = needs(); o[c.id] = -Date.now(); keepNeeds(o); back(); } return b; }
   /** الانتظار يُحفظ: يكمل بعد قفل الهاتف وإعادة فتح الصفحة. كلّ ٦ ثوانٍ ثلاث دقائق، ثمّ كلّ دقيقة ما دام التطبيق ظاهرًا، حتّى يومين */
   function back(){ since = Date.now(); if(!polling){ polling = true; poll().catch(function(e){ __swallow(e, 'cloud:poll'); }).then(function(){ polling = false; }); } }
   async function poll(){
@@ -17423,19 +17423,19 @@ async function mahaAppTool(name, args){
   }
   function keepNeeds(o){ try{ localStorage.setItem(NEED, JSON.stringify(o)); }catch(e){ __swallow(e, 'cloud:keepneeds'); } }
   function needs(){ try{ return JSON.parse(localStorage.getItem(NEED) || '{}') || {}; }catch(e){ __swallow(e, 'cloud:needs'); return {}; } }
-  /** need: ما ينقص هذا الجهاز · got: ما وصله وحُفظ، فتتنحّى نسخته على الخادم للتالية */
+  /** need: ما ينقص هذا الجهاز · got: ما وصله وحُفظ، فتتنحّى نسخته على الخادم للتالية · mine: ومنه ما ضُغطت ▶ عليه هنا (وقته سالب في السجلّ) */
   async function lacks(){
-    var cs = [], seen = {}, miss = [], got = [], was = needs(), add = {}, now = Date.now();
+    var cs = [], seen = {}, miss = [], got = [], mine = [], was = needs(), add = {}, now = Date.now();
     state.projects.slice().sort(function(a, b){ return (b.updatedAt || 0) - (a.updatedAt || 0); }).forEach(function(p){ (p.messages || []).slice().reverse().forEach(function(m){
       var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; if(c && c.id && !c.v && c.state === 'done' && !seen[c.id]){ seen[c.id] = 1; cs.push(c.id); }
     }); });
     for(var i = 0; i < cs.length && i < 200 && miss.length < 120; i++){
       var id = cs[i]; if(have[id] || was[id] === 0 || (K.blobs[id] && !was[id])) continue; // 0: كبيرة لا تعبر
       var b = await Promise.race([idbGet('song-' + id).catch(function(e){ __swallow(e, 'cloud:bad'); return 'bad'; }), K.sleep(4000).then(function(){ return 'slow'; })]);
-      if(b === 'slow') return { need: [], got: [] };
+      if(b === 'slow') return { need: [], got: [], mine: [] };
       if(b === 'bad') continue; // سجلّ تالف: لا يُسكت الجهاز عن بقيّة أغانيه
-      if(b){ if(was[id]) got.push(id); else have[id] = 1; continue; }
-      if(K.blobs[id] || (was[id] && now - was[id] > 1209600000)) continue; // سُئل عنها أسبوعين ولا جهاز فيه ملفّها
+      if(b){ if(was[id]) (was[id] < 0 ? mine : got).push(id); else have[id] = 1; continue; }
+      if(K.blobs[id] || (was[id] && now - Math.abs(was[id]) > 1209600000)) continue; // سُئل عنها أسبوعين ولا جهاز فيه ملفّها
       if(!was[id]) add[id] = now;
       miss.push(id);
     }
@@ -17444,7 +17444,7 @@ async function mahaAppTool(name, args){
       var o = needs(); Object.keys(o).forEach(function(k){ if(!seen[k]) delete o[k]; }); for(var k in add) if(o[k] == null) o[k] = add[k]; keepNeeds(o);
       if(miss.length > 30){ turn %= miss.length; miss = miss.slice(turn).concat(miss.slice(0, turn)); turn += 30; } // الخادم يسجّل أوّل ٣٠: أغانٍ ضاع ملفّها لا تحبس ما بعدها
     }
-    return { need: miss, got: got.slice(0, 60) };
+    return { need: miss, got: got.slice(0, 60), mine: mine.slice(0, 60) };
   }
   /** التوقّف ٦ ساعات يبقى بعد إعادة فتح الصفحة: هاتف بلا مساحة كان ينزّل أغنية ويرميها مع كلّ فتحة */
   function paused(){ try{ return Number(localStorage.getItem(STOP)) || 0; }catch(e){ return 0; } }
@@ -17464,12 +17464,25 @@ async function mahaAppTool(name, args){
     return n;
   }
   function hasSong(){ return state.projects.some(function(p){ return (p.messages || []).some(function(m){ var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; return c && !c.v && c.state === 'done'; }); }); }
-  /** مرّة واحدة في الطابور لكلّ أغنية: جولة ثانية قبل أن تنتهي الأولى كانت تعيد الصامتة بصفة جديدة فتمسح غيرها. وضغطة ▶ ترفع صفتها */
+  /** مرّة واحدة في الطابور لكلّ أغنية: جولة ثانية قبل أن تنتهي الأولى كانت تعيد الصامتة بصفة جديدة فتمسح غيرها. وضغطة ▶ ترفع صفتها.
+      والصامتة في طابورها: لا تبدأ إلّا وطابور الجديدة والمضغوطة فارغ، فلا تنتظران على شبكة بطيئة إلّا أغنية واحدة */
   function push(id, how){
     if(how === 1 && at[id] === 'pass') delete at[id];
-    if(q[id]){ if(how === 1) q[id] = 1; return; }
-    q[id] = how;
-    line = line.then(async function(){ for(var h = 0; h !== q[id];){ h = q[id]; await send(id, h); } }).catch(function(e){ __swallow(e, 'cloud:want'); }).then(function(){ delete q[id]; });
+    if(how === 2){ if(!q[id]){ q[id] = 2; silent.push(id); drain(); } return; }
+    var i = silent.indexOf(id), was = q[id]; q[id] = 1;
+    if(i !== -1) silent.splice(i, 1); else if(was) return; // تُرفع الآن: تُعاد بصفتها بعد أن تنتهي
+    line = line.then(function(){ return go(id); });
+  }
+  async function go(id){ try{ for(var h = 0; h !== q[id];){ h = q[id]; await send(id, h); } }catch(e){ __swallow(e, 'cloud:want'); } delete q[id]; }
+  function drain(){
+    if(!pump) pump = (async function(){
+      await null;
+      while(silent.length){
+        for(var l = null; l !== line;){ l = line; await l; }
+        var id = silent.shift(); if(!id) break;
+        await (line = go(id));
+      }
+    })().catch(function(e){ __swallow(e, 'cloud:drain'); }).then(function(){ pump = null; });
   }
   function look(gap){ return busy || (busy = seek(gap).finally(function(){ busy = null; })); }
   async function seek(gap){
@@ -17481,12 +17494,13 @@ async function mahaAppTool(name, args){
       pass = d.pass || 0; known = true;
       rest();
       var ids = Array.isArray(d.ids) ? d.ids : [], auto = d.auto || [], ready = d.ready || [], n = 0, o = needs();
-      if(pass && (L.got.length || (d.big || []).length)){ L.got.forEach(function(id){ delete o[id]; have[id] = 1; }); (d.big || []).forEach(function(id){ o[id] = 0; }); keepNeeds(o); }
+      if(pass && (L.got.length || L.mine.length || (d.big || []).length)){ L.got.concat(L.mine).forEach(function(id){ delete o[id]; have[id] = 1; }); (d.big || []).forEach(function(id){ o[id] = 0; }); keepNeeds(o); }
       more = ready.length > 0;
       if(ready.length && !filling) filling = fill(ready).catch(function(e){ __swallow(e, 'cloud:fill'); }).then(function(k){ filling = null; if(k) look(0); }); // يخبر الخادم بما استلم
       ids.forEach(function(id){ if(K.find(id) && L.need.indexOf(id) === -1) push(id, 1); });
       var room = Number(d.room) || 0, left = false;
-      if(!metered()) for(var i = 0; i < auto.length; i++){
+      if(pump) more = true; // دفعة سابقة لم تنتهِ: لا تتراكم
+      else if(!metered()) for(var i = 0; i < auto.length; i++){
         var id = auto[i]; if(!K.find(id) || L.need.indexOf(id) !== -1 || q[id]) continue;
         if(n >= 3 || room < 100000){ left = true; break; } // ثلاث في الجولة
         var b = await local(id); if(!b || !b.size) continue;
@@ -17531,7 +17545,7 @@ async function mahaAppTool(name, args){
     // الجديدة لا تنتظر السؤال: قد تكتمل والصفحة مخفيّة فلا يُسأل. والقديمة تنتظر أوّل سؤال ينجح
     line = line.then(function(){ return fresh || look(9000); }).then(function(){ if(!fresh && !known) todo[c.id] = 1; else if(!pass || fresh) return send(c.id); }).then(function(){ if(known && !pass) return tidy(); }).catch(function(e){ __swallow(e, 'cloud:line'); });
   }
-  S.cloud = { line: add, get: want, wake: back, look: look, idle: function(){ return line; } };
+  S.cloud = { line: add, get: want, wake: back, look: look, idle: function(){ return Promise.resolve(pump).then(function(){ return line; }); } };
   if(list(KEPT).length) line = line.then(tidy);
   if(typeof window.addEventListener === 'function'){
     var used = Date.now(), here = function(){ if(!document.hidden){ look(9000); back(); } }, touch = function(){ used = Date.now(); look(50000); };

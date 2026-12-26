@@ -30,13 +30,20 @@ async function from(me, id, bytes) { // أوّل قطعة ناقصة
   for (let i = 0; i < count(bytes); i++) { const m = await S.load(partId(me, id, i)); if (!m || m.total !== bytes) return i; }
   return count(bytes);
 }
-const done = (me, id) => KV.kvPipeline([['ZREM', WANT(me), id], ['ZREM', AUTOS(me), id]]);
+/** اكتملت نسختها. إن كانت ▶ تنتظرها (ولو رُفعت وحدها، أو جاءت الضغطة أثناء الرفع) صارت لمن ضغط: أسبوع، ولا يُزيحها نقل صامت */
+async function done(me, id, n) {
+  const r = await KV.kvPipeline([['ZSCORE', WANT(me), id], ['ZREM', WANT(me), id], ['ZREM', AUTOS(me), id]]);
+  for (let i = 0; r[0] != null && i < (n || 0); i++) {
+    const pid = partId(me, id, i), m = await S.load(pid); if (!m) continue;
+    await KV.kvPipeline([['SET', S.COPY(pid), 't', 'EX', String(TTL)], ['ZADD', S.IDX, 'XX', String(now() + TTL), m.member], ['EXPIRE', S.KEY(pid), String(TTL)]].concat(Array.from({ length: m.n }, (_, k) => ['EXPIRE', S.KEY(pid) + ':' + k, String(TTL)])));
+  }
+}
 async function keep(res, body, me) {
   const id = String(body.id || ''), bytes = Math.trunc(Number(body.bytes));
   if (!idOk(id) || !(bytes > 0)) { res.status(400).json({ error: 'bad_data' }); return; }
   if (bytes > MAX_FILE) { await KV.kvSetIfAbsent(BIG(me, id), '1', TTL); await done(me, id); res.status(200).json({ state: 'skip', pass: DAYS }); return; }
   const at = await from(me, id, bytes);
-  if (at === count(bytes)) { await done(me, id); res.status(200).json({ state: 'done', pass: DAYS }); return; }
+  if (at === count(bytes)) { await done(me, id, at); res.status(200).json({ state: 'done', pass: DAYS }); return; }
   if (body.auto && (await S.room(me)) < bytes - at * PART) { res.status(200).json({ state: 'later', full: 1, pass: DAYS }); return; } // نسخ سبقتها لم تُستلم بعد: لا تُزاح
   if (at === 0 && !(await quota('k', whoOf(me), 1, DAILY_KEEPS, body.auto))) { res.status(200).json({ state: 'later', pass: DAYS }); return; }
   res.status(200).json({ state: 'go', from: at, part: PART, pass: DAYS });
@@ -54,12 +61,11 @@ async function part(res, body, me) {
     const was = await S.load(pid);
     await S.drop(pid, Math.ceil(PART / S.RAW), was && was.member); // بقايا قطعة من ملفّ آخر أو انتهى سجلّها
     const ttl = auto ? OWN_TTL : TTL;
-    const tag = auto ? 'a' : (await KV.kvPipeline([['ZSCORE', WANT(me), id]]))[0] != null ? 't' : '';
-    await KV.kvPipeline([tag ? ['SET', S.COPY(pid), tag, 'EX', String(ttl)] : ['DEL', S.COPY(pid)]]);
+    await KV.kvPipeline([auto ? ['SET', S.COPY(pid), 'a', 'EX', String(ttl)] : ['DEL', S.COPY(pid)]]);
     ok = await S.put('c', { owner: me, pass: 1, parts: n, total: bytes, mime, auto }, buf, ttl, pid);
   } finally { await KV.kvPipeline([['DEL', lock]]); }
   if (!ok) { res.status(200).json({ state: 'later', pass: DAYS }); return; }
-  if (i === n - 1) await done(me, id);
+  if (i === n - 1) await done(me, id, n);
   res.status(200).json({ state: i === n - 1 ? 'done' : 'go', from: i + 1, pass: DAYS });
 }
 async function pull(res, body, me) {
@@ -92,9 +98,10 @@ async function pull(res, body, me) {
 }
 /** ids: ما ضُغطت ▶ عليه، وauto: ما طلبه الجهاز وحده (منفصلان: صفحة أقدم ترفع كلّ ما في ids دفعة). ومعه في السؤال نفسه need: ما ينقص هذا
     الجهاز من أغانيه — ready وصلت نسخته، big لا يعبر، وأوّل ٣٠ من الباقي يُسجَّل طلبها. وgot: ما حُفظ عليه، فتتنحّى نسخته لغيرها
-    (إلّا ما ضغط ▶ عليه جهاز آخر ولم يأخذه). وroom: كم يسع المكان لما يعبر وحده */
+    (إلّا ما ضغط ▶ عليه جهاز آخر ولم يأخذه)، وmine: ما ضغط ▶ عليه هذا الجهاز ووصله، ولو من رابط الإهداء. وroom: كم يسع المكان لما يعبر وحده */
 async function wants(res, body, me) {
-  const need = [...new Set((Array.isArray(body.need) ? body.need : []).filter(idOk))].slice(0, 120), got = (Array.isArray(body.got) ? body.got : []).filter(idOk).slice(0, 60), ready = [], big = [], t = now();
+  const need = [...new Set((Array.isArray(body.need) ? body.need : []).filter(idOk))].slice(0, 120), got = (Array.isArray(body.got) ? body.got : []).filter(idOk).slice(0, 60), mine = (Array.isArray(body.mine) ? body.mine : []).filter(idOk).slice(0, 60), ready = [], big = [], t = now();
+  if (mine.length) await KV.kvPipeline([['ZREM', WANT(me)].concat(mine)].concat(mine.flatMap((id) => [0, 1, 2].map((i) => ['SET', S.COPY(partId(me, id, i)), '1', 'EX', String(TTL)]))));
   if (got.length) {
     const ps = got.flatMap((id) => [0, 1, 2].map((i) => partId(me, id, i))), was = await S.marks(ps), set = ps.filter((x, k) => was[k] !== 't' && was[k] !== '1');
     if (set.length) await KV.kvPipeline(set.map((x) => ['SET', S.COPY(x), '1', 'EX', String(TTL)]));

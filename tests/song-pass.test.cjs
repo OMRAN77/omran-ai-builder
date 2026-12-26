@@ -27,7 +27,7 @@ function world(t, env) {
         return 1;
       }
       if (o === 'MGET') return [k, ...a].map(get); if (o === 'SET') { assert.equal(a[1], 'EX'); assert.ok(Number(a[2]) > 0); kvs.set(k, a[0]); return 'OK'; }
-      if (o === 'ZADD') { (w.exp = w.exp || {})[a[1]] = Number(a[0]); z[a[1]] = z[a[1]] || Object.keys(z).length + 1; return 1; } if (o === 'ZRANGEBYSCORE') return Object.keys(z).filter((m) => w.exp[m] <= Number(a[1])); if (o === 'ZREM') { delete z[a[0]]; return 1; } if (o === 'ZRANGE') return Object.keys(z); if (o === 'ZREMRANGEBYSCORE' || o === 'EXPIRE') return 0;
+      if (o === 'ZADD') { if (a[0] === 'XX') { a.shift(); if (!z[a[1]]) return 0; } (w.exp = w.exp || {})[a[1]] = Number(a[0]); z[a[1]] = z[a[1]] || Object.keys(z).length + 1; return 1; } if (o === 'ZRANGEBYSCORE') return Object.keys(z).filter((m) => w.exp[m] <= Number(a[1])); if (o === 'ZREM') { delete z[a[0]]; return 1; } if (o === 'ZRANGE') return Object.keys(z); if (o === 'ZREMRANGEBYSCORE' || o === 'EXPIRE') return 0;
       if (o === 'DEL') { [k, ...a].forEach((x) => kvs.delete(x)); return 1; } throw new Error(o);
     }),
   };
@@ -198,4 +198,13 @@ test('١٨ جولة ثانية قبل أن تنتهي الأولى لا تعيد
   const g = pc.ctx.idbGet; pc.ctx.idbGet = async (k) => { if (k === 'song-' + nth(1)) throw new Error('damaged'); return g(k); }; const n = pc.calls.length; await round(pc); assert.ok(pc.calls.slice(n).some((c) => c.op === 'wants'));
   await w.up(D, Buffer.alloc(900)); const full = w.device({ token: 'sara', projects: chat(D), idbDown: true }); await round(full); assert.equal(ops(full).filter((x) => x === 'pull').length, 1);
   const again = w.device({ token: 'sara', projects: chat(D), idbDown: true }); Object.assign(again.ls, full.ls); await round(again); assert.equal(ops(again).filter((x) => x === 'pull').length, 0);
+});
+
+test('١٩ الجديدة والمضغوطة لا تنتظران النقل الصامت، والمضغوطة أثناء رفعها تصير لمن ضغط، ومن وصلته من رابط الإهداء لا يحبس المكان', async (t) => {
+  const w = world(t), f = crypto.randomBytes(2.9 * MB), pc = w.device({ token: 'sara', projects: chats(8) }), ph = w.device({ token: 'sara', projects: chats(8) }), C = pc.win.__omranSong, sent = () => pc.calls.filter((c) => c.op === 'keep').map((c) => [c.body.id, c.body.auto]); for (let i = 0; i < 8; i++) pc.idb['song-' + nth(i)] = new Blob([f]);
+  await round(ph); let tapped = 0; w.before = async (op, b) => { if (op === 'part' && !tapped++) { assert.equal((await w.run('pull', { id: b.id, i: 0 })).j.error, 'asked'); pc.state.projects.push(...chat(A)); C.kit.blobs[A] = new Blob([f]); pc.card(C.kit.find(A)); await new Promise((r) => setTimeout(r, 15)); } };
+  await round(pc); const first = sent()[0][0]; w.before = null; assert.deepEqual(sent().map((x) => x[1]).slice(0, 2), [1, 0], 'الجديدة بعد أغنية واحدة لا بعد الدفعة'); assert.equal(sent()[1][0], A);
+  const mark = (id) => w.kvs.get('db/song-pass/t/' + w.P.partId('sara', id, 0)), left = (id) => w.exp[Object.keys(w.z).find((m) => m.startsWith(w.P.partId('sara', id, 0)))] - Date.now() / 1000; assert.equal(mark(first), 't'); assert.ok(left(first) > 6 * 86400, 'أسبوع لا يوم');
+  await w.run('wants', { got: [first] }); assert.equal(mark(first), 't', 'جهاز ثالث أخذها'); await w.run('wants', { mine: [first] }); assert.equal(mark(first), '1');
+  const g = w.device({ token: 'sara', projects: chats(8) }); assert.equal(await g.win.__omranSong.cloud.get(g.win.__omranSong.kit.find(nth(7))), 'ask'); g.idb['song-' + nth(7)] = new Blob([f]); g.ctx.document.hidden = false; await round(g); assert.deepEqual(g.calls.filter((c) => c.op === 'wants')[0].body.mine, [nth(7)]); assert.ok(!(await w.run('wants', {})).j.ids.includes(nth(7)), 'لم تعد مطلوبة');
 });
