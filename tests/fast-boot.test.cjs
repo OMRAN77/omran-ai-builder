@@ -28,7 +28,7 @@ const REVIEWED = {
   mahaAppWinSync: 'سحب نافذة مها', mahaAppHello: 'مكالمة مها (ضغطة)', mahaAppControl: 'مكالمة مها', mahaAppHeard: 'مكالمة مها',
   mahaAppGate: 'أدوات مها أثناء المكالمة', mahaAppTool: 'أدوات مها أثناء المكالمة', mahaAppBrief: 'مكالمة مها',
   mahaAppInside: 'مكالمة مها', mahaAppDockBar: 'إنهاء مكالمة مها', mahaGoldWave: 'موجة مها أثناء المكالمة',
-  omranIsVideoFile: 'إرفاق ملفّ (اختيار/لصق/سحب)', omranVideoAttachment: 'إرفاق ملفّ',
+  omranIsVideoFile: 'إرفاق ملفّ (اختيار/لصق/سحب)', omranVideoAttachment: 'إرفاق ملفّ', omranIsAudioFile: 'إرفاق ملفّ (بعد انتظار om:late-ready)', omranClipSend: 'الإرسال بحارس typeof', omranClipForget: 'حذف محادثة بحارس typeof', /* v-music-upload */
   __VIDEO_TRENDS: 'نصّ خطأ فيديو بحارس، وأدوات الوكيل', omranVideoWriteSend: 'الإرسال', omranVideoWatchSend: 'الإرسال',
   autoSaveVideo: 'بعد توليد فيديو', __omranFavThumb: 'استوديو مفتوح', __omranLsPut: 'استوديو مفتوح',
   __omranAdFinish: 'أدوات الوكيل', __vmkTimelinePlan: 'صانع الفيديو (video.js مؤجّل أيضًا)', __vmkProxyUrl: 'صانع الفيديو',

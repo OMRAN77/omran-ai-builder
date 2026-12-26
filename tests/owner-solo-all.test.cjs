@@ -250,7 +250,7 @@ test('٩. الفيديو المرفق للمالك: محرّك المشاهدة 
   assert.equal(calls[0].msgs[calls[0].msgs.length - 1].content, 'وش في الفيديو؟');
   ctx.omranOwnerUi = () => false;
   assert.equal(await ctx.a(cur, 'x', { result: 'r', tail: '' }), '', 'غير المالك: جواب المحرّك كما كان');
-  assert.ok(A32.includes("if(lastWatch){ try{ reply = (await ownerAnswer(cur, text, lastWatch)) || reply; }"));
+  assert.ok(A32.includes("if(got.w){ try{ reply = (await ownerAnswer(cur, text, got.w, att)) || reply; }"));
 });
 
 test('١٠. Gemini المختار يرسم بـGoogle وحده: «خطّ صحيح» لا يذهب لـGPT، وفشل Google = ردّ صريح — لا GPT ولا مجّانيّ بالخفاء', async () => {

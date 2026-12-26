@@ -2130,6 +2130,7 @@ $('#btnDeleteAll').onclick = () => {
     if(!confirm(t('confirmDeleteChat'))) return;
     const __delId = state.currentId;
     try{ if(window.chatsMarkDeleted) chatsMarkDeleted(__delId); }catch(err){ __swallow(err, "misc:app-05-ui#12"); }
+    if(typeof window.omranClipForget === 'function') window.omranClipForget(__delId); // v-music-upload
     state.projects = state.projects.filter(p => p.id !== __delId);
     if(!state.projects.length){
       state.projects.push({id: 'p_' + Date.now(), title: t('defaultProjectTitle'), messages: [], code: ''});
