@@ -73,6 +73,7 @@ global.fetch = async (url, init) => {
     return new Response(JSON.stringify({ name: 'files/vid1', state: G.fileState, videoMetadata: { videoDuration: G.duration } }), { status: 200 });
   }
   if (u.endsWith('/v1beta/files/vid1') && init.method === 'DELETE') { G.deleted.push(u); return new Response('{}', { status: 200 }); }
+  if (/:countTokens$/.test(u)) return G.tokens ? new Response(JSON.stringify({ totalTokens: G.tokens }), { status: 200 }) : new Response('{}', { status: 500 });
   if (/:generateContent$/.test(u)) {
     G.gens.push({ url: u, headers: h, body: JSON.parse(init.body), signal: !!init.signal });
     if (G.genDelay) await new Promise((r) => setTimeout(r, G.genDelay));
@@ -236,8 +237,8 @@ test('٨. الأسلاك: الموجّه، والإدخال قبل حدّ ٢٥MB
   assert.ok(ingest.indexOf('window.omranIsVideoFile(file)') < ingest.indexOf('file.size > MAX_ATTACH_FILE_BYTES'), 'قبل حدّ المرفقات');
   const core = a9.slice(a9.indexOf('async function __sendPromptCore('));
   assert.ok(core.indexOf('window.omranVideoWatchSend(text, __vwAtt)') > 0 && core.indexOf('window.omranVideoWatchSend(text, __vwAtt)') < core.indexOf('let __mediaLane = null;'), 'قبل بوّابة الوسائط');
-  assert.match(a9, /a\.isVideoWatch \? '🎬 ' \+ \(a\.label \|\| a\.name\) : a\.name/);
-  assert.match(read('js/app-04-i18n-state.js'), /chip\.textContent = a\.isVideoWatch \? '🎬 ' \+ \(a\.label \|\| a\.name\) : '📄 ' \+ a\.name;/);
+  assert.match(a9, /a\.isVideoWatch \|\| a\.isAudioClip \? \(a\.isAudioClip \? '🎵 ' : '🎬 '\) \+ \(a\.label \|\| a\.name\) : a\.name/);
+  assert.match(read('js/app-04-i18n-state.js'), /chip\.textContent = a\.isVideoWatch \|\| a\.isAudioClip \? \(a\.isAudioClip \? '🎵 ' : '🎬 '\) \+ \(a\.label \|\| a\.name\) : '📄 ' \+ a\.name;/);
   const bundle = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(bundle.includes('window.omranVideoWatchSend = send;') && bundle.includes('window.omranIsVideoFile(file)'), 'الحزمة مبنيّة');
 });
@@ -328,7 +329,7 @@ test('١١. النصوص العشرة بالـ١٤ لغة، بمواضعها {n}
     assert.ok(d.vwCharged.includes('{n}') && d.vwCharged.includes('{d}'), l);
     assert.ok(d.vwNoPoints.includes('{n}') && d.vwNoPoints.includes('{p}'), l);
   }
-  assert.ok(read('js/app-04-i18n-state.js').includes(".js?v=817'"));
+  assert.ok(read('js/app-04-i18n-state.js').includes(".js?v=818'"));
 });
 
 test('١٢. أوّل رسالة فيديو في تطبيق بلا محادثة تُنشئ المحادثة (كانت تعود بلا شيء — كشفتها اللقطة)', async () => {
@@ -440,4 +441,26 @@ test('١٦. رصيد المزوّد عندنا خلص (لقطة المالك ١�
   const c = client((step) => (step === 'start' ? { status: 503, d: { ok: false, error: 'unavailable' } } : { d: {} }));
   await c.ctx.window.omranVideoWatchSend('حلّل', { name: 'v.mp4', isVideoWatch: true, blob: new Blob([Buffer.alloc(10)]), mime: 'video/mp4', size: 10, durationSec: 8, label: 'v.mp4 · 0:08' });
   assert.equal(c.conv.messages[1].content, '⚠️ vwUnavailable');
+});
+
+test('v-music-upload: مقطع صوت يمرّ من الطريق نفسه وبالسعر نفسه، والمدّة الكاذبة يكشفها الحجم، والوصف للسماع لا للمشاهدة', async () => {
+  const m = watch.mimeOf;
+  assert.deepEqual([m('audio/mpeg', 'a.mp3'), m('', 'a.MP3'), m('audio/x-m4a', 'x'), m('audio/x-wav', ''), m('audio/ogg; codecs=opus', ''), m('', 'a.flac'), m('audio/webm', 'a.webm'), m('audio/midi', 'a.mid'), m('', 'a.wma')],
+    ['audio/mp3', 'audio/mp3', 'audio/mp4', 'audio/wav', 'audio/ogg', 'audio/flac', 'audio/webm', '', '']);
+  users.set('clipper', { username: 'clipper', points: 500 });
+  const was = [G.duration, G.fileState]; G.duration = ''; G.fileState = 'ACTIVE';
+  const go = async (size, durationSec) => {
+    const s = await call('start', { size, mime: 'audio/mpeg', name: 'song.mp3', durationSec }, token('clipper')); assert.equal(s.code, 200, JSON.stringify(s.j));
+    for (let off = 0; off < size; off += CH) await call('chunk', { id: s.j.id, offset: off, data: b64(Math.min(CH, size - off)) }, token('clipper'));
+    return call('run', { id: s.j.id, prompt: 'وش يقول؟', lang: 'ar' }, token('clipper'));
+  };
+  const n = G.gens.length, r = await go(3000000, 185); assert.deepEqual([r.code, r.j.cost, r.j.sec], [200, 9, 185], JSON.stringify(r.j));
+  const b = G.gens[n].body, tx = b.contents[0].parts[1].text;
+  assert.equal(b.generationConfig.mediaResolution, undefined, 'لا دقّة صورة لملفّ بلا صورة'); assert.match(tx, /audio clip/); assert.match(tx, /وش يقول؟/); assert.doesNotMatch(tx, /frames|video/);
+  const lie = await go(2097152 + 40000 * 130, 1); assert.equal(lie.j.cost, watch.costFor(130), 'مدّة ثانية لملفّ لا يقلّ عن ١٣٠ ث'); assert.equal(await bal('clipper'), 500 - 9 - 7);
+  G.tokens = 32 * 183; assert.equal((await go(3000000, 185)).j.sec, 185, 'القياس يؤكّد مدّة المتصفّح');
+  G.tokens = 32 * 240; assert.equal((await go(9000000, 0)).j.cost, watch.costFor(240), 'مدّة لم يعرفها المتصفّح: المقيسة لا الحجم');
+  G.tokens = 32 * 240; assert.equal((await go(3000000, 178)).j.cost, watch.costFor(240), 'مدّة أقلّ من الحقيقة لا تنزّل السعر'); G.tokens = 25 * 185; assert.equal((await go(3000000, 185)).j.sec, 185);
+  G.tokens = 32 * 6000; const long = await go(3000000, 1); assert.deepEqual([long.code, long.j.error], [413, 'too_long'], 'مئة دقيقة قيل إنّها ثانية'); G.tokens = 0;
+  [G.duration, G.fileState] = was;
 });

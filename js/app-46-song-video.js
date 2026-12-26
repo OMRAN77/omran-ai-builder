@@ -275,7 +275,7 @@
     ta.addEventListener('keydown', function(ev){ ev.stopPropagation(); });
     box.appendChild(el('div', 'omSgS', tt(more ? 'svidAskMore' : 'svidAsk'))); box.appendChild(ta);
     if(!more) K.chips(box, c, 'shape', [['tall', '📱 ' + tt('svidTall')], ['wide', '🖥️ ' + tt('svidWide')]], tt('svidShape'));
-    K.chips(box, c, 'words', [[true, tt('svidWordsOn')], [false, tt('svidWordsOff')]], tt('svidWords'));
+    if((c.lines || []).length) K.chips(box, c, 'words', [[true, tt('svidWordsOn')], [false, tt('svidWordsOff')]], tt('svidWords'));
     if(!more) box.appendChild(el('div', 'omSgS', tt('svidNote')));
     err(box, c);
     var r = row(box), b = btn('omSgMain', '🎬 ' + priced(more ? 'svidMore' : 'svidMake'), function(){ make(c.id); }); r.appendChild(b);
@@ -363,7 +363,7 @@
   function show(id){ setTimeout(function(){ var m = K.mounted[id]; if(m && m.isConnected && m.scrollIntoView) m.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); }
 
   /* ───── «سوّ لها فيديو خيل تركض» في المحادثة ───── */
-  var VID = '(?:ال)?(?:مقطع\\s+)?(?:[فڤ]يديو كليب|[فڤ]يديو|كليب)', END = '(?=$|[\\s:،,.!؟?])', PRON = '(?:لها|له|عليها|عليه|معها)';
+  var VID = '(?:ال)?(?:مقطع\\s+)?(?:[فڤ]ي?ديو كليب|[فڤ]ي?ديو|كليب)', END = '(?=$|[\\s:،,.!؟?])', PRON = '(?:لها|له|عليها|عليه|معها)';
   var WANT = '(?:ابي|ابا|ابيك|اباك|ابغي|ابغا|ابغاك|اريد|اريدك|ودي|بغيت|نبي|نبغي|بدي|عايز|عاوز|احتاج|عطني|اعطني|ممكن|تقدر|تقدرين)';
   var VERB = '(?:سو|سوي|سوو|سولي|سويلي|تسوي|تسويلي|اسوي|نسوي|اعمل|اعملي|تعمل|تعملي|اصنع|تصنع|انشي|انشئ|ولد|جهز|جهزلي|تجهز|طلع|طلعلي|تطلع|ركب|ركبلي|تركب|حط|حطي|تحط|ضيف|ضيفلي|تضيف|اضف|اضيف|صمم|تصمم)';
   var DO = '(?:(?:والحين|والان)\\s+)?(?:(?:' + WANT + '\\s+)?' + VERB + '|' + WANT + ')(?:\\s+(?:لي|لنا))?';
@@ -379,7 +379,7 @@
   var BARE = new RegExp('^' + VID + '\\s+' + OF_SONG + END); // «ممكن فيديو للأغنية؟»
   var LEAD = /^[\s:،,.!]*(?:(?:و?(?:يطلع|يكون|تطلع|يظهر) فيه|و?فيه|عن|في|من|showing|with|where|about|of)(?=\s)\s*)?/;
   var OTHERS = /^\s*(?:الوطني|القديمه|المشهوره|حق\s|(?:الجديده|الاخيره) حق\s|لل?فنان|من (?:ال)?يوتيوب|(?:اللي|الي|التي) (?:نزلت|سمعتها|غناها|غنتها)|of\s)/; // أغنية موجودة لغيره
-  var FILL = '(?:هذي|هذه|هاي|نفسها|(?:اللي|الي|التي) (?:سويتها|سويناها|فوق|قبل)|لو سمحتي?|من فضلك|تكفي|تكفون|الحين|الان|بسرعه|و?شكرا|مشكور|تسلم|الله (?:يعافيك|يخليك|يعطيك العافيه)|يا بطل|please|now|thanks|thank you(?: so much)?)';
+  var FILL = '(?:هذا|هذي|هذه|هاي|نفسها|(?:اللي|الي|التي) (?:سويتها|سويناها|فوق|قبل)|لو سمحتي?|من فضلك|تكفي|تكفون|الحين|الان|بسرعه|و?شكرا|مشكور|تسلم|الله (?:يعافيك|يخليك|يعطيك العافيه)|يا بطل|please|now|thanks|thank you(?: so much)?)';
   var FILL_A = new RegExp('^[\\s:،,.!]*' + FILL + END), FILL_Z = new RegExp('(?:^|[\\s،,.!]+)' + FILL + '$'), TAIL = /[\s،,.!؟?]+$/;
   /** يرجع {named, desc} أو null */
   function askVideo(text){
@@ -390,24 +390,58 @@
     if(!m && polite && (m = BARE.exec(h))) named = true;
     if(!m) P_IT.forEach(function(x){ if(!m) m = x.exec(h); });
     if(!m) return null;
-    var rest = h.slice(m[0].length), x, n;
+    var rest = h.slice(m[0].length);
     if(named && OTHERS.test(rest)) return null;
+    return { named: named, desc: scene(raw, rest) };
+  }
+  function scene(raw, rest){
+    var x, n;
     /* المجاملة والإشارة («هذي»، «لو سمحت»، «الحين») ليست وصفًا يُدفع عليه */
     while((x = FILL_A.exec(rest)) && x[0]) rest = rest.slice(x[0].length);
     rest = rest.slice(LEAD.exec(rest)[0].length);
     var own = K.rawFrom(raw, rest.length);
     do{ n = rest.length; rest = rest.replace(TAIL, '').replace(FILL_Z, ''); }while(rest.length < n);
-    return { named: named, desc: rest.trim().length >= 3 ? K.rawTo(own, rest.length).trim().slice(0, MAX_DESC) : '' };
+    return rest.trim().length >= 3 ? K.rawTo(own, rest.length).trim().slice(0, MAX_DESC) : '';
+  }
+  /* v-music-upload: مع مقطعه المرفق يكفي «سوّ فيديو خيل تركض» أو «حوّله لفيديو» — المقصود هو المقطع. يرجع الوصف أو null */
+  var CLIP = '(?:(?:ل|لل|من|علي|مع|حق|ب)\\s*)?(?:(?:هذا|هذي|هذه|هال)\\s*)?(?:ال)?(?:مقطع|صوت|تسجيل|موسيقي|ملف|اغنيه|شيله|نشيد|انشوده|لحن)(?:\\s+(?:الموسيقي|الصوتي))?(?:\\s+(?:هذا|هذي|هذه)(?=$|[\\s:،,.!؟?]))?';
+  var EN_CLIP = '(?:(?:the|this|my) (?:song|clip|audio|music|track|file|recording|nasheed)(?: (?:file|clip))?|it|this|that)', Q_BARE = /(?:^|\s)(?:وين|وش|شو|ايش|ليش|متي|منو|لمنو|لمن|مين|بس|لكن|لا|مو|(?:ال)?كلمات\S*|but|what|who|where|why|is|was)(?=$|[\s،,.!؟?])/;
+  var P_CLIP = [new RegExp('^' + DO + '\\s+(?:' + CLIP + '\\s+)?' + VID + END), new RegExp('^(?:(?:' + WANT + '\\s+)?[اتن]?(?:حول|حولي|سو|سوي|خل|خلي|حط|حطي|ركب)(?:ه|ها|ي?لي|ي?له|ي?لها|يه|يها)?|(?:ابي|ابغا|ابا|اريد)(?:ه|ها))(?:\\s+(?:' + PRON + '|منها|منه))?(?:\\s+' + CLIP + ')?\\s+(?:الي\\s+|في\\s+|علي\\s+|ل|ك)?' + VID + END),
+    new RegExp('^(?:(?:i want|i need|i\'d like)(?: to)? )?(?:(?:please )?(?:make|create|add|do|generate|produce|turn|convert|change)(?: me| us| ' + EN_CLIP + ')?(?: into| to)? )(?:an? |the )?(?:music )?video(?: clip)?(?=$|[\\s:,.!?])'), /^(?:i want|i need|i'd like) (?:an? |the )?(?:music )?video(?: clip)?(?=$|[\s:,.!?])/],
+    P_BARE = [new RegExp('^' + VID + END), /^(?:an? |the )?(?:music )?video(?: clip)?(?=$|[\s:,.!?])/];
+  var OF_CLIP = new RegExp('^\\s*(?:' + CLIP + '|(?:لها|له|عليها|عليه|معها|معه)|(?:for|from|of|with|to|using) ' + EN_CLIP + ')' + END), ON_IT = /^\s*و?(?:اكتب|حط|مع)\s+(?:ال)?كلمات(?:ه|ها)?(?:\s+(?:عليه|عليها|فوقه|فيه))?(?=\s*(?:$|[،,.!؟?]))/;
+  var HAS_VID = new RegExp('(?:^|\\s)' + VID + END + '|\\bvideo\\b');
+  /** strict: جملة بعد البطاقة لا معها — الفيديو المذكور قد يكون غير فيديو المقطع */
+  function askClip(text, strict){
+    var raw = String(text || '').trim(), q = askVideo(raw); if(q) return q.desc;
+    if(!raw || raw.length > 700) return null;
+    var h0 = S.flat(raw), h = h0.replace(K.POLITE, ''), m = null;
+    P_CLIP.forEach(function(x){ if(!m) m = x.exec(h); });
+    if(!m && !(/[؟?]\s*$/.test(raw) && h === h0) && !Q_BARE.test(h)) P_BARE.forEach(function(x){ if(!m) m = x.exec(h); });
+    if(m) return scene(raw, h.slice(m[0].length).replace(OF_CLIP, '').replace(ON_IT, ''));
+    /* ذكر الفيديو بصيغة أخرى («يا عمران سو فيديو»، «use this in a video»): البطاقة المجّانيّة تسأله، لا سماع مدفوع */
+    return !strict && h.length <= 120 && !/[؟?]\s*$/.test(raw) && !Q_BARE.test(h) && HAS_VID.test(h) ? '' : null;
+  }
+  var ALL_VID = new RegExp('(^|\\s)' + VID + END + '|\\b(?:music )?video(?: clip)?\\b', 'g');
+  /** هل يقصد المقطع؟ «سو مقطع فيديو عن دبي» و«فيديو فيه صوت البحر» لا؛ «سو فيديو للمقطع» و«حوله لفيديو» نعم */
+  function ofClip(text){
+    var h = S.flat(text).trim(), x = h.replace(ALL_VID, ' ');
+    if(/يوتيوب|youtube|الوطني|المشهور|القديم|الاصلي/.test(h)) return false; // أغنية أخرى
+    return /(?:^|\s)(?:ل|ب|ع)?(?:ال|هال|لل)(?:مقطع|ملف|صوت|تسجيل|لحن|اغنيه|شيله|نشيد|انشوده|موسيقي)(?=[\s،,.!؟?]|$)/.test(x) || /(?:^|\s)(?:هذا|هذي|هذه) (?:ال)?(?:مقطع|ملف|صوت|تسجيل|لحن|اغنيه|شيله|نشيد)/.test(x)
+      || /(?:^|\s)(?:[اتن]?(?:حول|حولي|سو|سوي|سوي?ل|خل|خلي|ابي|ابغا|ابا|اريد)(?:ه|ها)|منه|منها)(?=\s)/.test(h) || /(?:^|\s)[اتن]?(?:سو|سوي|حط|حطي|ركب|ضيف|اعمل|صمم)\s+(?:له|لها|عليه|عليها)(?=\s)/.test(h) || /\s(?:له|لها)[\s،,.!؟?]*$/.test(h)
+      || /\b(?:for|from|of|with|to|using|turn|convert|make) (?:it|this|(?:the|this|my) (?:song|clip|audio|track|music|recording|file))(?=\s*(?:$|[,.!?]|into|to|a\b|with))/.test(x);
   }
   function send(text){
-    var q = askVideo(text); if(!q) return false;
+    var q = askVideo(text), last = !q && (((getCurrent() || {}).messages || []).slice(-1)[0]), lc = last && ((last.cards && last.cards.kind === 'song' && last.cards.song) || (last._clip && find(last._clip)));
+    if(!q && lc && lc.own && ofClip(text)){ var cd = askClip(text, true); if(cd !== null) q = { named: true, desc: cd }; }
+    if(!q) return false;
     var mode = String(window.__omMode || '');
     if(mode === 'cc' || mode.indexOf('image') === 0 || window.__agentModeOn === true) return false; // وضع اختاره بنفسه (كالأغنية)
     if((typeof pendingAttachments !== 'undefined' && pendingAttachments && pendingAttachments.length) || window.__chatEditRequest) return false;
     var cur = getCurrent(), ms = (cur && cur.messages) || [], sid = '', soon = null, first = true;
     for(var i = ms.length - 1; i >= 0 && i >= ms.length - 12 && !sid && !soon; i--){
       var m = ms[i]; if(!m || m.role !== 'assistant') continue;
-      var c = m.cards && m.cards.kind === 'song' && m.cards.song;
+      var c = (m.cards && m.cards.kind === 'song' && m.cards.song) || (m._clip && find(m._clip)); // v-music-upload: جواب عن مقطعه = المقطع نفسه
       if(!c && first && !q.named) return false; // «سوّ لها فيديو» بعد شيء غير الأغنية = لذلك الشيء
       if(c && c.v){ if(find(c.from)) sid = c.from; }
       else if(c && c.state === 'done') sid = c.id;
@@ -434,5 +468,5 @@
     return { song: before + (scene && !both ? '' : after) + (nl < 0 ? '' : raw.slice(nl)), desc: scene ? K.rawFrom(head, scene.length).trim().slice(0, MAX_DESC) : '' };
   }
 
-  S.video = { draw: drawLine, engine: engine, fill: draw, resume: resume, open: open, send: send, split: split, ask: askVideo, loopArgs: loopArgs, finalArgs: finalArgs, cues: cues, durOf: durOf, assemble: assemble };
+  S.video = { draw: drawLine, engine: engine, fill: draw, resume: resume, open: open, send: send, split: split, ask: askVideo, askClip: askClip, redraw: redraw, loopArgs: loopArgs, finalArgs: finalArgs, cues: cues, durOf: durOf, assemble: assemble };
 })();

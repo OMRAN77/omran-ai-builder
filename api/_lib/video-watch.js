@@ -32,6 +32,18 @@ const MIME = {
   'video/x-msvideo': 'video/avi', 'video/avi': 'video/avi', 'video/x-flv': 'video/x-flv', 'video/x-ms-wmv': 'video/wmv', 'video/wmv': 'video/wmv',
 };
 const EXT = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mov', webm: 'video/webm', mpeg: 'video/mpeg', mpg: 'video/mpg', '3gp': 'video/3gpp', avi: 'video/avi', flv: 'video/x-flv', wmv: 'video/wmv' };
+/* v-music-upload (المالك ٢٦ ديسمبر: «لا أستطيع تحميل المقطع الموسيقي»): الصوت وحده يمرّ من الطريق نفسه وبالسعر نفسه */
+const AMIME = {
+  'audio/mpeg': 'audio/mp3', 'audio/mp3': 'audio/mp3', 'audio/x-mp3': 'audio/mp3', 'audio/mp4': 'audio/mp4', 'audio/m4a': 'audio/mp4', 'audio/x-m4a': 'audio/mp4',
+  'audio/aac': 'audio/aac', 'audio/x-aac': 'audio/aac', 'audio/aacp': 'audio/aac', 'audio/ogg': 'audio/ogg', 'audio/opus': 'audio/ogg', 'audio/webm': 'audio/webm',
+  'audio/wav': 'audio/wav', 'audio/x-wav': 'audio/wav', 'audio/wave': 'audio/wav', 'audio/vnd.wave': 'audio/wav', 'audio/flac': 'audio/flac', 'audio/x-flac': 'audio/flac',
+};
+const AEXT = { mp3: 'audio/mp3', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', flac: 'audio/flac' };
+const isAudio = (mime) => /^audio\//.test(String(mime || ''));
+/* حدّ أدنى للمدّة من حجم الملفّ، لا يُستعمل إلّا إن تعذّر قياسها (audioSec): لا مقطع مضغوط فوق ٣٢٠ ك.بت/ث (ولا غير مضغوط
+   فوق ١٠ م.بت/ث)، بعد مسامحة ٢ م.ب لصورة الغلاف. */
+const AUDIO_TOKENS_SEC = 32;
+const audioFloor = (size, mime) => Math.max(0, (Number(size) || 0) - 2097152) / (/wav|flac/.test(mime) ? 1250000 : 40000);
 const LANG_NAME = { ar: 'Arabic', en: 'English', bn: 'Bengali', es: 'Spanish', fil: 'Filipino', fr: 'French', hi: 'Hindi', id: 'Indonesian', ml: 'Malayalam', ne: 'Nepali', ru: 'Russian', tr: 'Turkish', ur: 'Urdu', zh: 'Chinese' };
 
 const jobKey = (id) => 'vwatch:' + id;
@@ -46,12 +58,23 @@ function costFor(sec) {
 }
 function mimeOf(type, name) {
   const t = String(type || '').toLowerCase().split(';')[0].trim();
-  if (MIME[t]) return MIME[t];
+  if (MIME[t] || AMIME[t]) return MIME[t] || AMIME[t];
   const ext = (/\.([a-z0-9]+)$/i.exec(String(name || '')) || [])[1];
-  return EXT[String(ext || '').toLowerCase()] || '';
+  const x = String(ext || '').toLowerCase();
+  return EXT[x] || AEXT[x] || '';
 }
-function instruction(question, lang) {
+function instruction(question, lang, audio) {
   const q = String(question || '').trim().slice(0, 2000);
+  if (audio) return [
+    'You are given an audio clip (a song, music or a voice recording): listen to all of it.',
+    'Do what the user asks about it. Rules:',
+    '1. Reply in the same language as the user\'s request; if the request is empty, reply in ' + (LANG_NAME[lang] || 'Arabic') + '.',
+    '2. If the request is general or empty: write the sung or spoken words faithfully in their original language, one line each, then one short sentence on the style and the main instruments.',
+    '3. Base everything on what is actually heard; say plainly when words are unclear. If there are no words, say so.',
+    '4. You can only listen and answer in text: if asked to change the audio or produce new audio, say plainly that you cannot do that here.',
+    '5. Never name any AI model, provider or company.',
+    'User request: ' + (q ? '"""' + q + '"""' : '(none — write the words)'),
+  ].join('\n');
   return [
     'You are given a video WITH its audio track: you see the frames and hear the sound together.',
     'Do what the user asks about this video. Rules:',
@@ -180,6 +203,22 @@ async function chunk(req, res, body, user, key) {
   return res.status(200).json({ ok: true, offset: j.off, done: last });
 }
 
+/* المزوّد لا يعيد مدّة الصوت، ومدّة المتصفّح يكتبها العميل. عدّ التوكنات (مجّانيّ) يقيس الملفّ نفسه: ٣٢ توكنًا للثانية. القريب من مدّة
+   المتصفّح يؤكّدها، والبعيد يحلّ محلّها. وإن تعذّر العدّ فالحجم حدّ أدنى. */
+async function audioSec(j, key) {
+  try {
+    const r = await fetch(BASE + '/v1beta/models/' + encodeURIComponent(model()) + ':countTokens', {
+      method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000),
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ file_data: { file_uri: j.file.uri, mime_type: j.file.mime } }] }] }),
+    });
+    const d = r.ok ? await r.json() : {};
+    const n = ((d.promptTokensDetails || []).find((x) => x && x.modality === 'AUDIO') || {}).tokenCount || d.totalTokens;
+    const real = Number(n) / AUDIO_TOKENS_SEC;
+    if (real > 0) return j.dur > 0 && real >= j.dur * 0.65 - 5 && real <= j.dur + Math.max(5, j.dur * 0.05) ? j.dur : real;
+  } catch (e) { require('./_swallow.js').swallow(e, '_lib/video-watch:audioSec'); /* guard-ok — الحجم حدّ أدنى بدله */ }
+  return Math.max(j.dur, audioFloor(j.size, j.mime));
+}
+
 async function run(req, res, body, user, key) {
   const id = body.id;
   const j = await readJob(id, user);
@@ -195,7 +234,8 @@ async function run(req, res, body, user, key) {
     return failUp(res, user, 'file state ' + meta.state + (meta.error && meta.error.message ? ': ' + String(meta.error.message).slice(0, 200) : ''));
   }
   const real = parseFloat(String((meta.videoMetadata && meta.videoMetadata.videoDuration) || '').replace(/s$/, ''));
-  const sec = Number.isFinite(real) && real > 0 ? real : j.dur;
+  const audio = isAudio(j.mime);
+  const sec = Number.isFinite(real) && real > 0 ? real : audio ? await audioSec(j, key) : j.dur;
   if (sec > MAX_SEC + 2) { await dropFile(key, j); await kvDel(jobKey(id)); return fail(res, 413, 'too_long'); }
   if (!(await kvSetIfAbsent(lockKey(id), '1', RUN_LOCK_SEC))) return fail(res, 409, 'busy');
 
@@ -217,12 +257,12 @@ async function run(req, res, body, user, key) {
       headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(Math.max(1000, GEN_TIMEOUT_MS - (Date.now() - t0))),
       body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ file_data: { file_uri: j.file.uri, mime_type: j.file.mime } }, { text: instruction(body.prompt, body.lang) }] }],
+        contents: [{ role: 'user', parts: [{ file_data: { file_uri: j.file.uri, mime_type: j.file.mime } }, { text: instruction(body.prompt, body.lang, audio) }] }],
         generationConfig: cfg,
       }),
     });
     // الدقّة العالية بقرار المالك؛ ميزانيّة تفكير صغيرة وسقف واسع — التفكير الافتراضيّ يلتهم السقف فيرجع فارغًا (v-flash-nothink).
-    let g = await gen({ mediaResolution: 'MEDIA_RESOLUTION_HIGH', temperature: 0.4, maxOutputTokens: 8192, thinkingConfig: { thinkingBudget: 1024 } });
+    let g = await gen({ ...(audio ? {} : { mediaResolution: 'MEDIA_RESOLUTION_HIGH' }), temperature: 0.4, maxOutputTokens: 8192, thinkingConfig: { thinkingBudget: 1024 } });
     let note = '';
     // إعداد مرفوض (400: الدقّة أو التفكير) أو ضغط عابر (429/5xx، نمط maha-image): محاولة واحدة بالإعداد الافتراضيّ قبل الحكم
     // بالفشل، والسبب الأوّل للمالك.

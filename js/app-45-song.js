@@ -274,7 +274,7 @@
       /* مرفق: ملفّ نصّ واحد و«لحّن هذي القصيدة» = الكلمات منه؛ وغير ذلك للمسار العاديّ الذي يقرأ المرفقات */
       var at = (typeof pendingAttachments !== 'undefined' && pendingAttachments) || [];
       if(at.length){
-        var a0 = at[0], tx = at.length === 1 && a0 && !a0.isImage && !a0.isVideoWatch && !a0.error && typeof a0.text === 'string' ? cleanWords(a0.text) : '';
+        var a0 = at[0], tx = at.length === 1 && a0 && !a0.isImage && !a0.isVideoWatch && !a0.isAudioClip && !a0.error && typeof a0.text === 'string' ? cleanWords(a0.text) : '';
         if(!want.ref || tx.length < 24 || tx.length > 6000 || tx.indexOf('⚠️') === 0) return false;
         want.lyrics = tx; want.ref = false; want.file = at.slice();
       }
@@ -547,7 +547,7 @@
     var bar = el('div', 'omSgBar'); bar.appendChild(el('i')); box.appendChild(bar);
     if(sub) box.appendChild(el('div', 'omSgS', sub));
   }
-  function fileName(c){ return (String(c.title || 'om ai').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 60) || 'om ai') + '.mp3'; }
+  function fileName(c){ return (String(c.title || 'om ai').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 60) || 'om ai') + '.' + (c.ext || 'mp3'); }
   function doneCard(box, c, w){
     var ui = w.__ui = { rows: [], on: -1, drag: false };
     box.appendChild(el('div', 'omSgT', '🎵 ' + (c.title || tt('songReady')))).dir = 'auto';
@@ -569,7 +569,7 @@
     ui.note = el('div', 'omSgS', ''); ui.note.setAttribute('role', 'status');
     var withBlob = function(fn){ return function(){ blobOf(c).then(function(b){ if(b) fn(b); else ui.note.textContent = tt('songGone'); }).catch(function(e){ __swallow(e, 'song:blob'); }); }; };
     var acts = el('div', 'omSgRow omSgActs');
-    acts.appendChild(btn('omSgMain', '🎁 ' + tt('songGift'), function(){ patch(c.id, { giftOpen: !(find(c.id) || {}).giftOpen }); refresh(c.id); }));
+    if(!c.own) acts.appendChild(btn('omSgMain', '🎁 ' + tt('songGift'), function(){ patch(c.id, { giftOpen: !(find(c.id) || {}).giftOpen }); refresh(c.id); }));
     if(window.__omranSong.video) acts.appendChild(btn('omSgMain', '🎬 ' + tt('svidBtn'), function(){ window.__omranSong.video.open(c.id); })); // v-song-video
     acts.appendChild(btn('', '⬇️ ' + tt('officeDownload'), withBlob(function(b){ msgSaveExport(b, fileName(c)); })));
     acts.appendChild(btn('', tt('shareNextBtn'), withBlob(function(b){ window.omranShareMedia({ src: b, name: fileName(c), kind: 'file', download: function(){ msgSaveExport(b, fileName(c)); } }); })));
@@ -583,6 +583,7 @@
       acts.appendChild(ag);
     }
     box.appendChild(acts);
+    if(c.own && window.__omranSong.clip) window.__omranSong.clip.extra(box, c, acts, w); // v-music-upload: مقطعه هو
     if(c.giftOpen || c.giftUrl) gift(box, c, ui);
     box.appendChild(ui.note);
     if(playing === c.id) setTimeout(tick, 0);

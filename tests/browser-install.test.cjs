@@ -67,7 +67,7 @@ test('خطوات التثبيت في ١٤ لغة بلا اسم مزوّد، وو
       assert.doesNotMatch(d[k], PROVIDERS, k + ' في ' + lg);
     }
   }
-  assert.ok(read('js/app-04-i18n-state.js').includes(".js?v=817'"));
+  assert.ok(read('js/app-04-i18n-state.js').includes(".js?v=818'"));
 });
 
 function runQ(href) {

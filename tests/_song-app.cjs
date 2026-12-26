@@ -7,7 +7,7 @@ const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const SRC = read('js/app-45-song.js'), VSRC = read('js/app-46-song-video.js');
 const row = (tag) => new Function('return {' + read('js/app-03-i18n-data.js').split('\n').filter((l) => l.includes('/* ' + tag + ': '))[0] + '}')();
-const AR = Object.assign(row('v-song'), row('v-song-video'));
+const AR = Object.assign(row('v-song'), row('v-song-video'), row('v-music-upload'));
 
 class El {
   constructor(tag) { this.tagName = tag.toUpperCase(); this.children = []; this.parentNode = null; this.style = {}; this.attrs = {}; this.on = {}; this.className = ''; this._t = ''; this.value = ''; this.disabled = false; const s = this; this.classList = { add: (c) => { if (!s.className.split(' ').includes(c)) s.className += ' ' + c; }, remove: (c) => { s.className = s.className.split(' ').filter((x) => x !== c).join(' '); } }; }
@@ -30,7 +30,7 @@ function app(o) {
   const log = { login: 0, renders: 0, saves: 0, share: [], saved: [] };
   const win = { __omranCosts: { song: 20, minimax_video: 55 }, requireLogin: () => { log.login++; }, omranLoadCosts: async () => ({ song: 20 }), refreshPointsWallet() {}, omranShareSheet: (x) => log.share.push(x), omranShareMedia: (x) => log.share.push(x), crypto: globalThis.crypto };
   const ctx = {
-    window: win, state, pendingAttachments: o.atts || [], calls, console, URL: Object.assign(function (u) { return new URL(u); }, { createObjectURL: () => 'blob:x', revokeObjectURL() {} }), Blob, TextDecoder, Uint8Array, AbortSignal,
+    window: win, lang: 'ar', state, pendingAttachments: o.atts || [], calls, console, URL: Object.assign(function (u) { return new URL(u); }, { createObjectURL: () => 'blob:x', revokeObjectURL() {} }), Blob, btoa, TextDecoder, Uint8Array, AbortSignal,
     location: { href: 'https://x/' }, history: { state: null, replaceState() {} }, setTimeout: (f, ms) => { const t = setTimeout(f, ms > 59999 ? ms : ms > 50 ? 1 : ms); if (ms > 59999) t.unref(); return t; }, TextEncoder, setInterval: (f, ms) => { const t = setInterval(f, ms); t.unref(); return t; }, clearInterval, clearTimeout, requestAnimationFrame: () => 1, cancelAnimationFrame() {},
     document: { createElement: (t) => new El(t), createTextNode: (s) => { const n = new El('#text'); n._t = s; return n; }, getElementById: () => null, head, body, activeElement: null },
     localStorage: { getItem: (k) => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = v; }, removeItem: (k) => { delete ls[k]; } },
@@ -41,6 +41,7 @@ function app(o) {
     fetch: async (url, init) => { const op = (/op=(\w+)/.exec(url) || /action=([\w-]+)/.exec(url) || [0, url])[1]; const c = { op, url, body: init && typeof init.body === 'string' ? JSON.parse(init.body) : (init && init.body) }; calls.push(c); const r = await (o.server || (() => null))(c, calls); if (r instanceof Error) throw r; return r || new Response('{}', { status: 500 }); },
   };
   vm.createContext(ctx); vm.runInContext(SRC, ctx); if (o.video) vm.runInContext(VSRC, ctx);
+  if (o.clip) { vm.runInContext(read('js/app-32-video-watch.js'), ctx); vm.runInContext(read('js/app-47-song-own.js'), ctx); }
   const song = (st) => { const all = []; state.projects.forEach((p) => p.messages.forEach((m) => { if (m.cards && m.cards.kind === 'song') all.push(m.cards.song); })); return all.filter((s) => !st || s.state === st).pop(); };
   return { win, ctx, state, calls, idb, ls, prompt, log, song, ask: win.omranSongAsk, card: (s) => win.omranSongCard(s) };
 }

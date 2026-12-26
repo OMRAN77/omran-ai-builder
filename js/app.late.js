@@ -12020,7 +12020,15 @@ function stud2ErrText(e, prefix, fbKey){
 (function(){
   var MAX_BYTES = 100 * 1024 * 1024, MAX_SEC = 600;
   var EXT_RE = /\.(mp4|m4v|mov|webm|3gp|mpe?g|avi|wmv|flv)$/i;
-  function isVideoFile(f){ return !!f && (/^video\//i.test(f.type || '') || EXT_RE.test(f.name || '')); }
+  /* v-music-upload (المالك ٢٦ ديسمبر: «إذا أرسلت مقطع موسيقي… لا أستطيع تحميل المقطع»): الصوت كان يُرفض بـ«أرسله PDF أو DOCX» — صار شريحة 🎵 (app-47).
+     كلّ نصّ هنا له مقابل للصوت: vwX ← auX. القوائم النصّيّة (m3u/pls) ليست صوتًا، وMIDI نوتة لا صوت. */
+  var AUD_EXT_RE = /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|amr|wma|aiff?)$/i, AUD_NO_RE = /\.(amr|wma|aiff?)$/i, AUD_NO_TYPE = /^audio\/(amr|3gpp|x-ms-wma|x-aiff|aiff)/i;
+  function isAudioFile(f){
+    var ty = String((f && f.type) || ''), n = String((f && f.name) || '');
+    return !!f && ((/^audio\//i.test(ty) && !/(?:mpegurl|scpls|midi?|3gpp2?)$/i.test(ty) && !/\.midi?$/i.test(n)) || (!/^video\/(?!ogg)/i.test(ty) && AUD_EXT_RE.test(n)));
+  }
+  function tx(att, k){ return t(att && att.isAudioClip ? k.replace(/^vw/, 'au') : k); }
+  function isVideoFile(f){ return !!f && !isAudioFile(f) && (/^video\//i.test(f.type || '') || EXT_RE.test(f.name || '')); }
   function fmtDur(sec){
     var all = Math.max(0, Math.round(Number(sec) || 0)), s = all % 60;
     return Math.floor(all / 60) + ':' + (s < 10 ? '0' : '') + s;
@@ -12038,7 +12046,11 @@ function stud2ErrText(e, prefix, fbKey){
         url = URL.createObjectURL(blob);
         var v = document.createElement('video');
         v.preload = 'metadata'; v.muted = true;
-        v.onloadedmetadata = function(){ fin(v.duration); };
+        v.onloadedmetadata = function(){
+          if(v.duration !== Infinity) return fin(v.duration);
+          v.ondurationchange = function(){ if(isFinite(v.duration)) fin(v.duration); }; // تسجيل المتصفّح (webm) بلا مدّة في رأسه: القفز إلى آخره يكشفها
+          v.currentTime = 1e101;
+        };
         v.onerror = function(){ fin(0); };
         setTimeout(function(){ fin(0); }, 8000);
         v.src = url;
@@ -12047,12 +12059,16 @@ function stud2ErrText(e, prefix, fbKey){
   }
   // البايتات تُقرأ لحظة الاختيار: بعض المتصفّحات تفصل الملفّ بعد مسح حقل الاختيار (درس v405 في مسار الأرشيف).
   async function makeAttachment(file){
-    var name = file.name || 'video.mp4';
-    if(file.size > MAX_BYTES) return { name: name, isImage: false, error: true, text: '⚠️ ' + name + ': ' + t('vwTooBig') };
+    var au = isAudioFile(file) ? { isAudioClip: true } : null, name = file.name || (au ? 'audio.mp3' : 'video.mp4');
+    var no = function(k){ return { name: name, isImage: false, error: true, text: '⚠️ ' + name + ': ' + tx(au, k) }; };
+    if(au && (AUD_NO_RE.test(name) || AUD_NO_TYPE.test(file.type || ''))) return no('vwFormat');
+    if(file.size > MAX_BYTES) return no('vwTooBig');
     var blob = new Blob([await file.arrayBuffer()], { type: file.type || '' });
     var dur = await readDuration(blob);
-    if(dur > MAX_SEC + 2) return { name: name, isImage: false, error: true, text: '⚠️ ' + name + ': ' + t('vwTooLong') };
-    return { name: name, isImage: false, isVideoWatch: true, blob: blob, mime: file.type || '', size: file.size, durationSec: dur, label: name + (dur ? ' · ' + fmtDur(dur) : '') };
+    if(dur > MAX_SEC + 2) return no('vwTooLong');
+    var att = { name: name, isImage: false, blob: blob, mime: file.type || '', size: file.size, durationSec: dur, label: name + (dur ? ' · ' + fmtDur(dur) : '') };
+    att[au ? 'isAudioClip' : 'isVideoWatch'] = true;
+    return att;
   }
   function b64(buf){
     var bytes = new Uint8Array(buf), s = '';
@@ -12062,6 +12078,7 @@ function stud2ErrText(e, prefix, fbKey){
   async function api(step, payload){
     var r = await fetch('/api/video?action=video-watch&step=' + step, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(step === 'start' ? 120000 : 320000) : undefined, // طلب معلّق لا يوقف طابور ما بعده؛ والقطعة ٣٫٥ م.ب تحتاج دقائق على خطّ بطيء
       body: JSON.stringify(Object.assign({ token: authGet('aiapp_auth_token') || '' }, payload)),
     });
     var d = await r.json().catch(function(){ return {}; });
@@ -12073,18 +12090,17 @@ function stud2ErrText(e, prefix, fbKey){
     var s = (d && d.__diag) || (local && isOwnerUi() ? local : '');
     return s ? ' [' + String(s).slice(0, 300) + ']' : '';
   }
-  function errText(d){
+  function errText(d, att){
     var c = d && d.error;
-    if(c === 'auth') return t('vwLogin');
-    if(c === 'too_big') return t('vwTooBig');
-    if(c === 'too_long') return t('vwTooLong');
-    if(c === 'format') return t('vwFormat');
-    if(c === 'points_insufficient') return t('vwNoPoints').replace('{p}', String(d.points || 0)).replace('{n}', String(d.needed || ''));
-    if(c === 'unavailable') return t('vwUnavailable'); // v-plans-gate: رصيد المزوّد عندنا — لا ذنب للمستخدم ولا تحويل للباقات
+    if(c === 'auth') return tx(att, 'vwLogin');
+    if(c === 'too_big') return tx(att, 'vwTooBig');
+    if(c === 'too_long') return tx(att, 'vwTooLong');
+    if(c === 'format') return tx(att, 'vwFormat');
+    if(c === 'points_insufficient') return tx(att, 'vwNoPoints').replace('{p}', String(d.points || 0)).replace('{n}', String(d.needed || ''));
+    if(c === 'unavailable') return tx(att, 'vwUnavailable'); // v-plans-gate: رصيد المزوّد عندنا — لا ذنب للمستخدم ولا تحويل للباقات
     if(c === 'limit') return t('portraitLimitReached'); // v-audit-video (srv-video-4): حدّ فتح الرفع لليوم — النصّ العامّ القائم بالـ١٤ لغة
-    return t('vwFailed');
+    return tx(att, 'vwFailed');
   }
-  var lastWatch = null;
   /* v-owner-solo-all (المالك: «كل واحد بروحه»): الفيديو المرفق كان يجيب عنه محرّك المشاهدة وحده فلا يرى مزوّد المالك سؤاله. للمالك
      ومزوّده ذي الأدوات: المحرّك يشاهد (المشاهدة تحتاج محرّك فيديو — والخصم كما هو)، ومزوّده يجيب سؤاله من نتيجتها وسياق المحادثة. */
   function ownerProv(){
@@ -12094,22 +12110,26 @@ function stud2ErrText(e, prefix, fbKey){
       return (typeof TOOL_PROVIDERS !== 'undefined' && TOOL_PROVIDERS.indexOf(sel) !== -1) ? sel : '';
     }catch(e){ __swallow(e, 'vwatch:owner-sel'); return ''; }
   }
-  async function ownerAnswer(cur, text, w){
+  async function ownerAnswer(cur, text, w, att){
     var prov = ownerProv();
     if(!prov || !w || !w.result) return '';
-    var hist = cur.messages.slice(-9, -1).filter(function(m){ return m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content; })
+    var ms = cur.messages, last = ms[ms.length - 1];
+    if(att && att.isAudioClip) ms = ms.filter(function(m){ return m && !m._sys; }).concat(last && last.role === 'user' ? [] : [null]); // سؤاله وحده يُستثنى، وبطاقة المقطع ليست كلامًا
+    var hist = ms.slice(-9, -1).filter(function(m){ return m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content; })
       .map(function(m){ return { role: m.role, content: m.content }; });
     var r = await window.callChatWithTools(hist.concat([
-      { role: 'system', content: 'نتيجة مشاهدة الفيديو المرفق (من محرّك المشاهدة — أنت لا ترى الفيديو نفسه، فاعتمد عليها ولا تدّعِ ما ليس فيها):\n' + w.result },
-      { role: 'user', content: text || t('vwDefaultQ') },
+      { role: 'system', content: (att && att.isAudioClip ? 'نتيجة سماع المقطع الصوتيّ المرفق (من محرّك السماع — أنت لا تسمع المقطع نفسه' : 'نتيجة مشاهدة الفيديو المرفق (من محرّك المشاهدة — أنت لا ترى الفيديو نفسه') + '، فاعتمد عليها ولا تدّعِ ما ليس فيها):\n' + w.result },
+      { role: 'user', content: text || tx(att, 'vwDefaultQ') },
     ]), null, prov, { noTools: true });
     var out = String((r && r.reply) || '').trim();
     return out ? out + w.tail : '';
   }
-  async function watch(text, att, status){
+  async function watch(text, att, status, got){
+    if(att.job){ var old = await poll(att.job, text, att, status, got, true); if(old !== null) return old; }
+    if(!att.blob && att.isAudioClip) return '⚠️ ' + t('songGone'); // قُطع بعد الرفع: النتيجة محفوظة على الخادم بلا خصم ثانٍ
     var s = await api('start', { size: att.size, mime: att.mime, name: att.name, durationSec: att.durationSec });
-    if(!s.d.ok) return '⚠️ ' + errText(s.d) + diag(s.d, 'start ' + s.status);
-    var id = s.d.id, chunk = Number(s.d.chunk) || 2621440, off = 0;
+    if(!s.d.ok) return '⚠️ ' + errText(s.d, att) + diag(s.d, 'start ' + s.status);
+    var id = s.d.id, chunk = Number(s.d.chunk) || 2621440, off = 0; if(att.onJob) att.onJob(id);
     while(off < att.size){
       var data = b64(await att.blob.slice(off, Math.min(att.size, off + chunk)).arrayBuffer());
       var r = null;
@@ -12118,26 +12138,43 @@ function stud2ErrText(e, prefix, fbKey){
         if(r && r.status < 500) break;
         await sleep(1500 * (k + 1));
       }
-      if(!r) return '⚠️ ' + t('vwFailed') + diag(null, 'chunk@' + off + ': network');
+      if(!r) return '⚠️ ' + tx(att, 'vwFailed') + diag(null, 'chunk@' + off + ': network');
       if(r.status === 409 && isFinite(r.d.expected)){ off = Number(r.d.expected); continue; }
-      if(!r.d.ok) return '⚠️ ' + errText(r.d) + diag(r.d, 'chunk@' + off + ' ' + r.status);
+      if(!r.d.ok) return '⚠️ ' + errText(r.d, att) + diag(r.d, 'chunk@' + off + ' ' + r.status);
       off = Number(r.d.offset) || att.size;
-      status(t('vwUploading') + ' ' + Math.min(99, Math.floor(off * 100 / att.size)) + '%');
+      status(tx(att, 'vwUploading') + ' ' + Math.min(99, Math.floor(off * 100 / att.size)) + '%');
       if(r.d.done) break;
     }
-    status(t('vwWatching'));
-    for(var i = 0; i < 80; i++){ // pending (المحرّك يجهّز الملفّ) أو busy (تشغيل سابق لم ينتهِ) ← انتظار ثمّ إعادة؛ النتيجة محفوظة بلا خصم ثانٍ
+    return poll(id, text, att, status, got);
+  }
+  async function poll(id, text, att, status, got, again){
+    status(tx(att, 'vwWatching'));
+    for(var i = 0; i < 110; i++){ // pending (المحرّك يجهّز الملفّ) أو busy (تشغيل سابق لم ينتهِ) ← انتظار ثمّ إعادة؛ النتيجة محفوظة بلا خصم ثانٍ
       var q = null;
       try{ q = await api('run', { id: id, prompt: text, lang: lang }); }catch(e){ q = null; }
       if(q && q.d.ok && !q.d.pending){
-        var __tail = (q.d.cost ? '\n\n' + t('vwCharged').replace('{n}', String(q.d.cost)).replace('{d}', fmtDur(q.d.sec)) : '') + diag(q.d);
-        lastWatch = { result: String(q.d.result || ''), tail: __tail }; // v-owner-solo-all: نتيجة المشاهدة منفصلة عن سطر الخصم لمزوّد المالك
+        var __tail = (q.d.cost ? '\n\n' + tx(att, 'vwCharged').replace('{n}', String(q.d.cost)).replace('{d}', fmtDur(q.d.sec)) : '') + diag(q.d);
+        got.w = { result: String(q.d.result || ''), tail: __tail }; // v-owner-solo-all: نتيجة المشاهدة منفصلة عن سطر الخصم لمزوّد المالك
         return String(q.d.result || '') + __tail;
       }
-      if(q && !q.d.ok && q.d.error !== 'busy') return '⚠️ ' + errText(q.d) + diag(q.d, 'run ' + q.status);
+      if(again && q && (q.d.error === 'not_found' || q.d.error === 'not_uploaded')) return null;
+      if(q && !q.d.ok && !q.d.error && att.isAudioClip) return '⚠️ ' + t('auLost') + diag(q.d, 'run ' + q.status); // قُطعت الدالّة: قد يكون الخصم تمّ والجواب محفوظ، فلا نقول «لم يُخصم»
+      if(q && !q.d.ok && q.d.error !== 'busy') return '⚠️ ' + errText(q.d, att) + diag(q.d, 'run ' + q.status);
       await sleep(3000);
     }
-    return '⚠️ ' + t('vwFailed') + diag(null, 'run: timeout');
+    return '⚠️ ' + t(att.isAudioClip ? 'auLost' : 'vwFailed') + diag(null, 'run: timeout');
+  }
+  /** يرفع ويسمع/يشاهد ويرجع الردّ جاهزًا: مزوّد المالك يجيب من النتيجة إن اختاره، وإلّا نتيجة المحرّك */
+  var line = Promise.resolve(); // للحساب رفع واحد مفتوح على الخادم: فيديو ومقطع معًا يمرّان بالدور
+  function answer(cur, text, att, status){
+    var p = line.then(function(){ return answerNow(cur, text, att, status); });
+    line = p.catch(function(){ /* الخطأ يصل المنادي في p؛ هنا الدور فقط */ });
+    return p;
+  }
+  async function answerNow(cur, text, att, status){
+    var got = {}, reply = await watch(text, att, status, got); // got محلّيّ: مقطع يُسمع وفيديو يُشاهَد معًا لا يتبادلان النتيجة
+    if(got.w){ try{ reply = (await ownerAnswer(cur, text, got.w, att)) || reply; }catch(e){ __swallow(e, 'vwatch:owner-answer'); } } // v-owner-solo-all: فشل مزوّده = نتيجة المشاهدة كما كانت
+    return reply;
   }
   async function send(text, att){
     if(!att) return;
@@ -12168,11 +12205,7 @@ function stud2ErrText(e, prefix, fbKey){
     messagesEl.appendChild(box);
     try{ box.scrollIntoView({ block: 'end', behavior: 'smooth' }); }catch(e){ __swallow(e, 'vwatch:scroll'); }
     var reply = '';
-    lastWatch = null;
-    try{
-      reply = await watch(text, att, function(msg){ box.textContent = msg; });
-      if(lastWatch){ try{ reply = (await ownerAnswer(cur, text, lastWatch)) || reply; }catch(e){ __swallow(e, 'vwatch:owner-answer'); } } // v-owner-solo-all: فشل مزوّده = نتيجة المشاهدة كما كانت
-    }
+    try{ reply = await answer(cur, text, att, function(msg){ box.textContent = msg; }); }
     catch(e){ __swallow(e, 'vwatch:run'); reply = '⚠️ ' + t('vwFailed') + diag(null, 'client: ' + ((e && e.message) || e)); }
     finally{
       try{ box.remove(); }catch(e){ __swallow(e, 'vwatch:box'); }
@@ -12201,7 +12234,9 @@ function stud2ErrText(e, prefix, fbKey){
   }
   window.omranVideoWriteSend = writeSend;
   window.omranIsVideoFile = isVideoFile;
+  window.omranIsAudioFile = isAudioFile;
   window.omranVideoAttachment = makeAttachment;
+  window.omranWatchAnswer = answer; // app-47
   window.omranVideoWatchSend = send;
 })();
 /* v-gen-wait (أمر المالك: «الموجود فقط كلام يقول جاري توليد الصوره
@@ -16062,7 +16097,7 @@ async function mahaAppTool(name, args){
       /* مرفق: ملفّ نصّ واحد و«لحّن هذي القصيدة» = الكلمات منه؛ وغير ذلك للمسار العاديّ الذي يقرأ المرفقات */
       var at = (typeof pendingAttachments !== 'undefined' && pendingAttachments) || [];
       if(at.length){
-        var a0 = at[0], tx = at.length === 1 && a0 && !a0.isImage && !a0.isVideoWatch && !a0.error && typeof a0.text === 'string' ? cleanWords(a0.text) : '';
+        var a0 = at[0], tx = at.length === 1 && a0 && !a0.isImage && !a0.isVideoWatch && !a0.isAudioClip && !a0.error && typeof a0.text === 'string' ? cleanWords(a0.text) : '';
         if(!want.ref || tx.length < 24 || tx.length > 6000 || tx.indexOf('⚠️') === 0) return false;
         want.lyrics = tx; want.ref = false; want.file = at.slice();
       }
@@ -16335,7 +16370,7 @@ async function mahaAppTool(name, args){
     var bar = el('div', 'omSgBar'); bar.appendChild(el('i')); box.appendChild(bar);
     if(sub) box.appendChild(el('div', 'omSgS', sub));
   }
-  function fileName(c){ return (String(c.title || 'om ai').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 60) || 'om ai') + '.mp3'; }
+  function fileName(c){ return (String(c.title || 'om ai').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 60) || 'om ai') + '.' + (c.ext || 'mp3'); }
   function doneCard(box, c, w){
     var ui = w.__ui = { rows: [], on: -1, drag: false };
     box.appendChild(el('div', 'omSgT', '🎵 ' + (c.title || tt('songReady')))).dir = 'auto';
@@ -16357,7 +16392,7 @@ async function mahaAppTool(name, args){
     ui.note = el('div', 'omSgS', ''); ui.note.setAttribute('role', 'status');
     var withBlob = function(fn){ return function(){ blobOf(c).then(function(b){ if(b) fn(b); else ui.note.textContent = tt('songGone'); }).catch(function(e){ __swallow(e, 'song:blob'); }); }; };
     var acts = el('div', 'omSgRow omSgActs');
-    acts.appendChild(btn('omSgMain', '🎁 ' + tt('songGift'), function(){ patch(c.id, { giftOpen: !(find(c.id) || {}).giftOpen }); refresh(c.id); }));
+    if(!c.own) acts.appendChild(btn('omSgMain', '🎁 ' + tt('songGift'), function(){ patch(c.id, { giftOpen: !(find(c.id) || {}).giftOpen }); refresh(c.id); }));
     if(window.__omranSong.video) acts.appendChild(btn('omSgMain', '🎬 ' + tt('svidBtn'), function(){ window.__omranSong.video.open(c.id); })); // v-song-video
     acts.appendChild(btn('', '⬇️ ' + tt('officeDownload'), withBlob(function(b){ msgSaveExport(b, fileName(c)); })));
     acts.appendChild(btn('', tt('shareNextBtn'), withBlob(function(b){ window.omranShareMedia({ src: b, name: fileName(c), kind: 'file', download: function(){ msgSaveExport(b, fileName(c)); } }); })));
@@ -16371,6 +16406,7 @@ async function mahaAppTool(name, args){
       acts.appendChild(ag);
     }
     box.appendChild(acts);
+    if(c.own && window.__omranSong.clip) window.__omranSong.clip.extra(box, c, acts, w); // v-music-upload: مقطعه هو
     if(c.giftOpen || c.giftUrl) gift(box, c, ui);
     box.appendChild(ui.note);
     if(playing === c.id) setTimeout(tick, 0);
@@ -16783,7 +16819,7 @@ async function mahaAppTool(name, args){
     ta.addEventListener('keydown', function(ev){ ev.stopPropagation(); });
     box.appendChild(el('div', 'omSgS', tt(more ? 'svidAskMore' : 'svidAsk'))); box.appendChild(ta);
     if(!more) K.chips(box, c, 'shape', [['tall', '📱 ' + tt('svidTall')], ['wide', '🖥️ ' + tt('svidWide')]], tt('svidShape'));
-    K.chips(box, c, 'words', [[true, tt('svidWordsOn')], [false, tt('svidWordsOff')]], tt('svidWords'));
+    if((c.lines || []).length) K.chips(box, c, 'words', [[true, tt('svidWordsOn')], [false, tt('svidWordsOff')]], tt('svidWords'));
     if(!more) box.appendChild(el('div', 'omSgS', tt('svidNote')));
     err(box, c);
     var r = row(box), b = btn('omSgMain', '🎬 ' + priced(more ? 'svidMore' : 'svidMake'), function(){ make(c.id); }); r.appendChild(b);
@@ -16871,7 +16907,7 @@ async function mahaAppTool(name, args){
   function show(id){ setTimeout(function(){ var m = K.mounted[id]; if(m && m.isConnected && m.scrollIntoView) m.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); }
 
   /* ───── «سوّ لها فيديو خيل تركض» في المحادثة ───── */
-  var VID = '(?:ال)?(?:مقطع\\s+)?(?:[فڤ]يديو كليب|[فڤ]يديو|كليب)', END = '(?=$|[\\s:،,.!؟?])', PRON = '(?:لها|له|عليها|عليه|معها)';
+  var VID = '(?:ال)?(?:مقطع\\s+)?(?:[فڤ]ي?ديو كليب|[فڤ]ي?ديو|كليب)', END = '(?=$|[\\s:،,.!؟?])', PRON = '(?:لها|له|عليها|عليه|معها)';
   var WANT = '(?:ابي|ابا|ابيك|اباك|ابغي|ابغا|ابغاك|اريد|اريدك|ودي|بغيت|نبي|نبغي|بدي|عايز|عاوز|احتاج|عطني|اعطني|ممكن|تقدر|تقدرين)';
   var VERB = '(?:سو|سوي|سوو|سولي|سويلي|تسوي|تسويلي|اسوي|نسوي|اعمل|اعملي|تعمل|تعملي|اصنع|تصنع|انشي|انشئ|ولد|جهز|جهزلي|تجهز|طلع|طلعلي|تطلع|ركب|ركبلي|تركب|حط|حطي|تحط|ضيف|ضيفلي|تضيف|اضف|اضيف|صمم|تصمم)';
   var DO = '(?:(?:والحين|والان)\\s+)?(?:(?:' + WANT + '\\s+)?' + VERB + '|' + WANT + ')(?:\\s+(?:لي|لنا))?';
@@ -16887,7 +16923,7 @@ async function mahaAppTool(name, args){
   var BARE = new RegExp('^' + VID + '\\s+' + OF_SONG + END); // «ممكن فيديو للأغنية؟»
   var LEAD = /^[\s:،,.!]*(?:(?:و?(?:يطلع|يكون|تطلع|يظهر) فيه|و?فيه|عن|في|من|showing|with|where|about|of)(?=\s)\s*)?/;
   var OTHERS = /^\s*(?:الوطني|القديمه|المشهوره|حق\s|(?:الجديده|الاخيره) حق\s|لل?فنان|من (?:ال)?يوتيوب|(?:اللي|الي|التي) (?:نزلت|سمعتها|غناها|غنتها)|of\s)/; // أغنية موجودة لغيره
-  var FILL = '(?:هذي|هذه|هاي|نفسها|(?:اللي|الي|التي) (?:سويتها|سويناها|فوق|قبل)|لو سمحتي?|من فضلك|تكفي|تكفون|الحين|الان|بسرعه|و?شكرا|مشكور|تسلم|الله (?:يعافيك|يخليك|يعطيك العافيه)|يا بطل|please|now|thanks|thank you(?: so much)?)';
+  var FILL = '(?:هذا|هذي|هذه|هاي|نفسها|(?:اللي|الي|التي) (?:سويتها|سويناها|فوق|قبل)|لو سمحتي?|من فضلك|تكفي|تكفون|الحين|الان|بسرعه|و?شكرا|مشكور|تسلم|الله (?:يعافيك|يخليك|يعطيك العافيه)|يا بطل|please|now|thanks|thank you(?: so much)?)';
   var FILL_A = new RegExp('^[\\s:،,.!]*' + FILL + END), FILL_Z = new RegExp('(?:^|[\\s،,.!]+)' + FILL + '$'), TAIL = /[\s،,.!؟?]+$/;
   /** يرجع {named, desc} أو null */
   function askVideo(text){
@@ -16898,24 +16934,58 @@ async function mahaAppTool(name, args){
     if(!m && polite && (m = BARE.exec(h))) named = true;
     if(!m) P_IT.forEach(function(x){ if(!m) m = x.exec(h); });
     if(!m) return null;
-    var rest = h.slice(m[0].length), x, n;
+    var rest = h.slice(m[0].length);
     if(named && OTHERS.test(rest)) return null;
+    return { named: named, desc: scene(raw, rest) };
+  }
+  function scene(raw, rest){
+    var x, n;
     /* المجاملة والإشارة («هذي»، «لو سمحت»، «الحين») ليست وصفًا يُدفع عليه */
     while((x = FILL_A.exec(rest)) && x[0]) rest = rest.slice(x[0].length);
     rest = rest.slice(LEAD.exec(rest)[0].length);
     var own = K.rawFrom(raw, rest.length);
     do{ n = rest.length; rest = rest.replace(TAIL, '').replace(FILL_Z, ''); }while(rest.length < n);
-    return { named: named, desc: rest.trim().length >= 3 ? K.rawTo(own, rest.length).trim().slice(0, MAX_DESC) : '' };
+    return rest.trim().length >= 3 ? K.rawTo(own, rest.length).trim().slice(0, MAX_DESC) : '';
+  }
+  /* v-music-upload: مع مقطعه المرفق يكفي «سوّ فيديو خيل تركض» أو «حوّله لفيديو» — المقصود هو المقطع. يرجع الوصف أو null */
+  var CLIP = '(?:(?:ل|لل|من|علي|مع|حق|ب)\\s*)?(?:(?:هذا|هذي|هذه|هال)\\s*)?(?:ال)?(?:مقطع|صوت|تسجيل|موسيقي|ملف|اغنيه|شيله|نشيد|انشوده|لحن)(?:\\s+(?:الموسيقي|الصوتي))?(?:\\s+(?:هذا|هذي|هذه)(?=$|[\\s:،,.!؟?]))?';
+  var EN_CLIP = '(?:(?:the|this|my) (?:song|clip|audio|music|track|file|recording|nasheed)(?: (?:file|clip))?|it|this|that)', Q_BARE = /(?:^|\s)(?:وين|وش|شو|ايش|ليش|متي|منو|لمنو|لمن|مين|بس|لكن|لا|مو|(?:ال)?كلمات\S*|but|what|who|where|why|is|was)(?=$|[\s،,.!؟?])/;
+  var P_CLIP = [new RegExp('^' + DO + '\\s+(?:' + CLIP + '\\s+)?' + VID + END), new RegExp('^(?:(?:' + WANT + '\\s+)?[اتن]?(?:حول|حولي|سو|سوي|خل|خلي|حط|حطي|ركب)(?:ه|ها|ي?لي|ي?له|ي?لها|يه|يها)?|(?:ابي|ابغا|ابا|اريد)(?:ه|ها))(?:\\s+(?:' + PRON + '|منها|منه))?(?:\\s+' + CLIP + ')?\\s+(?:الي\\s+|في\\s+|علي\\s+|ل|ك)?' + VID + END),
+    new RegExp('^(?:(?:i want|i need|i\'d like)(?: to)? )?(?:(?:please )?(?:make|create|add|do|generate|produce|turn|convert|change)(?: me| us| ' + EN_CLIP + ')?(?: into| to)? )(?:an? |the )?(?:music )?video(?: clip)?(?=$|[\\s:,.!?])'), /^(?:i want|i need|i'd like) (?:an? |the )?(?:music )?video(?: clip)?(?=$|[\s:,.!?])/],
+    P_BARE = [new RegExp('^' + VID + END), /^(?:an? |the )?(?:music )?video(?: clip)?(?=$|[\s:,.!?])/];
+  var OF_CLIP = new RegExp('^\\s*(?:' + CLIP + '|(?:لها|له|عليها|عليه|معها|معه)|(?:for|from|of|with|to|using) ' + EN_CLIP + ')' + END), ON_IT = /^\s*و?(?:اكتب|حط|مع)\s+(?:ال)?كلمات(?:ه|ها)?(?:\s+(?:عليه|عليها|فوقه|فيه))?(?=\s*(?:$|[،,.!؟?]))/;
+  var HAS_VID = new RegExp('(?:^|\\s)' + VID + END + '|\\bvideo\\b');
+  /** strict: جملة بعد البطاقة لا معها — الفيديو المذكور قد يكون غير فيديو المقطع */
+  function askClip(text, strict){
+    var raw = String(text || '').trim(), q = askVideo(raw); if(q) return q.desc;
+    if(!raw || raw.length > 700) return null;
+    var h0 = S.flat(raw), h = h0.replace(K.POLITE, ''), m = null;
+    P_CLIP.forEach(function(x){ if(!m) m = x.exec(h); });
+    if(!m && !(/[؟?]\s*$/.test(raw) && h === h0) && !Q_BARE.test(h)) P_BARE.forEach(function(x){ if(!m) m = x.exec(h); });
+    if(m) return scene(raw, h.slice(m[0].length).replace(OF_CLIP, '').replace(ON_IT, ''));
+    /* ذكر الفيديو بصيغة أخرى («يا عمران سو فيديو»، «use this in a video»): البطاقة المجّانيّة تسأله، لا سماع مدفوع */
+    return !strict && h.length <= 120 && !/[؟?]\s*$/.test(raw) && !Q_BARE.test(h) && HAS_VID.test(h) ? '' : null;
+  }
+  var ALL_VID = new RegExp('(^|\\s)' + VID + END + '|\\b(?:music )?video(?: clip)?\\b', 'g');
+  /** هل يقصد المقطع؟ «سو مقطع فيديو عن دبي» و«فيديو فيه صوت البحر» لا؛ «سو فيديو للمقطع» و«حوله لفيديو» نعم */
+  function ofClip(text){
+    var h = S.flat(text).trim(), x = h.replace(ALL_VID, ' ');
+    if(/يوتيوب|youtube|الوطني|المشهور|القديم|الاصلي/.test(h)) return false; // أغنية أخرى
+    return /(?:^|\s)(?:ل|ب|ع)?(?:ال|هال|لل)(?:مقطع|ملف|صوت|تسجيل|لحن|اغنيه|شيله|نشيد|انشوده|موسيقي)(?=[\s،,.!؟?]|$)/.test(x) || /(?:^|\s)(?:هذا|هذي|هذه) (?:ال)?(?:مقطع|ملف|صوت|تسجيل|لحن|اغنيه|شيله|نشيد)/.test(x)
+      || /(?:^|\s)(?:[اتن]?(?:حول|حولي|سو|سوي|سوي?ل|خل|خلي|ابي|ابغا|ابا|اريد)(?:ه|ها)|منه|منها)(?=\s)/.test(h) || /(?:^|\s)[اتن]?(?:سو|سوي|حط|حطي|ركب|ضيف|اعمل|صمم)\s+(?:له|لها|عليه|عليها)(?=\s)/.test(h) || /\s(?:له|لها)[\s،,.!؟?]*$/.test(h)
+      || /\b(?:for|from|of|with|to|using|turn|convert|make) (?:it|this|(?:the|this|my) (?:song|clip|audio|track|music|recording|file))(?=\s*(?:$|[,.!?]|into|to|a\b|with))/.test(x);
   }
   function send(text){
-    var q = askVideo(text); if(!q) return false;
+    var q = askVideo(text), last = !q && (((getCurrent() || {}).messages || []).slice(-1)[0]), lc = last && ((last.cards && last.cards.kind === 'song' && last.cards.song) || (last._clip && find(last._clip)));
+    if(!q && lc && lc.own && ofClip(text)){ var cd = askClip(text, true); if(cd !== null) q = { named: true, desc: cd }; }
+    if(!q) return false;
     var mode = String(window.__omMode || '');
     if(mode === 'cc' || mode.indexOf('image') === 0 || window.__agentModeOn === true) return false; // وضع اختاره بنفسه (كالأغنية)
     if((typeof pendingAttachments !== 'undefined' && pendingAttachments && pendingAttachments.length) || window.__chatEditRequest) return false;
     var cur = getCurrent(), ms = (cur && cur.messages) || [], sid = '', soon = null, first = true;
     for(var i = ms.length - 1; i >= 0 && i >= ms.length - 12 && !sid && !soon; i--){
       var m = ms[i]; if(!m || m.role !== 'assistant') continue;
-      var c = m.cards && m.cards.kind === 'song' && m.cards.song;
+      var c = (m.cards && m.cards.kind === 'song' && m.cards.song) || (m._clip && find(m._clip)); // v-music-upload: جواب عن مقطعه = المقطع نفسه
       if(!c && first && !q.named) return false; // «سوّ لها فيديو» بعد شيء غير الأغنية = لذلك الشيء
       if(c && c.v){ if(find(c.from)) sid = c.from; }
       else if(c && c.state === 'done') sid = c.id;
@@ -16942,6 +17012,181 @@ async function mahaAppTool(name, args){
     return { song: before + (scene && !both ? '' : after) + (nl < 0 ? '' : raw.slice(nl)), desc: scene ? K.rawFrom(head, scene.length).trim().slice(0, MAX_DESC) : '' };
   }
 
-  S.video = { draw: drawLine, engine: engine, fill: draw, resume: resume, open: open, send: send, split: split, ask: askVideo, loopArgs: loopArgs, finalArgs: finalArgs, cues: cues, durOf: durOf, assemble: assemble };
+  S.video = { draw: drawLine, engine: engine, fill: draw, resume: resume, open: open, send: send, split: split, ask: askVideo, askClip: askClip, redraw: redraw, loopArgs: loopArgs, finalArgs: finalArgs, cues: cues, durOf: durOf, assemble: assemble };
+})();
+/* ───────── v-music-upload: مقطع موسيقيّ من جهاز المستخدم (المالك ٢٦ ديسمبر ٢٠٢٦: «إذا أرسلت مقطع موسيقي… لا أستطيع تحميل المقطع الموسيقي») ─────────
+ * كان المرفق الصوتيّ يُرفض بـ«صيغة هذا الملفّ لا تُقرأ نصًّا — أرسله PDF أو DOCX…». الآن شريحة 🎵 (app-32 يصنعها)، وعند الإرسال:
+ *   بطاقة أغنية (app-45، own:1) يسمعها منها، ينزّلها، ويسوّي لها فيديو (app-46). الملفّ يبقى على جهازه ولا يُخصم شيء.
+ *   «سوّ فيديو خيل تركض» معها ← بطاقة الفيديو تُفتح بوصفه. وأيّ كلام آخر («وش يقول؟»، «اكتب الكلمات») ← يُسمع المقطع بمحرّك «شاهد الفيديو»
+ *   وبسعره القائم (نقطة + نقطتان لكلّ دقيقة)، والجواب رسالة تحت البطاقة. بلا كلام = البطاقة وحدها، وعليها زرّ «اكتب كلماته» بسعره.
+ * لا رابط إهداء لمقطع مرفوع: قد لا يملك حقّه. ١٤ لغة بمفاتيح au*. */
+(function(){
+  'use strict';
+  var S = window.__omranSong; if(!S || !S.kit) return;
+  var K = S.kit, el = K.el, btn = K.btn, tt = K.tt, find = K.find, said = {}, gone = {}, line = Promise.resolve(); // said: ما يُسمع الآن وحالته · line: طابور السماع · gone: ملفّه ليس على هذا الجهاز
+  function cost(sec){ var c = window.__omranCosts || {}, a = Number(c.video_watch_base), b = Number(c.video_watch_min); return a >= 0 && b > 0 ? a + b * Math.max(1, Math.ceil((sec || 0) / 60)) : 0; }
+  function priced(c){ var n = K.isOwner() ? 0 : cost(c.dur); if(n && !c.dur) n += '+'; /* مدّة لم يعرفها المتصفّح: السعر من هنا فأعلى */ return (c.q ? '🔁 ' + (c.q.length > 40 ? c.q.slice(0, 39) + '…' : c.q) : '📝 ' + tt('auListen')) + (n ? ' — ' + K.fill(tt('songPts'), { n: n }) : ''); }
+  function send(text){
+    var at = (typeof pendingAttachments !== 'undefined' && pendingAttachments) || [], a = at.filter(function(x){ return x && x.isAudioClip; })[0];
+    if(!a) return redo(text) || ask(text);
+    var asked = String(text || '').trim(); text = asked;
+    /* كلام لوضع آخر (صورة، كود) أو لملفّ آخر مرفق: المقطع بطاقة، والكلام يكمل طريقه — لا سماع مدفوع لسؤال ليس له */
+    var scene = text && S.video ? S.video.askClip(text) : null;
+    var away = !!text && scene === null && !HEAR.test(norm(text)) && (modeOn() || at.some(function(x){ return x && !x.isAudioClip && !x.error; }));
+    if(away) text = '';
+    var cur = getCurrent(), name = String(a.name || '').replace(/\.[a-z0-9]{2,4}$/i, '').trim().slice(0, 80);
+    if(!cur){ cur = { id: 'p_' + Date.now(), title: '', messages: [], code: '', codeType: 'html' }; state.projects.push(cur); state.currentId = cur.id; }
+    if(cur.messages.length === 0) cur.title = (text || name || '').slice(0, 30);
+    var id = 'sd' + K.newJob(), ext = (/\.([a-z0-9]{2,4})$/i.exec(a.name || '') || [])[1];
+    var um = { role: 'user', content: text || name || tt('songReady'), attachments: [{ name: a.name, isImage: false, isAudioClip: true, label: a.label, durationSec: Math.round(a.durationSec || 0) }] };
+    var ed = window.__chatEditRequest;
+    if(ed && ed.projectId === cur.id && ed.index >= 0 && ed.index < cur.messages.length) cur.messages.splice(ed.index, cur.messages.length - ed.index, um); else cur.messages.push(um);
+    cur.messages.push({ role: 'assistant', _sys: 'song', content: tt('auReady'), cards: { kind: 'song', song: { id: id, own: 1, state: 'done', title: name, lines: [], ext: String(ext || ((/webm|ogg|opus|wav|flac|aac|mp4|m4a/i.exec(a.mime || '') || ['mp3'])[0]).replace(/mp4/i, 'm4a')).toLowerCase(), mime: a.mime || '', dur: a.durationSec || 0, bytes: a.size } } });
+    K.blobs[id] = a.blob;
+    idbSet('song-' + id, a.blob).catch(function(e){ __swallow(e, 'clip:keep'); K.patch(id, { unsaved: 1 }); K.refresh(id); });
+    cur.updatedAt = Date.now(); cur.lastMsgWasImageEdit = false; window.__chatEditRequest = null;
+    try{ if(typeof setChatEditNotice === 'function') setChatEditNotice(false); }catch(e){ __swallow(e, 'clip:edit'); }
+    if(!away) K.clearPrompt();
+    pendingAttachments = at.filter(function(x){ return x !== a; }); renderAttachStrip();
+    document.body.classList.remove('omranWelcome');
+    renderAll(); K.persist();
+    if(scene !== null) S.video.open(id, scene);
+    else if(text) listen(id, text);
+    if(away) return send(asked); // بقيّة المقاطع بطاقات، ثمّ يكمل الكلام في طريقه العاديّ
+    if(pendingAttachments.some(function(x){ return x && x.isAudioClip; })) return send('');
+    return true;
+  }
+  function modeOn(){ var m = String(window.__omMode || ''); return m === 'cc' || m.indexOf('image') === 0 || window.__agentModeOn === true; }
+  function norm(x){ return S.flat(x).trim().replace(K.POLITE, ''); }
+  function clipOf(m){ return (m && ((m.cards && m.cards.kind === 'song' && m.cards.song) || (m._clip && find(m._clip)))) || null; }
+  /** «إعادة الرد» وتحرير السؤال: البطاقة تبقى ويُعاد السماع لها. كان الطريق العاديّ يقصّ البطاقة والجواب المدفوع */
+  function redo(text){
+    var ed = window.__chatEditRequest, cur = getCurrent(); text = String(text || '').trim();
+    if(!ed || !cur || ed.projectId !== cur.id || !text || pendingAttachments.length) return false;
+    var u = cur.messages[ed.index], n = cur.messages[ed.index + 1], c = clipOf(n), mine = !!u && (u.attachments || []).some(function(x){ return x && x.isAudioClip; });
+    if(!c || !c.own || (!mine && (modeOn() || !HEAR.test(norm(text))))) return false;
+    if(said[c.id]) return true;
+    var same = mine && text === String(u.content || '').trim() && text === c.title, at = ed.index + (n._clip ? 1 : 2); // أُرسل بلا كلام: نصّه اسم الملفّ لا سؤال
+    window.__chatEditRequest = null;
+    try{ if(typeof setChatEditNotice === 'function') setChatEditNotice(false); }catch(e){ __swallow(e, 'clip:redo'); }
+    K.clearPrompt();
+    var scene = same || !S.video ? null : S.video.askClip(text);
+    if(scene !== null){ u.content = text; cur.messages.splice(at); }
+    cur.updatedAt = Date.now(); K.touch(cur); renderAll(); K.persist();
+    if(scene !== null) S.video.open(c.id, scene);
+    else if(!same) listen(c.id, text, { u: u, tail: cur.messages.slice(at) });
+    return true;
+  }
+  /* المحرّك يوثّق MP3 وWAV وAAC وFLAC. غيرها (m4a من مسجّل الجوّال، ogg/opus من واتساب، webm) يُحوَّل هنا إلى WAV أحاديّ ١٦ ك.هرتز،
+     وهو كلّ ما يسمعه المحرّك أصلًا؛ وما تعذّر فكّه يُرسل كما هو ويحكم الخادم. */
+  async function plain(b, name, mime){
+    if(/\.(mp3|wav|aac|flac)$/i.test(name) || /^audio\/(mpeg|mp3|wav|x-wav|aac|flac)$/i.test(mime)) return null;
+    try{
+      var AC = window.OfflineAudioContext || window.webkitOfflineAudioContext, rate = 16000, d = await new AC(1, 1, rate).decodeAudioData(await b.arrayBuffer());
+      var n = d.length, ch = d.numberOfChannels, v = new DataView(new ArrayBuffer(44 + n * 2)), chans = [], i, k;
+      var str = function(at, x){ for(var q = 0; q < x.length; q++) v.setUint8(at + q, x.charCodeAt(q)); };
+      str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, d.sampleRate, true); v.setUint32(28, d.sampleRate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+      for(k = 0; k < ch; k++) chans.push(d.getChannelData(k));
+      for(i = 0; i < n; i++){ var x = 0; for(k = 0; k < ch; k++) x += chans[k][i]; x = Math.max(-1, Math.min(1, x / ch)); v.setInt16(44 + i * 2, x * 32767, true); }
+      return { blob: new Blob([v.buffer], { type: 'audio/wav' }), dur: d.duration };
+    }catch(e){ __swallow(e, 'clip:decode'); return null; }
+  }
+  /** يسمع المقطع ويكتب الجواب رسالةً (‎_clip يربطها بمقطعها: «سوّ لها فيديو» بعدها يعرف المقصود). واحد بعد واحد: للحساب رفع واحد مفتوح */
+  function listen(id, text, swap){
+    var c = find(id); if(!c || said[id]) return;
+    K.patch(id, { q: text }); K.persist(); // السؤال على البطاقة قبل كلّ شيء: يبقى لو طُلب الدخول أو أُغلقت الصفحة
+    if(!K.token()){ K.refresh(id); if(typeof window.requireLogin === 'function') window.requireLogin('guestLimit'); return; }
+    said[id] = tt('auUploading') + ' 0%'; K.refresh(id);
+    return (line = line.then(function(){ return hear(id, text, swap); }).catch(function(e){ __swallow(e, 'clip:line'); }));
+  }
+  /* رقم المهمّة لا يُمحى إلّا بالنجاح: انقطع الخطّ أو الدالّة بعد الخصم، فالإعادة تسأل الخادم عنها أوّلًا (بلا رفع ولا خصم ثانٍ، ولا حاجة
+     للملفّ نفسه). وما محاه الخادم يردّ not_found فيُرفع من جديد. swap: «إعادة الرد» — الجواب القديم يبقى حتّى ينجح الجديد */
+  async function hear(id, text, swap){
+    var out = '', c = find(id), cur = K.projOf(id), b = null;
+    if(!c || !cur){ delete said[id]; return; } // حُذفت المحادثة وهو ينتظر دوره: لا رفع ولا خصم
+    try{
+      b = await K.blobOf(c);
+      var job = c.jobQ === text ? c.job || '' : '', name = (c.title || 'audio') + '.' + (c.ext || 'mp3'), mime = c.mime || (b && b.type) || '', f = b, w = b && await plain(b, name, mime);
+      if(w){ f = w.blob; mime = 'audio/wav'; name = 'audio.wav'; }
+      if(!b && !job) out = '⚠️ ' + tt('songGone');
+      else out = await window.omranWatchAnswer(cur, text, { isAudioClip: true, blob: f, size: f ? f.size : 0, mime: mime, name: name, durationSec: (w && w.dur) || c.dur || 0,
+        job: job, onJob: function(j){ K.patch(id, { job: j, jobQ: text }); K.persist(); } }, function(m){ said[id] = m; paint(id); });
+    }catch(e){ __swallow(e, 'clip:listen'); out = '⚠️ ' + tt('auFailed'); }
+    delete said[id];
+    var ok = !!out && out.indexOf('⚠️') !== 0, p = K.projOf(id);
+    if(!ok && !b) gone[id] = 1;
+    K.patch(id, ok ? { q: '', job: '', jobQ: '' } : { q: text });
+    if(p){
+      var m = { role: 'assistant', content: out, _clip: id }, ms = p.messages, ed = window.__chatEditRequest, k; if(ok) m._lv = level(text); else m._sys = 'song';
+      if(ok && swap && ms.indexOf(swap.u) !== -1){ swap.u.content = text; k = ms.indexOf(swap.tail[0]); ms = p.messages = ms.filter(function(x){ return swap.tail.indexOf(x) === -1; }); }
+      if(!(k >= 0)){
+        k = ms.length;
+        /* ردّ آخر يُكتب الآن في المحادثة: الجواب قبل سؤاله، فزرّ الإيقاف يحفظ ما كُتب حين يكون السؤال آخر رسالة */
+        if(typeof __omranRuns !== 'undefined' && __omranRuns[String(p.id)]){ while(k > 0 && ms[k - 1].role !== 'user') k--; k = k > 0 ? k - 1 : ms.length; }
+      }
+      ms.splice(k, 0, m); if(ed && ed.projectId === p.id && ed.index >= k) ed.index++;
+      p.updatedAt = Date.now(); K.touch(p);
+    }
+    K.persist(); K.refresh(id); K.wallet();
+    if(S.video) S.video.redraw(); else renderAll(true);
+  }
+  function paint(id){ var w = K.mounted[id]; if(w && w.__say) w.__say.textContent = said[id] || ''; }
+  /* «وش يقول؟» بعد بطاقة المقطع مباشرة: المزوّد لا يسمع الملفّ، فالسؤال يذهب للمقطع. السماع يُخصم، فالجملة كلّها تُطابَق من أوّلها
+     لآخرها: «اكتب لي كلمات تهنئة» و«وش يقول القانون…» و«اسمع، أنا زعلان» كلام عاديّ لا علاقة له بالمقطع */
+  var LYR, SAYS, HEAR = (function(){
+    var C = '(?:(?:هذا|هذي|هذه)\\s+(?:ال)?|هال|لل|ال)(?:مقطع|اغنيه|شيله|نشيد|انشوده|تسجيل|ملف|صوت|لحن|كليب|موسيقي)(?:\\s+(?:الصوتي|الموسيقي))?(?:\\s+(?:هذا|هذي|هذه))?', Q = '(?:وش|شو|ايش|شنو|ماذا|ايه)';
+    var W = '(?:(?:كلمات|كلام)(?:ه|ها)|(?:ال|هال)(?:كلمات|كلام)|(?:كلمات|كلام)\\s+' + C + '|(?:اللي\\s+)?(?:يقوله|تقوله|يقولها|يقولونه|يغنيه|تغنيه)|' + Q + '\\s+يقول)';
+    var L = '(?:الي\\s+|بال|لل|ل|ب)(?:ال)?(?:لغه\\s+)?(?:ال)?(?:عربي|انجليزي|انقليزي|انكليزي|فرنسي|هندي|اردو|اوردو|تركي|اسباني|فصحي)\\S*';
+    var Z = '(?:\\s+(?:(?:في|من|حق|ب)?\\s*' + C + '|' + L + '|كامله?|كلها|كله|بالضبط|لو سمحتي?|من فضلك|تكفي|هنا|فيه|فيها|مكتوبه|شكرا|الحين|لي|بسرعه))*[\\s؟?!.،]*$';
+    var V = '(?:(?:ابي|ابا|ابغي|ابغا|اريد|ودي)ك?\\s+)?(?:[ات]?(?:كتب|فرغ|طلع|ستخرج)|ت?ترجم)(?:لي|ي)?', GET = '(?:ابي|ابا|ابغي|ابغا|اريد|احتاج|هات|هاتي|عطني|اعطني)';
+    var EN = '(?: (?:please|of (?:it|this|the) ?(?:song|clip)?|in \\w+))*[\\s.!?]*$';
+    LYR = new RegExp('^(?:' + ['(?:(?:' + V.replace('|ت?ترجم', '') + '|' + GET + '|(?:' + Q + '|ما)(?:\\s+هي)?)(?:\\s+لي)?\\s+)?' + W + Z, '[ت]?فرغ(?:لي)?(?:ه|ها|\\s+(?:لي\\s+)?' + C + ')' + Z, '[ت]?حول(?:ه|ها|\\s+' + C + ')\\s+(?:الي\\s+|ل)(?:نص|كتابه|كلام)' + Z,
+      '(?:(?:what are|write|give me|get|show me)(?: down)?(?: me)? )?(?:the|its|his|her) (?:words|lyrics)' + EN, '(?:lyrics|transcribe(?: (?:it|this|the (?:song|clip|audio)))?)' + EN].join('|') + ')');
+    SAYS = new RegExp('^(?:' + Q + '\\s+(?:(?:اللي|قاعد|جالس|هو)\\s+)?[يت](?:قول|غني)|what(?: does| do|\'s| is| are)? \\w+(?: \\w+)? (?:say|sing))');
+    return new RegExp('^(?:' + [
+      Q + '\\s+(?:(?:اللي|قاعد|جالس|هو)\\s+)?(?:(?:يقول|يغني)(?:ون|ه)?(?:\\s+(?:المغني|المطرب|الفنان))?|(?:تقول|تغني)\\s+' + C + ')' + Z,
+      '(?:' + Q + '|ما)\\s+(?:هي\\s+)?(?:' + W + '|معني\\s+(?:' + C + '|' + W + '))' + Z, '(?:(?:' + V + '|' + GET + ')(?:\\s+لي)?\\s+)?' + W + Z,
+      '(?:ت?ترجم|[ت]?فرغ|[ت]?لخص)(?:لي)?(?:ه|ها|\\s+(?:لي\\s+)?' + C + ')' + Z, '[ت]?حول(?:ه|ها|\\s+' + C + ')\\s+(?:الي\\s+|ل)(?:نص|كتابه|كلام)' + Z,
+      'اسمع(?:ه|ها|\\s+' + C + ')\\s+و(?:قول|عطني|اكتب).{0,40}$', '(?:من|منو|مين)\\s+(?:هو\\s+)?(?:(?:اللي\\s+)?يغني(?:ها|ه)?|المغني|المطرب|الفنان|صاحب\\s+' + C + ')' + Z,
+      Q + '\\s+(?:اسم|نوع)\\s+' + C + Z, 'عن\\s+' + Q + '\\s+(?:تتكلم|يتكلم|تحكي|يحكي)(?:\\s+' + C + ')?' + Z,
+      "(?:what(?: does| do|'s| is| are)? (?:he|she|it|they|the singer|the song|the clip)(?: say(?:ing)?| sing(?:ing)?|(?= about))(?: about)?|what are the (?:words|lyrics)|(?:give me|get|show me) (?:the|its|his|her) (?:words|lyrics)|(?:write|translate|transcribe|summarize)(?: down)?(?: me)? (?:it|this|(?:the|its|his|her|this) (?:words|lyrics|song|clip|audio|track))|(?:the )?lyrics|transcribe|who is (?:singing|the singer)|who sings (?:it|this)|listen to (?:it|this|the (?:song|clip|audio|track)) and .{1,60})(?: (?:please|of (?:it|this|the) ?(?:song|clip)?|(?:in)?to \\w+|in \\w+))*[\\s.!?]*$"
+    ].join('|') + ')');
+  })();
+  var SINGER = /مغني|مطرب|فنان|صاحب|يغني|who (?:is|sings)/, FROM_TEXT = /ترجم|لخص|معني|هالكلام|translat|summar/;
+  /** ما كتبه الجواب: ٢ = الكلمات كاملة، ١ = ما يقوله المقطع. على رسالة الجواب نفسها، فحذفها أو تحريرها يعيد الزرّ */
+  function level(text){ var h = norm(text); return text === tt('auDefaultQ') || lyr(h) ? 2 : SAYS.test(h) && HEAR.test(h) ? 1 : 0; }
+  function lyr(h){ return LYR.test(h) && !SAYS.test(h); }
+  function known(id){ var p = K.projOf(id), n = 0; ((p && p.messages) || []).forEach(function(m){ if(m && m._clip === id && !m._sys) n = Math.max(n, m._lv || 0); }); return n; }
+  function ask(text){
+    var cur = getCurrent(), ms = (cur && cur.messages) || [], last = ms[ms.length - 1], c = clipOf(last), h = norm(text);
+    if(!c || !c.own || said[c.id] || h.length > 300 || !HEAR.test(h) || /^\s*أسمع/.test(text) || modeOn() || window.__chatEditRequest || pendingAttachments.length) return false;
+    /* الجواب فوق في المحادثة: «ترجمها» و«لخّصه» يجيبها المزوّد منه بلا سماع ولا خصم ثانٍ. والملفّ الغائب عن هذا الجهاز لا يُسمع أصلًا */
+    var n = known(c.id), after = last._clip && !last._sys;
+    if(gone[c.id] || (after && !SINGER.test(h) && (FROM_TEXT.test(h) || n === 2 || (n === 1 && !lyr(h))))) return false;
+    ms.push({ role: 'user', content: text }); cur.updatedAt = Date.now(); K.clearPrompt(); renderAll(); K.persist();
+    listen(c.id, text);
+    return true;
+  }
+  /** حُذفت المحادثة: ملفّات مقاطعه المرفوعة تُحذف من الجهاز معها، إلّا ما بقي في محادثة أخرى */
+  function forget(pid){
+    try{
+      var ids = {};
+      state.projects.forEach(function(p){ if(p.id === pid) (p.messages || []).forEach(function(m){ var c = clipOf(m); if(c && c.own) ids[c.id] = 1; }); });
+      state.projects.forEach(function(p){ if(p.id !== pid) (p.messages || []).forEach(function(m){ var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; if(c) delete ids[c.id]; }); });
+      Object.keys(ids).forEach(function(id){ delete K.blobs[id]; idbDel('song-' + id).catch(function(e){ __swallow(e, 'clip:del'); }); });
+    }catch(e){ __swallow(e, 'clip:forget'); }
+  }
+  function extra(box, c, acts, w){
+    if(said[c.id]){ var s = el('div', 'omSgS', said[c.id]); s.setAttribute('role', 'status'); w.__say = s; box.appendChild(s); }
+    else if(c.q || known(c.id) !== 2){
+      var b = btn('', priced(c), function(){ listen(c.id, c.q || tt('auDefaultQ')); }); acts.appendChild(b);
+      if(!cost() && typeof window.omranLoadCosts === 'function') window.omranLoadCosts().then(function(){ b.textContent = priced(c); }, function(e){ __swallow(e, 'clip:cost'); });
+    }
+    if(c.unsaved) box.appendChild(el('div', 'omSgS', tt('auUnsaved')));
+  }
+  S.clip = { extra: extra, listen: listen, cost: cost };
+  window.omranClipSend = send;
+  window.omranClipForget = forget;
 })();
 window.__omLatePartsOk = true;
