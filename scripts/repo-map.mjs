@@ -37,7 +37,7 @@ const LIB_PURPOSE = {
   'github-write': 'write_github للملفّات والصور الجديدة وطلب السحب',
   'github-manage': 'manage_github: status · deploy · ci · test · shots · runs · run_log…',
   'branch-shots': 'فاحصا جهاز اللقطات',
-  'branch-test': 'فاحص جهاز الاختبار الواحد',
+  'branch-test': 'فاحص الاختبار الواحد',
   'bundle-core': 'بناء الحزمتين وبصمتهما',
   'app-errors': 'read_app_errors: سجلّ أخطاء الإنتاج الحيّ',
   'secrets': 'خزنة الأسرار',

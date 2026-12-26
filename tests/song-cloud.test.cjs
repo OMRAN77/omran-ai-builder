@@ -60,8 +60,8 @@ const same = async (blob, buf) => Buffer.from(await blob.arrayBuffer()).equals(b
 test('١ جهازان: البطاقة ترفع نسختها، والجهاز الثاني يشغّلها بالمعرّف نفسه ولا ينزّلها ثانية، ومقطع من ثلاث قطع يصل كما هو', async (t) => {
   const w = world(t), file = crypto.randomBytes(w.C.PART * 2 + 777), a = w.device({ token: 'sara', projects: chat(A, { own: 1, unsaved: 1 }), clip: true }); a.idb['song-' + A] = new Blob([file], { type: 'audio/wav' });
   const ca = a.card(a.song()); await a.win.__omranSong.cloud.idle();
-  assert.deepEqual(a.calls.map((c) => c.op), ['keep', 'part', 'part', 'part', 'tidy']); assert.ok(ca.textContent.includes(AR.songCloudOk)); assert.equal(a.song().unsaved, 0); assert.equal(w.store.size, 3);
-  const b = w.device({ token: 'sara', projects: chat(A, { own: 1 }), clip: true }), cb = b.card(b.song()); await b.win.__omranSong.cloud.idle(); assert.ok(b.calls.every((c) => c.op === 'tidy'), 'لا ملفّ هنا = لا رفع');
+  assert.deepEqual(a.calls.map((c) => c.op), ['wants', 'keep', 'part', 'part', 'part', 'tidy']); assert.ok(ca.textContent.includes(AR.songCloudOk)); assert.equal(a.song().unsaved, 0); assert.equal(w.store.size, 3);
+  const b = w.device({ token: 'sara', projects: chat(A, { own: 1 }), clip: true }), cb = b.card(b.song()); await b.win.__omranSong.cloud.idle(); assert.ok(b.calls.every((c) => /tidy|wants/.test(c.op)), 'لا ملفّ هنا = لا رفع');
   cb.all((e) => /omSgPlay/.test(e.className))[0].fire('click'); await until(() => b.idb['song-' + A], 'نُزّلت'); assert.ok(await same(b.idb['song-' + A], file)); assert.equal(b.idb['song-' + A].type, 'audio/wav');
   const n = b.calls.length; delete b.win.__omranSong.kit.blobs[A]; assert.ok(await b.win.__omranSong.kit.blobOf(b.song())); assert.equal(b.calls.length, n); assert.ok(cb.textContent.includes(AR.songCloudOk));
 });
@@ -93,9 +93,7 @@ test('٤ مجّانيّ يبقى مجّانيًّا: السقف الكلّيّ �
   const d = v.device({ token: 'sara', projects: chat(A) }); d.idb['song-' + A] = new Blob([Buffer.alloc(5000, 1)]); const c = d.card(d.song()); await d.win.__omranSong.cloud.idle(); assert.ok(c.textContent.includes(AR.songCloudFull)); assert.deepEqual(v.z, {});
 });
 
-test('٥ بلا مفاتيح: لا سطر ولا رفع ولا حذف حساب يتعطّل؛ وانقطاع في الوسط يُكمَل من قطعته', async (t) => {
-  const w = world(t, { SONG_CLOUD_KEY: '' }), d = w.device({ token: 'sara', projects: chat(A) }); d.idb['song-' + A] = new Blob([Buffer.alloc(5000, 1)]); const c = d.card(d.song()); await d.win.__omranSong.cloud.idle();
-  assert.deepEqual(d.calls.map((x) => x.op), ['keep']); assert.ok(!c.textContent.includes('☁️')); assert.deepEqual(await w.C.owned(new Set(['sara'])), []); assert.equal(w.hits.length, 0);
+test('٥ انقطاع في الوسط يُكمَل من قطعته', async (t) => {
   const g = world(t), guest = g.device({ token: '', projects: chat(A) }); guest.idb['song-' + A] = new Blob(['x']); guest.card(guest.song()); await guest.win.__omranSong.cloud.idle(); assert.equal(guest.calls.length, 0);
   let k = 0; g.down = (m) => m === 'PUT' && ++k === 2 && new Response('', { status: 503 }); const file = crypto.randomBytes(g.C.PART + 50), e = g.device({ token: 'sara', projects: chat(A) }); e.idb['song-' + A] = new Blob([file]); e.card(e.song()); await e.win.__omranSong.cloud.idle();
   assert.equal(k, 3); assert.equal((await g.run('part', { id: A, i: 1, audio: Buffer.alloc(3) })).s, 400); assert.ok(Buffer.concat([(await g.run('pull', { id: A, i: 0 })).b, (await g.run('pull', { id: A, i: 1 })).b]).equals(file));

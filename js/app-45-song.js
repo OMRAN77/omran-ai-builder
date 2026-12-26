@@ -411,18 +411,18 @@
   /* ───── الصوت ───── */
   /* v-song-play-phone: المالك «الزر التشغيل في الهاتف لا يعمل» — كان يسكت: أغنية سُوّيت على جهاز آخر تُنزَّل حتّى دقيقة بلا علامة،
      ورفض الجهاز ومكالمة مفتوحة وانقطاع الشبكة تُبتلع. الآن ⏳ أثناء التحميل، وكلّ توقّف له سطر على البطاقة. */
-  var player = null, playing = '', url = '', raf = 0, want = '', wait = {}, miss = {}, fly = {}; // miss: ١ شبكة · ٢ سقف اليوم
+  var player = null, playing = '', url = '', raf = 0, want = '', wait = {}, miss = {}, fly = {}; // miss: ١ شبكة، أو سبب من app-48
   async function pull(c, again){
     var S = window.__omranSong, k = !again && S && S.cloud ? await S.cloud.get(c) : null; // v-song-cloud: نسخته الدائمة أوّلًا
-    if(k === false) miss[c.id] = 1; else if(k === 'day'){ miss[c.id] = 2; k = null; }
+    if(k === false) miss[c.id] = 1; else if(typeof k === 'string'){ miss[c.id] = k; k = null; } // day · ask · big
     if(k){ idbSet('song-' + c.id, k).catch(function(e){ __swallow(e, 'song:rekeep'); }); return k; }
     var from = c.gift || c.sid;
     if(!from) return null;
     try{
       var r = await fetch(API + 'audio&id=' + encodeURIComponent(from), { signal: AbortSignal.timeout(60000) });
       if(r.ok){ var b = await r.blob(); idbSet('song-' + c.id, b).catch(function(e){ __swallow(e, 'song:rekeep'); }); return b; }
-      if(r.status !== 404) miss[c.id] = 1;
-    }catch(e){ __swallow(e, 'song:refetch'); miss[c.id] = 1; }
+      if(r.status !== 404 && !miss[c.id]) miss[c.id] = 1;
+    }catch(e){ __swallow(e, 'song:refetch'); miss[c.id] = miss[c.id] || 1; }
     return null;
   }
   /** طلب واحد لكلّ أغنية: ضغطات «تحميل» و▶ أثناء التنزيل تنتظره ولا تنزّل ثانية */
@@ -440,7 +440,7 @@
   }
   /** تحت زرّ التشغيل لا آخر البطاقة: هناك يغطّيه صندوق الكتابة على الجوّال */
   function say(id, k){ var w = mounted[id], u = w && w.__ui; if(u) u.hint.textContent = k ? tt(k) : ''; }
-  function lost(id){ return miss[id] === 2 ? 'songCloudDay' : miss[id] ? 'songNoNet' : 'songGone'; }
+  function lost(id){ return { day: 'songCloudDay', ask: 'songPassAsk', big: 'songPassBig' }[miss[id]] || (miss[id] ? 'songNoNet' : 'songGone'); }
   function busyVoice(){
     try{ return (typeof mahaCallActive !== 'undefined' && !!mahaCallActive) || (typeof mahaCallStarting !== 'undefined' && !!mahaCallStarting) || (typeof callAgentBusy === 'function' && !!callAgentBusy()); }
     catch(e){ return false; }
@@ -781,6 +781,6 @@
     }
   }catch(e){ __swallow(e, 'song:open'); }
   window.__omranSong = { starts: starts, flat: flat, cleanWords: cleanWords, errKey: errKey, /* للاختبار، وkit لبطاقة الفيديو (app-46) */
-    kit: { el: el, btn: btn, tt: tt, fill: fill, chips: chips, find: find, patch: patch, set: set, eachMsg: eachMsg, projOf: projOf, touch: touch, persist: persist, refresh: refresh, blobOf: blobOf, lost: lost, blobs: blobs, mounted: mounted,
+    kit: { el: el, btn: btn, tt: tt, fill: fill, chips: chips, find: find, patch: patch, set: set, eachMsg: eachMsg, projOf: projOf, touch: touch, persist: persist, refresh: refresh, blobOf: blobOf, lost: lost, say: say, blobs: blobs, mounted: mounted,
       token: token, isOwner: isOwner, wallet: wallet, newJob: newJob, sleep: sleep, mark: mark, marked: marked, json: json, clearPrompt: clearPrompt, rawFrom: rawFrom, rawTo: rawTo, POLITE: POLITE, isDesc: isDesc } };
 })();

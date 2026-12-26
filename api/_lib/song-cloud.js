@@ -6,7 +6,7 @@
      pull    {id, i} ← القطعة i وعدد القطع في الرأس
      forget  {ids} ← حذف مع المحادثة
      tidy    ← يحذف ما لم يعد في محادثاته (حُذفت من جهاز آخر، أو سقطت البطاقة بتعديل رسالة، أو رفع لم يكتمل)، ويردّ ما هو محفوظ فعلًا
-   بلا المفاتيح الأربعة (SONG_CLOUD_*) كلّ شيء off والتطبيق كما كان. الفهرس زِد‌سِت واحد «id|n|bytes|بصمة صاحبه|رفعة»: منه السقف الكلّيّ وسقف
+   بلا المفاتيح الأربعة (SONG_CLOUD_*) الأوامر نفسها في song-pass.js: نسخة عابرة أسبوعًا. الفهرس زِد‌سِت واحد «id|n|bytes|بصمة صاحبه|رفعة»: منه السقف الكلّيّ وسقف
    الحساب وجرد حذف الحساب. السقف دون العشرة المجّانيّة؛ امتلأ = الأغنية تبقى على جهازها، ولا تُحذف أغنية أحد لتسع أخرى. */
 const crypto = require('crypto');
 const KV = require('./kv.js');
@@ -176,11 +176,13 @@ async function tidy(req, res, body, me, user) {
   await erase(dead);
   res.status(200).json({ ids });
 }
-const OPS = { keep, part, pull, forget, tidy };
+/** ما طلبته أجهزته (song-pass.js): هنا لا طلبات، فالنسخة دائمة */
+async function wants(req, res) { res.status(200).json({ ids: [] }); }
+const OPS = { keep, part, pull, forget, tidy, wants };
 async function run(op, req, res, body, user) {
-  if (!conf()) { if (op === 'pull') res.status(404).json({ error: 'not_found' }); else res.status(200).json({ state: 'off' }); return; }
   const me = await live(user);
   if (me.gone) { res.status(401).json({ error: 'auth_required' }); return; }
+  if (!conf()) { await require('./song-pass.js').run(op, res, body, me.key); return; }
   await OPS[op](req, res, body, me.key, user);
 }
 
@@ -192,4 +194,4 @@ async function owned(keys, kv) {
 }
 /** الجرد اليوميّ (email-sweep) */
 async function drain() { if (!conf()) return 'off'; const t = (await index()).trash; await sweep(t); return t.length; }
-module.exports = { run, drain, toss, sweep, has: (op) => Object.prototype.hasOwnProperty.call(OPS, op), owned, erase, sign, conf, PART, MAX_FILE };
+module.exports = { run, drain, toss, sweep, has: (op) => Object.prototype.hasOwnProperty.call(OPS, op), owned, erase, sign, conf, whoOf, daily, idOk, PART, MAX_FILE };

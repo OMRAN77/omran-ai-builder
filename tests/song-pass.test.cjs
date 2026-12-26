@@ -1,0 +1,84 @@
+// tests/song-pass.test.cjs — v-song-pass: المالك «اشغله في الهاتف بدون مفتاح» — الأغنية تعبر بين أجهزة صاحبها عبر قاعدة البيانات
+// كود الواجهة الحقيقيّ (app-45 وapp-48) على song-cloud وsong-pass وsong-share الحقيقيّة؛ البديل Redis وحده.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('crypto');
+const path = require('path');
+const Module = require('module');
+const { app, J, until, AR, read, root } = require('./_song-app.cjs');
+const abs = (n) => path.join(root, 'api', '_lib', n);
+const A = 'sd' + 'a1'.repeat(12), B = 'sd' + 'b2'.repeat(12), D = 'sd' + 'd4'.repeat(12), MB = 1048576;
+const ENVS = ['SONG_CLOUD_ENDPOINT', 'SONG_CLOUD_BUCKET', 'SONG_CLOUD_KEY_ID', 'SONG_CLOUD_KEY', 'SONG_STORE_MB'];
+
+function world(t, env) {
+  const kvs = new Map(), z = {}, sets = {}, w = { kvs, z, sets, before: null }, old = {};
+  for (const k of ENVS) { old[k] = process.env[k]; delete process.env[k]; } Object.assign(process.env, env || {});
+  const get = (k) => (kvs.has(k) ? kvs.get(k) : null), S = (k) => (sets[k] = sets[k] || new Set());
+  const kv = {
+    kvGetJSON: async (k) => JSON.parse(get(k)), kvGetRaw: async (k) => get(k), kvPutJSON: async (k, v) => { kvs.set(k, JSON.stringify(v)); },
+    kvSetIfAbsent: async (k, v, ttl) => { assert.ok(ttl > 0, k); if (kvs.has(k)) return false; kvs.set(k, v); return true; }, kvIncrBy: async (k, a) => { const n = (Number(get(k)) || 0) + a; kvs.set(k, String(n)); return n; }, kvExpire: async () => 1,
+    kvList: async (p) => [...kvs.keys()].filter((k) => k.startsWith(p)),
+    kvPipeline: async (cmds) => cmds.map(([o, k, ...a]) => {
+      if (o === 'ZADD') { z[a[1]] = z[a[1]] || Object.keys(z).length + 1; return 1; } if (o === 'ZREM') { delete z[a[0]]; return 1; } if (o === 'ZRANGE') return Object.keys(z); if (o === 'ZREMRANGEBYSCORE' || o === 'EXPIRE') return 0;
+      if (o === 'SADD') { a.forEach((x) => S(k).add(x)); return 1; } if (o === 'SREM') { a.forEach((x) => S(k).delete(x)); return 1; } if (o === 'SMEMBERS') return [...S(k)]; if (o === 'SCARD') return S(k).size;
+      if (o === 'DEL') { [k, ...a].forEach((x) => kvs.delete(x)); return 1; } throw new Error(o);
+    }),
+  };
+  const mocks = { 'kv.js': kv, 'auth.js': { liveAccount: async (k) => ({ key: k, user: { deleted: k === 'gone' } }) }, 'media-purge.js': { setIfAbsentWithRoom: (x, k, v, ttl) => kv.kvSetIfAbsent(k, v, ttl) } };
+  const files = Object.keys(mocks).concat('song-cloud.js', 'song-pass.js', 'song-share.js').map(abs), saved = {};
+  files.forEach((f) => { saved[f] = require.cache[f]; delete require.cache[f]; });
+  for (const n in mocks) { const m = new Module(abs(n)); m.exports = mocks[n]; m.loaded = true; require.cache[abs(n)] = m; }
+  const C = require(abs('song-cloud.js')); w.P = require(abs('song-pass.js')); w.S = require(abs('song-share.js')); w.PART = C.PART;
+  t.after(() => { files.forEach((f) => { delete require.cache[f]; if (saved[f]) require.cache[f] = saved[f]; }); for (const k of ENVS) if (old[k] == null) delete process.env[k]; else process.env[k] = old[k]; });
+  w.run = async (op, body, user) => { const o = { h: {} }; assert.ok(C.has(op), op); await C.run(op, {}, { setHeader: (k, v) => { o.h[k] = v; }, status(s) { o.s = s; return this; }, json(j) { o.j = j; }, send(b) { o.b = b; } }, body, user || 'sara'); return o; };
+  w.up = async (id, buf, user) => { let r = await w.run('keep', { id, bytes: buf.length }, user); while (r.j.state === 'go') { const i = r.j.from; r = await w.run('part', { id, i, bytes: buf.length, audio: buf.subarray(i * w.PART, (i + 1) * w.PART) }, user); } return r.j.state; };
+  w.device = (o) => app(Object.assign({ cloud: true, server: async ({ op, body }) => {
+    let b = body; if (body instanceof Blob) { const raw = Buffer.from(await body.arrayBuffer()), nl = raw.indexOf(10); b = JSON.parse(raw.subarray(0, nl).toString()); b.audio = raw.subarray(nl + 1); }
+    if (op === 'audio') return J({ error: 'not_found' }, 404); if (w.before) await w.before(op, b);
+    const r = await w.run(op, b, b.token); return r.b ? new Response(r.b, { status: r.s, headers: r.h }) : J(r.j, r.s);
+  } }, o));
+  w.copies = () => Object.keys(z).filter((m) => m.split('|')[1] === 'c').length;
+  return w;
+}
+const chat = (id) => [{ id: 'p1', messages: [{ role: 'assistant', cards: { kind: 'song', song: { id, state: 'done', title: 'أغنية', lines: [{ t: 'سطر' }] } } }] }];
+const same = async (blob, buf) => Buffer.from(await blob.arrayBuffer()).equals(buf);
+const idle = (d) => d.win.__omranSong.cloud.idle(), play = (c) => c.all((e) => /omSgPlay/.test(e.className))[0], ops = (d) => d.calls.map((c) => c.op);
+
+test('١ أغنية جديدة: تُرفع وحدها أسبوعًا، والهاتف يشغّلها ثمّ تبقى عليه بلا تنزيل ثانٍ', async (t) => {
+  const w = world(t), file = crypto.randomBytes(3 * MB), a = w.device({ token: 'sara', projects: chat(A) }); a.win.__omranSong.kit.blobs[A] = new Blob([file], { type: 'audio/mpeg' });
+  const ca = a.card(a.song()); await idle(a); assert.deepEqual(ops(a), ['wants', 'keep', 'part']); assert.ok(ca.textContent.includes(AR.songPassOk)); assert.ok(!ca.textContent.includes(AR.songCloudOk)); assert.equal(a.ls.aiapp_song_cloud, undefined, 'ليست نسخة دائمة');
+  const b = w.device({ token: 'sara', projects: chat(A) }), cb = b.card(b.song()); await idle(b); assert.deepEqual(ops(b), ['wants']);
+  play(cb).fire('click'); await until(() => play(cb).textContent === '❚❚', 'اشتغلت'); assert.ok(await same(b.idb['song-' + A], file)); assert.equal(b.idb['song-' + A].type, 'audio/mpeg');
+  delete b.win.__omranSong.kit.blobs[A]; await b.win.__omranSong.kit.blobOf(b.song()); assert.equal(ops(b).filter((x) => x === 'pull').length, 1);
+});
+
+test('٢ أغنية قديمة: لا تُرفع بفتح محادثتها؛ ▶ في الهاتف يطلبها، وجهازها يرفعها حين يُفتح، فتصل وحدها', async (t) => {
+  const w = world(t), file = crypto.randomBytes(w.PART + 999), pc = w.device({ token: 'sara', projects: chat(A) }); pc.idb['song-' + A] = new Blob([file], { type: 'audio/wav' }); pc.card(pc.song()); await idle(pc); assert.deepEqual(ops(pc), ['wants']);
+  let up = false; w.before = async (op) => { if (op === 'pull' && phone && ops(phone).filter((x) => x === 'pull').length === 3 && !up) { up = true; const again = w.device({ token: 'sara', projects: chat(A) }); again.idb['song-' + A] = pc.idb['song-' + A]; again.card(again.song()); await idle(again); assert.deepEqual(ops(again), ['wants', 'keep', 'part', 'part']); } };
+  const phone = w.device({ token: 'sara', projects: chat(A) }), c = phone.card(phone.song()); await idle(phone);
+  play(c).fire('click'); await until(() => c.textContent.includes(AR.songPassAsk), 'طُلبت'); assert.ok(!c.textContent.includes(AR.songGone));
+  await until(() => c.textContent.includes(AR.songPassCame), 'وصلت'); assert.ok(await same(phone.idb['song-' + A], file)); play(c).fire('click'); await until(() => play(c).textContent === '❚❚', 'اشتغلت');
+  assert.deepEqual((await w.run('wants', {})).j.ids, [], 'الطلب انتهى');
+});
+
+test('٣ لصاحبها وحده: حساب آخر لا يقرأها ولا يراها مطلوبة ولا يحذفها، والرابط العامّ لا يفتحها، والحذف يمحوها', async (t) => {
+  const w = world(t), f = crypto.randomBytes(5000); assert.equal(await w.up(A, f), 'done'); assert.equal((await w.run('pull', { id: A, i: 0 }, 'noor')).s, 404); assert.deepEqual((await w.run('wants', {})).j.ids, []); assert.deepEqual((await w.run('wants', {}, 'noor')).j.ids, [A]);
+  await w.run('forget', { ids: [A] }, 'noor'); assert.ok((await w.run('pull', { id: A, i: 0 })).b.equals(f)); const o = {}; await w.S.audio({ query: { id: w.P.partId('sara', A, 0) }, headers: {} }, { setHeader() {}, status(s) { o.s = s; return this; }, json() {}, end() {} }); assert.equal(o.s, 404);
+  const own = await w.S.ownedSongKeys({ kvList: async (p) => [...w.kvs.keys()].filter((k) => k.startsWith(p)), kvGetJSON: async (k) => JSON.parse(w.kvs.get(k)) }, new Set(['sara'])); assert.equal(own.members.length, 1, 'حذف الحساب يجدها');
+  await w.run('forget', { ids: [A] }); assert.equal(w.copies(), 0); assert.equal([...w.kvs.keys()].filter((k) => k.startsWith('db/song/')).length, 0); assert.equal((await w.run('keep', { id: A, bytes: 9 }, 'gone')).s, 401);
+});
+
+test('٤ الميزانيّة نفسها: النسخ العابرة تتنحّى من الأقدم، ولا تمنع رابط إهداء، ومن سقطت نسخته تُطلب ثانية', async (t) => {
+  const w = world(t, { SONG_STORE_MB: '12' }), song = crypto.randomBytes(1.5 * MB), used = () => Object.keys(w.z).reduce((n, m) => n + Number(m.split('|')[2]), 0);
+  for (const [i, u] of ['u1', 'u2', 'u3', 'u4'].entries()) assert.equal(await w.up(A, song, u), 'done', u + i); assert.equal(w.copies(), 2, 'نصف الميزانيّة'); assert.equal((await w.run('pull', { id: A, i: 0 }, 'u1')).s, 404); assert.ok((await w.run('pull', { id: A, i: 0 }, 'u4')).b);
+  assert.equal(await w.up(B, song, 'u4'), 'done'); assert.equal((await w.run('pull', { id: A, i: 0 }, 'u4')).s, 404, 'حصّة الحساب: أقدم نسخه هو'); assert.ok((await w.run('pull', { id: A, i: 0 }, 'u3')).b, 'لا نسخة غيره');
+  for (const u of ['g1', 'g2', 'g3', 'g4']) assert.ok(await w.S.put('s', { owner: u }, song.subarray(0, 1.4 * MB), 100), 'رابط ' + u); assert.ok(used() <= 12 * MB, String(used())); assert.deepEqual((await w.run('wants', {}, 'u4')).j.ids, [A]);
+});
+
+test('٥ ملفّ لا يعبر يُقال للهاتف، وسقف اليوم له رسالته، ومفاتيح المخزن تُطفئ العبور', async (t) => {
+  const w = world(t), pc = w.device({ token: 'sara', projects: chat(A) }); await w.run('pull', { id: A, i: 0 }); pc.idb['song-' + A] = new Blob([Buffer.alloc(w.P.MAX_FILE + 1)]); pc.card(pc.song()); await idle(pc); await idle(pc); assert.deepEqual(ops(pc), ['wants', 'keep']); assert.deepEqual((await w.run('wants', {})).j.ids, []);
+  const ph = w.device({ token: 'sara', projects: chat(A) }), k = ph.win.__omranSong.kit; ph.card(ph.song()); assert.equal(await k.blobOf(ph.song()), null); assert.equal(k.lost(A), 'songPassBig');
+  await w.up(B, Buffer.alloc(2000, 1)); w.kvs.set('db/song-cloud/d/p/' + new Date().toISOString().slice(0, 10) + '/all', '999999999'); const p2 = w.device({ token: 'sara', projects: chat(B) }); assert.equal(await p2.win.__omranSong.kit.blobOf(p2.song()), null); assert.equal(p2.win.__omranSong.kit.lost(B), 'songCloudDay');
+  const g = w.device({ token: '', projects: chat(D) }); g.card(g.song()); await idle(g); assert.equal(g.calls.length, 0, 'زائر');
+  Object.assign(process.env, { SONG_CLOUD_ENDPOINT: 'x', SONG_CLOUD_BUCKET: 'x', SONG_CLOUD_KEY_ID: 'x', SONG_CLOUD_KEY: 'x' }); assert.deepEqual((await w.run('wants', {})).j, { ids: [] });
+});
