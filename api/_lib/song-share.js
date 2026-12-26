@@ -296,4 +296,4 @@ async function bytes(meta) {
   const b = all.every(Boolean) ? Buffer.concat(all.map((s) => Buffer.from(String(s), 'base64'))) : null;
   return b && b.length === meta.bytes ? b : null;
 }
-module.exports = { drop, bytes, dropCopies, DRAFT_TTL, SHARE_TTL, RAW, MAX_AUDIO, DAILY_SHARES, IDX, put, putDraft, load, parseRange, audio, photo, publish, unpublish, ownedSongKeys, page, alignLines, timeLines, cleanLines };
+module.exports = { KEY, drop, bytes, dropCopies, DRAFT_TTL, SHARE_TTL, RAW, MAX_AUDIO, DAILY_SHARES, IDX, put, putDraft, load, parseRange, audio, photo, publish, unpublish, ownedSongKeys, page, alignLines, timeLines, cleanLines };

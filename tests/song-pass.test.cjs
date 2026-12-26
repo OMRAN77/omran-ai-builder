@@ -11,7 +11,7 @@ const A = 'sd' + 'a1'.repeat(12), B = 'sd' + 'b2'.repeat(12), C = 'sd' + 'c3'.re
 const ENVS = ['SONG_CLOUD_ENDPOINT', 'SONG_CLOUD_BUCKET', 'SONG_CLOUD_KEY_ID', 'SONG_CLOUD_KEY', 'SONG_STORE_MB'];
 
 function world(t, env) {
-  const kvs = new Map(), z = {}, sets = {}, w = { kvs, z, sets, before: null }, old = {};
+  const kvs = new Map(), z = {}, sets = {}, w = { kvs, z, sets, want: {}, before: null }, old = {};
   for (const k of ENVS) { old[k] = process.env[k]; delete process.env[k]; } Object.assign(process.env, env || {});
   const get = (k) => (kvs.has(k) ? kvs.get(k) : null), S = (k) => (sets[k] = sets[k] || new Set());
   const kv = {
@@ -19,7 +19,14 @@ function world(t, env) {
     kvSetIfAbsent: async (k, v, ttl) => { assert.ok(ttl > 0, k); if (w.slow) await new Promise((f) => setTimeout(f, w.slow)); if (w.full && k.startsWith('db/song/')) throw new Error('OOM command not allowed'); if (kvs.has(k)) return false; kvs.set(k, v); return true; }, kvIncrBy: async (k, a) => { const n = (Number(get(k)) || 0) + a; kvs.set(k, String(n)); return n; }, kvExpire: async () => 1,
     kvList: async (p) => [...kvs.keys()].filter((k) => k.startsWith(p)),
     kvPipeline: async (cmds) => cmds.map(([o, k, ...a]) => {
-      if (/^db\/song-pass\/w\//.test(k)) { const q = S(k); if (o === 'ZADD') { q.delete(a[1]); q.add(a[1]); } else if (o === 'ZREM') a.forEach((x) => q.delete(x)); else if (o === 'ZRANGE') return [...q]; else if (o === 'ZREMRANGEBYRANK') [...q].slice(0, Number(a[1]) + 1 || undefined).forEach((x) => q.delete(x)); else assert.ok(['EXPIRE', 'ZREMRANGEBYSCORE'].includes(o), o); return 1; }
+      if (/^db\/song-pass\/w\//.test(k)) {
+        const q = (w.want[k] = w.want[k] || new Map()), up = () => [...q].sort((x, y) => x[1] - y[1]);
+        if (o === 'ZADD') { const nx = a[0] === 'NX'; if (nx) a.shift(); for (let i = 0; i < a.length; i += 2) if (!nx || !q.has(a[i + 1])) { q.delete(a[i + 1]); q.set(a[i + 1], Number(a[i])); } }
+        else if (o === 'ZREM') a.forEach((x) => q.delete(x)); else if (o === 'ZRANGE') return a[2] === 'WITHSCORES' ? up().flatMap((x) => [x[0], String(x[1])]) : assert.fail('بلا درجات');
+        else if (o === 'ZREMRANGEBYRANK') up().slice(0, Math.max(0, q.size + Number(a[1]) + 1)).forEach((x) => q.delete(x[0])); else if (o === 'ZREMRANGEBYSCORE') up().filter((x) => x[1] <= Number(a[1])).forEach((x) => q.delete(x[0])); else assert.equal(o, 'EXPIRE');
+        return 1;
+      }
+      if (o === 'MGET') return [k, ...a].map(get);
       if (o === 'ZADD') { z[a[1]] = z[a[1]] || Object.keys(z).length + 1; return 1; } if (o === 'ZREM') { delete z[a[0]]; return 1; } if (o === 'ZRANGE') return Object.keys(z); if (o === 'ZREMRANGEBYSCORE' || o === 'EXPIRE') return 0;
       if (o === 'DEL') { [k, ...a].forEach((x) => kvs.delete(x)); return 1; } throw new Error(o);
     }),
@@ -47,7 +54,7 @@ const idle = (d) => d.win.__omranSong.cloud.idle(), play = (c) => c.all((e) => /
 test('١ أغنية جديدة: تُرفع وحدها أسبوعًا، والهاتف يشغّلها ثمّ تبقى عليه بلا تنزيل ثانٍ', async (t) => {
   const w = world(t), file = crypto.randomBytes(3 * MB), a = w.device({ token: 'sara', projects: chat(A) }); a.win.__omranSong.kit.blobs[A] = new Blob([file], { type: 'audio/mpeg' });
   const ca = a.card(a.song()); await idle(a); assert.deepEqual(ops(a), ['keep', 'part']); assert.ok(ca.textContent.includes(AR.songPassOk)); assert.ok(!ca.textContent.includes(AR.songCloudOk)); assert.equal(a.ls.aiapp_song_cloud, undefined, 'ليست نسخة دائمة');
-  const b = w.device({ token: 'sara', projects: chat(A) }), cb = b.card(b.song()); await idle(b); assert.deepEqual(ops(b), ['wants']);
+  const b = w.device({ token: 'sara', projects: chat(A) }), cb = b.card(b.song()); await idle(b); assert.equal(ops(b)[0], 'wants');
   play(cb).fire('click'); await until(() => play(cb).textContent === '❚❚', 'اشتغلت'); assert.ok(await same(b.idb['song-' + A], file)); assert.equal(b.idb['song-' + A].type, 'audio/mpeg');
   delete b.win.__omranSong.kit.blobs[A]; await b.win.__omranSong.kit.blobOf(b.song()); assert.equal(ops(b).filter((x) => x === 'pull').length, 1);
 });
@@ -129,4 +136,23 @@ test('١١ البدء وحدها: لآخر أغنية ضغط ▶ عليها فق
   assert.deepEqual(await ask(async (d, a) => { await tap(a); d.ctx.isListening = true; }), ['▶', '▶', true]);
   assert.deepEqual(await ask(async (d, a) => { await tap(a); d.ctx.currentCloudAudio = {}; }), ['▶', '▶', true]);
   assert.deepEqual((await ask(async (d, a, b) => { await tap(a); await tap(b); })).slice(0, 2), ['▶', '❚❚']);
+});
+
+test('١٢ أغانيه القديمة كلّها تصل بلا ضغطة: ثلاث في الجولة، والمضغوطة أوّلًا، وفي الاتّجاهين', async (t) => {
+  const vm = require('vm'), w = world(t, { SONG_STORE_MB: '60' }), id = (i) => 'sd' + String(i).padStart(24, '0'), f = (i) => Buffer.alloc(900 + i, i), all = [...Array(10).keys()], ps = () => all.flatMap((i) => Object.assign(chat(id(i)), {})).map((p, i) => Object.assign(p, { id: 'p' + i, updatedAt: 100 - i }));
+  const pc = w.device({ token: 'sara', projects: ps() }), ph = w.device({ token: 'sara', projects: ps() }); all.slice(0, 9).forEach((i) => { pc.idb['song-' + id(i)] = new Blob([f(i)]); }); ph.idb['song-' + id(9)] = new Blob([f(9)]);
+  const turn = async (d) => { vm.runInContext('{ const n = Date.now; Date.now = () => n() + 60000; }', d.ctx); await d.win.__omranSong.cloud.look(9000); for (let i = 0; i < 6; i++) await idle(d); await new Promise((r) => setTimeout(r, 15)); }, got = (d) => all.filter((i) => d.idb['song-' + id(i)]);
+  await turn(ph); assert.deepEqual(ops(ph), ['wants'], 'سؤال واحد لكلّ الناقص'); assert.equal(await ph.win.__omranSong.cloud.get(ph.win.__omranSong.kit.find(id(8))), 'ask');
+  await turn(pc); await turn(ph); assert.equal(ops(pc).filter((x) => x === 'keep').length, 4, 'المضغوطة وثلاث'); assert.ok(got(ph).includes(8)); assert.equal(got(ph).length, 5);
+  for (let i = 0; i < 3; i++) { await turn(pc); await turn(ph); } assert.deepEqual(got(ph), all); for (const i of all) assert.ok(await same(ph.idb['song-' + id(i)], f(i)), String(i)); assert.deepEqual(got(pc), all, 'أغنية الهاتف وصلت الكمبيوتر');
+  const n = ph.calls.length; await turn(ph); assert.deepEqual(ph.calls.slice(n).map((c) => [c.op, c.body.need.length]), [['wants', 0]]); assert.equal(ops(ph).filter((x) => x === 'pull').length, 10, 'لا تنزيل ثانٍ');
+});
+
+test('١٣ النقل الصامت بحدود: بيانات الجوّال تنتظر ▶، وهاتف بلا مساحة لا يعيد التنزيل، والكبيرة والضائعة لا يُسأل عنهما دائمًا', async (t) => {
+  const vm = require('vm'), w = world(t), f = crypto.randomBytes(3000), turn = async (d, ms) => { vm.runInContext('{ const n = Date.now; Date.now = () => n() + ' + (ms || 60000) + '; }', d.ctx); await d.win.__omranSong.cloud.look(9000); for (let i = 0; i < 4; i++) await idle(d); await new Promise((r) => setTimeout(r, 15)); }; await w.up(A, f);
+  const cell = w.device({ token: 'sara', projects: chat(A) }); cell.ctx.navigator = { connection: { type: 'cellular' } }; await turn(cell); assert.deepEqual(ops(cell), ['wants']); const c = cell.card(cell.song()); play(c).fire('click'); await until(() => play(c).textContent === '❚❚', '▶ تشغّلها فورًا');
+  const full = w.device({ token: 'sara', projects: chat(A), idbDown: true }), k = full.card(full.song()); await idle(full); await turn(full); await turn(full); assert.equal(ops(full).filter((x) => x === 'pull').length, 1); assert.ok(!k.textContent.includes(AR.songUnsaved), 'لم يطلبها فلا تنبيه');
+  await w.run('keep', { id: B, bytes: 11 * MB }); const e = w.device({ token: 'sara', projects: chat(B).concat(chat(D)) }); await turn(e); await turn(e); const need = (x) => x.calls.filter((y) => y.op === 'wants').map((y) => y.body.need.length); assert.deepEqual(need(e), [2, 1]);
+  await turn(e, 15 * 86400000); assert.equal(need(e)[2], 0, 'أسبوعان بلا جهاز فيه ملفّها');
+  const o = await w.run('wants', { need: [D] }, 'other'); assert.deepEqual(o.j.ready, []); assert.deepEqual((await w.run('wants', { need: [A] }, 'other')).j.ready, [], 'لصاحبها وحده');
 });

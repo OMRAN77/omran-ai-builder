@@ -3,7 +3,7 @@
    بلا مخزن خارجيّ ولا مفتاح. تعمل حين لا تُضبط مفاتيح SONG_CLOUD_*؛ ومعها يعمل song-cloud.js (نسخة دائمة). الأوامر نفسها:
      keep/part  نسخة عابرة أسبوعًا من أغنية جديدة، أو أغنية طلبها جهاز آخر
      pull       القطعة؛ وإن لم تكن هنا سُجّل طلبها ويردّ asked
-     wants      ما طلبته أجهزته: الجهاز الذي فيه الملفّ يرفعه حين يُفتح
+     wants      ما طلبته أجهزته: الجهاز الذي فيه الملفّ يرفعه حين يُفتح. ومعه ما ينقص السائل من أغانيه (v-song-all)
    كلّ قطعة سجلّ من نوع «c» داخل ميزانيّة SONG_STORE_MB نفسها (takeRoom): تتنحّى للأقدم فالأقدم حين يحتاج المساحةَ رابط إهداء أو نسخة استرجاع،
    فلا تزيد القاعدة بايتًا واحدًا فوق سقفها. ومن سقطت نسخته يطلبها جهازه ثانية. */
 const crypto = require('crypto');
@@ -13,7 +13,8 @@ const { whoOf, daily, idOk, PART } = require('./song-cloud.js');
 
 const DAYS = 7, TTL = DAYS * 86400;
 const MAX_FILE = 10 * 1024 * 1024;   // بعد base64 دون ربع الميزانيّة (حصّة الحساب)
-const DAILY_KEEPS = 20, DAY_USER = 200e6, DAY_ALL = 1e9;
+const AUTO = 3 * 86400;             // طلب الجهاز وحده يُسجَّل أقدم بثلاثة أيّام من طلب ▶
+const DAILY_KEEPS = 60, DAY_USER = 200e6, DAY_ALL = 1e9;
 const WANT = (me) => 'db/song-pass/w/' + whoOf(me);
 const BIG = (me, id) => 'db/song-pass/big/' + whoOf(me) + '/' + id;
 /** معرّف القطعة من صاحبها والأغنية: لا فهرس ثانٍ، ولا يصل إليها حساب آخر */
@@ -74,9 +75,18 @@ async function pull(res, body, me) {
   res.setHeader('X-Song-Pass', String(DAYS));
   res.status(200).send(buf);
 }
-async function wants(res, me) {
-  const r = await KV.kvPipeline([['ZRANGE', WANT(me), '0', '-1'], ['ZREMRANGEBYSCORE', WANT(me), '-inf', String(now() - TTL)]]);
-  res.status(200).json({ pass: DAYS, ids: (Array.isArray(r[0]) ? r[0] : []).map(String).filter(idOk) });
+/** ids: ما طلبته أجهزته، والمضغوطة ▶ أوّلًا (auto: طلبها الجهاز وحده). ومعه في السؤال نفسه need: ما ينقص هذا الجهاز من أغانيه —
+    ready وصلت نسخته، big لا يعبر، والباقي يُسجَّل طلبه بدرجة أدنى من ضغطة ▶ فلا يزاحمها */
+async function wants(res, body, me) {
+  const need = [...new Set((Array.isArray(body.need) ? body.need : []).filter(idOk))].slice(0, 30), ready = [], big = [], t = now();
+  const r = await KV.kvPipeline([['ZREMRANGEBYSCORE', WANT(me), '-inf', String(t - TTL)], ['ZRANGE', WANT(me), '0', '-1', 'WITHSCORES']].concat(need.length ? [['MGET'].concat(need.map((id) => S.KEY(partId(me, id, 0))), need.map((id) => BIG(me, id)))] : []));
+  const ids = [], auto = [], list = (Array.isArray(r[1]) ? r[1] : []).map(String);
+  for (let k = list.length - 2; k >= 0; k -= 2) if (idOk(list[k])) { ids.push(list[k]); if (Number(list[k + 1]) < t - AUTO / 2 && need.indexOf(list[k]) === -1) auto.push(list[k]); }
+  if (need.length && Array.isArray(r[2])) {
+    const ask = need.filter((id, k) => { if (r[2][k]) ready.push(id); else if (r[2][need.length + k]) big.push(id); else return true; return false; });
+    if (ask.length) await KV.kvPipeline([['ZADD', WANT(me), 'NX'].concat(...ask.map((id) => [String(t - AUTO), id])), ['ZREMRANGEBYRANK', WANT(me), '0', '-41'], ['EXPIRE', WANT(me), String(TTL)]]);
+  }
+  res.status(200).json({ pass: DAYS, ids, auto, ready, big });
 }
 async function forget(res, body, me) {
   const ids = (Array.isArray(body.ids) ? body.ids : []).filter(idOk).slice(0, 40);
@@ -88,7 +98,7 @@ async function run(op, res, body, me) {
   if (op === 'keep') return keep(res, body, me);
   if (op === 'part') return part(res, body, me);
   if (op === 'pull') return pull(res, body, me);
-  if (op === 'wants') return wants(res, me);
+  if (op === 'wants') return wants(res, body, me);
   if (op === 'forget') return forget(res, body, me);
   res.status(200).json({ pass: DAYS }); // tidy: تنتهي بعمرها
 }

@@ -415,12 +415,12 @@
   var player = null, playing = '', url = '', raf = 0, want = '', wait = {}, miss = {}, fly = {}; // miss: ١ شبكة، أو سبب من app-48
   /* v-song-phone-keep: «اول شي اشتغل في الهاتف وبند» — نسخة لم يسعها الهاتف كانت تشتغل مرّة ثمّ تختفي بلا كلمة. loose: لم تُحفظ هنا (لهذا الجهاز، فلا تُكتب في المحادثة) */
   var loose = {}, stopped = '', pend = '', pendAt = 0, mine = 0, spot = 0, SPOT = 'aiapp_song_spot';
-  function stash(id, b){
+  function stash(id, b, quiet){
     return idbSet('song-' + id, b).then(function(){
       delete loose[id];
       try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(e){ __swallow(e, 'song:persist'); }); }catch(e){ __swallow(e, 'song:persist'); }
       return true;
-    }, function(e){ __swallow(e, 'song:rekeep'); loose[id] = 1; refresh(id); return false; });
+    }, function(e){ __swallow(e, 'song:rekeep'); if(!quiet){ loose[id] = 1; refresh(id); } return false; });
   }
   /** قراءة الجهاز لا تعلّق الزرّ: مخزن لا يردّ خلال ٤ ثوانٍ = تُطلب من الخادم */
   function here(id){ return Promise.race([idbGet('song-' + id), sleep(4000)]); }
