@@ -129,9 +129,10 @@
     if(cards && cards.kind === 'call' && typeof window.omranCallCard === 'function') return window.omranCallCard(cards.call, cards); // v-call-agent: بطاقة المكالمة (app-42)
     if(cards && cards.kind === 'office' && typeof window.omranOfficeCard === 'function') return window.omranOfficeCard(cards.office); // v-office-files: كرت ملفّ Excel/PowerPoint (app-44)
     if(cards && cards.kind === 'song' && typeof window.omranSongCard === 'function') return window.omranSongCard(cards.song); // v-song: بطاقة الأغنية (app-45)
+    if(cards && cards.kind === 'tool' && typeof window.omranToolCard === 'function') return window.omranToolCard(cards.tool); // v-tool-dock: أداة من شاشة الأدوات داخل المحادثة (app-46)
     /* v-late-2: السطران فوق يتخطّيان ما دامت دالّتا app-42 وapp-44 لم تصلا (app.late.js) — محادثة محفوظة تُرسم عند الإقلاع قبلهما، فمكانهما
        يُحجز ويُستبدل بالبطاقة الحقيقيّة عند om:late-ready (لا شبكة فارغة دائمة). رسمٌ جديد قبل الجاهزيّة يحجز مكانًا جديدًا. */
-    if(cards && (cards.kind === 'call' || cards.kind === 'office' || cards.kind === 'song') && window.__omLateReady === false){
+    if(cards && (cards.kind === 'call' || cards.kind === 'tool' || cards.kind === 'office' || cards.kind === 'song') && window.__omLateReady === false){
       var ph = document.createElement('div');
       ph.className = 'omCardsWrap omCardsLate';
       window.addEventListener('om:late-ready', function(){
