@@ -27,7 +27,7 @@ const I18N = new Function(html.slice(html.indexOf('var I18N = {'), html.indexOf(
 const T = Object.assign({}, I18N.en, I18N.ar);
 const FNS = ['var esc = function', 'function svg(', 'var ICON = {', 'function hue(', 'function avatar(', 'function roomNames(', 'function askRow(', 'function talkBox(',
   'function tile(', 'function drawVids(', 'function otherNames(', 'function clockText(',
-  'function sit(', 'function people(', 'function roster(', 'function inviter(', 'function seats(', 'function pointsOf(', 'function quizBox('];      // v-rab3-sit
+  'function sit(', 'function people(', 'function roster(', 'function inviter(', 'function seats('];      // v-rab3-sit
 
 function el() {
   const cls = new Set();
@@ -47,7 +47,7 @@ function page(over) {
   const ctx = Object.assign({
     T, MAX_LINE: 300, FACES: ['👋', '😂'], role: 'host', code: '4821', myName: 'عمران', hostName: '', asks: [], members: [],
     peers: new Map([['g1', { name: 'سالم', dc: open }], ['g2', { name: '<b>نورة</b>', dc: open }], ['g3', { name: 'يتّصل', dc: { readyState: 'connecting' } }]]),
-    facesOpen: false, chatOpen: false, unread: 0, callWho: 'سالم', hang: false, game: null, gamesOpen: true, window: {}, callAt: 0, error: '', myId: 'host',      // a call; a hangout (callWho ''): tests/room-sit.test.cjs
+    facesOpen: false, chatOpen: false, unread: 0, callWho: 'سالم', hang: false, callAt: 0, error: '', myId: 'host',      // a call; a hangout (callWho ''): tests/room-sit.test.cjs
      micOn: false, deaf: false, camOn: false, camCount: 0, flipping: false, cam: null, facing: 'user', slots: [], gstreams: [], dv: null, tiles: new Map(),
     fmt: (s, n) => s.replace('{n}', n), cleanName: (v) => String(v || 'guest'), $: (id) => (id === 'vids' ? vids : null), document: { createElement: el },
   }, over || {});

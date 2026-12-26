@@ -95,7 +95,7 @@ function page(init) {
     peers: new Map(), members: [], callAt: 0, callWho: '', callOver() {}, chatOpen: false, unread: 0, dv: null, dvStamps: new Map(), cam: null, camOn: false, facing: 'user', gv: [], gstreams: [], slots: [],
     tiles: new Map(), heard: new Map(), draws: 0, plans: 0,
     draw() { ctx.draws++; }, say() {}, fmt: (s, n) => String(s).replace('{n}', n), cleanName: (v) => String(v || 'guest'),
-    $: (id) => (id === 'vids' ? vids : null), callWho: 'x', hang: false, game: null, quizT: 0, pass: '', nonce: () => 'a'.repeat(24),      // v-rab3-sit: these rooms are calls (a hangout's seats: tests/room-sit.test.cjs)
+    $: (id) => (id === 'vids' ? vids : null), callWho: 'x', hang: false, pass: '', nonce: () => 'a'.repeat(24),      // v-rab3-sit: these rooms are calls (a hangout's seats: tests/room-sit.test.cjs)
     setMic: () => Promise.resolve(true), setCam: () => Promise.resolve(true), gone() {}, hear() {}, remix() {},
     tellRoster() {}, loadPlan() { ctx.plans++; }, leftLine: () => '', endFree() {}, clearInterval() {},
     call(b) { calls.push(J(b)); return Promise.resolve(reply(b)); },

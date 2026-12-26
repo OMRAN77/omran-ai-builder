@@ -31,7 +31,7 @@ function page(reply, init) {
     MAX: 10, T, fmt, L: 'en', token: 'tok', linkCode: '', role: null, code: '', key: '', myId: '', myName: 'Omran', error: '', busy: '', q: '',
     plan: null, cap: 10, roomPlan: '', roomLeft: null, roomLeftAt: 0, timeUp: false, quote: null, noPoints: false, planBusy: false,
     peers: new Map(), asks: [], lines: [], pollT: null, quiet: 0, iceFor: '', icePromise: null, RTC: {},
-    game: null, quizT: 0, pass: '', nonce: () => 'a'.repeat(24),      // v-rab3-sit
+    pass: '', nonce: () => 'a'.repeat(24),      // v-rab3-sit
     callWho: '', callAt: 0, chatOpen: false, unread: 0, ringT: 0, clearTimeout: () => {},      // v-rab3-calls: the call's own state (closeRoom clears it)
     Date: class extends Date { static now() { return now; } }, draws: 0,
     call: (b) => { sent.push(JSON.parse(JSON.stringify(b))); return Promise.resolve(reply(b)); },
