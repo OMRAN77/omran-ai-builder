@@ -6,7 +6,7 @@
                 JSON (سقف جسم الردّ في المنصّة ≈ ٤٫٥ م.ب، والأغنية قد تبلغه)، فتُبثّ قطعًا كـtts.sendWav.
      op=status  طلب انقطع ردّه (أُغلق التطبيق، شبكة) يُسترجع بمعرّفه دون دفع ثانٍ.
      op=ack     الجهاز حفظ الأغنية ← يثبت الخصم.
-     op=audio · photo · page · publish · unpublish في song-share.js.
+     op=audio · photo · page · publish · unpublish في song-share.js، وkeep · part · pull · forget في song-cloud.js.
    الأغنية تُحفظ على جهاز صاحبها؛ الخادم يحتفظ بنسخة استرجاع ساعة فقط، وما يُشارَك بالرابط أسبوعًا بميزانيّة بايت (القاعدة ٢٥٦ م.ب للكلّ).
    المال: خصم قبل النداء، تذكرة خادم (image-hold) إن قُتلت الدالّة، وردّ كامل لكلّ ما لم يُسلَّم. لا إعادة تلقائيّة لنداء مدفوع.
    لا اسم مزوّد ولا نصّه في أيّ ردّ. */
@@ -381,6 +381,7 @@ module.exports = async (req, res) => {
     else if (op === 'status') await opStatus(req, res, body, user);
     else if (op === 'ack') { await require('./image-hold.js').ackImage(user, jobOk(body.job) ? body.job : ''); res.status(200).json({ ok: true }); }
     else if (op === 'publish' || op === 'unpublish') await require('./song-share.js')[op](req, res, body, user);
+    else if (require('./song-cloud.js').has(op)) await require('./song-cloud.js').run(op, req, res, body, user); // v-song-cloud: نسخة دائمة لكلّ أجهزته
     else res.status(400).json({ error: 'bad_op' });
   } catch (e) {
     console.error('[song] ' + op + ': ' + (e && e.message));

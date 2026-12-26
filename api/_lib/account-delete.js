@@ -185,8 +185,8 @@ async function deleteAccount(input, o) {
   }
 
   // v-lock-acct (srv-auth-1 · pages-static-3): المشاركات تُجمع قبل أيّ أثر — تعذّر السرد = لا حذف (لا «تم» ومشاركاته منشورة)
-  let shareKeys, keys, songs;
-  try { keys = await ownerKeys(key, user, auth); songs = await require('./song-share.js').ownedSongKeys(kv, keys); shareKeys = (await ownedShares(kv, keys)).concat(songs.keys); } // v-song: وأغانيه المهداة
+  let shareKeys, keys, songs, cloud;
+  try { keys = await ownerKeys(key, user, auth); songs = await require('./song-share.js').ownedSongKeys(kv, keys); cloud = await require('./song-cloud.js').owned(keys, kv); shareKeys = (await ownedShares(kv, keys)).concat(songs.keys); } // v-song: وأغانيه المهداة
   catch (e) { console.error('[account-delete] share scan failed'); return { status: 503, body: { ok: false, code: 'retry' } }; }
 
   const renew = await stopAutoRenew(token, opt, [...keys]);
@@ -208,6 +208,7 @@ async function deleteAccount(input, o) {
   // مشاركاته العامّة والخاصّة ومداخل «استكشف» لها (جُمعت أعلاه بمالكها — v-lock-acct)
   for (const k of shareKeys) await del(k);
   if (songs.members.length) { try { await kv.kvPipeline(songs.members.map((m) => ['ZREM', 'db/song/idx', m])); } catch (e) { require('./_swallow.js').swallow(e, '_lib/account-delete:song-idx'); /* مساحة محجوزة تنقضي بعمرها */ } }
+  try { await require('./song-cloud.js').erase(cloud, kv); } catch (e) { console.error('[account-delete] song-cloud erase failed'); } // v-song-cloud: ما تعذّر يبقى في السلّة ويُحذف لاحقًا
   // الفهارس تُحذف إن كانت تشير إليه وحده (لا يمسّ حسابًا آخر يحمل البريد نفسه) — بأيّ من مفاتيحه (v-lock-r2، userdata-1)
   const mine = (v) => keys.has(String(v || '').trim().toLowerCase());
   const email = String(user.email || '').trim().toLowerCase();

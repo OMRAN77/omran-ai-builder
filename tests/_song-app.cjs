@@ -7,7 +7,7 @@ const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const SRC = read('js/app-45-song.js'), VSRC = read('js/app-46-song-video.js');
 const row = (tag) => new Function('return {' + read('js/app-03-i18n-data.js').split('\n').filter((l) => l.includes('/* ' + tag + ': '))[0] + '}')();
-const AR = Object.assign(row('v-song'), row('v-song-video'), row('v-music-upload'));
+const AR = Object.assign(row('v-song'), row('v-song-video'), row('v-music-upload'), row('v-song-cloud'));
 
 class El {
   constructor(tag) { this.tagName = tag.toUpperCase(); this.children = []; this.parentNode = null; this.style = {}; this.attrs = {}; this.on = {}; this.className = ''; this._t = ''; this.value = ''; this.disabled = false; const s = this; this.classList = { add: (c) => { if (!s.className.split(' ').includes(c)) s.className += ' ' + c; }, remove: (c) => { s.className = s.className.split(' ').filter((x) => x !== c).join(' '); } }; }
@@ -42,6 +42,7 @@ function app(o) {
   };
   vm.createContext(ctx); vm.runInContext(SRC, ctx); if (o.video) vm.runInContext(VSRC, ctx);
   if (o.clip) { vm.runInContext(read('js/app-32-video-watch.js'), ctx); vm.runInContext(read('js/app-47-song-own.js'), ctx); }
+  if (o.cloud) vm.runInContext(read('js/app-48-song-cloud.js'), ctx);
   const song = (st) => { const all = []; state.projects.forEach((p) => p.messages.forEach((m) => { if (m.cards && m.cards.kind === 'song') all.push(m.cards.song); })); return all.filter((s) => !st || s.state === st).pop(); };
   return { win, ctx, state, calls, idb, ls, prompt, log, song, ask: win.omranSongAsk, card: (s) => win.omranSongCard(s) };
 }

@@ -413,6 +413,9 @@
      ورفض الجهاز ومكالمة مفتوحة وانقطاع الشبكة تُبتلع. الآن ⏳ أثناء التحميل، وكلّ توقّف له سطر على البطاقة. */
   var player = null, playing = '', url = '', raf = 0, want = '', wait = {}, miss = {};
   async function pull(c){
+    var S = window.__omranSong, k = S && S.cloud ? await S.cloud.get(c) : null; // v-song-cloud: نسخته الدائمة أوّلًا
+    if(k === false) miss[c.id] = 1;
+    if(k){ idbSet('song-' + c.id, k).catch(function(e){ __swallow(e, 'song:rekeep'); }); return k; }
     var from = c.gift || c.sid;
     if(!from) return null;
     try{
@@ -615,6 +618,7 @@
     row.appendChild(ui.play); row.appendChild(ui.seek); row.appendChild(ui.time); box.appendChild(row);
     ui.hint = el('div', 'omSgS omSgHint', wait[c.id] === 2 ? tt('songLoading') : ''); ui.hint.setAttribute('role', 'status'); box.appendChild(ui.hint);
     if(c.unsaved && !c.own) box.appendChild(el('div', 'omSgS', tt('songUnsaved')));
+    if(window.__omranSong.cloud) window.__omranSong.cloud.line(box, c, w); // v-song-cloud
     ui.box = el('div', 'omSgLines');
     (c.lines || []).forEach(function(l, i){
       var b = el('button', 'omSgLine', l.t); b.type = 'button'; b.dir = 'auto';
