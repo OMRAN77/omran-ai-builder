@@ -24,7 +24,7 @@ const LATE_PARTS = [
   'app-15-cx-brief.js', 'app-15-cx-ideas.js', 'app-15-cx-simple.js', 'app-15-floorplan.js',
   'app-16-snapbuild.js', 'app-24-codefix.js', 'app-25-tv.js', 'app-26-qibla.js', 'app-27-codescore.js',
   'app-30-maha-wave.js', 'app-32-video-watch.js', 'app-34-gen-wait.js', 'app-35-inspire.js', 'app-42-call-agent.js', 'app-43-maha-app.js',
-  'app-44-office.js', 'app-45-song.js',
+  'app-44-office.js', 'app-45-song.js', 'app-46-song-video.js',
 ];
 const LATE_SET = new Set(LATE_PARTS);
 
