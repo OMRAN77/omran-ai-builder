@@ -125,6 +125,12 @@
     r.appendChild(body);
     return r;
   }
+  /* محادثة رُسمت قبل وصول هذا الجزء (مخزن الهاتف مُسح فقُرئت من المرآة): نصّها ظهر وبطاقتها لا. تُرسم مرّة حين يكتمل التحميل */
+  if(typeof window.addEventListener === 'function') window.addEventListener('om:late-ready', function(){
+    if(!window.__omCardsMissed) return;
+    window.__omCardsMissed = 0; window.__renderMsgSig = '';
+    try{ if(typeof renderAll === 'function') renderAll(true); }catch(e){ __swallow(e, 'cards:missed'); }
+  }, { once: true });
   window.omranRenderCards = function(cards){
     if(cards && cards.kind === 'call' && typeof window.omranCallCard === 'function') return window.omranCallCard(cards.call, cards); // v-call-agent: بطاقة المكالمة (app-42)
     if(cards && cards.kind === 'office' && typeof window.omranOfficeCard === 'function') return window.omranOfficeCard(cards.office); // v-office-files: كرت ملفّ Excel/PowerPoint (app-44)

@@ -34,7 +34,7 @@ function __omranShownRunStartedAt(){
   }catch(e){ __swallow(e, 'ui:stop-grace'); return 0; }
 }
 btnStop.onclick = () => {
-  stopAllSpeaking();
+  stopAllSpeaking(true); // إيقاف الردّ لا يوقف أغنية تشتغل
   if(isListening && recognizer){ recognizer.stop(); }
   if(genAbortController){
     const __startedAt = __omranShownRunStartedAt();
