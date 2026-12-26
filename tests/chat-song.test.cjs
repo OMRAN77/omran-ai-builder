@@ -152,6 +152,24 @@ test('١٧ «لحّنها» بعد ردّ المساعد: القصيدة وحد�
   const bayt = 'أُمِّي الَّتِي سَهِرَتْ لَيَالِيهَا لِأَجْلِي وَارْتَضَتْ بِالْقَلِيلِ مِنَ الْحَيَاةِ لِأَنْعَمَا'; assert.equal(run('اكتب لي قصيدة لأمي\nاسمها موزة وتحب الورد', bayt + '\n' + bayt), bayt + '\n' + bayt);
 });
 
+test('١٨ محادثة المالك (٢٦ ديسمبر): «سوها اغنيه» تفتح البطاقة بالقصيدة لا بالنوتة ولا بعناوين المقاطع', () => {
+  const { ask } = app();
+  for (const s of ['سوها اغنيه', 'سوها أغنية', 'سويها نشيد', 'خلها أغنية', 'خليها شيلة', 'حولها أغنية', 'حوّلها إلى أغنية', 'اعملها أغنية', 'ابيها اغنية', 'طلعها اغنيه', 'ابي اسمعها أغنية', 'ممكن تسويها أغنية؟', 'سوها أغنية بصوت بنت', 'سو القصيدة أغنية', 'حول القصيدة إلى أغنية', 'حول هذي الكلمات لأغنية', 'سوي هذي الكلمات أغنية', 'turn it into a song', 'make it a song', 'make this a song', 'sing it']) { const r = ask(s); assert.ok(r && r.ref && !r.topic, s + ' ' + JSON.stringify(r)); }
+  assert.equal(ask('سوها شيلة').type, 'shela'); assert.equal(ask('سوها أغنية بصوت بنت').voice, 'female');
+  for (const s of ['سوها فيديو', 'سوها أقصر', 'خلها أغنية الأماكن', 'حول الصورة إلى فيديو', 'ابيها تطبيق أغاني', 'خلها موقع أغاني', 'make it shorter', 'sing it like you mean it is an idiom?', 'حولها انجليزي', 'خلها قصيدة']) assert.equal(ask(s), null, s);
+  const poem = 'يا حمرية الشارقة، يا درّةً تزهو على شطّ البحار\nفيكِ للغوص حكاياتٌ، وفي لؤلؤكِ مكنونُ الأسرار';
+  const tune = 'أقترح لها لحن خليجي هادي.\n\n**١ · البداية هادية**\n\n♪ يا حَمريّة الشارقة\nدو ـ ري ـ مي ـ صول | صول ـ فا ـ مي ـ ري ـ دو\nمدّ «البحااار»\n\nالنغمات مسار مبدئي.';
+  const song = 'ما عندي هنا أداة تطلعها بصوت، فجهّزتها لك:\n\n## 🎵 يا حمرية\n\n**[المذهب — يتكرّر]**\n\nيا حمرية يا حمرية\nيا دُرّة شطّ البحار\n\n**[المقطع الأول]**\n\nفيك للغوّاص حكاية\nواللآلي لك أسرار';
+  const run = (last, ...c) => { const a = app({ projects: [{ id: 'p', messages: c.map((x, i) => (typeof x === 'string' ? { role: i % 2 ? 'assistant' : 'user', content: x } : x)) }] }); a.win.omranSongSend(last); return a.song().lyrics; };
+  assert.equal(run('سوها اغنيه', 'عدل', poem, 'لحن هذي الكلمات', tune), poem);
+  assert.equal(run('لحن هذي  الكلمات', 'عدل', poem, 'لحن هذي الكلمات', tune, 'سوها اغنيه', song), 'يا حمرية يا حمرية\nيا دُرّة شطّ البحار\n\nفيك للغوّاص حكاية\nواللآلي لك أسرار');
+  assert.equal(run('سوها شيلة', 'لحن لي قصيدة', { role: 'assistant', _sys: 'song', content: 'x', cards: { kind: 'song', song: { id: 'sg1', state: 'done', lyrics: poem } } }), poem, 'بعد أغنية: كلماتها نفسها');
+  const ai = fs.readFileSync(path.join(__dirname, '../api/ai.js'), 'utf8'), re = eval(/const SONG_ASK_RE = (\/.+?\/i);/.exec(ai)[1]);
+  for (const s of ['سوها اغنيه', 'لحن هذي  الكلمات', 'ابي أغنية', 'غنها', 'sing it']) assert.ok(re.test(s), s);
+  for (const s of ['كم سعر الذهب', 'ابي شغل', 'using python', 'لحنين الوطن', 'الأغنياء والفقراء']) assert.ok(!re.test(s), s);
+  assert.equal(ai.split('+ SONG_NOTE').length - 1 + ai.split('+= SONG_NOTE').length - 1, 2, 'تصل كلّ المزوّدين في الوضعين');
+});
+
 test('٣ الإرسال: بطاقة بلا خصم، والضيف لا يفقد نصّه، والصورة المرفقة ووضع الوكيل ليسا أغنية', async () => {
   const a = app(); assert.equal(a.win.omranSongSend('وش أخبارك'), false); assert.equal(a.state.projects.length, 0);
   assert.equal(a.win.omranSongSend('لحّن هذي الكلمات:\nسطر أوّل\nسطر ثاني'), true);
