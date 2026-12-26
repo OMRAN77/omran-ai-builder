@@ -16237,7 +16237,7 @@ async function mahaAppTool(name, args){
      ورفض الجهاز ومكالمة مفتوحة وانقطاع الشبكة تُبتلع. الآن ⏳ أثناء التحميل، وكلّ توقّف له سطر على البطاقة. */
   var player = null, playing = '', url = '', raf = 0, want = '', wait = {}, miss = {}, fly = {}; // miss: ١ شبكة، أو سبب من app-48
   /* v-song-phone-keep: «اول شي اشتغل في الهاتف وبند» — نسخة لم يسعها الهاتف كانت تشتغل مرّة ثمّ تختفي بلا كلمة. loose: لم تُحفظ هنا (لهذا الجهاز، فلا تُكتب في المحادثة) */
-  var loose = {}, stopped = '', mine = 0, spot = 0, SPOT = 'aiapp_song_spot';
+  var loose = {}, stopped = '', pend = '', pendAt = 0, mine = 0, spot = 0, SPOT = 'aiapp_song_spot';
   function stash(id, b){
     return idbSet('song-' + id, b).then(function(){
       delete loose[id];
@@ -16259,6 +16259,10 @@ async function mahaAppTool(name, args){
       ms.setActionHandler('play', function(){ if(playing && player && player.paused) toggle(playing).catch(function(e){ __swallow(e, 'song:lock'); }); });
       ms.setActionHandler('pause', pause);
     }catch(e){ __swallow(e, 'song:session'); }
+  }
+  /** صوت آخر بدأ (فيديو الأغنية، قراءة ردّ، مكالمة) أو انتهت: شاشة القفل تتبعه هو لا الأغنية */
+  function release(){
+    try{ var ms = navigator.mediaSession; if(ms && ms.metadata){ ms.setActionHandler('play', null); ms.setActionHandler('pause', null); ms.metadata = null; } }catch(e){ __swallow(e, 'song:session'); }
   }
   async function pull(c, again){
     var S = window.__omranSong, k = !again && S && S.cloud ? await S.cloud.get(c) : null; // v-song-cloud: نسخته الدائمة أوّلًا
@@ -16293,9 +16297,18 @@ async function mahaAppTool(name, args){
     try{ return (typeof mahaCallActive !== 'undefined' && !!mahaCallActive) || (typeof mahaCallStarting !== 'undefined' && !!mahaCallStarting) || (typeof callAgentBusy === 'function' && !!callAgentBusy()); }
     catch(e){ return false; }
   }
+  /** أغنية ضغط ▶ عليها ووصلت من جهازه الآخر: تبدأ وحدها إن كانت آخر ما ضغط، خلال دقيقتين، ولا صوت ولا تسجيل الآن */
+  function expected(id){
+    if(pend !== id || Date.now() - pendAt > 120000 || document.hidden || busyVoice() || window.omranSongPlaying()) return false;
+    try{
+      if((typeof isListening !== 'undefined' && isListening) || (typeof micStarting !== 'undefined' && micStarting)) return false;
+      if((typeof currentCloudAudio !== 'undefined' && currentCloudAudio) || (typeof currentCloudToken !== 'undefined' && currentCloudToken)) return false;
+      return !(window.speechSynthesis && window.speechSynthesis.speaking);
+    }catch(e){ return false; }
+  }
   function pause(){ try{ if(player && !player.paused){ mine = 1; player.pause(); } }catch(e){ __swallow(e, 'song:pause'); } }
   window.omranSongPlaying = function(){ return !!(player && !player.paused); }; // selfdiag: لا إعادة تحميل تحت أغنية تشتغل
-  window.omranSongPause = pause; // stopAllSpeaking (app-02): صوت الردود ومها والمكالمات يوقف الأغنية
+  window.omranSongPause = function(){ pause(); release(); }; // stopAllSpeaking (app-02): صوت الردود ومها والمكالمات يوقف الأغنية
   /* بلا أزمنة من الخادم: تُوزَّع الأسطر على المدّة بطول نصّها بعد مقدّمة قصيرة */
   function starts(c, dur){
     var ls = c.lines || [];
@@ -16336,10 +16349,11 @@ async function mahaAppTool(name, args){
       });
       player.addEventListener('play', function(){ if(stopped){ if(stopped === playing) say(playing, ''); stopped = ''; } });
       player.addEventListener('timeupdate', function(){ if(!player.paused && Date.now() - spot > 5000) keepSpot(); });
-      player.addEventListener('ended', dropSpot);
+      player.addEventListener('ended', function(){ dropSpot(); release(); });
+      player.addEventListener('seeked', function(){ if(!player.paused || wait[playing]) return; if(player.currentTime > 3) keepSpot(); else if(spotOf(playing) != null) dropSpot(); }); // حرّكها وهي واقفة
       player.addEventListener('error', function(){ if(!wait[playing]){ pause(); tick(); say(playing, 'songNoPlay'); } });
     }
-    player.src = url;
+    player.src = url; mine = 0; // المصدر الجديد يلغي حدث الإيقاف المنتظر، فلا يُحسب على الأغنية التالية
   }
   async function load(id){
     var c = find(id), b = c && await blobOf(c);
@@ -16372,7 +16386,7 @@ async function mahaAppTool(name, args){
     if(playing === id && player && !player.paused && at == null){ if(want === id) want = ''; pause(); return; } // أغنية أخرى تُحمَّل تبقى مطلوبة
     if(busyVoice()){ say(id, 'songCallOn'); return; }
     if(wait[id] && want === id) return; // تُحمَّل
-    want = id; wait[id] = 1; say(id, '');
+    want = pend = id; pendAt = Date.now(); wait[id] = 1; say(id, '');
     var slow = setTimeout(function(){ wait[id] = 2; var w = mounted[id]; if(w && w.__ui) w.__ui.play.textContent = '⏳'; say(id, 'songLoading'); }, 300), end = '';
     try{
       var first = playing !== id;
@@ -16382,6 +16396,7 @@ async function mahaAppTool(name, args){
       if(at == null && first) at = spotOf(id);
       if(at != null) player.currentTime = at;
       var e = await start();
+      if(e && at == null && player.currentTime > 0) at = player.currentTime; // النسخة البديلة تكمل من المكان نفسه
       if(e && want === id && e.name !== 'NotAllowedError' && e.name !== 'AbortError' && await renew(id)){
         if(busyVoice()){ end = 'songCallOn'; return; }
         if(at != null) player.currentTime = at;
@@ -16479,7 +16494,7 @@ async function mahaAppTool(name, args){
     ui.seek.addEventListener('change', function(){ ui.drag = false; if(playing === c.id && player && isFinite(player.duration)) player.currentTime = player.duration * Number(ui.seek.value) / 1000; });
     ui.time = el('span', 'omSgTime', '0:00');
     row.appendChild(ui.play); row.appendChild(ui.seek); row.appendChild(ui.time); box.appendChild(row);
-    ui.hint = el('div', 'omSgS omSgHint', wait[c.id] === 2 ? tt('songLoading') : ''); ui.hint.setAttribute('role', 'status'); box.appendChild(ui.hint);
+    ui.hint = el('div', 'omSgS omSgHint', wait[c.id] === 2 ? tt('songLoading') : stopped === c.id ? tt('songStopped') : ''); ui.hint.setAttribute('role', 'status'); box.appendChild(ui.hint);
     if((c.unsaved && !c.own) || loose[c.id]) box.appendChild(el('div', 'omSgS', tt('songUnsaved')));
     if(window.__omranSong.cloud) window.__omranSong.cloud.line(box, c, w); // v-song-cloud
     ui.box = el('div', 'omSgLines');
@@ -16639,7 +16654,7 @@ async function mahaAppTool(name, args){
     }
   }catch(e){ __swallow(e, 'song:open'); }
   window.__omranSong = { starts: starts, flat: flat, cleanWords: cleanWords, errKey: errKey, /* للاختبار، وkit لبطاقة الفيديو (app-46) */
-    kit: { el: el, btn: btn, tt: tt, fill: fill, chips: chips, find: find, patch: patch, set: set, eachMsg: eachMsg, projOf: projOf, touch: touch, persist: persist, refresh: refresh, blobOf: blobOf, lost: lost, say: say, stash: stash, here: here, toggle: toggle, busy: function(){ return busyVoice() || window.omranSongPlaying(); }, blobs: blobs, mounted: mounted,
+    kit: { el: el, btn: btn, tt: tt, fill: fill, chips: chips, find: find, patch: patch, set: set, eachMsg: eachMsg, projOf: projOf, touch: touch, persist: persist, refresh: refresh, blobOf: blobOf, lost: lost, say: say, stash: stash, here: here, toggle: toggle, expected: expected, blobs: blobs, mounted: mounted,
       token: token, isOwner: isOwner, wallet: wallet, newJob: newJob, sleep: sleep, mark: mark, marked: marked, json: json, clearPrompt: clearPrompt, rawFrom: rawFrom, rawTo: rawTo, POLITE: POLITE, isDesc: isDesc } };
 })();
 /* ───────── v-song-video: «فيديو للأغنية» (المالك ٢٦ ديسمبر ٢٠٢٦: «في الأغاني أو الشيلة تضيف لي ميزة فيديو، يطلب شو في الفيديو») ─────────
@@ -17300,7 +17315,7 @@ async function mahaAppTool(name, args){
   'use strict';
   var S = window.__omranSong; if(!S || !S.kit) return;
   var K = S.kit, API = '/api/media?action=song&op=', KEPT = 'aiapp_song_cloud', DAY = 'aiapp_song_cloud_at', WAIT = 'aiapp_song_wait', MAX = 40 * 1024 * 1024, PART = 4 * 1024 * 1024; // = الخادم
-  var off = false, pass = 0, known = false, looked = 0, tapped = {}, late = {}, busy = null, asked = {}, fly = {}, todo = {}, since = 0, polling = false, at = {}, tried = {}, half = {}, line = Promise.resolve(), oldForget = window.omranClipForget; // at: go · done · full · big · pass
+  var off = false, pass = 0, known = false, looked = 0, late = {}, busy = null, asked = {}, fly = {}, todo = {}, since = 0, polling = false, at = {}, tried = {}, half = {}, line = Promise.resolve(), oldForget = window.omranClipForget; // at: go · done · full · big · pass
   function list(k){ try{ var a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a.filter(function(x){ return typeof x === 'string'; }) : []; }catch(e){ __swallow(e, 'cloud:list'); return []; } }
   function put(k, a){ try{ localStorage.setItem(k, JSON.stringify(a.slice(-800))); }catch(e){ __swallow(e, 'cloud:put'); } }
   function post(op, body, raw, ms){
@@ -17364,7 +17379,7 @@ async function mahaAppTool(name, args){
   function waits(){ var o = {}; try{ o = JSON.parse(localStorage.getItem(WAIT) || '{}') || {}; }catch(e){ __swallow(e, 'cloud:waits'); } return o; }
   function keepWaits(o){ try{ localStorage.setItem(WAIT, JSON.stringify(o)); }catch(e){ __swallow(e, 'cloud:keepwaits'); } }
   /** ما تناديه البطاقة: كلّ ضغطة تجدّد الانتظار وتعيد السؤال السريع */
-  async function want(c){ tapped[c.id] = Date.now(); var b = await get(c); if(b === 'ask'){ var o = waits(); o[c.id] = Date.now(); keepWaits(o); back(); } return b; }
+  async function want(c){ var b = await get(c); if(b === 'ask'){ var o = waits(); o[c.id] = Date.now(); keepWaits(o); back(); } return b; }
   /** الانتظار يُحفظ: يكمل بعد قفل الهاتف وإعادة فتح الصفحة. كلّ ٦ ثوانٍ ثلاث دقائق، ثمّ كلّ دقيقة ما دام التطبيق ظاهرًا، حتّى يومين */
   function back(){ since = Date.now(); if(!polling){ polling = true; poll().catch(function(e){ __swallow(e, 'cloud:poll'); }).then(function(){ polling = false; }); } }
   async function poll(){
@@ -17385,9 +17400,8 @@ async function mahaAppTool(name, args){
     if(had || K.blobs[id]) return; // وصلت بضغطة ▶
     if(!b || typeof b === 'string'){ K.say(id, b === 'big' ? 'songPassBig' : b ? 'songCloudDay' : 'songGone'); return; }
     K.blobs[id] = b; w = K.mounted[id]; if(w && w.__ui) w.__ui.note.textContent = '';
-    if(await K.stash(id, b)) K.say(id, 'songPassCame'); // لا «انحفظت» إلّا بعد أن تُحفظ
-    /* ضغط ▶ وانتظر: تبدأ وحدها كما لو كانت عليه. بعد دقيقتين نسيها، فلا صوت مفاجئ */
-    if(Date.now() - (tapped[id] || 0) < 120000 && !document.hidden && !K.busy()) K.toggle(id).catch(function(e){ __swallow(e, 'cloud:play'); });
+    K.say(id, await Promise.race([K.stash(id, b), K.sleep(4000)]) ? 'songPassCame' : ''); // لا «انحفظت» إلّا بعد أن تُحفظ، ومخزن لا يردّ لا يحبسها
+    if(K.expected(id)) K.toggle(id).catch(function(e){ __swallow(e, 'cloud:play'); });
   }
   function hasSong(){ return state.projects.some(function(p){ return (p.messages || []).some(function(m){ var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; return c && !c.v && c.state === 'done'; }); }); }
   function look(gap){ return busy || (busy = seek(gap).finally(function(){ busy = null; })); }

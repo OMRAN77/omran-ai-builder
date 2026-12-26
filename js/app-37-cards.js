@@ -126,8 +126,7 @@
     return r;
   }
   /* محادثة رُسمت قبل وصول هذا الجزء (مخزن الهاتف مُسح فقُرئت من المرآة): نصّها ظهر وبطاقتها لا. تُرسم مرّة حين يكتمل التحميل */
-  if(typeof window.addEventListener === 'function') window.addEventListener('om:late-ready', function(){
-    if(!window.__omCardsMissed) return;
+  if(window.__omCardsMissed && typeof window.addEventListener === 'function') window.addEventListener('om:late-ready', function(){
     window.__omCardsMissed = 0; window.__renderMsgSig = '';
     try{ if(typeof renderAll === 'function') renderAll(true); }catch(e){ __swallow(e, 'cards:missed'); }
   }, { once: true });
