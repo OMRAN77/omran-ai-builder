@@ -1,0 +1,94 @@
+/* ───────── v-song-cloud: الأغنية على كلّ أجهزته (المالك ٢٦ ديسمبر ٢٠٢٦: «أبيها تشتغل على كل أجهزتي»، «الي اريده مجاني») ─────────
+ * بطاقة أغنية ملفّها على هذا الجهاز (ملحّنة أو مقطع مرفوع) تُرفع نسختها إلى حسابه في الخلفيّة، واحدة بعد واحدة، قطعًا (api/_lib/song-cloud.js).
+ * والجهاز الآخر لا يحتاج علامة في المحادثة: المعرّف نفسه يُسأل عنه عند التشغيل، ثمّ تبقى نسخته على الجهاز فلا تُنزَّل ثانية.
+ * الخادم بلا مخزن (off) = لا سطر ولا رفع. الحذف مع المحادثة، وما فات (بلا شبكة، من جهاز آخر، بطاقة سقطت
+ * بتعديل) يحذفه tidy مرّة في اليوم من محادثات الخادم — غياب البطاقة هنا ليس دليل حذف: الخروج من الحساب يفرّغها. ١٤ لغة بمفاتيح songCloud*. */
+(function(){
+  'use strict';
+  var S = window.__omranSong; if(!S || !S.kit) return;
+  var K = S.kit, API = '/api/media?action=song&op=', KEPT = 'aiapp_song_cloud', DAY = 'aiapp_song_cloud_at', MAX = 40 * 1024 * 1024, PART = 4 * 1024 * 1024; // = الخادم
+  var off = false, at = {}, tried = {}, half = {}, line = Promise.resolve(), oldForget = window.omranClipForget; // at: go · done · full · big
+  function list(k){ try{ var a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a.filter(function(x){ return typeof x === 'string'; }) : []; }catch(e){ __swallow(e, 'cloud:list'); return []; } }
+  function put(k, a){ try{ localStorage.setItem(k, JSON.stringify(a.slice(-800))); }catch(e){ __swallow(e, 'cloud:put'); } }
+  function post(op, body, raw, ms){
+    body.token = K.token();
+    return fetch(API + op, { method: 'POST', headers: { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' }, signal: AbortSignal.timeout(ms || 30000), body: raw ? new Blob([JSON.stringify(body) + '\n', raw]) : JSON.stringify(body) });
+  }
+  function kept(id){ return at[id] === 'done' || list(KEPT).indexOf(id) !== -1; }
+  function mark(id){ var a = list(KEPT); if(a.indexOf(id) === -1){ a.push(id); put(KEPT, a); } }
+  function say(id, st){ at[id] = st; var w = K.mounted[id]; if(w && w.__cloud) w.__cloud.textContent = text(id); }
+  function text(id){ var st = kept(id) ? 'done' : at[id]; return st ? '☁️ ' + K.tt({ go: 'songCloudGo', done: 'songCloudOk', full: 'songCloudFull', big: 'songCloudBig' }[st]) : ''; }
+  async function local(id){ if(K.blobs[id]) return K.blobs[id]; try{ return (await idbGet('song-' + id)) || null; }catch(e){ __swallow(e, 'cloud:idb'); return null; } }
+  async function send(id){
+    if(off || kept(id) || !K.token() || !K.find(id)) return;
+    var b = await local(id); if(!b || !b.size) return;
+    if(b.size > MAX){ say(id, 'big'); return; }
+    var net = typeof navigator !== 'undefined' && navigator.connection; // بيانات الجوّال: الأغنية نعم، والملفّ الكبير ينتظر الواي فاي
+    if(b.size > 8 * 1024 * 1024 && net && (net.saveData || net.type === 'cellular')) return;
+    try{
+      var r = await post('keep', { id: id, bytes: b.size, chat: String((K.projOf(id) || {}).id || ''), mime: String(b.type || '').split(';')[0] }), d = await K.json(r);
+      if(!r.ok) throw new Error('keep ' + r.status);
+      if(d.state === 'off'){ off = true; return; }
+      if(d.state === 'go') say(id, 'go');
+      for(var bad = 0; d.state === 'go';){
+        if(!K.find(id)) return; // حُذفت المحادثة أو خرج من حسابه أثناء الرفع
+        var i = d.from, q = null;
+        try{ r = await post('part', { id: id, i: i }, b.slice(i * PART, (i + 1) * PART), 180000); q = r.ok ? await K.json(r) : null; if(!q && r.status < 500) throw Object.assign(new Error('part ' + r.status), { stop: 1 }); }
+        catch(e){ if(e.stop) throw e; __swallow(e, 'cloud:part'); }
+        if(q && q.state) d = q; else if(++bad > 3) throw new Error('part'); else await K.sleep(2000 * bad);
+      }
+      if(d.state === 'done'){
+        mark(id); say(id, 'done');
+        if((K.find(id) || {}).unsaved){ K.patch(id, { unsaved: 0 }); K.persist(); K.refresh(id); }
+      }else say(id, d.state === 'full' || d.state === 'big' ? d.state : '');
+    }catch(e){ __swallow(e, 'cloud:send'); say(id, ''); }
+  }
+  /** الملفّ · null ليس في حسابه · false تعذّر الآن · 'day' سقف تنزيل اليوم. القطع التي وصلت تبقى: المحاولة التالية تكمل ولا تبدأ من جديد */
+  async function get(c){
+    if(off || !K.token()) return null;
+    var h = half[c.id] || (half[c.id] = { parts: [], n: 1, type: '' }), bad = 0;
+    while(h.parts.length < h.n){
+      try{
+        var r = await post('pull', { id: c.id, i: h.parts.length }, null, 120000);
+        if(r.status === 429) return 'day';
+        if(!r.ok && r.status < 500){ delete half[c.id]; return r.status === 404 ? null : false; }
+        if(!r.ok) throw new Error('pull ' + r.status);
+        var p = await r.arrayBuffer(); h.n = Number(r.headers.get('X-Song-Parts')) || 1; h.type = r.headers.get('X-Song-Type') || ''; h.parts.push(p);
+      }catch(e){ __swallow(e, 'cloud:get'); if(++bad > 2) return false; await K.sleep(1000 * bad); }
+    }
+    delete half[c.id]; mark(c.id); say(c.id, 'done');
+    return new Blob(h.parts, { type: h.type });
+  }
+  /* ── الحذف ── */
+  function drop(ids){
+    put(KEPT, list(KEPT).filter(function(x){ return ids.indexOf(x) === -1; })); ids.forEach(function(id){ delete at[id]; });
+    line = line.then(async function(){ if(K.token()) for(var i = 0; i < ids.length; i += 40) await post('forget', { ids: ids.slice(i, i + 40) }, null, 120000); }).catch(function(e){ __swallow(e, 'cloud:drop'); });
+  }
+  async function tidy(){
+    try{
+      if(off || !K.token() || Date.now() - (Number(localStorage.getItem(DAY)) || 0) < 72000000) return;
+      var r = await post('tidy', {}, null, 120000), d = await K.json(r); if(!r.ok) return;
+      if(d.state === 'off'){ off = true; return; }
+      localStorage.setItem(DAY, String(Date.now()));
+      if(Array.isArray(d.ids)) put(KEPT, d.ids); // ما لم يعد في حسابه يُرفع ثانية حين تُرسم بطاقته
+    }catch(e){ __swallow(e, 'cloud:tidy'); }
+  }
+  window.omranClipForget = function(pid){
+    try{
+      var ids = {}, each = function(p, f){ (p.messages || []).forEach(function(m){ var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; if(c && !c.v && c.state === 'done') f(c.id); }); };
+      state.projects.forEach(function(p){ if(p.id === pid) each(p, function(id){ ids[id] = 1; }); });
+      state.projects.forEach(function(p){ if(p.id !== pid) each(p, function(id){ delete ids[id]; }); });
+      if(!off && Object.keys(ids).length) drop(Object.keys(ids));
+    }catch(e){ __swallow(e, 'cloud:gone'); }
+    if(typeof oldForget === 'function') oldForget(pid);
+  };
+  /* ── سطر البطاقة: رسمُها هو ما يضع ملفّها في طابور الرفع، مرّة لكلّ فتحة ── */
+  function add(box, c, w){
+    w.__cloud = K.el('div', 'omSgS omSgHint', text(c.id)); w.__cloud.setAttribute('role', 'status'); box.appendChild(w.__cloud);
+    if(off || kept(c.id) || tried[c.id] || !K.token()) return;
+    tried[c.id] = 1;
+    line = line.then(function(){ return send(c.id); }).then(tidy).catch(function(e){ __swallow(e, 'cloud:line'); });
+  }
+  S.cloud = { line: add, get: get, idle: function(){ return line; } };
+  if(list(KEPT).length) line = line.then(tidy);
+})();
