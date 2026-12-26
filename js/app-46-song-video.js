@@ -12,7 +12,7 @@
   var S = window.__omranSong; if(!S || !S.kit) return;
   var K = S.kit, el = K.el, btn = K.btn, tt = K.tt, fill = K.fill, find = K.find, set = K.set, patch = K.patch;
   var MAX_CLIPS = 4, MAX_DESC = 600, CLIP_SEC = 10, FPS = 24, FADE = 0.75, STALL_MS = 4 * 60000, MIX_MS = 25 * 60000, POLL_MS = 8000, LIFE_MS = 15 * 60000, OLD_MS = 35 * 60000;
-  var live = {}, clips = {}, urls = {}, bars = {};
+  var live = {}, clips = {}, urls = {}, bars = {}, why = {};
   var LOOK = '\nSilent visual footage for a music video, cinematic light, smooth steady camera, rich natural detail. Keep the picture free of captions, letters, logos and watermarks.';
   var GULF = ' Unless the description says otherwise, set it in the United Arab Emirates.';
 
@@ -236,9 +236,10 @@
   }
   async function mix(id){
     var c = find(id); if(!c || live[id] === 'mix') return;
-    var was = live[id]; live[id] = 'mix'; bars[id] = 0; set(id, { state: 'vmix', err: '' });
+    var was = live[id], ready = c.state === 'vdone'; live[id] = 'mix'; bars[id] = 0; delete why[id]; set(id, { state: 'vmix', err: '' });
     try{
       var parts = await clipsOf(c), song = await K.blobOf(songRef(c));
+      if(ready && (!parts || !parts.length || !song)){ why[id] = tt(song ? 'svidGone' : K.lost(c.from)); set(id, { state: 'vdone', err: '' }); return; } // فيديو جاهز على جهاز آخر لا يصير خطأ أحمر هنا
       if(!parts || !parts.length || !song){ set(id, { err: tt(song ? 'svidGone' : K.lost(c.from)) }); return; }
       var out = await S.video.assemble(c, parts, song, function(p){ bars[id] = p; paint(id); });
       if(urls[id]){ try{ URL.revokeObjectURL(urls[id]); }catch(e){ __swallow(e, 'svid:revoke'); } delete urls[id]; }
@@ -259,7 +260,8 @@
     }catch(e){ __swallow(e, 'svid:render'); }
   }
   /* صوت واحد في اللحظة: ما يوقف الأغنية (صوت الردود، مها، المكالمات، الأغنية نفسها) يوقف الفيديو */
-  var playing = null, hush = window.omranSongPause;
+  var playing = null, hush = window.omranSongPause, sings = window.omranSongPlaying;
+  window.omranSongPlaying = function(){ return !!(sings && sings()) || !!(playing && !playing.paused && !playing.ended); };
   window.omranSongPause = function(){ if(hush) hush(); try{ if(playing && !playing.paused) playing.pause(); }catch(e){ __swallow(e, 'svid:pause'); } };
   function paint(id){ var w = K.mounted[id], i = w && w.__svBar; if(i){ i.style.width = Math.max(3, bars[id] || 0) + '%'; w.__svPct.textContent = (bars[id] || 0) + '%'; } }
 
@@ -291,7 +293,7 @@
     var r = el('div', 'omSgRow omSgActs');
     /* الملفّ ليس هنا (لم يُحفظ، أو جهاز آخر): المشهد يُستعاد من مهمّته ويُركَّب بلا دفع */
     var gone = function(){
-      note.textContent = tt('svidGone'); v.style.display = 'none';
+      note.textContent = why[c.id] || tt('svidGone'); v.style.display = 'none';
       if(!c.task && (c.tasks || []).length && !r.__re){ r.__re = 1; r.appendChild(btn('omSgMain', '🔁 ' + tt('svidRemix'), function(){ mix(c.id); })); }
     };
     K.blobOf({ id: c.id }).then(function(b){ if(!b){ gone(); return; } v.src = urls[c.id] || (urls[c.id] = URL.createObjectURL(b)); }, function(e){ __swallow(e, 'svid:load'); gone(); });
