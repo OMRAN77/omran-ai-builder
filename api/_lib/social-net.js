@@ -324,6 +324,12 @@ async function bytes(file) {
 const liHeaders = (c) => ({ Authorization: 'Bearer ' + c.access, 'LinkedIn-Version': liVer(), 'X-Restli-Protocol-Version': '2.0.0', 'Content-Type': 'application/json' });
 // نصّ LinkedIn «little text»: المحارف المحجوزة تُهرَّب وإلّا رُفض المنشور
 const liText = (s) => String(s || '').replace(/[\\|{}@[\]()<>#*_~]/g, (m) => '\\' + m).slice(0, 2900);
+/* v-yt-why (المالك ٢٦ ديسمبر: «YouTube ما نزل init-e400»): Google يضع السبب في errors[0].reason (uploadLimitExceeded، invalidTitle…) ورقم الحالة مكرّرًا
+   في error.code — فالرمز كان بلا سبب. حدّ الرفع اليوميّ للقناة، مثلًا، ٤٠٠ لا يحلّه إلّا الانتظار. */
+const ytCode = (r) => {
+  const e = (r && r.j && r.j.error) || {}, why = Array.isArray(e.errors) && e.errors[0] && e.errors[0].reason;
+  return codeOf({ status: r && r.status, j: { code: why || e.status || '' } });
+};
 const ytText = (s, n) => String(s || '').replace(/[<>]/g, '').slice(0, n);
 
 /** الرفع الثقيل لمنصّة واحدة؛ يرجع حالة المهمّة الجديدة. */
@@ -344,12 +350,12 @@ async function upload(p, j, c, file, cap, ctx) {
     const meta = { snippet: { title: ytText(cap.yt, 100) || 'om ai', description: ytText(cap.cap, 4900), categoryId: '22' }, status: { privacyStatus: 'public', selfDeclaredMadeForKids: false } };
     const init = await call('POST', 'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
       headers: { Authorization: 'Bearer ' + c.access, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Length': String(buf.length), 'X-Upload-Content-Type': 'video/mp4' },
-      body: JSON.stringify(meta), raw: true,
+      body: JSON.stringify(meta),
     });
     const loc = init.h && init.h.get && init.h.get('location');
-    if (!init.ok || !loc) return { state: 'fail', error: 'init-' + codeOf(init) };
+    if (!init.ok || !loc) { logErr('init youtube', ytCode(init) + ' ' + msgOf(init) + ' size=' + buf.length); return { state: 'fail', error: 'init-' + ytCode(init) }; }
     const put = await call('PUT', loc, { headers: { 'Content-Type': 'video/mp4' }, body: buf });
-    if (!put.ok || !put.j.id) return { state: 'fail', error: 'up-' + codeOf(put) };
+    if (!put.ok || !put.j.id) { logErr('up youtube', ytCode(put) + ' ' + msgOf(put)); return { state: 'fail', error: 'up-' + ytCode(put) }; }
     const ch = whoText(put.j.snippet && put.j.snippet.channelTitle); // v-socpub-who: القناة التي نزل فيها فعلًا
     if (ch) await saveWho('youtube', c, ch);
     const priv = put.j.status && put.j.status.privacyStatus;

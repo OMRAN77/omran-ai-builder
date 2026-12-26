@@ -738,3 +738,29 @@ test('١٤. v-socnet-dead: توكن ترفضه المنصّة (٤٠١) يعلّ�
   assert.equal(st.body.results[0].state, 'ok', 'النشر التالي جدّد التوكن ونزل');
   assert.ok(calls.some((c) => c.url.includes('oauth2.googleapis.com/token') && params(c).get('grant_type') === 'refresh_token'));
 });
+
+test('v-yt-why: رفض يوتيوب يقول سببه في اللوحة والسجلّ (حدّ الرفع اليوميّ ٤٠٠) — عند البدء وعند الرفع، وبلا جسم يبقى الرمز، ولا توكن', async () => {
+  keysOn();
+  routes = tokenRoutes(); await link('youtube');
+  const INIT = 'www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable';
+  const err = (code, reason, message) => ({ status: code, body: { error: { code, message, errors: [{ domain: 'youtube.video', reason, message }] } } });
+  const go = async (id, more) => {
+    kv.set('socpub:file:' + id, 'https://v3.fal.media/files/' + id + '.mp4');
+    Object.assign(routes, { ['v3.fal.media/files/' + id + '.mp4']: { status: 200, bytes: Buffer.alloc(2048) } }, more);
+    const pub = await call('publish', Object.assign(owner(), { id, caption: 'x', platforms: ['youtube'] }));
+    const st = await call('status', Object.assign(owner(), { request: pub.body.request }));
+    leaks(st.body);
+    return st.body.results[0];
+  };
+  con.length = 0;
+  let r = await go('1a'.repeat(12), { [INIT]: err(400, 'uploadLimitExceeded', 'The user has exceeded the number of videos they may upload.') });
+  assert.deepEqual([r.state, r.error], ['fail', 'init-e400-uploadlimitexceeded']);
+  assert.ok(con.some((l) => l.includes('[social-net] init youtube: e400-uploadlimitexceeded The user has exceeded')), con.join(' | '));
+  assert.equal(con.some((l) => /YT-ACCESS|YT-REFRESH/.test(l)), false);
+  r = await go('2b'.repeat(12), { [INIT]: { status: 200, headers: { location: 'https://upload.yt.example/s9' } }, 'upload.yt.example/s9': err(400, 'invalidTitle', 'bad title') });
+  assert.equal(r.error, 'up-e400-invalidtitle');
+  r = await go('3c'.repeat(12), { [INIT]: { status: 400 } });
+  assert.equal(r.error, 'init-e400', 'بلا جسم: الرمز وحده');
+  r = await go('4d'.repeat(12), { [INIT]: { status: 400, body: { error: { code: 400, status: 'INVALID_ARGUMENT', message: 'x' } } } });
+  assert.equal(r.error, 'init-e400-invalid_argument');
+});
