@@ -19,12 +19,13 @@ const MAX_PHOTO_B64 = 420 * 1024;
 const DAILY_SHARES = 5;
 const IDX = 'db/song/idx';
 const KEY = (id) => 'db/song/' + id;
+const COPY = (id) => 'db/song-pass/t/' + id; // نسخة عابرة: '1' استلمها جهازه · 'a' رُفعت وحدها (v-song-all) · لا شيء: جديدة أو مضغوطة لم تُستلم
 const idOk = (id) => /^[a-f0-9]{20}$/.test(String(id || ''));
 const envMb = (name, dflt) => { const raw = String(process.env[name] == null ? '' : process.env[name]).trim(); const n = Number(raw); return (raw && Number.isFinite(n) && n >= 0 ? n : dflt) * 1048576; };
 
 /* ───── ميزانيّة البايت: عضو «id|kind|bytes|بصمة صاحبه» بعمره درجةً — ما انتهى عمره يسقط من الحساب مع انتهاء مفاتيحه ───── */
 /** نسخ الاسترجاع ثلث الميزانيّة والروابط ثلثاها، ولكلّ حساب ربعها من الروابط: حساب واحد لا يغلق الإهداء على الناس. */
-async function takeRoom(id, kind, bytes, ttl, owner) {
+async function takeRoom(id, kind, bytes, ttl, owner, auto) {
   const who = crypto.createHash('sha256').update(String(owner || '').toLowerCase()).digest('hex').slice(0, 12);
   const now = Math.floor(Date.now() / 1000), member = [id, kind, bytes, who].join('|');
   const r = await KV.kvPipeline([['ZREMRANGEBYSCORE', IDX, '-inf', String(now)], ['ZADD', IDX, String(now + ttl), member], ['ZRANGE', IDX, '0', '-1']]);
@@ -32,13 +33,19 @@ async function takeRoom(id, kind, bytes, ttl, owner) {
   let mine = 0, all = 0, his = 0;
   const cap = envMb('SONG_STORE_MB', 60), size = (m) => Number(m.split('|')[2]) || 0, old = []; // old: النسخ العابرة (v-song-pass) من الأقدم
   for (const x of r[2]) { const m = String(x), p = m.split('|'), b = size(m); all += b; if (p[1] === kind) { mine += b; if (p[3] === who) his += b; } if (p[1] === 'c' && m !== member) old.push(m); }
+  if (old.length && (kind === 'c' || all > cap)) { // المستلَمة أوّل ما يتنحّى، ثمّ المرفوعة وحدها، ثمّ الأقدم
+    const t = (await KV.kvPipeline([['MGET'].concat(old.map((m) => COPY(m.split('|')[0])))]))[0] || [], rank = new Map(old.map((m, i) => [m, t[i] === '1' ? 0 : t[i] === 'a' ? 1 : 2]));
+    old.sort((a, b) => rank.get(a) - rank.get(b));
+    if (auto) old.splice(0, old.length, ...old.filter((m) => !rank.get(m))); // المرفوعة وحدها لا تُزيح ما لم يُستلم
+  }
   const out = async (m) => { const b = size(m); old.splice(old.indexOf(m), 1); all -= b; if (kind === 'c') { mine -= b; if (m.split('|')[3] === who) his -= b; } await drop(m.split('|')[0], Math.ceil(b / RAW), m); };
   if (kind === 'c') { // تتنحّى أقدم نسخه هو، ثمّ أقدم النسخ كلّها؛ ونصف الميزانيّة حدّها
     for (const m of old.filter((x) => x.split('|')[3] === who)) if (his > cap / 4 && !require('./_owner.js').isOwnerName(owner)) await out(m);
     while (mine > cap / 2 && old.length) await out(old[0]);
+    if (auto) { while (all > cap && old.length) await out(old[0]); }
   }
   const no = async () => { await KV.kvPipeline([['ZREM', IDX, member]]); return null; };
-  if (mine > (kind === 'd' ? cap / 3 : kind === 'c' ? cap / 2 : cap * 2 / 3) || (kind === 's' && his > cap / 4)) return no(); // مرفوض أصلًا: لا تُمحى نسخة أحد لأجله
+  if (mine > (kind === 'd' ? cap / 3 : kind === 'c' ? cap / 2 : cap * 2 / 3) || ((kind === 's' || auto) && his > cap / 4 && !(auto && require('./_owner.js').isOwnerName(owner)))) return no(); // مرفوض أصلًا: لا تُمحى نسخة أحد لأجله
   while (all > cap && old.length) await out(old[0]); // رابط أو نسخة استرجاع يحتاج المكان
   if (all > cap) return no();
   return member;
@@ -49,7 +56,7 @@ async function put(kind, meta, buf, ttl, name) {
   let member = null;
   const set = kind === 'c' ? (k, key, v, t) => k.kvSetIfAbsent(key, v, t) : setIfAbsentWithRoom; // نسخة عابرة لا تُنظَّف لأجلها روابط الناس
   try {
-    member = await takeRoom(id, kind, bytes, ttl, meta.owner);
+    member = await takeRoom(id, kind, bytes, ttl, meta.owner, meta.auto);
     if (!member) return '';
     for (let i = 0; i < n; i++) if (!(await set(KV, KEY(id) + ':' + i, buf.subarray(i * RAW, (i + 1) * RAW).toString('base64'), ttl))) throw new Error('chunk');
     if (!(await set(KV, KEY(id), JSON.stringify(Object.assign({}, meta, { id, bytes: buf.length, n, member })), ttl))) throw new Error('meta');
@@ -59,6 +66,15 @@ async function put(kind, meta, buf, ttl, name) {
     await drop(id, n, member);
     return '';
   }
+}
+/** أيسع المكان نسخة مرفوعة وحدها بلا أن تُزيح ما لم يُستلم؟ يُسأل قبل الرفع فلا تُصرف بايتات ولا حصّة */
+async function fits(owner, raw) {
+  const who = crypto.createHash('sha256').update(String(owner || '').toLowerCase()).digest('hex').slice(0, 12), cap = envMb('SONG_STORE_MB', 60);
+  const r = await KV.kvPipeline([['ZREMRANGEBYSCORE', IDX, '-inf', String(Math.floor(Date.now() / 1000))], ['ZRANGE', IDX, '0', '-1']]);
+  if (!Array.isArray(r[1])) return false;
+  const xs = r[1].map((x) => String(x).split('|')), cs = xs.filter((p) => p[1] === 'c'), t = cs.length ? (await KV.kvPipeline([['MGET'].concat(cs.map((p) => COPY(p[0])))]))[0] || [] : [];
+  const need = Math.ceil(raw / 3) * 4 + 3 * 4096, sum = (a) => a.reduce((n, p) => n + (Number(p[2]) || 0), need), stay = cs.filter((p, i) => t[i] !== '1');
+  return sum(stay) <= cap / 2 && sum(xs.filter((p) => p[1] !== 'c').concat(stay)) <= cap && (sum(stay.filter((p) => p[3] === who)) <= cap / 4 || require('./_owner.js').isOwnerName(owner));
 }
 async function drop(id, n, member) {
   const cmds = [['DEL', KEY(id)].concat(Array.from({ length: n }, (_, i) => KEY(id) + ':' + i))];
@@ -296,4 +312,4 @@ async function bytes(meta) {
   const b = all.every(Boolean) ? Buffer.concat(all.map((s) => Buffer.from(String(s), 'base64'))) : null;
   return b && b.length === meta.bytes ? b : null;
 }
-module.exports = { KEY, drop, bytes, dropCopies, DRAFT_TTL, SHARE_TTL, RAW, MAX_AUDIO, DAILY_SHARES, IDX, put, putDraft, load, parseRange, audio, photo, publish, unpublish, ownedSongKeys, page, alignLines, timeLines, cleanLines };
+module.exports = { KEY, COPY, fits, drop, bytes, dropCopies, DRAFT_TTL, SHARE_TTL, RAW, MAX_AUDIO, DAILY_SHARES, IDX, put, putDraft, load, parseRange, audio, photo, publish, unpublish, ownedSongKeys, page, alignLines, timeLines, cleanLines };

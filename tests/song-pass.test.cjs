@@ -26,7 +26,7 @@ function world(t, env) {
         else if (o === 'ZREMRANGEBYRANK') up().slice(0, Math.max(0, q.size + Number(a[1]) + 1)).forEach((x) => q.delete(x[0])); else if (o === 'ZREMRANGEBYSCORE') up().filter((x) => x[1] <= Number(a[1])).forEach((x) => q.delete(x[0])); else assert.equal(o, 'EXPIRE');
         return 1;
       }
-      if (o === 'MGET') return [k, ...a].map(get);
+      if (o === 'MGET') return [k, ...a].map(get); if (o === 'SET') { assert.equal(a[1], 'EX'); assert.ok(Number(a[2]) > 0); kvs.set(k, a[0]); return 'OK'; }
       if (o === 'ZADD') { z[a[1]] = z[a[1]] || Object.keys(z).length + 1; return 1; } if (o === 'ZREM') { delete z[a[0]]; return 1; } if (o === 'ZRANGE') return Object.keys(z); if (o === 'ZREMRANGEBYSCORE' || o === 'EXPIRE') return 0;
       if (o === 'DEL') { [k, ...a].forEach((x) => kvs.delete(x)); return 1; } throw new Error(o);
     }),
@@ -145,7 +145,7 @@ test('١٢ أغانيه القديمة كلّها تصل بلا ضغطة: ثلا
   await turn(ph); assert.deepEqual(ops(ph), ['wants'], 'سؤال واحد لكلّ الناقص'); assert.equal(await ph.win.__omranSong.cloud.get(ph.win.__omranSong.kit.find(id(8))), 'ask');
   await turn(pc); await turn(ph); assert.equal(ops(pc).filter((x) => x === 'keep').length, 4, 'المضغوطة وثلاث'); assert.ok(got(ph).includes(8)); assert.equal(got(ph).length, 5);
   for (let i = 0; i < 3; i++) { await turn(pc); await turn(ph); } assert.deepEqual(got(ph), all); for (const i of all) assert.ok(await same(ph.idb['song-' + id(i)], f(i)), String(i)); assert.deepEqual(got(pc), all, 'أغنية الهاتف وصلت الكمبيوتر');
-  const n = ph.calls.length; await turn(ph); assert.deepEqual(ph.calls.slice(n).map((c) => [c.op, c.body.need.length]), [['wants', 0]]); assert.equal(ops(ph).filter((x) => x === 'pull').length, 10, 'لا تنزيل ثانٍ');
+  const n = ph.calls.length; await turn(ph); assert.ok(ph.calls.slice(n).every((c) => c.op === 'wants' && !c.body.need.length)); assert.equal(ops(ph).filter((x) => x === 'pull').length, 10, 'لا تنزيل ثانٍ');
 });
 
 test('١٣ النقل الصامت بحدود: بيانات الجوّال تنتظر ▶، وهاتف بلا مساحة لا يعيد التنزيل، والكبيرة والضائعة لا يُسأل عنهما دائمًا', async (t) => {
@@ -155,4 +155,28 @@ test('١٣ النقل الصامت بحدود: بيانات الجوّال تن�
   await w.run('keep', { id: B, bytes: 11 * MB }); const e = w.device({ token: 'sara', projects: chat(B).concat(chat(D)) }); await turn(e); await turn(e); const need = (x) => x.calls.filter((y) => y.op === 'wants').map((y) => y.body.need.length); assert.deepEqual(need(e), [2, 1]);
   await turn(e, 15 * 86400000); assert.equal(need(e)[2], 0, 'أسبوعان بلا جهاز فيه ملفّها');
   const o = await w.run('wants', { need: [D] }, 'other'); assert.deepEqual(o.j.ready, []); assert.deepEqual((await w.run('wants', { need: [A] }, 'other')).j.ready, [], 'لصاحبها وحده');
+});
+
+const late = (d, ms) => require('vm').runInContext('{ const n = Date.now; Date.now = () => n() + ' + (ms || 60000) + '; }', d.ctx);
+const round = async (d, ms) => { late(d, ms); await d.win.__omranSong.cloud.look(9000); for (let i = 0; i < 6; i++) { await idle(d); await new Promise((r) => setTimeout(r, 4)); } };
+const nth = (i) => 'sd' + String(i).padStart(24, '0'), chats = (n) => Array.from({ length: n }, (_, i) => Object.assign(chat(nth(i))[0], { id: 'p' + i, updatedAt: 1000 - i }));
+
+test('١٤ النقل الصامت لا يمسح أغنية جديدة ولا مضغوطة لم تُستلم، ولا يرفع لجهاز مغلق إلّا ما يسع، ويكمل حين تُستلم', async (t) => {
+  const w = world(t), f = crypto.randomBytes(2.9 * MB), pc = w.device({ token: 'sara', projects: chats(9) }), ph = w.device({ token: 'sara', projects: chats(9) }), parts = () => ops(pc).filter((x) => x === 'part').length; for (let i = 0; i < 9; i++) pc.idb['song-' + nth(i)] = new Blob([f]);
+  await round(ph); assert.equal(await ph.win.__omranSong.cloud.get(ph.win.__omranSong.kit.find(nth(8))), 'ask'); assert.equal(await w.up(A, f), 'done', 'أغنية جديدة');
+  for (let i = 0; i < 5; i++) await round(pc); assert.equal(parts(), 2, 'المضغوطة وواحدة، ثمّ لا مكان'); for (const x of [A, nth(8)]) assert.ok((await w.run('pull', { id: x, i: 0 })).b, 'باقية');
+  assert.equal(await w.up(A, f), 'done'); await w.run('wants', { got: [A] }); for (let i = 0; i < 9; i++) { await round(ph); await round(pc); } await round(ph); assert.equal(Object.keys(ph.idb).length, 9); assert.equal(parts(), 9, 'كلّ أغنية مرّة');
+});
+
+test('١٥ حصّة النقل الصامت غير حصّة ▶ والجديدة، ومن على بيانات الجوّال أو لا يُعرف نوع شبكته لا يطلب، وصفحة قديمة لا ترفع الكلّ', async (t) => {
+  const w = world(t), f = Buffer.alloc(500, 7), own = (id) => w.run('keep', { id, bytes: 500, auto: 1 }); let n = 0; for (let i = 0; i < 60; i++) if ((await own(nth(i))).j.state === 'go') n++; assert.equal(n, 36); assert.equal(await w.up(A, f), 'done', 'الجديدة لها مكانها');
+  for (const nav of [{ connection: { type: 'cellular' } }, { connection: { saveData: true, type: 'wifi' } }, { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile Safari' }, { userAgent: 'Mozilla/5.0 (Macintosh)', maxTouchPoints: 5 }]) { const d = w.device({ token: 'sara', projects: chats(3) }); d.ctx.navigator = nav; await round(d); assert.deepEqual(d.calls.map((c) => [c.op, c.body.need.length]), [['wants', 0]], JSON.stringify(nav)); }
+  const d = w.device({ token: 'sara', projects: chats(3) }); d.ctx.navigator = { userAgent: 'Mozilla/5.0 (Linux; Android 12)', connection: { type: 'wifi' } }; await round(d); assert.equal(d.calls[0].body.need.length, 3);
+  const r = (await w.run('wants', {})).j; assert.deepEqual([r.ids.length, r.auto.length], [0, 3], 'الصفحة القديمة تقرأ ids وحدها'); await w.run('pull', { id: nth(1), i: 0 }); assert.deepEqual((await w.run('wants', {})).j.ids, [nth(1)]);
+});
+
+test('١٦ خرج من حسابه أثناء التنزيل: لا تُكتب الأغنية على الجهاز، ودخوله ثانية يعيدها؛ وأغانٍ ضاع ملفّها لا تحبس ما بعدها', async (t) => {
+  const w = world(t), f = crypto.randomBytes(2000); await w.up(A, f); const d = w.device({ token: 'sara', projects: chat(A) }); w.before = async (op) => { if (op === 'pull') { d.state.projects = []; await new Promise((r) => setTimeout(r, 10)); } };
+  await round(d); await round(d); assert.deepEqual(Object.keys(d.idb), []); w.before = null; d.state.projects = chat(A); await round(d); await round(d); assert.ok(d.idb['song-' + A]);
+  const pc = w.device({ token: 'sara', projects: chats(36) }), ph = w.device({ token: 'sara', projects: chats(36) }); for (let i = 32; i < 36; i++) pc.idb['song-' + nth(i)] = new Blob([f]); for (let i = 0; i < 8; i++) { await round(ph); await round(pc); } await round(ph); assert.equal(Object.keys(ph.idb).length, 4);
 });
