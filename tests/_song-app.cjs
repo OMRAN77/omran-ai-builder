@@ -37,7 +37,7 @@ function app(o) {
     t: (k) => AR[k] || k, authGet: () => o.token, omranOwnerUi: () => !!o.owner, $: () => prompt,
     getCurrent: () => state.projects.find((p) => p.id === state.currentId) || null, renderAttachStrip() {}, renderAll: () => { log.renders++; }, saveState: () => { log.saves++; }, setChatEditNotice() {},
     idbSet: async (k, v) => { if (o.idbDown) throw new Error('idb'); idb[k] = v; }, idbGet: async (k) => idb[k], msgSaveExport: (b, n) => log.saved.push(n), stopAllSpeaking() {}, __projJsonCache: new Map(),
-    __swallow: () => {}, Audio: class { constructor() { this.paused = true; this.currentTime = 0; this.duration = 60; } addEventListener() {} async play() { this.paused = false; } pause() { this.paused = true; } },
+    __swallow: () => {}, Audio: o.Audio || class { constructor() { this.paused = true; this.currentTime = 0; this.duration = 60; } addEventListener() {} async play() { this.paused = false; } pause() { this.paused = true; } },
     fetch: async (url, init) => { const op = (/op=(\w+)/.exec(url) || /action=([\w-]+)/.exec(url) || [0, url])[1]; const c = { op, url, body: init && typeof init.body === 'string' ? JSON.parse(init.body) : (init && init.body) }; calls.push(c); const r = await (o.server || (() => null))(c, calls); if (r instanceof Error) throw r; return r || new Response('{}', { status: 500 }); },
   };
   vm.createContext(ctx); vm.runInContext(SRC, ctx); if (o.video) vm.runInContext(VSRC, ctx);

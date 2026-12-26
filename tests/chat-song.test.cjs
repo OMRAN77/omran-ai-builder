@@ -226,3 +226,35 @@ test('١٢ ١٤ لغة: كلّ مفتاح تستعمله البطاقة موجو
   }
   assert.ok(!/gemini|google|lyria|innerHTML/i.test(SRC.replace(/\/\*[\s\S]*?\*\//g, '')));
 });
+
+test('١٩ زرّ التشغيل لا يسكت (المالك: «الزر التشغيل في الهاتف لا يعمل»): ⏳ أثناء التنزيل، وكلّ توقّف له سطر، ونسخة تالفة تُستبدل', async () => {
+  const mk = (over) => { const o = Object.assign({ plays: 0, projects: [{ id: 'p1', messages: [{ role: 'assistant', content: '🎵', cards: { kind: 'song', song: { id: 's1', state: 'done', title: 'أ', lines: [], sid: 'srv1' } } }, { role: 'assistant', content: '🎵', cards: { kind: 'song', song: { id: 's2', state: 'done', title: 'ب', lines: [] } } }] }] }, over);
+    o.Audio = class { constructor() { this.paused = true; this.currentTime = 0; this.duration = 60; this.on = {}; o.player = this; } addEventListener(k, f) { this.on[k] = f; } async play() { o.plays++; this.paused = false; const e = o.fail && o.fail(o.plays); if (e) { const x = new Error(e); x.name = e; throw x; } } pause() { this.paused = true; } };
+    const a = app(o); a.o = o; a.c = [0, 1].map((i) => a.card(o.projects[0].messages[i].cards.song)); a.play = (i) => a.c[i || 0].all((e) => /omSgPlay/.test(e.className))[0]; a.tap = (i) => a.play(i).fire('click'); a.has = (k, i) => a.c[i || 0].textContent.includes(AR[k]); return a; };
+  const mp3 = () => new Response(Buffer.alloc(4000, 7), { status: 200, headers: { 'Content-Type': 'audio/mpeg' } });
+  // أغنية من جهاز آخر على خطّ بطيء: علامة تحميل، وضغطات زائدة لا تنزّل مرّتين
+  let go; const a = mk({ server: () => new Promise((r) => { go = () => r(mp3()); }) }); a.tap(); await until(() => a.has('songLoading'), '⏳'); assert.equal(a.play().textContent, '⏳'); a.tap(); a.tap(); assert.equal(a.calls.length, 1);
+  go(); await until(() => a.o.plays === 1, 'بدأ'); await until(() => a.play().textContent === '❚❚', 'أيقونة'); assert.ok(!a.has('songLoading')); a.tap(); assert.equal(a.o.player.paused, true);
+  // الشبكة غير «الأغنية ليست هنا»
+  const b = mk({ server: async () => J({ error: 'unavailable' }, 503) }); b.tap(); await until(() => b.has('songNoNet'), 'شبكة'); assert.equal(b.play().textContent, '▶'); b.tap(1); await until(() => b.has('songGone', 1), 'ليست هنا');
+  const n = mk({ server: async () => J({ error: 'not_found' }, 404) }); n.tap(); await until(() => n.has('songGone'), '٤٠٤');
+  // مكالمة مفتوحة
+  const c = mk({ server: async () => mp3() }); c.ctx.mahaCallActive = true; c.tap(); assert.ok(c.has('songCallOn')); assert.equal(c.o.plays, 0); c.ctx.mahaCallActive = false; c.tap(); await until(() => c.o.plays === 1, 'بعد المكالمة'); await until(() => !c.has('songCallOn'), 'يُمسح');
+  // المتصفّح يطلب ضغطة جديدة
+  const d = mk({ server: async () => mp3(), fail: (k) => k === 1 && 'NotAllowedError' }); d.tap(); await until(() => d.has('songTap'), 'ضغطة'); d.tap(); await until(() => d.play().textContent === '❚❚', 'ثانية'); assert.ok(!d.has('songTap')); assert.equal(d.calls.length, 1);
+  // نسخة الجهاز تالفة: تُستبدل من الخادم وحدها؛ وإن بقي الرفض فسطر يقول ما العمل
+  const e = mk({ server: async () => mp3(), fail: (k) => k === 1 && 'NotSupportedError' }); e.idb['song-s1'] = new Blob(['x']); e.tap(); await until(() => e.play().textContent === '❚❚', 'بُدّلت'); assert.equal(e.calls.length, 1); assert.equal(e.idb['song-s1'].size, 4000);
+  const f = mk({ server: async () => mp3(), fail: () => 'NotSupportedError' }); f.idb['song-s2'] = new Blob(['x']); f.tap(1); await until(() => f.has('songNoPlay', 1), 'رفض'); assert.equal(f.o.plays, 2); await until(() => f.play(1).textContent === '▶', 'أيقونة'); f.tap(1); await until(() => f.o.plays === 4, 'الضغطة التالية محاولة لا إيقاف');
+  // ضغط أغنية ثانية والأولى تُنزَّل: الثانية وحدها تشتغل
+  let late; const g = mk({ server: () => new Promise((r) => { late = () => r(mp3()); }) }); g.idb['song-s2'] = new Blob(['x']); g.tap(); await until(() => late, 'طلب'); g.tap(1); await until(() => g.play(1).textContent === '❚❚', 'الثانية'); late(); await new Promise((r) => setTimeout(r, 30)); assert.equal(g.o.plays, 1); assert.equal(g.play(1).textContent, '❚❚'); assert.equal(g.play(0).textContent, '▶');
+  // السطر تحت زرّ التشغيل، لا آخر البطاقة وراء صندوق الكتابة
+  const kids = f.c[1].all((x) => /omSgHint/.test(x.className))[0].parentNode.children; assert.match(kids[kids.findIndex((x) => /omSgHint/.test(x.className)) - 1].className, /omSgRow/);
+  // أغنية لم تُحفظ على الجهاز تقولها، ومكالمة فشل مايكها تُنهى كاملة فلا يبقى شريطها فوق الزرّ
+  const full = { id: 'u1', state: 'done', title: 'أ', lines: [], unsaved: 1 }, h = app({ projects: [{ id: 'p1', messages: [{ role: 'assistant', content: '🎵', cards: { kind: 'song', song: full } }] }] }); assert.ok(h.card(full).textContent.includes(AR.songUnsaved)); assert.match(SRC, /unsaved: kept \? 0 : 1/);
+  assert.match(read('js/app-08-maha.js'), /mahaSetState\('error', __m\);\s+mahaEndCall\(\);[^\n]*\n\s+alert\(__m\);/);
+  // أغنيتان: فشل الأولى المتأخّر لا يوقف الثانية، وإيقاف الثانية لا يلغي الأولى وهي تُنزَّل، ومكالمة فُتحت أثناء الاستبدال لا يعلوها صوت
+  let c1; const slow = () => new Promise((r) => { c1 = () => r(mp3()); });
+  const x = mk({ server: slow, fail: (k) => k === 1 && 'NotSupportedError' }); x.idb['song-s1'] = new Blob(['x']); x.idb['song-s2'] = new Blob(['x']); x.tap(); await until(() => c1, 'استبدال'); x.tap(1); await until(() => x.play(1).textContent === '❚❚', 'الثانية'); c1(); await new Promise((r) => setTimeout(r, 30)); assert.equal(x.o.player.paused, false); assert.equal(x.play(1).textContent, '❚❚');
+  c1 = null; const y = mk({ server: slow }); y.idb['song-s2'] = new Blob(['x']); y.tap(1); await until(() => y.o.plays === 1, 'الثانية'); y.tap(); await until(() => c1, 'تنزيل'); y.tap(1); assert.equal(y.o.player.paused, true); c1(); await until(() => y.play().textContent === '❚❚', 'الأولى بعد تنزيلها');
+  c1 = null; const z = mk({ server: slow, fail: (k) => k === 1 && 'NotSupportedError' }); z.idb['song-s1'] = new Blob(['x']); z.tap(); await until(() => c1, 'استبدال'); z.ctx.mahaCallActive = true; c1(); await until(() => z.has('songCallOn'), 'مكالمة'); assert.equal(z.o.plays, 1);
+});
