@@ -7,7 +7,7 @@ const path = require('path');
 const Module = require('module');
 const { app, J, until, AR, read, root } = require('./_song-app.cjs');
 const abs = (n) => path.join(root, 'api', '_lib', n);
-const A = 'sd' + 'a1'.repeat(12), B = 'sd' + 'b2'.repeat(12), D = 'sd' + 'd4'.repeat(12), MB = 1048576;
+const A = 'sd' + 'a1'.repeat(12), B = 'sd' + 'b2'.repeat(12), C = 'sd' + 'c3'.repeat(12), D = 'sd' + 'd4'.repeat(12), MB = 1048576;
 const ENVS = ['SONG_CLOUD_ENDPOINT', 'SONG_CLOUD_BUCKET', 'SONG_CLOUD_KEY_ID', 'SONG_CLOUD_KEY', 'SONG_STORE_MB'];
 
 function world(t, env) {
@@ -57,7 +57,7 @@ test('٢ أغنية قديمة: لا تُرفع بفتح محادثتها؛ ▶ 
   let up = false; w.before = async (op) => { if (op === 'pull' && phone && ops(phone).filter((x) => x === 'pull').length === 3 && !up) { up = true; const again = w.device({ token: 'sara', projects: chat(A) }); again.idb['song-' + A] = pc.idb['song-' + A]; again.card(again.song()); await idle(again); assert.deepEqual(ops(again), ['wants', 'keep', 'part', 'part']); } };
   const phone = w.device({ token: 'sara', projects: chat(A) }), c = phone.card(phone.song()); await idle(phone);
   play(c).fire('click'); await until(() => c.textContent.includes(AR.songPassAsk), 'طُلبت'); assert.ok(!c.textContent.includes(AR.songGone));
-  await until(() => c.textContent.includes(AR.songPassCame), 'وصلت'); assert.ok(await same(phone.idb['song-' + A], file)); play(c).fire('click'); await until(() => play(c).textContent === '❚❚', 'اشتغلت');
+  await until(() => play(c).textContent === '❚❚', 'اشتغلت وحدها بعد أن ضغط وانتظر'); assert.ok(await same(phone.idb['song-' + A], file));
   assert.deepEqual((await w.run('wants', {})).j.ids, [], 'الطلب انتهى');
 });
 
@@ -109,4 +109,24 @@ test('٩ الانتظار: ضغطة بعد يومين تجدّده، وطلب ج
   for (const i of [0, 6]) await w.up(id(i), f); await until(() => d.idb['song-' + id(0)] && d.idb['song-' + id(6)], 'الأقدم والأحدث'); assert.equal(Object.keys(JSON.parse(d.ls.aiapp_song_wait)).length, 5); d.ctx.document.hidden = true;
   const ops2 = [], k = app({ cloud: true, token: 'sara', projects: chat(A).concat(chat(B)), server: async ({ op, body }) => { ops2.push(op); if (op === 'part') return J({ state: 'done', from: 1 }); return J(op === 'keep' ? { state: 'go', from: 0 } : { ids: [] }); } });
   k.ctx.document.hidden = true; k.idb['song-' + A] = new Blob([f]); k.card(k.win.__omranSong.kit.find(A)); await idle(k); assert.deepEqual(ops2, []); k.win.__omranSong.kit.blobs[B] = new Blob([f]); k.card(k.win.__omranSong.kit.find(B)); for (let i = 0; i < 3; i++) await idle(k); assert.equal(ops2.filter((x) => x === 'part').length, 2);
+});
+
+test('١٠ لا يعد بما لم يحدث: هاتف بلا مساحة يقولها، وجهاز لم يستطع الإرسال يقولها، والانتظار يظهر بعد إعادة الفتح', async (t) => {
+  const w = world(t), f = crypto.randomBytes(2000), d = w.device({ token: 'sara', projects: chat(A), idbDown: true }), c = d.card(d.song()); await w.up(A, f);
+  play(c).fire('click'); await until(() => play(c).textContent === '❚❚' && c.textContent.includes(AR.songUnsaved), 'تشتغل وتقول إنّها لم تُحفظ'); assert.ok(!c.textContent.includes(AR.songPassCame)); assert.ok(!d.song().unsaved, 'لا تُكتب في المحادثة فتظهر على الأجهزة كلّها');
+  const e = w.device({ token: 'sara', projects: chat(B) }); e.ctx.document.hidden = true; e.ls.aiapp_song_wait = JSON.stringify({ [B]: Date.now() }); const k = e.card(e.song()); await until(() => k.textContent.includes(AR.songPassAsk), 'ما زالت في الطريق');
+  await w.run('pull', { id: D, i: 0 }); const pc = w.device({ token: 'sara', projects: chat(D).concat(chat(C)) }), find = (id) => pc.win.__omranSong.kit.find(id), run = w.run; pc.idb['song-' + D] = new Blob([f]); w.run = async (op, b, u) => (op === 'keep' ? { s: 200, h: {}, j: { state: 'later', pass: 7 } } : run(op, b, u));
+  const box = pc.card(find(D)); for (let i = 0; i < 3; i++) await idle(pc); assert.deepEqual(ops(pc), ['wants', 'keep']); assert.ok(!box.textContent.includes(AR.songPassLater), 'مرّة واحدة قد تكون جهازًا آخر يرفعها');
+  require('vm').runInContext('{ const n = Date.now; Date.now = () => n() + 600000; }', pc.ctx); pc.card(find(C)); for (let i = 0; i < 3; i++) await idle(pc); assert.deepEqual(ops(pc), ['wants', 'keep', 'wants', 'keep']); assert.ok(box.textContent.includes(AR.songPassLater));
+});
+
+test('١١ البدء وحدها: لآخر أغنية ضغط ▶ عليها فقط، لا بعد «تحميل»، ولا فوق مايك مفتوح أو ردّ يُقرأ', async (t) => {
+  const w = world(t), f = crypto.randomBytes(2000), K = (d) => d.win.__omranSong.kit;
+  const ask = async (act) => { const d = w.device({ token: 'sara', projects: chat(A).concat(chat(B)) }), a = d.card(K(d).find(A)), b = d.card(K(d).find(B)); await act(d, a, b); await w.up(A, f); await w.up(B, f); await until(() => d.idb['song-' + A], 'وصلت'); await new Promise((r) => setTimeout(r, 20)); await w.run('forget', { ids: [A, B] }); return [play(a).textContent, play(b).textContent, a.textContent.includes(AR.songPassCame)]; };
+  const tap = async (c) => { play(c).fire('click'); await until(() => c.textContent.includes(AR.songPassAsk), 'طُلبت'); };
+  assert.deepEqual(await ask((d, a) => tap(a)), ['❚❚', '▶', false]);
+  assert.deepEqual(await ask(async (d) => { assert.equal(await K(d).blobOf(K(d).find(A)), null); }), ['▶', '▶', true]);
+  assert.deepEqual(await ask(async (d, a) => { await tap(a); d.ctx.isListening = true; }), ['▶', '▶', true]);
+  assert.deepEqual(await ask(async (d, a) => { await tap(a); d.ctx.currentCloudAudio = {}; }), ['▶', '▶', true]);
+  assert.deepEqual((await ask(async (d, a, b) => { await tap(a); await tap(b); })).slice(0, 2), ['▶', '❚❚']);
 });

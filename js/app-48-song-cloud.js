@@ -7,7 +7,7 @@
   'use strict';
   var S = window.__omranSong; if(!S || !S.kit) return;
   var K = S.kit, API = '/api/media?action=song&op=', KEPT = 'aiapp_song_cloud', DAY = 'aiapp_song_cloud_at', WAIT = 'aiapp_song_wait', MAX = 40 * 1024 * 1024, PART = 4 * 1024 * 1024; // = الخادم
-  var off = false, pass = 0, known = false, looked = 0, busy = null, asked = {}, fly = {}, todo = {}, since = 0, polling = false, at = {}, tried = {}, half = {}, line = Promise.resolve(), oldForget = window.omranClipForget; // at: go · done · full · big · pass
+  var off = false, pass = 0, known = false, looked = 0, late = {}, busy = null, asked = {}, fly = {}, todo = {}, since = 0, polling = false, at = {}, tried = {}, half = {}, line = Promise.resolve(), oldForget = window.omranClipForget; // at: go · done · full · big · pass
   function list(k){ try{ var a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a.filter(function(x){ return typeof x === 'string'; }) : []; }catch(e){ __swallow(e, 'cloud:list'); return []; } }
   function put(k, a){ try{ localStorage.setItem(k, JSON.stringify(a.slice(-800))); }catch(e){ __swallow(e, 'cloud:put'); } }
   function post(op, body, raw, ms){
@@ -17,8 +17,8 @@
   function kept(id){ return at[id] === 'done' || list(KEPT).indexOf(id) !== -1; }
   function mark(id){ var a = list(KEPT); if(a.indexOf(id) === -1){ a.push(id); put(KEPT, a); } }
   function say(id, st){ at[id] = st; var w = K.mounted[id]; if(w && w.__cloud) w.__cloud.textContent = text(id); }
-  function text(id){ var st = kept(id) ? 'done' : at[id]; return st ? '☁️ ' + K.tt({ go: 'songCloudGo', done: 'songCloudOk', full: 'songCloudFull', big: 'songCloudBig', pass: 'songPassOk' }[st]) : ''; }
-  async function local(id){ if(K.blobs[id]) return K.blobs[id]; try{ return (await idbGet('song-' + id)) || null; }catch(e){ __swallow(e, 'cloud:idb'); return null; } }
+  function text(id){ var st = kept(id) ? 'done' : at[id]; return st ? '☁️ ' + K.tt({ go: 'songCloudGo', done: 'songCloudOk', full: 'songCloudFull', big: 'songCloudBig', pass: 'songPassOk', later: 'songPassLater' }[st]) : ''; }
+  async function local(id){ if(K.blobs[id]) return K.blobs[id]; try{ return (await K.here(id)) || null; }catch(e){ __swallow(e, 'cloud:idb'); return null; } }
   async function send(id){
     if(off || kept(id) || at[id] === 'pass' || !K.token() || !K.find(id)) return;
     var b = await local(id); if(!b || !b.size) return;
@@ -38,12 +38,12 @@
         catch(e){ if(e.stop) throw e; __swallow(e, 'cloud:part'); }
         if(q && q.state) d = q; else if(++bad > 3) throw new Error('part'); else await K.sleep(2000 * bad);
       }
-      delete asked[id];
+      var again = asked[id]; delete asked[id]; if(d.state !== 'later') delete late[id];
       if(d.state === 'done' && d.pass) say(id, 'pass'); // عابرة أسبوعًا: لا علامة «محفوظة»
       else if(d.state === 'done'){
         mark(id); say(id, 'done');
         if((K.find(id) || {}).unsaved){ K.patch(id, { unsaved: 0 }); K.persist(); K.refresh(id); }
-      }else say(id, d.state === 'full' || d.state === 'big' ? d.state : '');
+      }else say(id, d.state === 'full' || d.state === 'big' ? d.state : again && (late[id] = (late[id] || 0) + 1) > 1 ? 'later' : ''); // مرّة قد تكون جهازًا آخر يرفعها الآن
     }catch(e){ __swallow(e, 'cloud:send'); say(id, ''); }
   }
   /** بمفاتيح المخزن: بطاقات رُسمت قبل أن يُعرف نوع الحفظ تُرفع الآن؛ وبلا مفاتيح تنتظر أن تُطلب */
@@ -91,8 +91,9 @@
     var o = waits(); delete o[id]; keepWaits(o);
     if(had || K.blobs[id]) return; // وصلت بضغطة ▶
     if(!b || typeof b === 'string'){ K.say(id, b === 'big' ? 'songPassBig' : b ? 'songCloudDay' : 'songGone'); return; }
-    K.blobs[id] = b; K.say(id, 'songPassCame'); w = K.mounted[id]; if(w && w.__ui) w.__ui.note.textContent = '';
-    idbSet('song-' + id, b).catch(function(e){ __swallow(e, 'cloud:rekeep'); });
+    K.blobs[id] = b; w = K.mounted[id]; if(w && w.__ui) w.__ui.note.textContent = '';
+    K.say(id, await Promise.race([K.stash(id, b), K.sleep(4000)]) ? 'songPassCame' : ''); // لا «انحفظت» إلّا بعد أن تُحفظ، ومخزن لا يردّ لا يحبسها
+    if(K.expected(id)) K.toggle(id).catch(function(e){ __swallow(e, 'cloud:play'); });
   }
   function hasSong(){ return state.projects.some(function(p){ return (p.messages || []).some(function(m){ var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; return c && !c.v && c.state === 'done'; }); }); }
   function look(gap){ return busy || (busy = seek(gap).finally(function(){ busy = null; })); }
@@ -133,6 +134,7 @@
   /* ── سطر البطاقة: رسمُها هو ما يضع ملفّها في طابور الرفع، مرّة لكلّ فتحة ── */
   function add(box, c, w){
     w.__cloud = K.el('div', 'omSgS omSgHint', text(c.id)); w.__cloud.setAttribute('role', 'status'); box.appendChild(w.__cloud);
+    if(waits()[c.id] && !K.blobs[c.id]) local(c.id).then(function(b){ if(!b && w.__ui && !w.__ui.hint.textContent) K.say(c.id, 'songPassAsk'); }); // ما زالت في الطريق بعد إعادة فتح الصفحة
     if(off || kept(c.id) || tried[c.id] || !K.token()) return;
     tried[c.id] = 1;
     var fresh = !!K.blobs[c.id]; // سُوّيت أو أُرفقت الآن؛ والقديمة بلا مفتاح تنتظر أن يطلبها جهاز
