@@ -33,9 +33,9 @@
     { k: 'docs', btn: 'btnDocs', roots: ['docModal'], x: 'docX', name: 'docsTitle',
       say: ['مساعد المستندات', 'المستندات', 'document assistant', 'documents'] },
     { k: 'email', btn: 'btnEmailAssist', roots: ['emailAssistModal'], x: 'emailAssistCloseBtn', name: 'emailAssistTitle',
-      say: ['مساعد البريد', 'مساعد الايميل', 'البريد', 'الايميل', 'بريدي', 'ايميلي', 'email assistant', 'my email'], kw: /(?:ايميلاتي|إيميلاتي|بريدي|رسائل (?:البريد|الايميل|الإيميل))|my (?:emails|inbox)/i },
+      say: ['مساعد البريد', 'مساعد الايميل', 'البريد', 'الايميل', 'بريدي', 'ايميلي', 'email assistant', 'my email'], kw: /(?:^|[^\u0600-\u06FF])(?:ايميلاتي|إيميلاتي|بريدي)(?![\u0600-\u06FF])|رسائل (?:البريد|الايميل|الإيميل)|my (?:emails|inbox)/i },
     { k: 'edu', btn: 'btnOmranEdu', roots: ['eduHubModal', 'omranEduModal'], x: 'eduCloseBtn', name: 'omranEduTitle',
-      say: ['التعليم', 'تعليم', 'مركز التعليم', 'education'], kw: /واجب(?:ي| ال)|حل (?:لي )?(?:مسأل|مساله|واجب)|ذاكر لي|اختبرني|homework|quiz me/i },
+      say: ['التعليم', 'تعليم', 'مركز التعليم', 'education'], kw: /(?:حل|حلّ|سو|سوّ|ساعدني في) (?:لي )?(?:ال)?(?:واجب|مسأل|مساله)|ذاكر لي|اختبرني|homework|quiz me/i },
     { k: 'religion', btn: 'btnReligion', roots: ['religionModal'], x: 'religionCloseBtn', name: 'religionModalTitle',
       say: ['التفسير الديني', 'الاسئله الدينيه', 'اسئله دينيه', 'religious insights', 'religion'] },
     { k: 'qibla', btn: 'btnQibla', roots: ['omranQiblaShell'], x: 'qClose', name: 'qiblaTitle',
@@ -115,22 +115,28 @@
     }
     return s;
   }
-  /* يردّ مفتاح الأداة، أو 'menu'، أو '' — سؤال أو جملة أطول من اسم أداة = '' دائمًا */
-  function ask(text){
-    var raw = String(text || '');
-    if(raw.length > MAX_ASK * 2 || raw.indexOf('?') >= 0 || raw.indexOf('؟') >= 0 || raw.indexOf('\n') >= 0) return '';
-    var s = norm(raw);
-    if(!s || s.length > MAX_ASK) return '';
-    var bare = s, i;
-    for(i = 0; i < TOOLS.length; i++){ if(TOOLS[i].say.indexOf(bare) >= 0) return TOOLS[i].k; } /* الاسم كما هو أوّلًا: «ورّني وأبنيه» يبدأ بكلمة من البادئات */
-    s = strip(s, TAIL, false); s = strip(s, TAIL, false);
-    s = strip(s, LEAD, true);
-    s = strip(s, MID, true);
-    if(!s) return '';
-    if(MENU.indexOf(s) >= 0 || MENU.indexOf(bare) >= 0) return 'menu';
-    for(i = 0; i < TOOLS.length; i++){ if(TOOLS[i].say.indexOf(s) >= 0) return TOOLS[i].k; }
+  /* اسم أداة: من say، أو الاسم الذي تعرضه الواجهة نفسها بلغتها الآن (بطاقتها وقائمتها تكتبانه — فيُفهم إن كُتب) */
+  function named(s){
+    for(var i = 0; i < TOOLS.length; i++){ if(TOOLS[i].say.indexOf(s) >= 0 || s === norm(nameOf(TOOLS[i]))) return TOOLS[i].k; }
     return '';
   }
+  /* { k: مفتاح الأداة أو 'menu'، verb: معها «افتح/شغّل/أبي» } أو null — سؤال أو جملة أطول من اسم أداة = null دائمًا */
+  function parse(text){
+    var raw = String(text || '');
+    if(raw.length > MAX_ASK * 2 || raw.indexOf('?') >= 0 || raw.indexOf('؟') >= 0 || raw.indexOf('\n') >= 0) return null;
+    var s = norm(raw);
+    if(!s || s.length > MAX_ASK) return null;
+    var bare = s, k = named(bare); /* الاسم كما هو أوّلًا: «ورّني وأبنيه» يبدأ بكلمة من البادئات */
+    if(k) return { k: k, verb: false };
+    s = strip(s, TAIL, false); s = strip(s, TAIL, false);
+    var rest = strip(s, LEAD, true), verb = rest !== s;
+    s = strip(rest, MID, true);
+    if(!s) return null;
+    if(MENU.indexOf(s) >= 0 || MENU.indexOf(bare) >= 0) return { k: 'menu', verb: verb };
+    k = named(s);
+    return k ? { k: k, verb: verb } : null;
+  }
+  function ask(text){ var p = parse(text); return p ? p.k : ''; }
 
   /* ── الحالة الحيّة: هل الأداة ظاهرة؟ ── */
   function shown(n){
@@ -168,19 +174,18 @@
     });
     L.homes = [];
   }
-  /* إغلاق بمنطق الأداة نفسه (زرّها)، ثمّ إخفاء صريح لما بقي ظاهرًا — فلا يرجع عنصر ظاهر إلى ملء الشاشة من غير طلب.
-     العناصر من سجلّ الحاضنة لا من المستند: بطاقة غادرت الشاشة عناصرها مفصولة، وgetElementById لا يرى المفصول. */
-  function shut(T, L){
-    var ns = L.homes.map(function(h){ return h.n; });
-    rootsOf(T).forEach(function(n){ if(ns.indexOf(n) < 0) ns.push(n); });
+  /* إغلاق بمنطق الأداة نفسه (زرّها)، ثمّ إخفاء صريح لما بقي ظاهرًا — فلا يبقى عنصر ظاهر فوق الشاشة من غير طلب.
+     يُنادى والعناصر في مكانها الأصليّ داخل المستند (release يرجّعها أوّلًا): زرّ الإغلاق وكود الأداة يبحثان بالمعرّف، والمفصول لا يُرى —
+     التلفزيون كان يبني شاشة ثانية، وما يُظهَر بصنف CSS (التعليم، المستندات) كان يأخذ display:none في السطر فلا يفتح بعدها. */
+  function shut(T, ns){
     var x = T.x ? byId(T.x) : null;
-    if(T.x && !x) ns.some(function(n){ x = n.querySelector ? n.querySelector('#' + T.x) : null; return !!x; });
     if(x && ns.some(shown)){ try{ x.click(); }catch(e){ __swallow(e, 'tool-dock:shut'); } }
     ns.forEach(function(n){
       if(!shown(n)) return;
       try{
-        if(n.tagName === 'DIALOG') n.close();
-        else { n.classList.remove('open'); n.style.display = 'none'; }
+        if(n.tagName === 'DIALOG'){ n.close(); return; }
+        n.classList.remove('open'); n.classList.remove('show');
+        if(shown(n)) n.style.display = 'none'; /* لمن يُظهَر بالسطر وحده: زرّه يكتب display من جديد عند الفتح */
       }catch(e){ __swallow(e, 'tool-dock:hide'); }
     });
   }
@@ -192,8 +197,9 @@
     clearInterval(L.timer);
     if(L.frame){ try{ L.frame.remove(); }catch(e){ __swallow(e, 'tool-dock:frame'); } }
     else {
-      if(how !== 'full') shut(T, L);
+      var ns = L.homes.map(function(h){ return h.n; });
       home(L);
+      if(how !== 'full') shut(T, ns); /* في المهمّة نفسها: لا رسم بين الإرجاع والإغلاق */
       if(how === 'full'){ try{ if(window.omranSwipeBack && typeof window.omranSwipeBack.sync === 'function') window.omranSwipeBack.sync(); }catch(e){ __swallow(e, 'tool-dock:back'); } }
     }
     var w = mounted[L.id];
@@ -221,13 +227,21 @@
     if(old && old.id === id) return;
     paint(w, 'live');
     var host = w.querySelector('.omTdHost');
-    var L = { id: id, host: host, homes: [], t0: Date.now(), seen: false, away: 0, timer: 0, frame: null };
+    var L = { id: id, host: host, homes: [], t0: Date.now(), seen: false, away: 0, timer: 0, frame: null, scrolled: [], focus: null };
+    try{
+      /* الشريط (إغلاق/ملء الشاشة) والأداة معًا في مدى القائمة: حاضنة أطول من القائمة تُخفي الشريط ولا رجعة إليه بالتمرير */
+      var list = byId('messages');
+      if(list && list.clientHeight > 0) host.style.height = Math.max(360, Math.min(700, list.clientHeight - 56)) + 'px';
+      host.addEventListener('scroll', function(e){ var n = e.target; if(!n || n === host || typeof n.scrollTop !== 'number') return; n.__omTdY = n.scrollTop; if(L.scrolled.indexOf(n) < 0) L.scrolled.push(n); }, true);
+      host.addEventListener('focusin', function(e){ L.focus = e.target; });
+      host.addEventListener('focusout', function(e){ if(L.focus === e.target) L.focus = null; });
+    }catch(e){ __swallow(e, 'tool-dock:host'); }
     if(T.url){
       if(old) release(T.k, 'closed');
       var f = L.frame = el('iframe', 'omTdFrame');
       f.setAttribute('allow', 'camera; microphone; display-capture; autoplay; fullscreen; clipboard-write; geolocation');
       f.setAttribute('title', nameOf(T));
-      f.src = T.url + (T.url.indexOf('?') >= 0 ? '&' : '?') + 'embed=1';
+      f.src = T.url;
       /* خروج الصفحة إلى التطبيق (زرّ رجوعها، أو طلبها تسجيل الدخول) = «أغلِق البطاقة»: يُمسك قبل أن يُحمَّل التطبيق كلّه داخل الإطار
          (Navigation API)، ومتصفّح بلا هذه الواجهة يُغلق عند وصول التحميل. الخروج بلا استعلام وبلا جلسة = الصفحة تطلب الدخول. */
       var leave = function(ask){ release(T.k, 'closed'); if(ask && !token() && typeof window.requireLogin === 'function') window.requireLogin('guestLimit'); };
@@ -236,6 +250,7 @@
         try{
           var cw = f.contentWindow;
           if(appPath(cw.location.pathname)){ leave(!cw.location.search); return; }
+          if(cw.document && cw.document.getElementById('prompt')){ release(T.k, 'fail'); return; } /* بلا شبكة: عامل الخدمة يردّ هيكل التطبيق مكان الصفحة */
           if(cw.navigation && typeof cw.navigation.addEventListener === 'function') cw.navigation.addEventListener('navigate', function(ev){
             try{
               var u = new URL(ev.destination.url);
@@ -260,6 +275,17 @@
     live[T.k] = L;
     L.timer = setInterval(function(){ tick(T.k); }, 250);
     tick(T.k);
+    /* القائمة مُرّرت إلى آخرها والبطاقة شريط صغير؛ الحاضنة أُضيفت تحته خارج الشاشة — تُحضَر ورأسها (الشريط) ظاهر */
+    try{ if(live[T.k] === L && typeof w.scrollIntoView === 'function') w.scrollIntoView({ block: 'start' }); }catch(e){ __swallow(e, 'tool-dock:view'); }
+  }
+  /* إعادة رسم المحادثة تفصل البطاقة وتعيدها: تمرير الأداة وتركيز حقلها يضيعان بالفصل فيُعادان */
+  function restore(L){
+    try{
+      L.scrolled = L.scrolled.filter(function(n){ return L.host.contains(n); });
+      L.scrolled.forEach(function(n){ if(n.scrollTop !== n.__omTdY) n.scrollTop = n.__omTdY; });
+      var f = L.focus;
+      if(f && L.host.contains(f) && typeof f.focus === 'function' && document.activeElement === document.body) f.focus({ preventScroll: true });
+    }catch(e){ __swallow(e, 'tool-dock:restore'); }
   }
   function full(id){
     var w = mounted[id], c = w && w.__c, T = c && byK[c.k];
@@ -274,7 +300,7 @@
 
   /* الأداة فُتحت من زرّها في شاشة الأدوات وهي في بطاقة: تخرج من البطاقة أوّلًا، ثمّ يفتحها زرّها كعادته */
   document.addEventListener('click', function(e){
-    if(selfClick) return;
+    if(selfClick || e.isTrusted === false) return;
     try{
       var b = e.target && e.target.closest ? e.target.closest('button[id]') : null, T = b && byBtn[b.id];
       if(T && live[T.k] && !live[T.k].frame) release(T.k, 'full');
@@ -296,7 +322,15 @@
       '.omTdMain:hover{background:var(--accent,#7c5cff);filter:brightness(1.08);}' +
       '.omTdNote{padding:0 12px 10px;font-size:12.5px;color:var(--muted,#98a0b3);line-height:1.7;}' +
       /* transform: الحاضنة إطار مرجعيّ لكلّ position:fixed داخلها، وطبقة تراصّ مستقلّة — z-index الأداة لا يعلو التطبيق */
-      '.omTdHost{position:relative;height:min(700px,78vh);min-height:360px;transform:translateZ(0);overflow:hidden;overscroll-behavior:contain;border-top:1px solid var(--border,rgba(255,255,255,.12));background:var(--bg,#0a0b10);}' +
+      '.omTdHost{position:relative;height:min(700px,78vh);min-height:360px;transform:translateZ(0);overflow:hidden;container-type:inline-size;border-top:1px solid var(--border,rgba(255,255,255,.12));background:var(--bg,#0a0b10);}' +
+      /* tokens.css يحشو هذه الأدوات بـ(100vw − 1100px)/2 على الحاسوب: على شاشة ١٩٢٠ يبقى للأداة ٢٦٠ بكسل داخل البطاقة */
+      'html:not(.mobile-ui) .omTdHost #portraitStyleModal > div,html:not(.mobile-ui) .omTdHost #designAiModal > div,html:not(.mobile-ui) .omTdHost #fashionAiModal > div,html:not(.mobile-ui) .omTdHost #studioAiModal > div,html:not(.mobile-ui) .omTdHost #constructionModal > div,html:not(.mobile-ui) .omTdHost #religionModal > div,html:not(.mobile-ui) .omTdHost #emailAssistModal > div{padding-left:24px !important;padding-right:24px !important;}' +
+      /* صانع الفيديو يصير عمودًا واحدًا بسؤال عرض الشاشة (modules.css: max-width 860px)؛ هنا السؤال عن عرض البطاقة */
+      '.omTdHost #videoMakerModal .vmk-studio{max-height:100% !important;}' +
+      '@container (max-width:860px){.omTdHost #videoMakerModal .vmk-studio{display:flex !important;flex-direction:column;gap:14px;overflow-y:auto;}.omTdHost #videoMakerModal .vmk-side{position:static;max-height:none;overflow:visible;}.omTdHost #videoMakerModal .vmk-stage{max-width:100% !important;}.omTdHost #videoMakerModal .vmk-cards{grid-template-columns:repeat(2,minmax(0,1fr));}.omTdHost #videoMakerModal .vmk-main{max-height:none;overflow:visible;}}' +
+      /* «شاشة السوق» تكبّر المستند كلّه وصفحة الأسهم إلى 100vh: للبطاقة زرّ «ملء الشاشة» */
+      '.omTdHost #stocksFullBtn{display:none !important;}' +
+      '.omTdOff{display:none !important;}' +
       '.omTdHost > dialog{position:absolute !important;inset:0 !important;margin:0 !important;width:100% !important;max-width:none !important;height:100% !important;max-height:none !important;border:0 !important;border-radius:0 !important;box-sizing:border-box;overflow:auto;}' +
       '.omTdFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg,#0a0b10);}' +
       '.omTdGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:4px 12px 12px;}' +
@@ -321,12 +355,13 @@
     if(c.k === 'menu'){
       w.appendChild(el('div', 'omTdBar')).appendChild(el('div', 'omTdName', tt('tdMenu')));
       var grid = el('div', 'omTdGrid');
-      TOOLS.filter(avail).forEach(function(X){ grid.appendChild(button('omTdPick', nameOf(X), function(){ card(X.k); })); });
+      TOOLS.filter(avail).forEach(function(X){ grid.appendChild(button('omTdPick', nameOf(X), function(){ if(!card(X.k)) click(X); })); }); /* ردّ يُكتب الآن: تفتح فوق الشاشة كعادتها */
       w.appendChild(grid);
       tag(w, false);
       return;
     }
-    if(!T) return;
+    w.classList.toggle('omTdOff', !T || !avail(T)); /* أداة لا يراها هذا الحساب أو هذا الجهاز (وضع المتجر، موقوفة): لا تُعرض باسمها */
+    if(!T || !avail(T)) return;
     var bar = el('div', 'omTdBar');
     bar.appendChild(el('div', 'omTdName', nameOf(T)));
     if(mode === 'live'){
@@ -350,7 +385,12 @@
     css();
     c = c || {};
     var w = mounted[c.id];
-    if(w && w.__lang === tt('tdOpen')){ w.__c = c; tag(w, w.__mode === 'live'); return w; } /* العقدة نفسها: الأداة الحيّة لا تنقطع بإعادة الرسم */
+    if(w && w.__lang === tt('tdOpen')){ /* العقدة نفسها: الأداة الحيّة لا تنقطع بإعادة الرسم */
+      w.__c = c; tag(w, w.__mode === 'live');
+      var T1 = byK[c.k], L1 = T1 && live[T1.k];
+      if(L1 && L1.id === c.id && !L1.frame) setTimeout(function(){ restore(L1); }, 0);
+      return w;
+    }
     if(w){ var T0 = byK[c.k]; if(T0 && live[T0.k] && live[T0.k].id === c.id) release(T0.k, 'closed'); }
     w = mounted[c.id] = el('div', 'omTdCard'); w.setAttribute('data-keep-emoji', '1'); w.__c = c; w.__lang = tt('tdOpen');
     paint(w, 'idle');
@@ -371,38 +411,60 @@
       window.__chatEditRequest = null;
       try{ if(typeof setChatEditNotice === 'function') setChatEditNotice(false); }catch(e){ __swallow(e, 'tool-dock:edit'); }
     }
-    cur.messages.push({ role: 'assistant', _sys: 'tool', content: T ? tt(T.act ? 'tdIntroAct' : 'tdIntro').replace('{t}', nameOf(T)) : '', cards: { kind: 'tool', tool: { id: id, k: k } } });
+    cur.messages.push({ role: 'assistant', _sys: 'tool', content: T ? tt(T.act ? 'tdIntroAct' : 'tdIntro') : '', cards: { kind: 'tool', tool: { id: id, k: k } } });
     cur.updatedAt = Date.now(); cur.lastMsgWasImageEdit = false;
     document.body.classList.remove('omranWelcome');
     try{ var ov = byId('sectionsToolsOverlay'); if(ov) ov.classList.remove('show'); }catch(e){ __swallow(e, 'tool-dock:overlay'); }
     if(T && !T.act) auto = id;
-    renderAll(); saveState();
+    /* الرسالتان في المحادثة من الآن: عطل في الرسم أو الحفظ لا يعيد الرسالة إلى المسار العاديّ (كانت تُرسل مرّتين) */
+    try{
+      window.__renderMsgSig = ''; /* تعديل رسالة وإرسالها بنصّها: بصمة الرسم لا تتغيّر فيُتخطّى الرسم والبطاقة الجديدة لا تظهر */
+      renderAll(); saveState();
+    }catch(e){ __swallow(e, 'tool-dock:render'); }
+    if(auto === id && !mounted[id]) auto = ''; /* لم تُرسم (خارج نافذة الرسم): لا تُفتح لاحقًا من غير طلب */
     return id;
   }
-  /* من زرّ أو ملاحظة (لا رسالة مستخدم). true = وُضعت البطاقة */
-  function card(k){
+  /* ردّ يُكتب الآن في المحادثة المعروضة: إضافة رسالة تعيد رسم القائمة فتمسح فقاعة البثّ وتجعل «إيقاف» يرمي ما كُتب */
+  function busy(){ try{ return typeof genAbortController !== 'undefined' && !!genAbortController; }catch(e){ return false; } }
+  /* آخر ما قبل هذه الرسالة سؤال من المساعد أو خياراته: كلمة واحدة بعده جواب عليه لا طلب أداة («أيّ مجال يهمّك؟» ← «الأسهم») */
+  function answering(cur, end){
+    var m = cur && cur.messages ? cur.messages[end - 1] : null;
+    if(!m || m.role !== 'assistant' || m._sys) return false;
+    var c = String(m.content || '').trim(), last = c.charAt(c.length - 1);
+    return last === '?' || last === '؟' || c.indexOf('[[OPT') >= 0 || c.indexOf('[[MULTI') >= 0 || !!(m.cards && m.cards.chips && m.cards.chips.length);
+  }
+  /* من زرّ أو ملاحظة أو مسار في الإرسال (userText: رسالة المستخدم التي طلبتها، إن وُجدت). true = وُضعت البطاقة */
+  function card(k, userText){
     var T = byK[k];
     if(k !== 'menu' && (!T || !avail(T))) return false;
-    try{ push(k, null); return true; }catch(e){ __swallow(e, 'tool-dock:card'); return false; }
+    if(busy()) return false;
+    try{ push(k, userText == null || userText === '' ? null : String(userText)); return true; }catch(e){ __swallow(e, 'tool-dock:card'); return false; }
   }
   /* بوّابة الإرسال (app-09، قبل مصنّف الوسائط): true = الرسالة طلب أداة ووُضعت بطاقتها */
   function send(text){
-    var k = ask(text);
+    var q = parse(text), k = q ? q.k : '';
     if(!k) return false;
     try{
       if(k !== 'menu' && !avail(byK[k])) return false; /* موقوفة أو مخفيّة: المحادثة تجيب كما كانت */
       if(typeof pendingAttachments !== 'undefined' && pendingAttachments && pendingAttachments.length) return false;
-      var mode = String(window.__omMode || '');
-      if(mode === 'cc' || mode.indexOf('image') === 0 || window.__agentModeOn === true) return false;
-      push(k, text);
-      var p = byId('prompt'); if(p) p.value = '';
-      try{ if(window.__promptAutoGrow) window.__promptAutoGrow(); }catch(e){ __swallow(e, 'tool-dock:grow'); }
-      return true;
-    }catch(e){ __swallow(e, 'tool-dock:send'); return false; }
+      /* أيّ وضع اختاره المستخدم (بحث الويب، التفكير، التعلّم، الصور، الكود) والوكيل: رسالته لذلك الوضع */
+      if(window.__omMode || window.__agentModeOn === true) return false;
+      var cur = getCurrent(), ed = window.__chatEditRequest, end = cur ? cur.messages.length : 0;
+      if(cur && ed && ed.projectId === cur.id && ed.index >= 0 && ed.index < cur.messages.length){
+        /* تعديل أو إعادة توليد: يبقى في المحادثة ما لم يكن الدور نفسه طلب أداة (بعده بطاقتها) — دور عاديّ بصورته لا يُستبدل ببطاقة */
+        var was = cur.messages[ed.index], nxt = cur.messages[ed.index + 1];
+        if((was && was.attachments && was.attachments.length) || !(nxt && nxt.cards && nxt.cards.kind === 'tool')) return false;
+        end = ed.index;
+      }
+      if(!q.verb && answering(cur, end)) return false;
+    }catch(e){ __swallow(e, 'tool-dock:gate'); return false; }
+    try{ push(k, text); }catch(e){ __swallow(e, 'tool-dock:send'); }
+    try{ var p = byId('prompt'); if(p) p.value = ''; if(window.__promptAutoGrow) window.__promptAutoGrow(); }catch(e){ __swallow(e, 'tool-dock:grow'); }
+    return true;
   }
   window.omranToolSend = send;
-  /* الملاحظة تحت الردّ وقائمة القدرات (app-04/app-05): تفتح الأداة هنا بدل شاشتها. تأخذ معرّف الزرّ */
-  window.omranToolInChat = function(btnId){ var T = byBtn[btnId]; return !!T && card(T.k); };
+  /* الملاحظة تحت الردّ وقائمة القدرات (app-04/app-05) وطلب الفيديو (app-09): تفتح الأداة هنا بدل شاشتها. تأخذ معرّف الزرّ */
+  window.omranToolInChat = function(btnId, userText){ var T = byBtn[btnId]; return !!T && card(T.k, userText); };
 
   /* تلميح تحت الردّ لأدوات أكثر: نفس آليّة APP_CAPABILITIES القائمة، بالأدوات الظاهرة وحدها */
   try{
@@ -414,17 +476,5 @@
     }
   }catch(e){ __swallow(e, 'tool-dock:caps'); }
 
-  /* طلب فيديو من المحادثة كان يفتح صانع الفيديو فوقها: الآن يفتحه في بطاقة داخلها، معبّأً بالطلب نفسه */
-  try{
-    var openVideo = window.omranOpenVideoMaker;
-    if(typeof openVideo === 'function'){
-      window.omranOpenVideoMaker = function(){
-        var r = openVideo.apply(this, arguments);
-        try{ if(avail(byK.video) && !live.video) card('video'); }catch(e){ __swallow(e, 'tool-dock:video'); }
-        return r;
-      };
-    }
-  }catch(e){ __swallow(e, 'tool-dock:video-wrap'); }
-
-  window.__omranToolDock = { ask: ask, norm: norm, tools: TOOLS, avail: avail, live: live, go: go, card: card }; // للاختبار
+  window.__omranToolDock = { ask: ask, parse: parse, norm: norm, tools: TOOLS, avail: avail, live: live, go: go, card: card }; // للاختبار
 })();

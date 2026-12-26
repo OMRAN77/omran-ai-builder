@@ -56,7 +56,7 @@ function app(o) {
   const ctx = {
     window: win, state, console, location: { origin: 'https://x' }, pendingAttachments: o.atts || [], OMRAN_PAUSED_TOOLS: o.paused, APP_CAPABILITIES: [{ id: 'btnDocs', kw: /x/ }],
     document: { head: doc.head, body: doc.body, createElement: (t) => new El(t, doc), getElementById: (id) => (doc.ids[id] && doc.ids[id].isConnected ? doc.ids[id] : null) /* كالمتصفّح: المفصول عن المستند لا يُرى */, addEventListener: (k, f, cap) => { if (cap) (doc.capture[k] = doc.capture[k] || []).push(f); } },
-    getComputedStyle: (e) => ({ display: (e.style.display === 'none' || o.cssHidden.includes(e.id)) ? 'none' : 'block', visibility: 'visible' }),
+    getComputedStyle: (e) => ({ display: (e.style.display === 'none' || o.cssHidden.includes(e.id) || (e.byClass && !e.classList.contains('open'))) ? 'none' : 'block', visibility: 'visible' }),
     getCurrent: () => state.projects.find((p) => p.id === state.currentId) || null, renderAll: () => { log.renders++; ctx.draw(); flush(); }, saveState: () => { log.saves++; },
     t: (k) => AR[k] || ('«' + k + '»'), __swallow: (e, tag) => { throw new Error(tag + ': ' + (e && e.message)); }, setChatEditNotice() {},
     setInterval: (f) => { timers.push(f); return timers.length; }, clearInterval: (n) => { timers[n - 1] = null; }, setTimeout: (f) => { later.push(f); return 0; }, Date, Promise,
@@ -70,8 +70,11 @@ function app(o) {
   probe.window.__omranToolDock.tools.forEach((T) => {
     const b = mk('button', T.btn, stash);
     if (o.paused.includes(T.btn)) b.hidden = true;
-    (T.roots || []).forEach((id, i) => { const r = mk(id === 'clockDialog' || id === 'templatesModal' ? 'dialog' : 'div', id, stash); r.style.display = 'none'; if (i === 0) b.onclick = () => { r.style.display = 'flex'; }; });
-    if (T.x) { const x = mk('button', T.x, doc.ids[T.roots[0]]); x.onclick = () => { T.roots.forEach((id) => { doc.ids[id].style.display = 'none'; }); }; }
+    const byClass = T.k === 'edu' || T.k === 'docs'; /* كالتطبيق: #eduHubModal.open و.xm.open — لا display في السطر */
+    (T.roots || []).forEach((id, i) => { const r = mk(id === 'clockDialog' || id === 'templatesModal' ? 'dialog' : 'div', id, stash); if (byClass) r.byClass = true; else r.style.display = 'none'; if (i === 0) b.onclick = () => { if (byClass) r.classList.add('open'); else r.style.display = 'flex'; }; });
+    if (T.x) { const x = mk('button', T.x, doc.ids[T.roots[0]]); x.onclick = () => {
+      if (T.k === 'tv') { const r = ctx.document.getElementById(T.roots[0]); log.tvFound = !!r; if (r) r.style.display = 'none'; return; } /* كالتلفزيون: يبحث عن شاشته بالمعرّف */
+      T.roots.forEach((id) => { if (byClass) doc.ids[id].classList.remove('open'); else doc.ids[id].style.display = 'none'; }); }; }
   });
   vm.runInContext(SRC.replace("window.__omranToolDock = {", "window.__omranToolDock = { release: release, tick: tick,"), ctx);
   const D = win.__omranToolDock;
@@ -137,12 +140,12 @@ test('٦ الطلب: رسالة المستخدم ثمّ بطاقة مجّاني�
   assert.equal(a.send('افتح الديكور'), true);
   const m = a.cur().messages;
   assert.deepEqual(m.map((x) => x.role), ['user', 'assistant']); assert.equal(m[0].content, 'افتح الديكور'); assert.equal(m[1]._sys, 'tool'); assert.equal(m[1].cards.tool.k, 'decor'); assert.match(m[1].cards.tool.id, /^tl[a-z0-9]+$/);
-  assert.ok(m[1].content.includes('designAiTitle') && m[1].content.includes('هنا في المحادثة')); /* اسم الأداة من مفتاحها في الواجهة */ assert.equal(a.prompt.value, ''); assert.ok(!a.overlay.classList.contains('show')); assert.ok(a.log.renders >= 1 && a.log.saves >= 1);
+  assert.equal(m[1].content, dict('ar').tdIntro); assert.ok(!m[1].content.includes('designAiTitle')); /* النصّ المحفوظ بلا اسم الأداة: محادثة تُفتح على جهاز لا يراها */ assert.equal(a.prompt.value, ''); assert.ok(!a.overlay.classList.contains('show')); assert.ok(a.log.renders >= 1 && a.log.saves >= 1);
   const w = a.cardOf(-1), host = w.querySelector('.omTdHost'), rootEl = a.el('designAiModal');
   assert.equal(a.el('btnDesignAI').clicks, 1); assert.equal(rootEl.parentNode, host); assert.equal(rootEl.style.display, 'flex'); assert.equal(w.__mode, 'live'); assert.ok(w.parentNode.classList.contains('omTdMsg'));
   assert.deepEqual(Object.keys(a.D.live), ['decor']);
   const b = app({ projects: [{ id: 'p1', messages: [] }], atts: [{ isImage: true }] }); assert.equal(b.send('الديكور'), false);
-  const c = app({ projects: [{ id: 'p1', messages: [] }] }); c.win.__agentModeOn = true; assert.equal(c.send('الديكور'), false); c.win.__agentModeOn = false; c.win.__omMode = 'image_nano'; assert.equal(c.send('الديكور'), false);
+  const c = app({ projects: [{ id: 'p1', messages: [] }] }); c.win.__agentModeOn = true; assert.equal(c.send('الديكور'), false); c.win.__agentModeOn = false; for (const md of ['image_nano', 'web', 'think', 'learn', 'cc']) { c.win.__omMode = md; assert.equal(c.send('الديكور'), false, md); } c.win.__omMode = null; assert.equal(c.send('الديكور'), true);
   const d = app(); assert.equal(d.send('الأسهم'), true); assert.equal(d.state.projects.length, 1); assert.equal(d.cur().title, 'الأسهم'); /* بلا محادثة: تُنشأ */
 });
 
@@ -192,13 +195,13 @@ test('١٠ أداة لم تفتح (زرّها لم يُظهر شيئًا) تقو
   a.cardOf(-1).btn('ابدأ').click(); assert.equal(a.el('btnImgToPdf').clicks, 1); assert.equal(a.cardOf(-1).__mode, 'idle');
 });
 
-test('١١ الصفحات المستقلّة (الإعلانات، غرفة الربع) إطار داخل البطاقة بعلم embed، وزرّها لا يُضغط فلا تغادر التطبيق', () => {
+test('١١ الصفحات المستقلّة (الإعلانات، غرفة الربع) إطار داخل البطاقة بعنوانها كما هو، وزرّها لا يُضغط فلا تغادر التطبيق', () => {
   const a = app({ projects: [{ id: 'p1', messages: [] }] });
   a.send('استوديو الإعلانات'); a.run();
   const f = a.cardOf(-1).all((e) => e.tagName === 'IFRAME')[0];
-  assert.ok(f); assert.equal(f.src, '/ad-studio.html?embed=1'); assert.match(f.attrs.allow, /camera; microphone/); assert.equal(a.el('btnAdStudio').clicks, 0);
+  assert.ok(f); assert.equal(f.src, '/ad-studio.html'); assert.match(f.attrs.allow, /camera; microphone/); assert.equal(a.el('btnAdStudio').clicks, 0);
   a.cardOf(-1).btn('إغلاق').click(); assert.equal(a.cardOf(-1).all((e) => e.tagName === 'IFRAME').length, 0); assert.equal(a.cardOf(-1).__mode, 'idle');
-  a.send('غرفة الربع'); a.run(); assert.equal(a.cardOf(-1).all((e) => e.tagName === 'IFRAME')[0].src, '/room?embed=1');
+  a.send('غرفة الربع'); a.run(); assert.equal(a.cardOf(-1).all((e) => e.tagName === 'IFRAME')[0].src, '/room');
 });
 
 test('١٢ الربط: البوّابة مرّة واحدة بعد الأغنية وقبل مصنّف الوسائط، البطاقة ومكانها المحجوز، الجزء مؤجَّل، والسحب لا يغلق أداة في بطاقة', () => {
@@ -209,6 +212,10 @@ test('١٢ الربط: البوّابة مرّة واحدة بعد الأغني�
   assert.match(read('js/app-05-swipe-back.js'), /if\(!el \|\| \(el\.closest && el\.closest\('\.omTdHost'\)\)\) return false;/);
   const m = read('js/app-04-i18n-state.js'); assert.match(m, /!\(m\.cards && m\.cards\.kind === 'tool'\) && !\(m\.cards && m\.cards\.kind === 'song'\)\)\{/); assert.match(m, /window\.omranToolInChat\(__hint\.id\)\)\) openFeatureById\(__hint\.id\)/);
   assert.match(read('js/app-05-ui.js'), /window\.omranToolInChat\(it\.id\)\)\) openFeatureById\(it\.id\)/);
+  assert.match(m, /!m\.code && !\(m\.cards && m\.cards\.kind === 'tool'\) &&/); /* لا ملاحظة تحت بطاقة الأداة نفسها */
+  assert.match(s, /window\.omranToolInChat\('btnVideoMaker', text\)/); assert.match(m, /window\.omranOpenVideoMaker\(__vidPrompt\); if\(typeof window\.omranToolInChat === 'function'\) window\.omranToolInChat\('btnVideoMaker'\)/);
+  assert.match(s, /omranToolShown\(el\) && !\(el\.closest && el\.closest\('\.omTdHost'\)\)/); /* لصق في المحادثة لا يذهب لأداة في بطاقة */
+  assert.ok(!/omranOpenVideoMaker/.test(SRC.replace(/\/\*[\s\S]*?\*\//g, ''))); /* لا تغليف لدالّة عامّة تناديها مها أيضًا */
 });
 
 test('١٣ ١٤ لغة: المفاتيح نفسها بمتغيّراتها، بلا اسم مزوّد، وبلا حروف عربيّة في غير العربيّة والأرديّة؛ والجزء بلا innerHTML ولا نظرة خلفيّة', () => {
@@ -223,4 +230,67 @@ test('١٣ ١٤ لغة: المفاتيح نفسها بمتغيّراتها، ب�
   }
   const code = SRC.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/innerHTML|\(\?<[=!]/.test(code)); assert.ok(!/gemini|openai|claude|groq/i.test(code));
+});
+
+test('١٤ السياق: كلمة واحدة بعد سؤال المساعد أو خياراته جواب عليه لا طلب أداة؛ «افتح …» الصريحة تفتح دائمًا', () => {
+  const chat = (last) => app({ projects: [{ id: 'p1', messages: [{ role: 'user', content: 'ساعدني' }, last] }] });
+  for (const c of ['أي مجال يهمك؟', 'Which field interests you?', 'اختر: [[OPT]]الأسهم|العقار[[/OPT]]']) {
+    const a = chat({ role: 'assistant', content: c }); assert.equal(a.send('الأسهم'), false, c); assert.equal(a.cur().messages.length, 2);
+    assert.equal(a.send('افتح الأسهم'), true, c);
+  }
+  const b = chat({ role: 'assistant', content: 'هذي نتائج', cards: { chips: ['الأزياء'] } }); assert.equal(b.send('الأزياء'), false);
+  const c = chat({ role: 'assistant', content: 'تمّ، هذا الجواب.' }); assert.equal(c.send('الأسهم'), true);
+  assert.equal(c.send('الديكور'), true); /* بعد بطاقة أداة (ليست سؤالًا) */
+});
+
+test('١٥ تعديل وإعادة توليد: دور عاديّ يبقى في المحادثة (وصورته معه)، ودور كان طلب أداة يُستبدل ببطاقته — والرسم مضمون ولو لم تتغيّر البصمة', () => {
+  const a = app({ projects: [{ id: 'p1', messages: [{ role: 'user', content: 'ديكور', attachments: [{ isImage: true }] }, { role: 'assistant', content: 'ردّ عاديّ.' }] }] });
+  a.win.__chatEditRequest = { projectId: 'p1', index: 0 }; assert.equal(a.send('ديكور'), false); assert.equal(a.cur().messages[0].attachments.length, 1);
+  const b = app({ projects: [{ id: 'p1', messages: [{ role: 'user', content: 'الأسهم' }, { role: 'assistant', content: 'ردّ عاديّ.' }] }] });
+  b.win.__chatEditRequest = { projectId: 'p1', index: 0 }; assert.equal(b.send('الأسهم'), false);
+  const c = app({ projects: [{ id: 'p1', messages: [] }] }); c.send('افتح الديكور'); c.run(); const first = c.cur().messages[1].cards.tool.id;
+  c.win.__renderMsgSig = 'same'; c.win.__chatEditRequest = { projectId: 'p1', index: 0 }; assert.equal(c.send('افتح الديكور'), true); c.run();
+  assert.equal(c.cur().messages.length, 2); assert.notEqual(c.cur().messages[1].cards.tool.id, first); assert.equal(c.win.__renderMsgSig, ''); assert.equal(c.win.__chatEditRequest, null);
+  assert.equal(c.cardOf(-1).__mode, 'live'); assert.equal(c.el('designAiModal').parentNode, c.cardOf(-1).querySelector('.omTdHost'));
+});
+
+test('١٦ مغادرة المحادثة: العناصر ترجع للمستند قبل الإغلاق — ما يُظهَر بصنف يفتح بعدها، وزرّ إغلاق يبحث بالمعرّف يجد عنصره', () => {
+  const a = app({ projects: [{ id: 'p1', messages: [] }, { id: 'p2', messages: [] }], paused: ['btnExpense', 'btnCV', 'btnQuickTemplates'] });
+  a.send('التعليم'); a.run(); const edu = a.el('eduHubModal'); assert.ok(edu.classList.contains('open')); assert.equal(a.cardOf(-1).__mode, 'live');
+  a.send('التلفزيون'); a.run(); const tv = a.el('omranTvShell');
+  a.state.currentId = 'p2'; a.ctx.renderAll(); a.run(3);
+  assert.deepEqual(Object.keys(a.D.live), []); assert.equal(edu.parentNode, a.stash); assert.ok(!edu.classList.contains('open'));
+  assert.notEqual(edu.style.display, 'none'); /* لا display:none في السطر: كان يغلب الصنف فلا تفتح حتّى إعادة التحميل */
+  a.el('btnOmranEdu').click(); assert.equal(a.ctx.getComputedStyle(edu).display, 'block');
+  assert.equal(a.log.tvFound, true); assert.equal(tv.parentNode, a.stash); assert.equal(tv.style.display, 'none');
+});
+
+test('١٧ ردّ يُكتب الآن: الملاحظة والقائمة لا تضيفان رسالة (تمسح فقاعة البثّ) — تفتح الأداة فوق الشاشة كعادتها', () => {
+  const a = app({ projects: [{ id: 'p1', messages: [] }] }); a.send('الأدوات'); a.run();
+  a.ctx.genAbortController = { abort() {} };
+  assert.equal(a.win.omranToolInChat('btnDocs'), false); assert.equal(a.cur().messages.length, 2);
+  a.cardOf(-1).all((e) => e.classList.contains('omTdPick'))[0].click(); assert.equal(a.cur().messages.length, 2); assert.equal(a.el(a.D.tools.filter(a.D.avail)[0].btn).clicks, 1);
+  a.ctx.genAbortController = null; assert.equal(a.win.omranToolInChat('btnDocs'), true); assert.equal(a.cur().messages.length, 3);
+});
+
+test('١٨ طلب فيديو من المحادثة: رسالة المستخدم تُسجَّل والصانع في بطاقة؛ طلب ثانٍ والصانع حيّ = بطاقة جديدة تسحبه (لا طلب يضيع)', () => {
+  const a = app({ projects: [{ id: 'p1', messages: [] }] }), v = a.el('videoMakerModal');
+  v.style.display = 'flex'; /* المسار فتحه معبّأً قبل النداء */
+  assert.equal(a.win.omranToolInChat('btnVideoMaker', 'سوّ فيديو عن البحر'), true); a.run();
+  assert.deepEqual(a.cur().messages.map((m) => m.role), ['user', 'assistant']); assert.equal(a.cur().messages[0].content, 'سوّ فيديو عن البحر');
+  assert.equal(a.el('btnVideoMaker').clicks, 0); assert.equal(v.parentNode, a.cardOf(-1).querySelector('.omTdHost'));
+  assert.equal(a.win.omranToolInChat('btnVideoMaker', 'سوّ فيديو عن دبي'), true); a.run();
+  assert.equal(a.cur().messages.length, 4); assert.equal(a.cardOf(0).__mode, 'idle'); assert.equal(a.cardOf(1).__mode, 'live'); assert.equal(v.parentNode, a.cardOf(1).querySelector('.omTdHost')); assert.equal(v.style.display, 'flex');
+});
+
+test('١٩ الاسم كما تعرضه الواجهة يُفهم، وبطاقة محفوظة لأداة لا يراها هذا الجهاز لا تعرض اسمها ولا زرّها', () => {
+  assert.equal(ask('designAiTitle'), 'decor'); assert.equal(ask('افتح «stocksTitle»'), 'stocks'); /* t() في الاختبار يردّ المفتاح: هذا اسم الواجهة */
+  const pj = (x) => JSON.stringify(a0.D.parse(x)); /* الكائن من سياق آخر: يُقارَن نصًّا */
+  assert.equal(pj('افتح الديكور'), '{"k":"decor","verb":true}'); assert.equal(pj('الديكور'), '{"k":"decor","verb":false}'); assert.equal(pj('الديكور؟'), 'null');
+  const a = app({ projects: [{ id: 'p1', messages: [{ role: 'assistant', _sys: 'tool', content: 'x', cards: { kind: 'tool', tool: { id: 'tlold1', k: 'cv' } } }, { role: 'assistant', _sys: 'tool', content: 'x', cards: { kind: 'tool', tool: { id: 'tlold2', k: 'nosuchtool' } } }] }] });
+  a.ctx.renderAll();
+  for (const i of [0, 1]) { const w = a.cardOf(i); assert.ok(w.classList.contains('omTdOff')); assert.equal(w.textContent, ''); }
+  const kw = Object.fromEntries(a0.D.tools.filter((T) => T.kw).map((T) => [T.k, T.kw]));
+  for (const s of ['كم الرمز البريدي لمدينة العين', 'وش صندوق بريدي الشركة']) assert.ok(!kw.email.test(s) || s.includes(' بريدي '), s);
+  assert.ok(!kw.email.test('كم الرمز البريدي لمدينة العين')); assert.ok(kw.email.test('اقرأ بريدي')); assert.ok(!kw.edu.test('وش واجب العزاء عندكم')); assert.ok(kw.edu.test('حل لي واجب الرياضيات'));
 });

@@ -2230,7 +2230,7 @@ function renderMessages(keepScroll){
         __mc = __mc.replace(/__ACTION_VIDEO:\s*[^\n]*/g, '').replace(/\n{3,}/g, '\n\n').trim();
         if(__vidPrompt && mIdx === cur.messages.length - 1){
           setTimeout(function(){
-            try{ if(typeof window.omranOpenVideoMaker === 'function') window.omranOpenVideoMaker(__vidPrompt); }catch(e){ try{ __swallow(e,'chat:video-open'); }catch(_){ typeof __swallow === 'function' && __swallow(_, 'app-04-i18n-state:2197'); /* guard-ok */ } }
+            try{ if(typeof window.omranOpenVideoMaker === 'function'){ window.omranOpenVideoMaker(__vidPrompt); if(typeof window.omranToolInChat === 'function') window.omranToolInChat('btnVideoMaker'); /* v-tool-dock: في بطاقة داخل المحادثة */ } }catch(e){ try{ __swallow(e,'chat:video-open'); }catch(_){ typeof __swallow === 'function' && __swallow(_, 'app-04-i18n-state:2197'); /* guard-ok */ } }
           }, 800);
         }
       }
@@ -2873,7 +2873,7 @@ function renderMessages(keepScroll){
         bubbleCol.appendChild(copyMsgBtn);
         // ✨ v363: ملاحظة تلقائية آخر الرد تقترح الميزة المناسبة من رسالة المستخدم السابقة
         try{
-          if(m.role !== 'user' && m.content && m.content.trim() && !m.code &&
+          if(m.role !== 'user' && m.content && m.content.trim() && !m.code && !(m.cards && m.cards.kind === 'tool') && /* v-tool-dock: لا ملاحظة «تقدر تسويها بالأداة» تحت بطاقة الأداة نفسها */
              !(m.attachments && m.attachments.some(a => a && (a.isImage || a.isVideo)))){
             let __prevU = '';
             for(let __j = mIdx - 1; __j >= 0; __j--){
