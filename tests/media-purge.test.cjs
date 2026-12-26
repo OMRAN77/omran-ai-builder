@@ -44,7 +44,7 @@ test('٢. بالدفعات: ٤٥٠ مفتاحًا = طلبات قليلة لا �
   const kv = fakeKv(e);
   const out = await purgeOldShares(kv, {});
   assert.equal(out.deleted, 450);
-  assert.ok(kv.calls.length <= 6, 'طلبات: ' + kv.calls.length);
+  assert.ok(kv.calls.length <= 7, 'طلبات: ' + kv.calls.length); // v-song-pass: طلب واحد زائد لجرد نسخ الأغاني العابرة
 });
 
 test('٢ب. التنظيف التلقائيّ يعرف رسالة Upstash الحقيقيّة «DB capacity quota exceeded»، وحدّ الطلبات ليس امتلاءً', () => {

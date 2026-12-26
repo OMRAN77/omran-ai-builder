@@ -6,8 +6,8 @@
 (function(){
   'use strict';
   var S = window.__omranSong; if(!S || !S.kit) return;
-  var K = S.kit, API = '/api/media?action=song&op=', KEPT = 'aiapp_song_cloud', DAY = 'aiapp_song_cloud_at', MAX = 40 * 1024 * 1024, PART = 4 * 1024 * 1024; // = الخادم
-  var off = false, pass = 0, known = false, looked = 0, busy = null, asked = {}, watch = {}, at = {}, tried = {}, half = {}, line = Promise.resolve(), oldForget = window.omranClipForget; // at: go · done · full · big · pass
+  var K = S.kit, API = '/api/media?action=song&op=', KEPT = 'aiapp_song_cloud', DAY = 'aiapp_song_cloud_at', WAIT = 'aiapp_song_wait', MAX = 40 * 1024 * 1024, PART = 4 * 1024 * 1024; // = الخادم
+  var off = false, pass = 0, known = false, looked = 0, busy = null, asked = {}, fly = {}, todo = {}, since = 0, polling = false, at = {}, tried = {}, half = {}, line = Promise.resolve(), oldForget = window.omranClipForget; // at: go · done · full · big · pass
   function list(k){ try{ var a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a.filter(function(x){ return typeof x === 'string'; }) : []; }catch(e){ __swallow(e, 'cloud:list'); return []; } }
   function put(k, a){ try{ localStorage.setItem(k, JSON.stringify(a.slice(-800))); }catch(e){ __swallow(e, 'cloud:put'); } }
   function post(op, body, raw, ms){
@@ -47,7 +47,8 @@
     }catch(e){ __swallow(e, 'cloud:send'); say(id, ''); }
   }
   /** الملفّ · null ليس في حسابه · false تعذّر الآن · 'day' سقف تنزيل اليوم · 'ask' طُلبت من جهازه الآخر · 'big' لا تعبر. القطع التي وصلت تبقى: المحاولة التالية تكمل ولا تبدأ من جديد */
-  async function get(c){
+  function get(c){ return fly[c.id] || (fly[c.id] = fetchAll(c).finally(function(){ delete fly[c.id]; })); } // ▶ والسؤال الدوريّ معًا كانا يضعان القطعة نفسها مرّتين
+  async function fetchAll(c){
     if(off || !K.token()) return null;
     var h = half[c.id] || (half[c.id] = { parts: [], n: 1, type: '' }), bad = 0;
     while(h.parts.length < h.n){
@@ -55,7 +56,7 @@
         var r = await post('pull', { id: c.id, i: h.parts.length }, null, 120000);
         if(r.status === 429) return 'day';
         if(r.status === 413){ delete half[c.id]; return 'big'; }
-        if(!r.ok && r.status < 500){ delete half[c.id]; if(r.status !== 404) return false; if((await K.json(r)).error !== 'asked') return null; follow(c); return 'ask'; }
+        if(!r.ok && r.status < 500){ delete half[c.id]; if(r.status !== 404) return false; if((await K.json(r)).error !== 'asked') return null; follow(c.id); return 'ask'; }
         if(!r.ok) throw new Error('pull ' + r.status);
         var p = await r.arrayBuffer(); h.n = Number(r.headers.get('X-Song-Parts')) || 1; h.type = r.headers.get('X-Song-Type') || ''; h.pass = Number(r.headers.get('X-Song-Pass')) || 0; h.parts.push(p);
       }catch(e){ __swallow(e, 'cloud:get'); if(++bad > 2) return false; await K.sleep(1000 * bad); }
@@ -63,23 +64,29 @@
     delete half[c.id]; if(h.pass) pass = h.pass; else { mark(c.id); say(c.id, 'done'); }
     return new Blob(h.parts, { type: h.type });
   }
-  /* ── v-song-pass: بلا مفتاح تعبر الأغنية القديمة بالطلب. ▶ هنا يسجّل الطلب ثمّ يسأل ثلاث دقائق؛ والجهاز الذي فيه الملفّ يرى الطلب حين
-     يُفتح أو يُرجع إليه (وكلّ دقيقة ما دام مستعملًا) فيرفعها ── */
-  function follow(c){
-    if(watch[c.id]) return;
-    watch[c.id] = 1;
-    (async function(){
-      try{
-        for(var i = 0; i < 30; i++){
-          await K.sleep(6000);
-          if(!K.find(c.id) || !K.token() || K.blobs[c.id]) return;
-          var b = await get(c);
-          if(b === 'big' || b === 'day'){ K.say(c.id, b === 'big' ? 'songPassBig' : 'songCloudDay'); return; }
-          if(b && typeof b !== 'string'){ K.blobs[c.id] = b; K.say(c.id, 'songPassCame'); idbSet('song-' + c.id, b).catch(function(e){ __swallow(e, 'cloud:rekeep'); }); return; }
-        }
-      }catch(e){ __swallow(e, 'cloud:watch'); }
-      finally{ delete watch[c.id]; }
-    })();
+  /* ── v-song-pass: بلا مفتاح تعبر الأغنية القديمة بالطلب. ▶ هنا يسجّل الطلب ثمّ يسأل حتّى تصل؛ والجهاز الذي فيه الملفّ يرى الطلب حين
+     يُفتح أو يُرجع إليه أو يُلمس (وكلّ ثلاث دقائق وهو ظاهر) فيرفعها ── */
+  function waits(){ var o = {}; try{ o = JSON.parse(localStorage.getItem(WAIT) || '{}') || {}; }catch(e){ __swallow(e, 'cloud:waits'); } return o; }
+  function keepWaits(o){ try{ localStorage.setItem(WAIT, JSON.stringify(o)); }catch(e){ __swallow(e, 'cloud:keepwaits'); } }
+  function follow(id){ var o = waits(); if(!o[id]){ o[id] = Date.now(); keepWaits(o); } if(!polling) back(); }
+  /** الانتظار يُحفظ: يكمل بعد قفل الهاتف وإعادة فتح الصفحة. كلّ ٦ ثوانٍ ثلاث دقائق، ثمّ كلّ دقيقة ما دام التطبيق ظاهرًا، حتّى يومين */
+  function back(){ since = Date.now(); if(!polling){ polling = true; poll().catch(function(e){ __swallow(e, 'cloud:poll'); }).then(function(){ polling = false; }); } }
+  async function poll(){
+    for(;;){
+      var o = waits(), ids = Object.keys(o).filter(function(id){ return Date.now() - o[id] < 172800000; }).sort(function(a, b){ return o[b] - o[a]; }).slice(0, 5);
+      if(!ids.some(K.find) || !K.token() || document.hidden) return;
+      await K.sleep(Date.now() - since < 180000 ? 6000 : 60000);
+      for(var i = 0; i < ids.length; i++){ var c = K.find(ids[i]); if(c && !document.hidden) await arrive(c); }
+    }
+  }
+  async function arrive(c){
+    var id = c.id, had = !!(await local(id)), b = had || await get(c), w;
+    if(b === false || b === 'ask') return;
+    var o = waits(); delete o[id]; keepWaits(o);
+    if(had || K.blobs[id]) return; // وصلت بضغطة ▶
+    if(!b || typeof b === 'string'){ K.say(id, b === 'big' ? 'songPassBig' : b ? 'songCloudDay' : 'songGone'); return; }
+    K.blobs[id] = b; K.say(id, 'songPassCame'); w = K.mounted[id]; if(w && w.__ui) w.__ui.note.textContent = '';
+    idbSet('song-' + id, b).catch(function(e){ __swallow(e, 'cloud:rekeep'); });
   }
   function hasSong(){ return state.projects.some(function(p){ return (p.messages || []).some(function(m){ var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; return c && !c.v && c.state === 'done'; }); }); }
   function look(gap){ return busy || (busy = seek(gap).finally(function(){ busy = null; })); }
@@ -89,7 +96,9 @@
     try{
       var r = await post('wants', {}), d = await K.json(r); if(!r.ok) return;
       pass = d.pass || 0; known = true;
-      (Array.isArray(d.ids) ? d.ids : []).forEach(function(id){ if(!K.find(id) || watch[id]) return; asked[id] = 1; if(at[id] === 'pass') delete at[id]; line = line.then(function(){ return send(id); }).catch(function(e){ __swallow(e, 'cloud:want'); }); });
+      if(!pass) Object.keys(todo).forEach(function(id){ line = line.then(function(){ return send(id); }); });
+      todo = {};
+      (Array.isArray(d.ids) ? d.ids : []).forEach(function(id){ if(!K.find(id)) return; asked[id] = 1; if(at[id] === 'pass') delete at[id]; line = line.then(function(){ return send(id); }).catch(function(e){ __swallow(e, 'cloud:want'); }); });
     }catch(e){ __swallow(e, 'cloud:look'); }
   }
   /* ── الحذف ── */
@@ -122,14 +131,15 @@
     if(off || kept(c.id) || tried[c.id] || !K.token()) return;
     tried[c.id] = 1;
     var fresh = !!K.blobs[c.id]; // سُوّيت أو أُرفقت الآن؛ والقديمة بلا مفتاح تنتظر أن يطلبها جهاز
-    line = line.then(function(){ return look(9000); }).then(function(){ if(!known) delete tried[c.id]; else if(!pass || fresh) return send(c.id); }).then(function(){ if(known && !pass) return tidy(); }).catch(function(e){ __swallow(e, 'cloud:line'); });
+    // الجديدة لا تنتظر السؤال: قد تكتمل والصفحة مخفيّة فلا يُسأل. والقديمة تنتظر أوّل سؤال ينجح
+    line = line.then(function(){ return fresh || look(9000); }).then(function(){ if(!fresh && !known) todo[c.id] = 1; else if(!pass || fresh) return send(c.id); }).then(function(){ if(known && !pass) return tidy(); }).catch(function(e){ __swallow(e, 'cloud:line'); });
   }
-  S.cloud = { line: add, get: get, idle: function(){ return line; } };
+  S.cloud = { line: add, get: get, wake: back, idle: function(){ return line; } };
   if(list(KEPT).length) line = line.then(tidy);
   if(typeof window.addEventListener === 'function'){
-    var back = function(){ look(9000); }, used = Date.now();
-    window.addEventListener('focus', back); document.addEventListener('visibilitychange', back);
-    window.addEventListener('pointerdown', function(){ used = Date.now(); }, { passive: true, capture: true });
-    setTimeout(back, 6000); setInterval(function(){ if(Date.now() - used < 600000) look(50000); }, 60000);
+    var used = Date.now(), here = function(){ if(!document.hidden){ look(9000); back(); } }, touch = function(){ used = Date.now(); look(50000); };
+    window.addEventListener('focus', here); document.addEventListener('visibilitychange', here);
+    ['pointerdown', 'keydown'].forEach(function(ev){ window.addEventListener(ev, touch, { passive: true, capture: true }); });
+    setTimeout(here, 6000); setInterval(function(){ look(Date.now() - used < 600000 ? 50000 : 170000); }, 60000);
   }
 })();

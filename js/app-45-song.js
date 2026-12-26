@@ -718,7 +718,7 @@
     live[id] = true;
     try{
       var c = find(id), b = await blobOf(c), p = pics[id];
-      if(!b) return 'songGone';
+      if(!b) return lost(id);
       var r = await post('publish', { token: token(), title: c.title, to: String(c.to || '').trim(), type: c.type, lines: c.lines, photo: p ? p.data : '', pw: p ? p.w : 0, ph: p ? p.h : 0 }, 120000, b), d = await json(r);
       if(r.status === 413) return 'songEShareBig';
       if(!r.ok || !d.url) return r.status >= 500 && !d.error ? 'songEShare' : (d.error ? errKey(d.error, r.status).replace('songEFail', 'songEShare') : 'songEShare');
