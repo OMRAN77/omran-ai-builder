@@ -29,6 +29,7 @@ module.exports = async (req, res) => {
     try { console.log('[email-sweep] chats ' + JSON.stringify(await require('./chat-mail.js').dailyDigest({ deadline: t0 + 150000 }))); } catch (e) { logError('email-sweep:chats', e); }
     // v-owner-inbox: الإيميل اليوميّ المجمّع لبلاغات المستخدمين — ما جدّ منذ آخر إرسال، وإلّا لا شيء
     try { console.log('[email-sweep] inbox ' + JSON.stringify(await require('./owner-inbox.js').dailyDigest())); } catch (e) { logError('email-sweep:inbox', e); }
+    try { console.log('[email-sweep] song-cloud ' + (await require('./song-cloud.js').drain())); } catch (e) { logError('email-sweep:song-cloud', e); } // v-song-cloud: أغانٍ حُذفت والمخزن متوقّف
     const tally = await require('./auth.js').sweepUnverifiedEmails(Date.now(), Math.max(30000, Math.min(240000, t0 + 280000 - Date.now())));
     console.log('[email-sweep] ' + JSON.stringify(tally));
   } catch (e) {

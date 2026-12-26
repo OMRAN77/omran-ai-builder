@@ -7,7 +7,7 @@
   'use strict';
   var S = window.__omranSong; if(!S || !S.kit) return;
   var K = S.kit, API = '/api/media?action=song&op=', KEPT = 'aiapp_song_cloud', DAY = 'aiapp_song_cloud_at', MAX = 40 * 1024 * 1024, PART = 4 * 1024 * 1024; // = الخادم
-  var off = false, at = {}, tried = {}, line = Promise.resolve(), oldForget = window.omranClipForget; // at: go · done · full · big
+  var off = false, at = {}, tried = {}, half = {}, line = Promise.resolve(), oldForget = window.omranClipForget; // at: go · done · full · big
   function list(k){ try{ var a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a.filter(function(x){ return typeof x === 'string'; }) : []; }catch(e){ __swallow(e, 'cloud:list'); return []; } }
   function put(k, a){ try{ localStorage.setItem(k, JSON.stringify(a.slice(-800))); }catch(e){ __swallow(e, 'cloud:put'); } }
   function post(op, body, raw, ms){
@@ -43,19 +43,21 @@
       }else say(id, d.state === 'full' || d.state === 'big' ? d.state : '');
     }catch(e){ __swallow(e, 'cloud:send'); say(id, ''); }
   }
-  /** الملفّ · null ليس في حسابه · false تعذّر الآن (شبكة، سقف اليوم) */
+  /** الملفّ · null ليس في حسابه · false تعذّر الآن · 'day' سقف تنزيل اليوم. القطع التي وصلت تبقى: المحاولة التالية تكمل ولا تبدأ من جديد */
   async function get(c){
     if(off || !K.token()) return null;
-    try{
-      for(var parts = [], n = 1, type = '', i = 0; i < n; i++){
-        var r = await post('pull', { id: c.id, i: i }, null, 120000);
-        if(!r.ok) return r.status === 404 ? null : false;
-        n = Number(r.headers.get('X-Song-Parts')) || 1; type = r.headers.get('X-Song-Type') || 'audio/mpeg';
-        parts.push(await r.arrayBuffer());
-      }
-      mark(c.id); say(c.id, 'done');
-      return new Blob(parts, { type: type });
-    }catch(e){ __swallow(e, 'cloud:get'); return false; }
+    var h = half[c.id] || (half[c.id] = { parts: [], n: 1, type: '' }), bad = 0;
+    while(h.parts.length < h.n){
+      try{
+        var r = await post('pull', { id: c.id, i: h.parts.length }, null, 120000);
+        if(r.status === 429) return 'day';
+        if(!r.ok && r.status < 500){ delete half[c.id]; return r.status === 404 ? null : false; }
+        if(!r.ok) throw new Error('pull ' + r.status);
+        var p = await r.arrayBuffer(); h.n = Number(r.headers.get('X-Song-Parts')) || 1; h.type = r.headers.get('X-Song-Type') || ''; h.parts.push(p);
+      }catch(e){ __swallow(e, 'cloud:get'); if(++bad > 2) return false; await K.sleep(1000 * bad); }
+    }
+    delete half[c.id]; mark(c.id); say(c.id, 'done');
+    return new Blob(h.parts, { type: h.type });
   }
   /* ── الحذف ── */
   function drop(ids){

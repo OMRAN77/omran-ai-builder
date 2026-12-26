@@ -78,7 +78,7 @@ test('٢ لصاحبها وحده: حساب آخر لا يقرأ ولا يكتب 
 test('٣ حذف المحادثة يحذف كلّ نسخ الصوت، وما في محادثة أخرى يبقى', async (t) => {
   const w = world(t), ps = chat(A).concat({ id: 'p2', messages: chat(B)[0].messages.concat(chat(A)[0].messages) }), d = w.device({ token: 'sara', projects: ps }), idle = () => d.win.__omranSong.cloud.idle();
   for (const id of [A, B]) { d.idb['song-' + id] = new Blob([Buffer.alloc(5000, 1)]); d.win.omranSongCard(ps[id === A ? 0 : 1].messages[0].cards.song); } await idle(); assert.equal(w.store.size, 2);
-  w.store.get('songs/' + B + '/0').unshift({ v: 'old', b: Buffer.alloc(9) }, { v: 'mk' });
+  [...w.store].find(([k]) => k.includes(B))[1].unshift({ v: 'old', b: Buffer.alloc(9) }, { v: 'mk' });
   d.win.omranClipForget('p1'); await idle(); assert.equal(w.store.size, 2, 'الأغنية في محادثة ثانية');
   d.state.projects = d.state.projects.filter((p) => p.id !== 'p1'); d.win.omranClipForget('p2'); await idle();
   assert.equal(w.versions(), 0); assert.deepEqual(w.z, {}); assert.equal(w.trash.size, 0); assert.match(read('js/app-05-ui.js'), /__allIds\.forEach\([^\n]*omranClipForget\(id\)/);
@@ -101,16 +101,18 @@ test('٥ بلا مفاتيح: لا سطر ولا رفع ولا حذف حساب �
   assert.equal(k, 3); assert.equal((await g.run('part', { id: A, i: 1, audio: Buffer.alloc(3) })).s, 400); assert.ok(Buffer.concat([(await g.run('pull', { id: A, i: 0 })).b, (await g.run('pull', { id: A, i: 1 })).b]).equals(file));
 });
 
-test('٦ مخزن متوقّف وقت الحذف: لا تُقرأ بعدها، وتبقى محسوبة حتّى تُحذف في أوّل حفظ، ولا يُحذف معها رفع جديد', async (t) => {
+test('٦ مخزن متوقّف وقت الحذف: لا تُقرأ بعدها، وتبقى محسوبة حتّى تُحذف، ولا يُحذف معها رفع جديد', async (t) => {
   const w = world(t), up = async (id) => { const r = await w.run('keep', { id, bytes: 3000 }); if (r.j.state === 'go') await w.run('part', { id, i: 0, audio: Buffer.alloc(3000, 4) }); return r.j.state; };
   await up(A); w.down = () => new Response('', { status: 503 }); assert.equal((await w.run('forget', { ids: [A] })).s, 200); assert.equal((await w.run('pull', { id: A, i: 0 })).s, 404); assert.equal(Object.keys(w.z).length, 1);
-  assert.equal(await up(A), 'later'); w.down = null; assert.equal(await up(B), 'go'); assert.deepEqual([...w.store.keys()], ['songs/' + B + '/0']); assert.equal(w.trash.size, 0); assert.equal(await up(A), 'go'); assert.equal(w.store.size, 2);
+  w.down = null; assert.equal(await up(A), 'go'); assert.equal(w.store.size, 2, 'القديمة تنتظر والجديدة بجانبها'); await w.C.drain(); assert.equal(w.store.size, 1); assert.equal(w.trash.size, 0); assert.equal((await w.run('pull', { id: A, i: 0 })).s, 200, 'حذف الرفعة القديمة لا يمسّ الجديدة');
+  w.down = () => new Response('<Error><Code>NoSuchBucket</Code></Error>', { status: 404 }); await assert.rejects(w.run('pull', { id: A, i: 0 }), /NoSuchBucket/); w.down = null; assert.equal((await w.run('pull', { id: A, i: 0 })).s, 200, 'اسم مخزن خاطئ لا يمسح السجلّ');
+  w.store.clear(); assert.equal((await w.run('pull', { id: A, i: 0 })).s, 404); assert.equal(await up(A), 'go', 'ملفّ اختفى من المخزن يُرفع ثانية'); assert.match(read('api/_lib/email-sweep.js'), /song-cloud\.js'\)\.drain\(\)/);
 });
 
 test('٧ حذف الحساب يحذف صوته بكلّ أسمائه وحده، والربط: المسار والبناء والخصوصيّة و١٤ لغة بلا اسم مزوّد', async (t) => {
   const w = world(t); for (const [id, u] of [[A, 'sara'], [B, 'noor']]) { await w.run('keep', { id, bytes: 3000 }, u); await w.run('part', { id, i: 0, audio: Buffer.alloc(3000, 4) }, u); }
-  await w.C.erase(await w.C.owned(new Set(['new', 'sara']))); assert.deepEqual([...w.store.keys()], ['songs/' + B + '/0']);
-  const del = read('api/_lib/account-delete.js'); assert.ok(del.lastIndexOf('c.owned(keys, kv)') > del.indexOf('selfDeleted: true'), 'ما رُفع أثناء الحذف يُمحى بعد الشاهد'); assert.ok(del.indexOf("song-cloud.js').owned(") < del.indexOf('await stopAutoRenew(token') && del.indexOf('await stopAutoRenew(token') < del.indexOf("song-cloud.js').erase("));
+  await w.C.erase(await w.C.owned(new Set(['new', 'sara']))); assert.deepEqual([...w.store.keys()].map((k) => k.split('/')[1]), [B]);
+  const del = read('api/_lib/account-delete.js'); assert.ok(del.lastIndexOf('c.owned(keys, kv)') > del.indexOf('selfDeleted: true'), 'ما رُفع أثناء الحذف يُمحى بعد الشاهد'); assert.ok(del.indexOf("song-cloud.js').owned(") < del.indexOf('await stopAutoRenew(token') && del.indexOf('await stopAutoRenew(token') < del.indexOf("song-cloud.js').toss("));
   assert.match(read('api/_lib/song.js'), /song-cloud\.js'\)\.run\(op, req, res, body, user\)/); assert.ok(require('../api/_lib/bundle-core.js').LATE_PARTS.includes('app-48-song-cloud.js')); assert.match(read('privacy.html'), /تخزين سحابية خاصة/);
   const EN = new Function('return {' + read('js/app-03-i18n-data.js').split('\n').filter((l) => l.includes('/* v-song-cloud: '))[1] + '}')(), keys = Object.keys(EN);
   for (const g of LANGS) { const l = read('i18n/' + g + '.js').split('\n').filter((x) => x.startsWith('/* v-song-cloud '))[0], I18N = { [g]: {} }; new Function('I18N', l)(I18N); assert.deepEqual(Object.keys(I18N[g]), keys, g); keys.forEach((k) => assert.ok(I18N[g][k] && I18N[g][k] !== EN[k], g + k)); }
@@ -128,6 +130,9 @@ test('٨ ما فات الحذف المباشر: محادثات الخادم هي
   // الجهاز يسأل مرّة في اليوم، ويصحّح علامته بما هو محفوظ فعلًا
   const d = w.device({ token: 'sara', projects: chat(A) }); d.ls.aiapp_song_cloud = JSON.stringify([old]); d.idb['song-' + A] = new Blob([Buffer.alloc(3000, 1)]); d.card(d.song()); await d.win.__omranSong.cloud.idle();
   assert.deepEqual(JSON.parse(d.ls.aiapp_song_cloud).sort(), [here, fresh, A].sort()); const n = d.calls.filter((c) => c.op === 'tidy').length; assert.equal(n, 1);
+  // تغيير الاسم لا ينقل المحادثات: جهاز برمز قديم لا يحكم بمحادثاته القديمة على أغانٍ حُفظت بالاسم الجديد، ولا العكس
+  const v = world(t); v.moved.sara = 'saranew'; for (const [id, u] of [[here, 'saranew'], [old, 'sara']]) { await v.run('keep', { id, bytes: 9, chat: 'pHas' }, u); await v.run('part', { id, i: 0, audio: Buffer.alloc(9) }, u); const k = 'db/song-cloud/m/' + id, m = JSON.parse(v.kvs.get(k)); m.at -= 9 * 86400000; v.kvs.set(k, JSON.stringify(m)); }
+  v.kvs.set('chats:sara', JSON.stringify({ projects: [{ id: 'pHas', messages: chat(old)[0].messages }] })); v.kvs.set('chats:saranew', JSON.stringify({ projects: [{ id: 'pHas', messages: chat(here)[0].messages }] })); for (const u of ['sara', 'saranew']) assert.equal((await v.run('tidy', {}, u)).j.ids.length, 2, u);
 });
 
 test('٩ الخروج من الحساب أثناء الرفع لا يحذف النسخة، وملفّ لا يشغّله الجهاز لا يُنزَّل كلّ ضغطة، وسقف التنزيل ليس «ليست هنا»', async (t) => {
@@ -136,7 +141,12 @@ test('٩ الخروج من الحساب أثناء الرفع لا يحذف ال
   const Bad = class { constructor() { this.paused = true; this.currentTime = 0; } addEventListener() {} async play() { throw Object.assign(new Error('x'), { name: 'NotSupportedError' }); } pause() {} };
   const e = w.device({ token: 'sara', projects: chat(A, { own: 1 }), Audio: Bad }), c = e.card(e.song()), tap = () => c.all((x) => /omSgPlay/.test(x.className))[0].fire('click');
   for (let i = 0; i < 3; i++) { tap(); await until(() => c.textContent.includes(AR.songNoPlay), 'رُفض'); await until(() => c.all((x) => /omSgPlay/.test(x.className))[0].textContent === '▶', 'توقّف'); } assert.equal(e.calls.filter((x) => x.op === 'pull').length, 1);
-  process.env.SONG_CLOUD_PULL_GB = '0.000001'; const f = w.device({ token: 'sara', projects: chat(A) }), k = f.win.__omranSong.kit; f.card(f.song()); assert.equal(await k.blobOf(f.song()), null); delete process.env.SONG_CLOUD_PULL_GB; assert.equal(k.lost(A), 'songNoNet');
+  process.env.SONG_CLOUD_PULL_GB = '0.000001'; const f = w.device({ token: 'sara', projects: chat(A) }), k = f.win.__omranSong.kit; f.card(f.song()); assert.equal(await k.blobOf(f.song()), null); delete process.env.SONG_CLOUD_PULL_GB; assert.equal(k.lost(A), 'songCloudDay');
+  // ثلاث ضغطات «تحميل» = تنزيل واحد، وقطعة تعثّرت لا تعيد ما قبلها، والمحاولة التالية تكمل
+  const g = world(t), big = crypto.randomBytes(g.C.PART * 2 + 9); await g.run('keep', { id: B, bytes: big.length }); for (let i = 0; i < 3; i++) await g.run('part', { id: B, i, audio: big.subarray(i * g.C.PART, (i + 1) * g.C.PART) });
+  let bad = 0; g.down = (m, key) => m === 'GET' && key.endsWith('/1') && ++bad < 5 && new Response('', { status: 503 }); const h = g.device({ token: 'sara', projects: chat(B) }), hc = h.card(h.song()), pulls = () => h.calls.filter((x) => x.op === 'pull').map((x) => x.body.i), dl = () => hc.btn(AR.officeDownload || 'officeDownload').fire('click');
+  dl(); dl(); dl(); assert.ok(hc.textContent.includes(AR.songLoading)); await until(() => hc.textContent.includes(AR.songNoNet), 'تعثّرت'); assert.deepEqual(pulls(), [0, 1, 1, 1]);
+  dl(); await until(() => h.log.saved.length, 'نُزّلت'); assert.equal(h.log.saved.length, 1); assert.deepEqual(pulls(), [0, 1, 1, 1, 1, 1, 2]); assert.ok(await same(h.idb['song-' + B], big)); assert.equal(h.idb['song-' + B].type, '', 'نوع مجهول يبقى مجهولًا');
 });
 
 test('١٠ التوقيع يطابق مثال التوثيق الرسميّ (GET Bucket Lifecycle)', (t) => {
