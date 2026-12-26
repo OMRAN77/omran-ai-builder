@@ -16221,7 +16221,7 @@ async function mahaAppTool(name, args){
     mark(job, false);
     if(p && !find(sid)){
       var lines = (Array.isArray(meta.lines) ? meta.lines : []).map(function(l){ return typeof l.s === 'number' ? { t: String(l.t || ''), s: l.s } : { t: String((l && l.t) || '') }; });
-      p.messages.push({ role: 'assistant', content: '🎵 ' + (meta.title || tt('songReady')), cards: { kind: 'song', song: { id: sid, state: 'done', from: id, title: meta.title || '', to: meta.to || '', type: meta.type, voice: meta.voice, mood: meta.mood, lines: lines, sid: meta.id || '', bytes: blob.size } } });
+      p.messages.push({ role: 'assistant', content: '🎵 ' + (meta.title || tt('songReady')), cards: { kind: 'song', song: { id: sid, state: 'done', from: id, title: meta.title || '', to: meta.to || '', type: meta.type, voice: meta.voice, mood: meta.mood, lines: lines, sid: meta.id || '', bytes: blob.size, unsaved: kept ? 0 : 1 } } });
       p.updatedAt = Date.now(); p.lastMsgWasImageEdit = false; touch(p);
     }
     var vd = (find(id) || {}).video; // «شيلة … مع فيديو»: بطاقة الفيديو تلي الأغنية الأولى، بلا خصم
@@ -16232,16 +16232,31 @@ async function mahaAppTool(name, args){
   }
 
   /* ───── الصوت ───── */
-  var player = null, playing = '', url = '', raf = 0;
+  /* v-song-play-phone: المالك «الزر التشغيل في الهاتف لا يعمل» — كان يسكت: أغنية سُوّيت على جهاز آخر تُنزَّل حتّى دقيقة بلا علامة،
+     ورفض الجهاز ومكالمة مفتوحة وانقطاع الشبكة تُبتلع. الآن ⏳ أثناء التحميل، وكلّ توقّف له سطر على البطاقة. */
+  var player = null, playing = '', url = '', raf = 0, want = '', wait = {}, miss = {};
+  async function pull(c){
+    var from = c.gift || c.sid;
+    if(!from) return null;
+    try{
+      var r = await fetch(API + 'audio&id=' + encodeURIComponent(from), { signal: AbortSignal.timeout(60000) });
+      if(r.ok){ var b = await r.blob(); idbSet('song-' + c.id, b).catch(function(e){ __swallow(e, 'song:rekeep'); }); return b; }
+      if(r.status !== 404) miss[c.id] = 1;
+    }catch(e){ __swallow(e, 'song:refetch'); miss[c.id] = 1; }
+    return null;
+  }
   async function blobOf(c){
     if(blobs[c.id]) return blobs[c.id];
     var b = null;
+    delete miss[c.id];
     try{ b = await idbGet('song-' + c.id); }catch(e){ __swallow(e, 'song:idb'); }
-    var from = c.gift || c.sid;
-    if(!b && from){ try{ var r = await fetch(API + 'audio&id=' + encodeURIComponent(from), { signal: AbortSignal.timeout(60000) }); if(r.ok){ b = await r.blob(); idbSet('song-' + c.id, b).catch(function(e){ __swallow(e, 'song:rekeep'); }); } }catch(e){ __swallow(e, 'song:refetch'); } }
+    if(!b) b = await pull(c);
     if(b) blobs[c.id] = b;
     return b || null;
   }
+  /** تحت زرّ التشغيل لا آخر البطاقة: هناك يغطّيه صندوق الكتابة على الجوّال */
+  function say(id, k){ var w = mounted[id], u = w && w.__ui; if(u) u.hint.textContent = k ? tt(k) : ''; }
+  function lost(id){ return miss[id] ? 'songNoNet' : 'songGone'; }
   function busyVoice(){
     try{ return (typeof mahaCallActive !== 'undefined' && !!mahaCallActive) || (typeof mahaCallStarting !== 'undefined' && !!mahaCallStarting) || (typeof callAgentBusy === 'function' && !!callAgentBusy()); }
     catch(e){ return false; }
@@ -16261,7 +16276,7 @@ async function mahaAppTool(name, args){
   function tick(){
     if(raf){ cancelAnimationFrame(raf); raf = 0; }
     var w = mounted[playing], u = w && w.__ui, c = find(playing);
-    if(!player || !u || !c) return;
+    if(!player || !u || !c || wait[playing] === 2) return;
     var dur = isFinite(player.duration) ? player.duration : 0, now = player.currentTime;
     u.play.textContent = player.paused ? '▶' : '❚❚';
     u.play.setAttribute('aria-label', tt(player.paused ? 'songPlay' : 'songPause'));
@@ -16277,26 +16292,64 @@ async function mahaAppTool(name, args){
     }
     if(!player.paused) raf = requestAnimationFrame(tick);
   }
+  function src(id, b){
+    if(url){ try{ URL.revokeObjectURL(url); }catch(e){ __swallow(e, 'song:revoke'); } }
+    url = URL.createObjectURL(b); playing = id;
+    if(!player){
+      player = new Audio(); ['play', 'pause', 'ended', 'loadedmetadata', 'seeked', 'timeupdate'].forEach(function(ev){ player.addEventListener(ev, tick); });
+      player.addEventListener('error', function(){ if(!wait[playing]){ pause(); tick(); say(playing, 'songNoPlay'); } });
+    }
+    player.src = url;
+  }
   async function load(id){
     var c = find(id), b = c && await blobOf(c);
-    if(!b){ var w = mounted[id]; if(w && w.__ui) w.__ui.note.textContent = tt('songGone'); return false; }
+    if(want !== id) return false; // ضغط أغنية أخرى وهذه تُحمَّل
+    if(!b){ say(id, lost(id)); return false; }
     if(playing === id && player) return true;
     pause();
-    if(url){ try{ URL.revokeObjectURL(url); }catch(e){ __swallow(e, 'song:revoke'); } }
     var old = playing;
-    url = URL.createObjectURL(b); playing = id;
-    if(!player){ player = new Audio(); ['play', 'pause', 'ended', 'loadedmetadata', 'seeked', 'timeupdate'].forEach(function(ev){ player.addEventListener(ev, tick); }); }
-    player.src = url;
+    src(id, b);
     if(old && old !== id) refresh(old);
     return true;
   }
+  /** null = بدأ الصوت، وإلّا الخطأ. جهاز لا يردّ لا يعلّق الزرّ. والرفض يترك paused=false في المتصفّح، فالمنادي يوقفه وإلّا ضاعت الضغطة التالية */
+  function start(){
+    return new Promise(function(ok){
+      var t = setTimeout(function(){ ok({ name: 'TimeoutError' }); }, 10000), end = function(e){ clearTimeout(t); ok(e); };
+      try{ Promise.resolve(player.play()).then(function(){ end(null); }, function(e){ end(e || { name: 'Error' }); }); }catch(e){ end(e); }
+    });
+  }
+  /** رفض الجهاز النسخة المحفوظة: نسخة من الخادم، وإلّا البايتات نفسها من جديد */
+  async function renew(id){
+    var c = find(id), old = blobs[id], b = c && await pull(c);
+    try{ if(!b && old) b = new Blob([await old.arrayBuffer()], { type: old.type }); }catch(e){ __swallow(e, 'song:renew'); }
+    if(!b || want !== id) return false;
+    blobs[id] = b; src(id, b);
+    return true;
+  }
   async function toggle(id, at){
-    if(playing === id && player && !player.paused && at == null){ pause(); return; }
-    if(busyVoice()) return;
-    if(!(await load(id))) return;
-    try{ if(typeof stopAllSpeaking === 'function') stopAllSpeaking(); }catch(e){ __swallow(e, 'song:hush'); }
-    if(at != null) player.currentTime = at;
-    try{ await player.play(); }catch(e){ __swallow(e, 'song:play'); }
+    if(playing === id && player && !player.paused && at == null){ if(want === id) want = ''; pause(); return; } // أغنية أخرى تُحمَّل تبقى مطلوبة
+    if(busyVoice()){ say(id, 'songCallOn'); return; }
+    if(wait[id] && want === id) return; // تُحمَّل
+    want = id; wait[id] = 1; say(id, '');
+    var slow = setTimeout(function(){ wait[id] = 2; var w = mounted[id]; if(w && w.__ui) w.__ui.play.textContent = '⏳'; say(id, 'songLoading'); }, 300), end = '';
+    try{
+      if(!(await load(id))){ end = want === id ? lost(id) : ''; return; }
+      if(busyVoice()){ end = 'songCallOn'; return; }
+      try{ if(typeof stopAllSpeaking === 'function') stopAllSpeaking(); }catch(e){ __swallow(e, 'song:hush'); }
+      if(at != null) player.currentTime = at;
+      var e = await start();
+      if(e && want === id && e.name !== 'NotAllowedError' && e.name !== 'AbortError' && await renew(id)){
+        if(busyVoice()){ end = 'songCallOn'; return; }
+        if(at != null) player.currentTime = at;
+        e = await start();
+      }
+      if(e){ if(want === id && playing === id) pause(); __swallow(e, 'song:play'); if(want === id && e.name !== 'AbortError') end = e.name === 'NotAllowedError' ? 'songTap' : 'songNoPlay'; }
+    }finally{
+      clearTimeout(slow); delete wait[id]; say(id, end);
+      var w = mounted[id]; if(w && w.__ui && !(playing === id && player && !player.paused)) w.__ui.play.textContent = '▶';
+      if(playing === id) tick();
+    }
   }
 
   /* ───── البطاقة ───── */
@@ -16306,6 +16359,7 @@ async function mahaAppTool(name, args){
     st.textContent = '.omSgWrap{margin:6px 0 10px;max-width:560px;white-space:normal;}'
       + '.msg .omSg{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--border,rgba(255,255,255,.14));border-radius:var(--r-3,14px);background:rgba(127,127,127,.10);color:var(--text,#eee) !important;}'
       + '.msg .omSgT{font-size:15px;font-weight:800;line-height:1.4;color:var(--text,#eee) !important;overflow-wrap:anywhere;}'
+      + '.omSgHint:empty{display:none;}'
       + '.msg .omSgS{font-size:12.5px;line-height:1.55;color:var(--muted,#9aa3b2) !important;}'
       + '.msg .omSgErr{font-size:13px;line-height:1.55;font-weight:700;color:#f87171 !important;}'
       + '.omSgArea{box-sizing:border-box;width:100%;min-height:150px;resize:vertical;padding:10px 12px;border-radius:12px;border:1px solid var(--border,rgba(255,255,255,.18));background:rgba(127,127,127,.10);color:var(--text,#eee);font:inherit;font-size:15px;line-height:1.8;}'
@@ -16376,12 +16430,14 @@ async function mahaAppTool(name, args){
     box.appendChild(el('div', 'omSgT', '🎵 ' + (c.title || tt('songReady')))).dir = 'auto';
     if(c.to) box.appendChild(el('div', 'omSgS', '🎁 ' + c.to));
     var row = el('div', 'omSgRow');
-    ui.play = btn('omSgMain omSgPlay', '▶', function(){ toggle(c.id); }); ui.play.setAttribute('aria-label', tt('songPlay'));
+    ui.play = btn('omSgMain omSgPlay', wait[c.id] === 2 ? '⏳' : '▶', function(){ toggle(c.id); }); ui.play.setAttribute('aria-label', tt('songPlay'));
     ui.seek = el('input', 'omSgSeek'); ui.seek.type = 'range'; ui.seek.min = '0'; ui.seek.max = '1000'; ui.seek.value = '0'; ui.seek.setAttribute('aria-label', tt('songSeek'));
     ui.seek.addEventListener('input', function(){ ui.drag = true; });
     ui.seek.addEventListener('change', function(){ ui.drag = false; if(playing === c.id && player && isFinite(player.duration)) player.currentTime = player.duration * Number(ui.seek.value) / 1000; });
     ui.time = el('span', 'omSgTime', '0:00');
     row.appendChild(ui.play); row.appendChild(ui.seek); row.appendChild(ui.time); box.appendChild(row);
+    ui.hint = el('div', 'omSgS omSgHint', wait[c.id] === 2 ? tt('songLoading') : ''); ui.hint.setAttribute('role', 'status'); box.appendChild(ui.hint);
+    if(c.unsaved && !c.own) box.appendChild(el('div', 'omSgS', tt('songUnsaved')));
     ui.box = el('div', 'omSgLines');
     (c.lines || []).forEach(function(l, i){
       var b = el('button', 'omSgLine', l.t); b.type = 'button'; b.dir = 'auto';
@@ -16390,7 +16446,7 @@ async function mahaAppTool(name, args){
     });
     box.appendChild(ui.box);
     ui.note = el('div', 'omSgS', ''); ui.note.setAttribute('role', 'status');
-    var withBlob = function(fn){ return function(){ blobOf(c).then(function(b){ if(b) fn(b); else ui.note.textContent = tt('songGone'); }).catch(function(e){ __swallow(e, 'song:blob'); }); }; };
+    var withBlob = function(fn){ return function(){ blobOf(c).then(function(b){ if(b) fn(b); else ui.note.textContent = tt(lost(c.id)); }).catch(function(e){ __swallow(e, 'song:blob'); }); }; };
     var acts = el('div', 'omSgRow omSgActs');
     if(!c.own) acts.appendChild(btn('omSgMain', '🎁 ' + tt('songGift'), function(){ patch(c.id, { giftOpen: !(find(c.id) || {}).giftOpen }); refresh(c.id); }));
     if(window.__omranSong.video) acts.appendChild(btn('omSgMain', '🎬 ' + tt('svidBtn'), function(){ window.__omranSong.video.open(c.id); })); // v-song-video
