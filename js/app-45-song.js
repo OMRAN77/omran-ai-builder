@@ -56,6 +56,7 @@
   function find(id){ var out = null; each(id, function(c){ if(!out) out = c; }); return out; }
   function projOf(id){ var out = null; each(id, function(c, p){ if(!out) out = p; }); return out; }
   function touch(p){ try{ if(typeof __projJsonCache !== 'undefined' && __projJsonCache && typeof __projJsonCache.delete === 'function') __projJsonCache.delete(p); }catch(e){ __swallow(e, 'song:cache'); } }
+  function eachMsg(id, fn){ each(id, function(c, p){ p.messages.forEach(function(m){ if(m && m.cards && m.cards.song === c) fn(m, c); }); }); }
   function patch(id, obj){ each(id, function(c, p){ Object.assign(c, obj); touch(p); }); }
   function persist(){ try{ if(typeof saveState === 'function') saveState(); }catch(e){ __swallow(e, 'song:save'); } }
   function refresh(id){ var w = mounted[id], c = find(id); if(w && c) fillCard(w, c); }
@@ -262,7 +263,12 @@
     return plain || '';
   }
   function send(text){
-    var want = ask(text);
+    var V = window.__omranSong.video, want = ask(text); // v-song-video
+    if(!want && V){
+      if(V.send(text)) return true;
+      var sp = V.split(text); want = sp && ask(sp.song);
+      if(want) want.video = sp.desc || '1';
+    }
     if(!want) return false;
     try{
       /* مرفق: ملفّ نصّ واحد و«لحّن هذي القصيدة» = الكلمات منه؛ وغير ذلك للمسار العاديّ الذي يقرأ المرفقات */
@@ -285,18 +291,22 @@
     if(ed && ed.projectId === cur.id && ed.index >= 0 && ed.index < cur.messages.length) cur.messages.splice(ed.index, cur.messages.length - ed.index, um);
     else cur.messages.push(um);
     var song = { id: 'sg' + newJob(), state: want.topic && !want.lyrics ? 'writing' : 'form', lyrics: want.lyrics, topic: want.topic, type: want.type, voice: want.voice, mood: want.mood };
+    if(want.video) song.video = want.video;
     if(want.lyrics.length > MAX) song.err = 'songELong';
     cur.messages.push({ role: 'assistant', _sys: 'song', content: tt('songIntro'), cards: { kind: 'song', song: song } });
     cur.updatedAt = Date.now(); cur.lastMsgWasImageEdit = false;
     window.__chatEditRequest = null;
     try{ if(typeof setChatEditNotice === 'function') setChatEditNotice(false); }catch(e){ __swallow(e, 'song:edit'); }
-    var p = $('#prompt'); if(p) p.value = '';
-    try{ if(window.__promptAutoGrow) window.__promptAutoGrow(); }catch(e){ __swallow(e, 'song:grow'); }
+    clearPrompt();
     if(pendingAttachments.length){ pendingAttachments = []; renderAttachStrip(); }
     document.body.classList.remove('omranWelcome');
     if(song.state === 'writing') write(song.id, want.topic);
     renderAll(); saveState();
     return true;
+  }
+  function clearPrompt(){
+    var p = $('#prompt'); if(p) p.value = '';
+    try{ if(window.__promptAutoGrow) window.__promptAutoGrow(); }catch(e){ __swallow(e, 'song:grow'); }
   }
   window.omranSongSend = send;
 
@@ -391,9 +401,11 @@
       p.messages.push({ role: 'assistant', content: '🎵 ' + (meta.title || tt('songReady')), cards: { kind: 'song', song: { id: sid, state: 'done', from: id, title: meta.title || '', to: meta.to || '', type: meta.type, voice: meta.voice, mood: meta.mood, lines: lines, sid: meta.id || '', bytes: blob.size } } });
       p.updatedAt = Date.now(); p.lastMsgWasImageEdit = false; touch(p);
     }
-    patch(id, { state: 'form', job: '', err: '', made: 1 });
+    var vd = (find(id) || {}).video; // «شيلة … مع فيديو»: بطاقة الفيديو تلي الأغنية الأولى، بلا خصم
+    patch(id, { state: 'form', job: '', err: '', made: 1, video: '' });
     persist(); refresh(id);
     try{ if(typeof renderAll === 'function') renderAll(true); }catch(e){ __swallow(e, 'song:render'); }
+    if(vd && p && window.__omranSong.video) window.__omranSong.video.open(sid, vd === '1' ? '' : vd);
   }
 
   /* ───── الصوت ───── */
@@ -490,6 +502,7 @@
       + '.msg .omSgLine.on{color:var(--text,#fff) !important;font-weight:800;background:rgba(16,185,129,.16) !important;}'
       + '.omSgBar{height:6px;border-radius:99px;overflow:hidden;background:rgba(127,127,127,.22);} .omSgBar i{display:block;height:100%;width:35%;border-radius:99px;background:#10b981;animation:omSgGo 1.6s ease-in-out infinite;}'
       + '@keyframes omSgGo{0%{transform:translateX(-110%)}100%{transform:translateX(300%)}} @media (prefers-reduced-motion:reduce){.omSgBar i{animation:none;width:100%;opacity:.6}}'
+      + '.omSgVideo{display:block;width:100%;max-height:70vh;margin:0 auto;border-radius:12px;background:#000;object-fit:contain;}'
       + '.omSgPic{width:52px;height:52px;border-radius:12px;object-fit:cover;}'
       + 'html.mobile-ui .omSgWrap{max-width:100%;} html.mobile-ui .omSgActs .omSgBtn{flex:1 1 auto;}'
       + 'html[data-mode="light"] .msg .omSg{background:#fff;border-color:rgba(0,0,0,.12);} html[data-mode="light"] .msg .omSgErr{color:#b91c1c !important;}';
@@ -523,6 +536,7 @@
     chips(box, c, 'type', TYPES.map(function(x){ return [x[0], x[1] + ' ' + tt('songT' + cap(x[0]))]; }), tt('songType'));
     chips(box, c, 'voice', VOICES.map(function(v){ return [v, tt('songV' + cap(v))]; }), tt('songVoice'));
     chips(box, c, 'mood', MOODS.map(function(v){ return [v, tt('songM' + cap(v))]; }), tt('songMood'));
+    if(c.video) box.appendChild(el('div', 'omSgS', '🎬 ' + tt('svidAfter')));
     if(c.err) { var er = el('div', 'omSgErr', fill(tt(c.err), { n: MAX })); er.setAttribute('role', 'alert'); box.appendChild(er); }
     var go = el('div', 'omSgRow omSgActs'), b = btn('omSgMain', priced(c.made ? 'songAgain' : 'songMake'), function(){ make(c.id); });
     go.appendChild(b); box.appendChild(go);
@@ -556,6 +570,7 @@
     var withBlob = function(fn){ return function(){ blobOf(c).then(function(b){ if(b) fn(b); else ui.note.textContent = tt('songGone'); }).catch(function(e){ __swallow(e, 'song:blob'); }); }; };
     var acts = el('div', 'omSgRow omSgActs');
     acts.appendChild(btn('omSgMain', '🎁 ' + tt('songGift'), function(){ patch(c.id, { giftOpen: !(find(c.id) || {}).giftOpen }); refresh(c.id); }));
+    if(window.__omranSong.video) acts.appendChild(btn('omSgMain', '🎬 ' + tt('svidBtn'), function(){ window.__omranSong.video.open(c.id); })); // v-song-video
     acts.appendChild(btn('', '⬇️ ' + tt('officeDownload'), withBlob(function(b){ msgSaveExport(b, fileName(c)); })));
     acts.appendChild(btn('', tt('shareNextBtn'), withBlob(function(b){ window.omranShareMedia({ src: b, name: fileName(c), kind: 'file', download: function(){ msgSaveExport(b, fileName(c)); } }); })));
     var from = find(c.from);
@@ -650,16 +665,17 @@
 
   function fillCard(w, c){
     var a = document.activeElement, typing = a && w.contains(a) && /^(TEXTAREA|INPUT)$/.test(a.tagName) && a.type !== 'range';
-    if(typing && w.__state === c.state && !c.err && c.state === 'form') return; // لا تُسحب الخانة من تحت أصابعه
+    if(typing && w.__state === c.state && !c.err && (c.state === 'form' || c.state === 'vform')) return; // لا تُسحب الخانة من تحت أصابعه
     w.textContent = ''; w.__ui = null; w.__state = c.state;
     var box = el('div', 'omSg'); w.appendChild(box);
-    if(c.state === 'done') doneCard(box, c, w);
-    else if(c.state === 'writing') waitCard(box, '✍️ ' + tt('songWriting'));
+    if(c.v){ if(window.__omranSong.video) window.__omranSong.video.fill(box, c, w); }
+    else if(c.state === 'done') doneCard(box, c, w);
+    else if(c.state === 'writing') waitCard(box, '✍️ ' + tt('songWriting'), c.video ? '🎬 ' + tt('svidAfter') : '');
     else if(c.state === 'working' && c.err){
       box.appendChild(el('div', 'omSgT', '🎵 ' + tt('songTitle'))); box.appendChild(el('div', 'omSgErr', tt(c.err)));
       var again = el('div', 'omSgRow'); again.appendChild(btn('omSgMain', tt('songCheck'), function(){ recheck(c.id); })); box.appendChild(again);
     }
-    else if(c.state === 'working') waitCard(box, '🎶 ' + tt('songWorking'), tt('songWorkingSub'));
+    else if(c.state === 'working') waitCard(box, '🎶 ' + tt('songWorking'), tt('songWorkingSub') + (c.video ? ' 🎬 ' + tt('svidAfter') : ''));
     else formCard(box, c);
   }
   window.omranSongCard = function(song){
@@ -668,7 +684,8 @@
     if(w && w.__song === c && w.__state === c.state && w.__lang === tt('songTitle')) return w; // العقدة نفسها: الصوت والكتابة لا ينقطعان
     w = mounted[c.id] = el('div', 'omSgWrap'); w.setAttribute('data-keep-emoji', '1'); w.__song = c; w.__lang = tt('songTitle');
     /* حالة علقت من جلسة سابقة: كتابة الكلمات تُعاد بضغطة، والتلحين يُسأل عنه بمعرّفه على الجهاز الذي طلبه */
-    if(!live[c.id]){
+    if(c.v){ if(window.__omranSong.video) window.__omranSong.video.resume(c); }
+    else if(!live[c.id]){
       if(c.state === 'writing') patch(c.id, { state: 'form' });
       else if(c.state === 'working'){
         if(c.job && marked(c.job))setTimeout(function(){ recheck(c.id); }, 0);
@@ -697,5 +714,7 @@
       if(ready && typeof ready.then === 'function') ready.then(seed, seed); else setTimeout(seed, 0);
     }
   }catch(e){ __swallow(e, 'song:open'); }
-  window.__omranSong = { starts: starts, flat: flat, cleanWords: cleanWords, errKey: errKey }; // للاختبار
+  window.__omranSong = { starts: starts, flat: flat, cleanWords: cleanWords, errKey: errKey, /* للاختبار، وkit لبطاقة الفيديو (app-46) */
+    kit: { el: el, btn: btn, tt: tt, fill: fill, chips: chips, find: find, patch: patch, set: set, eachMsg: eachMsg, projOf: projOf, touch: touch, persist: persist, refresh: refresh, blobOf: blobOf, blobs: blobs, mounted: mounted,
+      token: token, isOwner: isOwner, wallet: wallet, newJob: newJob, sleep: sleep, mark: mark, marked: marked, json: json, clearPrompt: clearPrompt, rawFrom: rawFrom, rawTo: rawTo, POLITE: POLITE, isDesc: isDesc } };
 })();
