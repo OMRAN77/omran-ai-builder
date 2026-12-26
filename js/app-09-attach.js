@@ -1453,7 +1453,8 @@ function omranOpenImageTool(target){
   const list = [['studioAiModal', ''], ['fashionAiModal', 'fashionAiFileInput'], ['designAiModal', 'designAiFileInput'], ['portraitStyleSheet', 'portraitStyleFileInput']];
   let hit = null;
   try{ const box = target && target.closest ? target.closest('#studioAiModal,#fashionAiModal,#designAiModal,#portraitStyleSheet') : null; if(box && omranToolShown(box)) hit = list.find((x) => x[0] === box.id) || null; }catch(e){ hit = null; }
-  if(!hit) hit = list.find((x) => omranToolShown(document.getElementById(x[0]))) || null;
+  /* v-tool-dock: أداة في بطاقة محادثة لا تغطّي المحادثة — لصق أو إفلات خارجها مرفق دردشة (ما وقع عليها نفسها أمسكه السطر فوق) */
+  if(!hit) hit = list.find((x) => { const el = document.getElementById(x[0]); return omranToolShown(el) && !(el.closest && el.closest('.omTdHost')); }) || null;
   if(!hit) return null;
   if(hit[0] === 'portraitStyleSheet'){ // «دمج شخصين»/«ستايل عائلي»: صورة الشخص الثاني لخانة الصور الإضافية لا فوق صورتك
     const mw = document.getElementById('portraitMultiWrap'), pw = document.getElementById('portraitMultiPreviewWrap');
@@ -5909,6 +5910,8 @@ async function __sendRouteVideoAsk({ promptEl, text }){
       window.omranOpenVideoMaker(text, null, null);
     }
     try{ if(typeof window.__clearAttachments === 'function') window.__clearAttachments(); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'app-09-attach:4238'); /* guard-ok */ }
+    /* v-tool-dock: الصانع فُتح معبّأً بالطلب — يُنقل إلى بطاقة في المحادثة، ورسالة المستخدم تُسجَّل قبلها (كانت تُمسح بلا أثر) */
+    try{ if(typeof window.omranToolInChat === 'function') window.omranToolInChat('btnVideoMaker', text); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'chat:video-card'); }
     return;
   
 }
@@ -6082,7 +6085,7 @@ async function __sendPromptCore(){
   }
   /* v-video-watch: فيديو مرفق = يُشاهَد ويُسمَع (app-32) — قبل بوّابات الوسائط كي لا يُفهم «وش يقول في الفيديو؟» طلبَ إنشاء فيديو. */
   const __vwAtt = pendingAttachments.find(a => a && a.isVideoWatch);
-  if(typeof window.omranVideoWriteSend === 'function' && omranVideoWriteGate(text, __vwAtt)){ await window.omranVideoWriteSend(text, __vwAtt); return; } if(__vwAtt && typeof window.omranVideoWatchSend === 'function'){ await window.omranVideoWatchSend(text, __vwAtt); return; } if(typeof window.omranSongSend === 'function' && window.omranSongSend(text)) return; /* v-song */
+  if(typeof window.omranVideoWriteSend === 'function' && omranVideoWriteGate(text, __vwAtt)){ await window.omranVideoWriteSend(text, __vwAtt); return; } if(__vwAtt && typeof window.omranVideoWatchSend === 'function'){ await window.omranVideoWatchSend(text, __vwAtt); return; } if(typeof window.omranSongSend === 'function' && window.omranSongSend(text)) return; /* v-song */ if(typeof window.omranToolSend === 'function' && window.omranToolSend(text)) return; /* v-tool-dock */
 
   /* v-media-gate: طبقتان قبل أيّ مسار وسائط كلماتيّ — (١) كلام «عن» الوسائط = لا إنشاء؛ (٢) وإلّا المصنّف الرخيص
      على الخادم. يُستدعى فقط حين تحوي الرسالة كلمة وسائط وبلا صورة مرفقة؛ تعذّره = null فتحكم التعابير المضيَّقة. */
