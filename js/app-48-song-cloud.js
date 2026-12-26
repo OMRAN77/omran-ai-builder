@@ -29,7 +29,7 @@
       var r = await post('keep', { id: id, bytes: b.size, chat: String((K.projOf(id) || {}).id || ''), mime: String(b.type || '').split(';')[0] }), d = await K.json(r);
       if(!r.ok) throw new Error('keep ' + r.status);
       if(d.state === 'off'){ off = true; return; }
-      pass = d.pass || 0; known = true;
+      pass = d.pass || 0; known = true; rest();
       if(d.state === 'go') say(id, 'go');
       for(var bad = 0; d.state === 'go';){
         if(!K.find(id)) return; // حُذفت المحادثة أو خرج من حسابه أثناء الرفع
@@ -46,6 +46,8 @@
       }else say(id, d.state === 'full' || d.state === 'big' ? d.state : '');
     }catch(e){ __swallow(e, 'cloud:send'); say(id, ''); }
   }
+  /** بمفاتيح المخزن: بطاقات رُسمت قبل أن يُعرف نوع الحفظ تُرفع الآن؛ وبلا مفاتيح تنتظر أن تُطلب */
+  function rest(){ var ids = Object.keys(todo); todo = {}; if(!pass) ids.forEach(function(id){ line = line.then(function(){ return send(id); }); }); }
   /** الملفّ · null ليس في حسابه · false تعذّر الآن · 'day' سقف تنزيل اليوم · 'ask' طُلبت من جهازه الآخر · 'big' لا تعبر. القطع التي وصلت تبقى: المحاولة التالية تكمل ولا تبدأ من جديد */
   function get(c){ return fly[c.id] || (fly[c.id] = fetchAll(c).finally(function(){ delete fly[c.id]; })); } // ▶ والسؤال الدوريّ معًا كانا يضعان القطعة نفسها مرّتين
   async function fetchAll(c){
@@ -56,7 +58,7 @@
         var r = await post('pull', { id: c.id, i: h.parts.length }, null, 120000);
         if(r.status === 429) return 'day';
         if(r.status === 413){ delete half[c.id]; return 'big'; }
-        if(!r.ok && r.status < 500){ delete half[c.id]; if(r.status !== 404) return false; if((await K.json(r)).error !== 'asked') return null; follow(c.id); return 'ask'; }
+        if(!r.ok && r.status < 500){ delete half[c.id]; if(r.status !== 404) return false; if((await K.json(r)).error !== 'asked') return null; return 'ask'; }
         if(!r.ok) throw new Error('pull ' + r.status);
         var p = await r.arrayBuffer(); h.n = Number(r.headers.get('X-Song-Parts')) || 1; h.type = r.headers.get('X-Song-Type') || ''; h.pass = Number(r.headers.get('X-Song-Pass')) || 0; h.parts.push(p);
       }catch(e){ __swallow(e, 'cloud:get'); if(++bad > 2) return false; await K.sleep(1000 * bad); }
@@ -68,15 +70,19 @@
      يُفتح أو يُرجع إليه أو يُلمس (وكلّ ثلاث دقائق وهو ظاهر) فيرفعها ── */
   function waits(){ var o = {}; try{ o = JSON.parse(localStorage.getItem(WAIT) || '{}') || {}; }catch(e){ __swallow(e, 'cloud:waits'); } return o; }
   function keepWaits(o){ try{ localStorage.setItem(WAIT, JSON.stringify(o)); }catch(e){ __swallow(e, 'cloud:keepwaits'); } }
-  function follow(id){ var o = waits(); if(!o[id]){ o[id] = Date.now(); keepWaits(o); } if(!polling) back(); }
+  /** ما تناديه البطاقة: كلّ ضغطة تجدّد الانتظار وتعيد السؤال السريع */
+  async function want(c){ var b = await get(c); if(b === 'ask'){ var o = waits(); o[c.id] = Date.now(); keepWaits(o); back(); } return b; }
   /** الانتظار يُحفظ: يكمل بعد قفل الهاتف وإعادة فتح الصفحة. كلّ ٦ ثوانٍ ثلاث دقائق، ثمّ كلّ دقيقة ما دام التطبيق ظاهرًا، حتّى يومين */
   function back(){ since = Date.now(); if(!polling){ polling = true; poll().catch(function(e){ __swallow(e, 'cloud:poll'); }).then(function(){ polling = false; }); } }
   async function poll(){
-    for(;;){
-      var o = waits(), ids = Object.keys(o).filter(function(id){ return Date.now() - o[id] < 172800000; }).sort(function(a, b){ return o[b] - o[a]; }).slice(0, 5);
-      if(!ids.some(K.find) || !K.token() || document.hidden) return;
-      await K.sleep(Date.now() - since < 180000 ? 6000 : 60000);
-      for(var i = 0; i < ids.length; i++){ var c = K.find(ids[i]); if(c && !document.hidden) await arrive(c); }
+    for(var n = 1, turn = 0;; n++){
+      var o = waits(), old = Object.keys(o).filter(function(id){ return Date.now() - o[id] > 172800000; });
+      if(old.length){ old.forEach(function(id){ delete o[id]; }); keepWaits(o); }
+      var ids = Object.keys(o).filter(K.find);
+      if(!ids.length || !K.token() || document.hidden) return;
+      await K.sleep(6000);
+      if(Date.now() - since > 180000 && n % 10) continue;
+      for(var i = 0; i < Math.min(5, ids.length); i++){ var c = K.find(ids[turn++ % ids.length]); if(c && !document.hidden) await arrive(c); } // خمس في الجولة، والتالية تكمل بعدها
     }
   }
   async function arrive(c){
@@ -96,8 +102,7 @@
     try{
       var r = await post('wants', {}), d = await K.json(r); if(!r.ok) return;
       pass = d.pass || 0; known = true;
-      if(!pass) Object.keys(todo).forEach(function(id){ line = line.then(function(){ return send(id); }); });
-      todo = {};
+      rest();
       (Array.isArray(d.ids) ? d.ids : []).forEach(function(id){ if(!K.find(id)) return; asked[id] = 1; if(at[id] === 'pass') delete at[id]; line = line.then(function(){ return send(id); }).catch(function(e){ __swallow(e, 'cloud:want'); }); });
     }catch(e){ __swallow(e, 'cloud:look'); }
   }
@@ -134,7 +139,7 @@
     // الجديدة لا تنتظر السؤال: قد تكتمل والصفحة مخفيّة فلا يُسأل. والقديمة تنتظر أوّل سؤال ينجح
     line = line.then(function(){ return fresh || look(9000); }).then(function(){ if(!fresh && !known) todo[c.id] = 1; else if(!pass || fresh) return send(c.id); }).then(function(){ if(known && !pass) return tidy(); }).catch(function(e){ __swallow(e, 'cloud:line'); });
   }
-  S.cloud = { line: add, get: get, wake: back, idle: function(){ return line; } };
+  S.cloud = { line: add, get: want, wake: back, idle: function(){ return line; } };
   if(list(KEPT).length) line = line.then(tidy);
   if(typeof window.addEventListener === 'function'){
     var used = Date.now(), here = function(){ if(!document.hidden){ look(9000); back(); } }, touch = function(){ used = Date.now(); look(50000); };

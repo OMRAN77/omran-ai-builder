@@ -102,3 +102,11 @@ test('٨ قاعدة ممتلئة: لا نسخة ولا تنظيف لروابط �
   for (let i = 0; i < 45; i++) await w.run('pull', { id: 'sd' + String(i).padStart(24, '0'), i: 0 }); const ids = (await w.run('wants', {})).j.ids; assert.equal(ids.length, 40); assert.ok(ids.includes('sd' + '44'.padStart(24, '0')));
   for (let i = 0; i < 60; i++) await w.run('part', { id: B, i: 0, bytes: w.PART + 1, audio: Buffer.alloc(w.PART) }, 'greedy'); assert.ok(Number(w.kvs.get('db/song-cloud/d/u/' + new Date().toISOString().slice(0, 10) + '/all')) < 210e6, 'حساب واحد لا يأكل حصّة الكلّ');
 });
+
+test('٩ الانتظار: ضغطة بعد يومين تجدّده، وطلب جديد لا ينتظر قديمًا، وستّ أغانٍ تُسأل كلّها؛ وبمفاتيح تُرفع بطاقات رُسمت والصفحة مخفيّة', async (t) => {
+  const w = world(t), f = crypto.randomBytes(2000), id = (i) => 'sd' + String(i).padStart(24, '0'), d = w.device({ token: 'sara', projects: [0, 1, 2, 3, 4, 5, 6].flatMap((i) => chat(id(i))) }), C = d.win.__omranSong.cloud, song = (i) => d.win.__omranSong.kit.find(id(i));
+  d.ls.aiapp_song_wait = JSON.stringify({ [id(0)]: Date.now() - 3 * 86400000 }); assert.equal(await C.get(song(0)), 'ask'); assert.ok(Date.now() - JSON.parse(d.ls.aiapp_song_wait)[id(0)] < 60000); for (let i = 1; i < 7; i++) await C.get(song(i));
+  for (const i of [0, 6]) await w.up(id(i), f); await until(() => d.idb['song-' + id(0)] && d.idb['song-' + id(6)], 'الأقدم والأحدث'); assert.equal(Object.keys(JSON.parse(d.ls.aiapp_song_wait)).length, 5); d.ctx.document.hidden = true;
+  const ops2 = [], k = app({ cloud: true, token: 'sara', projects: chat(A).concat(chat(B)), server: async ({ op, body }) => { ops2.push(op); if (op === 'part') return J({ state: 'done', from: 1 }); return J(op === 'keep' ? { state: 'go', from: 0 } : { ids: [] }); } });
+  k.ctx.document.hidden = true; k.idb['song-' + A] = new Blob([f]); k.card(k.win.__omranSong.kit.find(A)); await idle(k); assert.deepEqual(ops2, []); k.win.__omranSong.kit.blobs[B] = new Blob([f]); k.card(k.win.__omranSong.kit.find(B)); for (let i = 0; i < 3; i++) await idle(k); assert.equal(ops2.filter((x) => x === 'part').length, 2);
+});
