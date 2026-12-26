@@ -80,6 +80,11 @@
   var A_LONG = new RegExp('^(?:(?:' + WANT + '|ممكن)\\s+)?(?:لحن|غن|غني|انشد|تلحن|تغني|تنشد|لحنلي|تلحنلي)' + LI + '\\s*(?:' + THIS + '\\s*)?' + WORDS + '(?=[\\s:،,.!])');
   /* «سوي منها شيلة»، «سو من هذي الكلمات نشيد»: كلمات في المحادثة */
   var A_FROM = new RegExp('^' + MAKE + LI + '\\s+(?:منها|منه|من\\s+(?:' + THIS + '\\s*)?' + WORDS + ')\\s+' + NOUN + '(?=$|[\\s:،,.!؟?])');
+  /* «سوها أغنية»، «حوّل القصيدة إلى نشيد»: ما في المحادثة يصير أغنية */
+  var TO_SONG = LI + '\\s+(?:الي\\s+|ل|ك)?' + NOUN + '(?=$|[\\s:،,.!؟?])';
+  var A_TURN = new RegExp('^(?:(?:' + WANT + '\\s+)?(?:سوها|سوه|سويها|سويه|تسويها|تسويه|خلها|خله|خليها|خليه|تخليها|حولها|حوله|حوليها|تحولها|اعملها|اعمله|تعملها|اجعلها|اجعله|طلعها|اسمعها)|ابيها|ابغاها|اباها|اريدها'
+    + '|(?:سو|سوي|خل|خلي|حول|حولي|اعمل|اجعل|' + WANT + ')\\s+(?:' + THIS + '\\s*)?' + WORDS + ')' + TO_SONG);
+  var EN_IT = /^(?:(?:make|turn) (?:it|this|that)(?: into)? an? (?:song|nasheed|lullaby)|sing (?:it|this))[\s.!]*$/;
   var HIS = /(?:هذي|هذا|هذه|ها)\s*(?:ا?ل)?(?:كلمات|كلام|قصيده|شعر|ابيات|نص)|من كلماتي|(?:من|ب)\s*(?:ال)?(?:كلمات|قصيده|ابيات)(?= (?:اللي|الذي|التي|السابق)|$)/; // «من هالكلمات»، «بالقصيدة اللي فوق»
   /* ما بعد الطلب في سطره: وصف للأغنية أو مجاملة، لا بيت منها. «عن…» و«لـ…» وصف إن قصُر، وإلّا فقد يكون بيتًا — والبيت الزائد يُرى في البطاقة ويُحذف، والضائع لا يُلاحَظ */
   var CUE = /^(?:حق|باسم|بمناسبه|بصوت|باسلوب|بطريقه|بشكل|بلهجه|باللهجه|بلحن|لحن|بايقاع|بال(?:خليجي|اماراتي|عربي|فصحي)|مع (?:موسيقي|عود|ايقاع)|في اغنيه|كاغنيه|كانشوده|كنشيد|كشيله|اغنيه|انشوده|نشيد|شيله|خليجي\S*|حزين\S*|هادي\S*|حماسي\S*|رومانسي\S*|وطني\S*|لنا|لي (?:بصوت|باسلوب|بلحن|شيله|نشيد|اغنيه|لو|تكفي)|لي|(?:ال)?(?:سابق|موجود|مرفق)\S*|(?:اللي|الذي|التي) (?:كتب|فوق|قبل|ارسل|رسل|عطي|سو|الف|طرش)\S*|لو سمحت\S*|من فضلك|تكفي|و?شكرا|الله يعافيك|الله يعطيك|الحين|الان|مره ثانيه|علي (?:طريقه|شكل|لحن|ايقاع|اسلوب)|و?(?:ابيها|اباها|ابغاها|اريدها|خلها|خليها)|و(?:غنها|غنيها|سوها))(?=$|[\s،,.!؟?])/;
@@ -156,9 +161,10 @@
       h = h.replace(/\b(these|this|my|the following) lyrics\b/g, function(x, a){ return (a === 'the following' ? 'these' : a) + ' words'; });
       var q = /[؟?]\s*$/.test(head) && !polite;
       if(!q && !NOT.test(h)){
-        var m = A_LAHHIN.exec(h) || A_FROM.exec(h);
+        if(EN_IT.test(h)) return out({ ref: true }, h);
+        var tn = A_TURN.exec(h), m = A_LAHHIN.exec(h) || A_FROM.exec(h) || tn;
         if(m){
-          var its = ITS.test(m[0]), tail = h.slice(m[0].length);
+          var its = ITS.test(m[0]) || (!!tn && m === tn), tail = h.slice(m[0].length);
           if(its && !many && !itsOk(tail)) return null;
           var nm = new RegExp('^[\\s:،,.!؟?]*(?:' + THIS + '\\s*)?(' + WORDS + '(?=$|[\\s:،,.!؟?]))?[\\s:،,.!؟?]*').exec(tail), named = its || !!nm[1] || new RegExp(WORDS).test(m[0]) || A_FROM.test(h);
           tail = tail.slice(nm[0].length);
@@ -223,6 +229,12 @@
   /* ───── الإرسال: بطاقة بدل نموذج المحادثة ───── */
   /* أبيات لا كلام: سطران فأكثر وأغلبها قصير (الطول بلا تشكيل: بيت كامل مشكّل في سطر يبلغ المئة) */
   function verse(s){ var l = s.split('\n').filter(Boolean); return l.length >= 2 && l.filter(function(x){ return flat(x).length <= 80; }).length > l.length / 2; }
+  /* نوتة كتبها المساعد («دو ـ ري ـ مي») شرح للحن لا كلمات */
+  var NOTES = /(?:^|\s)(?:دو|ري|مي|فا|صول|لا|سي)↑?(?:\s*[ـ\-–—]\s*(?:دو|ري|مي|فا|صول|لا|سي)↑?){2,}/m;
+  /* عناوين يضعها المساعد حول الكلمات: «## 🎵 يا دار»، «**[المذهب — يتكرّر]**» — ليست ممّا يُغنّى */
+  function noHeads(s){
+    return String(s || '').split('\n').filter(function(l){ var x = l.replace(/[*_\s]+/g, ' ').trim(); return !/^#{1,6}\s/.test(l) && !/^[\[(（【][^\])）】]*[\])）】]\s*:?$/.test(x) && !/^(?:🎵|🎶|🎤|🎼)/.test(x) && !/^(?:(?:ال)?(?:مذهب|كورس|لازمه|ختام|خاتمه|مقدمه)|المقطع \S+|verse(?: \d+)?|chorus|bridge|intro|outro)\s*:?$/.test(flat(x)); }).join('\n');
+  }
   /* ردّ المساعد بلا تقديمه («تفضّل قصيدتك:») ولا سؤاله الأخير («تحب أعدّل عليها؟») */
   function poemOf(w){
     var b = w.split(/\n\s*\n/);
@@ -236,8 +248,10 @@
     var ms = (cur && cur.messages) || [], plain = null;
     for(var i = ms.length - 1; i >= 0 && i >= ms.length - 8; i--){
       var m = ms[i];
+      if(m && m.cards && m.cards.kind === 'song' && m.cards.song && m.cards.song.lyrics) return m.cards.song.lyrics; // «سوها شيلة» بعد أغنية: كلماتها نفسها
       if(!m || m._sys || m._loading || m.cards || typeof m.content !== 'string') continue;
-      var w = cleanWords(m.content);
+      if(m.role === 'assistant' && NOTES.test(m.content)) continue;
+      var w = cleanWords(m.role === 'assistant' ? noHeads(m.content) : m.content);
       if(m.role === 'assistant'){
         var p = poemOf(w);
         if(p.length >= 24) return p;
