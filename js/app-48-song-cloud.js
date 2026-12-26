@@ -6,8 +6,8 @@
 (function(){
   'use strict';
   var S = window.__omranSong; if(!S || !S.kit) return;
-  var K = S.kit, API = '/api/media?action=song&op=', KEPT = 'aiapp_song_cloud', DAY = 'aiapp_song_cloud_at', WAIT = 'aiapp_song_wait', NEED = 'aiapp_song_need', MAX = 40 * 1024 * 1024, PART = 4 * 1024 * 1024; // = الخادم
-  var off = false, pass = 0, known = false, looked = 0, late = {}, have = {}, took = {}, more = false, stop = 0, full = 0, waitFor = -1, turn = 0, who = '', filling = null, busy = null, asked = {}, fly = {}, todo = {}, since = 0, polling = false, at = {}, tried = {}, half = {}, line = Promise.resolve(), oldForget = window.omranClipForget; // at: go · done · full · big · pass
+  var K = S.kit, API = '/api/media?action=song&op=', KEPT = 'aiapp_song_cloud', DAY = 'aiapp_song_cloud_at', WAIT = 'aiapp_song_wait', NEED = 'aiapp_song_need', STOP = 'aiapp_song_stop', MAX = 40 * 1024 * 1024, PART = 4 * 1024 * 1024; // = الخادم
+  var off = false, pass = 0, known = false, looked = 0, late = {}, have = {}, took = {}, more = false, full = 0, waitFor = -1, turn = 0, who = '', filling = null, busy = null, q = {}, fly = {}, todo = {}, since = 0, polling = false, at = {}, tried = {}, half = {}, line = Promise.resolve(), oldForget = window.omranClipForget; // at: go · done · full · big · pass
   function list(k){ try{ var a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a.filter(function(x){ return typeof x === 'string'; }) : []; }catch(e){ __swallow(e, 'cloud:list'); return []; } }
   function put(k, a){ try{ localStorage.setItem(k, JSON.stringify(a.slice(-800))); }catch(e){ __swallow(e, 'cloud:put'); } }
   function post(op, body, raw, ms){
@@ -19,13 +19,15 @@
   function say(id, st){ at[id] = st; var w = K.mounted[id]; if(w && w.__cloud) w.__cloud.textContent = text(id); }
   function text(id){ var st = kept(id) ? 'done' : at[id]; return st ? '☁️ ' + K.tt({ go: 'songCloudGo', done: 'songCloudOk', full: 'songCloudFull', big: 'songCloudBig', pass: 'songPassOk', later: 'songPassLater' }[st]) : ''; }
   async function local(id){ if(K.blobs[id]) return K.blobs[id]; try{ return (await K.here(id)) || null; }catch(e){ __swallow(e, 'cloud:idb'); return null; } }
-  async function send(id){
-    if(off || kept(id) || at[id] === 'pass' || !K.token() || !K.find(id)) return;
-    var own = asked[id] === 2; if(own && waitFor === looked){ delete asked[id]; return; } // لا مكان في هذه الجولة
+  /** how: ١ ضُغطت ▶ عليها في جهاز آخر · ٢ تعبر وحدها · لا شيء: جديدة هنا */
+  async function send(id, how){
+    var own = how === 2;
+    if(off || kept(id) || (!own && at[id] === 'pass') || !K.token() || !K.find(id)) return;
+    if(own && waitFor === looked) return; // انتهت حصّة اليوم أو سبقه غيره إلى المكان
     var b = await local(id); if(!b || !b.size) return;
     if(b.size > MAX && !pass){ say(id, 'big'); return; }
     var net = typeof navigator !== 'undefined' && navigator.connection; // بيانات الجوّال: الأغنية نعم، والملفّ الكبير ينتظر الواي فاي
-    if(!asked[id] && b.size > 8 * 1024 * 1024 && net && (net.saveData || net.type === 'cellular')) return;
+    if(!how && b.size > 8 * 1024 * 1024 && net && (net.saveData || net.type === 'cellular')) return;
     try{
       var r = await post('keep', { auto: own ? 1 : 0, id: id, bytes: b.size, chat: String((K.projOf(id) || {}).id || ''), mime: String(b.type || '').split(';')[0] }), d = await K.json(r);
       if(!r.ok) throw new Error('keep ' + r.status);
@@ -39,7 +41,6 @@
         catch(e){ if(e.stop) throw e; __swallow(e, 'cloud:part'); }
         if(q && q.state) d = q; else if(++bad > 3) throw new Error('part'); else await K.sleep(2000 * bad);
       }
-      var again = asked[id]; delete asked[id];
       if(own){ // القديمة تعبر بصمت: لا وعد على بطاقتها بنسخة تبقى أسبوعًا
         if(d.state === 'later'){ waitFor = looked; full++; }else full = 0;
         return;
@@ -49,8 +50,8 @@
       else if(d.state === 'done'){
         mark(id); say(id, 'done');
         if((K.find(id) || {}).unsaved){ K.patch(id, { unsaved: 0 }); K.persist(); K.refresh(id); }
-      }else say(id, d.state === 'full' || d.state === 'big' ? d.state : again === 1 && (late[id] = (late[id] || 0) + 1) > 1 ? 'later' : ''); // مرّة قد تكون جهازًا آخر يرفعها الآن
-    }catch(e){ __swallow(e, 'cloud:send'); say(id, ''); }
+      }else say(id, d.state === 'full' || d.state === 'big' ? d.state : how === 1 && (late[id] = (late[id] || 0) + 1) > 1 ? 'later' : ''); // مرّة قد تكون جهازًا آخر يرفعها الآن
+    }catch(e){ __swallow(e, 'cloud:send'); if(!own) say(id, ''); }
   }
   /** بمفاتيح المخزن: بطاقات رُسمت قبل أن يُعرف نوع الحفظ تُرفع الآن؛ وبلا مفاتيح تنتظر أن تُطلب */
   function rest(){ var ids = Object.keys(todo); todo = {}; if(!pass) ids.forEach(function(id){ line = line.then(function(){ return send(id); }); }); }
@@ -122,42 +123,52 @@
     }); });
     for(var i = 0; i < cs.length && i < 200 && miss.length < 120; i++){
       var id = cs[i]; if(have[id] || was[id] === 0 || (K.blobs[id] && !was[id])) continue; // 0: كبيرة لا تعبر
-      var b = await Promise.race([idbGet('song-' + id), K.sleep(4000).then(function(){ return 'slow'; })]);
+      var b = await Promise.race([idbGet('song-' + id).catch(function(e){ __swallow(e, 'cloud:bad'); return 'bad'; }), K.sleep(4000).then(function(){ return 'slow'; })]);
       if(b === 'slow') return { need: [], got: [] };
+      if(b === 'bad') continue; // سجلّ تالف: لا يُسكت الجهاز عن بقيّة أغانيه
       if(b){ if(was[id]) got.push(id); else have[id] = 1; continue; }
       if(K.blobs[id] || (was[id] && now - was[id] > 1209600000)) continue; // سُئل عنها أسبوعين ولا جهاز فيه ملفّها
       if(!was[id]) add[id] = now;
       miss.push(id);
     }
-    if(metered() || now < stop) miss = [];
+    if(metered() || now < paused()) miss = [];
     else{
       var o = needs(); Object.keys(o).forEach(function(k){ if(!seen[k]) delete o[k]; }); for(var k in add) if(o[k] == null) o[k] = add[k]; keepNeeds(o);
       if(miss.length > 30){ turn %= miss.length; miss = miss.slice(turn).concat(miss.slice(0, turn)); turn += 30; } // الخادم يسجّل أوّل ٣٠: أغانٍ ضاع ملفّها لا تحبس ما بعدها
     }
     return { need: miss, got: got.slice(0, 60) };
   }
+  /** التوقّف ٦ ساعات يبقى بعد إعادة فتح الصفحة: هاتف بلا مساحة كان ينزّل أغنية ويرميها مع كلّ فتحة */
+  function paused(){ try{ return Number(localStorage.getItem(STOP)) || 0; }catch(e){ return 0; } }
+  function pause(ms){ try{ if(ms) localStorage.setItem(STOP, String(Date.now() + ms)); else localStorage.removeItem(STOP); }catch(e){ __swallow(e, 'cloud:pause'); } }
   /** وصلت نسخة أغنية ناقصة: تُحفظ بصمت */
   async function fill(ids){
-    for(var i = 0, n = 0; i < ids.length && Date.now() > stop; i++){
+    for(var i = 0, n = 0; i < ids.length && Date.now() > paused(); i++){
       var c = K.find(ids[i]); if(!c || document.hidden || !K.token()) break;
       if(waits()[c.id]){ await arrive(c); if(await local(c.id)) n++; continue; } // ضغط ▶ عليها: برسالتها
       if(metered() || took[c.id] || await local(c.id)) continue;
-      var b = await get(c, true); if(b === 'day'){ stop = Date.now() + 21600000; break; }
+      var b = await get(c, true); if(b === 'day'){ pause(21600000); break; }
       if(!b || typeof b === 'string') continue;
-      if(!(await Promise.race([K.stash(c.id, b, true), K.sleep(4000)]))) stop = Date.now() + 21600000; // هاتف بلا مساحة: لا تنزيل يتكرّر
+      if(!(await Promise.race([K.stash(c.id, b, true), K.sleep(4000)]))) pause(21600000); // هاتف بلا مساحة: لا تنزيل يتكرّر
       else if(!K.token() || !K.find(c.id)) idbDel('song-' + c.id).catch(function(e){ __swallow(e, 'cloud:left'); }); // خرج من حسابه أثناء الحفظ
       else{ took[c.id] = 1; n++; }
     }
     return n;
   }
   function hasSong(){ return state.projects.some(function(p){ return (p.messages || []).some(function(m){ var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; return c && !c.v && c.state === 'done'; }); }); }
-  function push(id, how){ asked[id] = how; if(at[id] === 'pass') delete at[id]; line = line.then(function(){ return send(id); }).catch(function(e){ __swallow(e, 'cloud:want'); }); }
+  /** مرّة واحدة في الطابور لكلّ أغنية: جولة ثانية قبل أن تنتهي الأولى كانت تعيد الصامتة بصفة جديدة فتمسح غيرها. وضغطة ▶ ترفع صفتها */
+  function push(id, how){
+    if(how === 1 && at[id] === 'pass') delete at[id];
+    if(q[id]){ if(how === 1) q[id] = 1; return; }
+    q[id] = how;
+    line = line.then(async function(){ for(var h = 0; h !== q[id];){ h = q[id]; await send(id, h); } }).catch(function(e){ __swallow(e, 'cloud:want'); }).then(function(){ delete q[id]; });
+  }
   function look(gap){ return busy || (busy = seek(gap).finally(function(){ busy = null; })); }
   async function seek(gap){
     if(off || !K.token() || document.hidden || Date.now() - looked < gap || (known && !pass) || !hasSong()) return;
     looked = Date.now();
     try{
-      if(who !== K.token()){ who = K.token(); have = {}; took = {}; stop = 0; } // حساب آخر، أو دخول بعد خروج مسح الجهاز
+      if(who !== K.token()){ if(who) pause(0); who = K.token(); have = {}; took = {}; } // حساب آخر، أو دخول بعد خروج مسح الجهاز
       var L = await lacks(), r = await post('wants', L), d = await K.json(r); if(!r.ok) return;
       pass = d.pass || 0; known = true;
       rest();
@@ -166,11 +177,16 @@
       more = ready.length > 0;
       if(ready.length && !filling) filling = fill(ready).catch(function(e){ __swallow(e, 'cloud:fill'); }).then(function(k){ filling = null; if(k) look(0); }); // يخبر الخادم بما استلم
       ids.forEach(function(id){ if(K.find(id) && L.need.indexOf(id) === -1) push(id, 1); });
+      var room = Number(d.room) || 0, left = false;
       if(!metered()) for(var i = 0; i < auto.length; i++){
-        var id = auto[i]; if(!K.find(id) || L.need.indexOf(id) !== -1 || !(await local(id))) continue;
-        if(++n > 3){ more = more || full < 5; break; } // ثلاث في الجولة، والجهاز الآخر المغلق لا يُسأل عنه كلّ دقيقة
-        if(asked[id] !== 1) push(id, 2);
+        var id = auto[i]; if(!K.find(id) || L.need.indexOf(id) !== -1 || q[id]) continue;
+        if(n >= 3 || room < 100000){ left = true; break; } // ثلاث في الجولة
+        var b = await local(id); if(!b || !b.size) continue;
+        if(b.size > room){ left = true; continue; } // كبيرة لا يسعها المكان الآن: لا تحبس ما بعدها
+        room -= b.size + 20000; n++; push(id, 2);
       }
+      if(left && !n) full++;
+      more = more || (left && full < 5); // الجهاز الآخر المغلق لا يُسأل عنه كلّ دقيقة
     }catch(e){ __swallow(e, 'cloud:look'); }
   }
   /* ── الحذف ── */

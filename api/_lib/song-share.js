@@ -19,7 +19,7 @@ const MAX_PHOTO_B64 = 420 * 1024;
 const DAILY_SHARES = 5;
 const IDX = 'db/song/idx';
 const KEY = (id) => 'db/song/' + id;
-const COPY = (id) => 'db/song-pass/t/' + id; // نسخة عابرة: '1' استلمها جهازه · 'a' رُفعت وحدها (v-song-all) · لا شيء: جديدة أو مضغوطة لم تُستلم
+const COPY = (id) => 'db/song-pass/t/' + id; // نسخة عابرة: '1' استلمها جهازه · 'a' رُفعت وحدها (v-song-all) · 't' ضُغطت ▶ عليها ولم يأخذها من ضغط · لا شيء: جديدة
 const idOk = (id) => /^[a-f0-9]{20}$/.test(String(id || ''));
 const envMb = (name, dflt) => { const raw = String(process.env[name] == null ? '' : process.env[name]).trim(); const n = Number(raw); return (raw && Number.isFinite(n) && n >= 0 ? n : dflt) * 1048576; };
 
@@ -33,10 +33,10 @@ async function takeRoom(id, kind, bytes, ttl, owner, auto) {
   let mine = 0, all = 0, his = 0;
   const cap = envMb('SONG_STORE_MB', 60), size = (m) => Number(m.split('|')[2]) || 0, old = []; // old: النسخ العابرة (v-song-pass) من الأقدم
   for (const x of r[2]) { const m = String(x), p = m.split('|'), b = size(m); all += b; if (p[1] === kind) { mine += b; if (p[3] === who) his += b; } if (p[1] === 'c' && m !== member) old.push(m); }
-  if (old.length && (kind === 'c' || all > cap)) { // المستلَمة أوّل ما يتنحّى، ثمّ المرفوعة وحدها، ثمّ الأقدم
-    const t = (await KV.kvPipeline([['MGET'].concat(old.map((m) => COPY(m.split('|')[0])))]))[0] || [], rank = new Map(old.map((m, i) => [m, t[i] === '1' ? 0 : t[i] === 'a' ? 1 : 2]));
+  if (old.length && (kind === 'c' || all > cap)) { // المستلَمة أوّل ما يتنحّى، ثمّ المرفوعة وحدها، ثمّ الأقدم. والمرفوعة وحدها لا تُزيح إلّا ما تسمح به spare
+    const t = await marks(old), rank = new Map(old.map((m, i) => [m, t[i] === '1' ? 0 : t[i] === 'a' ? 1 : 2]));
+    if (auto) { const ok = await spare(old, t, who); old.splice(0, old.length, ...ok); }
     old.sort((a, b) => rank.get(a) - rank.get(b));
-    if (auto) old.splice(0, old.length, ...old.filter((m) => !rank.get(m))); // المرفوعة وحدها لا تُزيح ما لم يُستلم
   }
   const out = async (m) => { const b = size(m); old.splice(old.indexOf(m), 1); all -= b; if (kind === 'c') { mine -= b; if (m.split('|')[3] === who) his -= b; } await drop(m.split('|')[0], Math.ceil(b / RAW), m); };
   if (kind === 'c') { // تتنحّى أقدم نسخه هو، ثمّ أقدم النسخ كلّها؛ ونصف الميزانيّة حدّها
@@ -67,14 +67,20 @@ async function put(kind, meta, buf, ttl, name) {
     return '';
   }
 }
-/** أيسع المكان نسخة مرفوعة وحدها بلا أن تُزيح ما لم يُستلم؟ يُسأل قبل الرفع فلا تُصرف بايتات ولا حصّة */
-async function fits(owner, raw) {
+const marks = async (ms) => (ms.length ? (await KV.kvPipeline([['MGET'].concat(ms.map((m) => COPY(m.split('|')[0])))]))[0] : null) || [];
+/** ما يجوز أن تُزيحه نسخة عبرت وحدها: المستلَم، ونسخة حساب آخر مضت عليها ٦ ساعات ولم يأخذها أحد (صاحب جهاز واحد لا يستلم أبدًا، فكانت توقف النقل عن الكلّ أسبوعًا) */
+async function spare(ms, t, who) {
+  const r = await KV.kvPipeline([['ZRANGEBYSCORE', IDX, '-inf', String(Math.floor(Date.now() / 1000) + SHARE_TTL - 6 * 3600)]]), aged = new Set((Array.isArray(r[0]) ? r[0] : []).map(String));
+  return ms.filter((m, i) => t[i] === '1' || (t[i] !== 'a' && m.split('|')[3] !== who && aged.has(m)));
+}
+/** كم بايتًا يسع المكان لنسخة تعبر وحدها — يُسأل قبل الرفع فلا تُصرف بايتات ولا حصّة */
+async function room(owner) {
   const who = crypto.createHash('sha256').update(String(owner || '').toLowerCase()).digest('hex').slice(0, 12), cap = envMb('SONG_STORE_MB', 60);
   const r = await KV.kvPipeline([['ZREMRANGEBYSCORE', IDX, '-inf', String(Math.floor(Date.now() / 1000))], ['ZRANGE', IDX, '0', '-1']]);
-  if (!Array.isArray(r[1])) return false;
-  const xs = r[1].map((x) => String(x).split('|')), cs = xs.filter((p) => p[1] === 'c'), t = cs.length ? (await KV.kvPipeline([['MGET'].concat(cs.map((p) => COPY(p[0])))]))[0] || [] : [];
-  const need = Math.ceil(raw / 3) * 4 + 3 * 4096, sum = (a) => a.reduce((n, p) => n + (Number(p[2]) || 0), need), stay = cs.filter((p, i) => t[i] !== '1');
-  return sum(stay) <= cap / 2 && sum(xs.filter((p) => p[1] !== 'c').concat(stay)) <= cap && (sum(stay.filter((p) => p[3] === who)) <= cap / 4 || require('./_owner.js').isOwnerName(owner));
+  if (!Array.isArray(r[1])) return 0;
+  const all = r[1].map(String), cs = all.filter((m) => m.split('|')[1] === 'c'), go = new Set(cs.length ? await spare(cs, await marks(cs), who) : []), stay = all.filter((m) => !go.has(m)), sum = (a) => a.reduce((n, m) => n + (Number(m.split('|')[2]) || 0), 0), mine = stay.filter((m) => m.split('|')[1] === 'c');
+  const left = Math.min(cap / 2 - sum(mine), cap - sum(stay), require('./_owner.js').isOwnerName(owner) ? cap : cap / 4 - sum(mine.filter((m) => m.split('|')[3] === who)));
+  return Math.max(0, Math.floor((left - 3 * 4100) * 3 / 4));
 }
 async function drop(id, n, member) {
   const cmds = [['DEL', KEY(id)].concat(Array.from({ length: n }, (_, i) => KEY(id) + ':' + i))];
@@ -312,4 +318,4 @@ async function bytes(meta) {
   const b = all.every(Boolean) ? Buffer.concat(all.map((s) => Buffer.from(String(s), 'base64'))) : null;
   return b && b.length === meta.bytes ? b : null;
 }
-module.exports = { KEY, COPY, fits, drop, bytes, dropCopies, DRAFT_TTL, SHARE_TTL, RAW, MAX_AUDIO, DAILY_SHARES, IDX, put, putDraft, load, parseRange, audio, photo, publish, unpublish, ownedSongKeys, page, alignLines, timeLines, cleanLines };
+module.exports = { KEY, COPY, marks, room, drop, bytes, dropCopies, DRAFT_TTL, SHARE_TTL, RAW, MAX_AUDIO, DAILY_SHARES, IDX, put, putDraft, load, parseRange, audio, photo, publish, unpublish, ownedSongKeys, page, alignLines, timeLines, cleanLines };

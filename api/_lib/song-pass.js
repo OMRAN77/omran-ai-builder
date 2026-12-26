@@ -13,12 +13,13 @@ const { whoOf, daily, idOk, PART } = require('./song-cloud.js');
 
 const DAYS = 7, TTL = DAYS * 86400;
 const MAX_FILE = 10 * 1024 * 1024;   // بعد base64 دون ربع الميزانيّة (حصّة الحساب)
-const AUTO = 3 * 86400;             // طلب الجهاز وحده يُسجَّل أقدم بثلاثة أيّام من طلب ▶
+const AUTO_TTL = 4 * 86400;         // طلب الجهاز وحده يُنسى بعدها
 const DAILY_KEEPS = 60, DAY_USER = 200e6, DAY_ALL = 1e9;
 const OWN = 0.6, OWN_TTL = 86400;    // ما يعبر وحده: ٦٠٪ من كلّ سقف، فيبقى للجديدة والمضغوطة مكانهما؛ ونسخته يومًا
 /** سقف يوميّ: ما يعبر وحده يُعدّ في حصّته أوّلًا، ولا يمسّ السقف العامّ إن انتهت */
 const quota = async (kind, who, add, max, auto) => (!auto || await daily(kind + 'a', who, add, max * OWN)) && daily(kind, who, add, max);
 const WANT = (me) => 'db/song-pass/w/' + whoOf(me);
+const AUTOS = (me) => WANT(me) + '/a'; // ما طلبه الجهاز وحده: قائمة منفصلة، فطلب ▶ يبقى طلبًا أسبوعًا
 const BIG = (me, id) => 'db/song-pass/big/' + whoOf(me) + '/' + id;
 /** معرّف القطعة من صاحبها والأغنية: لا فهرس ثانٍ، ولا يصل إليها حساب آخر */
 const partId = (me, id, i) => crypto.createHash('sha256').update('pass|' + whoOf(me) + '|' + id + '|' + i).digest('hex').slice(0, 20);
@@ -29,13 +30,14 @@ async function from(me, id, bytes) { // أوّل قطعة ناقصة
   for (let i = 0; i < count(bytes); i++) { const m = await S.load(partId(me, id, i)); if (!m || m.total !== bytes) return i; }
   return count(bytes);
 }
+const done = (me, id) => KV.kvPipeline([['ZREM', WANT(me), id], ['ZREM', AUTOS(me), id]]);
 async function keep(res, body, me) {
   const id = String(body.id || ''), bytes = Math.trunc(Number(body.bytes));
   if (!idOk(id) || !(bytes > 0)) { res.status(400).json({ error: 'bad_data' }); return; }
-  if (bytes > MAX_FILE) { await KV.kvSetIfAbsent(BIG(me, id), '1', TTL); await KV.kvPipeline([['ZREM', WANT(me), id]]); res.status(200).json({ state: 'skip', pass: DAYS }); return; }
+  if (bytes > MAX_FILE) { await KV.kvSetIfAbsent(BIG(me, id), '1', TTL); await done(me, id); res.status(200).json({ state: 'skip', pass: DAYS }); return; }
   const at = await from(me, id, bytes);
-  if (at === count(bytes)) { await KV.kvPipeline([['ZREM', WANT(me), id]]); res.status(200).json({ state: 'done', pass: DAYS }); return; }
-  if (body.auto && !(await S.fits(me, bytes - at * PART))) { res.status(200).json({ state: 'later', full: 1, pass: DAYS }); return; } // نسخ سبقتها لم تُستلم بعد: لا تُزاح
+  if (at === count(bytes)) { await done(me, id); res.status(200).json({ state: 'done', pass: DAYS }); return; }
+  if (body.auto && (await S.room(me)) < bytes - at * PART) { res.status(200).json({ state: 'later', full: 1, pass: DAYS }); return; } // نسخ سبقتها لم تُستلم بعد: لا تُزاح
   if (at === 0 && !(await quota('k', whoOf(me), 1, DAILY_KEEPS, body.auto))) { res.status(200).json({ state: 'later', pass: DAYS }); return; }
   res.status(200).json({ state: 'go', from: at, part: PART, pass: DAYS });
 }
@@ -52,11 +54,12 @@ async function part(res, body, me) {
     const was = await S.load(pid);
     await S.drop(pid, Math.ceil(PART / S.RAW), was && was.member); // بقايا قطعة من ملفّ آخر أو انتهى سجلّها
     const ttl = auto ? OWN_TTL : TTL;
-    await KV.kvPipeline([auto ? ['SET', S.COPY(pid), 'a', 'EX', String(ttl)] : ['DEL', S.COPY(pid)]]);
+    const tag = auto ? 'a' : (await KV.kvPipeline([['ZSCORE', WANT(me), id]]))[0] != null ? 't' : '';
+    await KV.kvPipeline([tag ? ['SET', S.COPY(pid), tag, 'EX', String(ttl)] : ['DEL', S.COPY(pid)]]);
     ok = await S.put('c', { owner: me, pass: 1, parts: n, total: bytes, mime, auto }, buf, ttl, pid);
   } finally { await KV.kvPipeline([['DEL', lock]]); }
   if (!ok) { res.status(200).json({ state: 'later', pass: DAYS }); return; }
-  if (i === n - 1) await KV.kvPipeline([['ZREM', WANT(me), id]]);
+  if (i === n - 1) await done(me, id);
   res.status(200).json({ state: i === n - 1 ? 'done' : 'go', from: i + 1, pass: DAYS });
 }
 async function pull(res, body, me) {
@@ -72,8 +75,13 @@ async function pull(res, body, me) {
   }
   if (!buf) {
     if (await KV.kvGetRaw(BIG(me, id))) { res.status(413).json({ error: 'big' }); return; }
-    await KV.kvPipeline([['ZADD', WANT(me)].concat(body.auto ? ['NX', String(now() - AUTO)] : [String(now())], [id]), ['ZREMRANGEBYRANK', WANT(me), '0', '-41'], ['EXPIRE', WANT(me), String(TTL)]]); // أحدث ٤٠ طلبًا
+    const list = body.auto ? AUTOS(me) : WANT(me);
+    await KV.kvPipeline([['ZADD', list].concat(body.auto ? ['NX'] : [], [String(now()), id]), ['ZREMRANGEBYRANK', list, '0', '-41'], ['EXPIRE', list, String(TTL)]]); // أحدث ٤٠ طلبًا
     res.status(404).json({ error: 'asked' }); return;
+  }
+  if (!body.auto && i === m.parts - 1) { // أخذها من ضغط ▶: من هنا يكفي أن يقول إنّها حُفظت
+    const ps = Array.from({ length: m.parts }, (_, k) => S.COPY(partId(me, id, k)));
+    if ((await KV.kvGetRaw(ps[0])) === 't') await KV.kvPipeline([['DEL'].concat(ps)]);
   }
   res.setHeader('Content-Type', 'application/octet-stream');
   res.setHeader('Cache-Control', 'private, no-store');
@@ -83,23 +91,26 @@ async function pull(res, body, me) {
   res.status(200).send(buf);
 }
 /** ids: ما ضُغطت ▶ عليه، وauto: ما طلبه الجهاز وحده (منفصلان: صفحة أقدم ترفع كلّ ما في ids دفعة). ومعه في السؤال نفسه need: ما ينقص هذا
-    الجهاز من أغانيه — ready وصلت نسخته، big لا يعبر، وأوّل ٣٠ من الباقي يُسجَّل طلبها بدرجة أدنى من ▶. وgot: ما حُفظ عليه، فتتنحّى نسخته لغيرها */
+    الجهاز من أغانيه — ready وصلت نسخته، big لا يعبر، وأوّل ٣٠ من الباقي يُسجَّل طلبها. وgot: ما حُفظ عليه، فتتنحّى نسخته لغيرها
+    (إلّا ما ضغط ▶ عليه جهاز آخر ولم يأخذه). وroom: كم يسع المكان لما يعبر وحده */
 async function wants(res, body, me) {
   const need = [...new Set((Array.isArray(body.need) ? body.need : []).filter(idOk))].slice(0, 120), got = (Array.isArray(body.got) ? body.got : []).filter(idOk).slice(0, 60), ready = [], big = [], t = now();
-  if (got.length) await KV.kvPipeline(got.flatMap((id) => [0, 1, 2].map((i) => ['SET', S.COPY(partId(me, id, i)), '1', 'EX', String(TTL)])));
-  const r = await KV.kvPipeline([['ZREMRANGEBYSCORE', WANT(me), '-inf', String(t - TTL)], ['ZRANGE', WANT(me), '0', '-1', 'WITHSCORES']].concat(need.length ? [['MGET'].concat(need.map((id) => S.KEY(partId(me, id, 0))), need.map((id) => BIG(me, id)))] : []));
-  const ids = [], auto = [], list = (Array.isArray(r[1]) ? r[1] : []).map(String);
-  for (let k = list.length - 2; k >= 0; k -= 2) if (idOk(list[k])) (Number(list[k + 1]) < t - AUTO / 2 ? auto : ids).push(list[k]);
-  if (need.length && Array.isArray(r[2])) {
-    const ask = need.filter((id, k) => { if (r[2][k]) ready.push(id); else if (r[2][need.length + k]) big.push(id); else return true; return false; }).slice(0, 30);
-    if (ask.length) await KV.kvPipeline([['ZADD', WANT(me), 'NX'].concat(...ask.map((id, k) => [String(t - AUTO - k), id])), ['ZREMRANGEBYRANK', WANT(me), '0', '-41'], ['EXPIRE', WANT(me), String(TTL)]]);
+  if (got.length) {
+    const ps = got.flatMap((id) => [0, 1, 2].map((i) => partId(me, id, i))), was = await S.marks(ps), set = ps.filter((x, k) => was[k] !== 't' && was[k] !== '1');
+    if (set.length) await KV.kvPipeline(set.map((x) => ['SET', S.COPY(x), '1', 'EX', String(TTL)]));
   }
-  res.status(200).json({ pass: DAYS, ids, auto, ready, big });
+  const r = await KV.kvPipeline([['ZREMRANGEBYSCORE', WANT(me), '-inf', String(t - TTL)], ['ZRANGE', WANT(me), '0', '-1'], ['ZREMRANGEBYSCORE', AUTOS(me), '-inf', String(t - AUTO_TTL)], ['ZRANGE', AUTOS(me), '0', '-1']].concat(need.length ? [['MGET'].concat(need.map((id) => S.KEY(partId(me, id, 0))), need.map((id) => BIG(me, id)))] : []));
+  const list = (x) => (Array.isArray(x) ? x : []).map(String).filter(idOk).reverse(), ids = list(r[1]), auto = list(r[3]).filter((id) => !ids.includes(id)), has = r[4];
+  if (need.length && Array.isArray(has)) {
+    const ask = need.filter((id, k) => { if (has[k]) ready.push(id); else if (has[need.length + k]) big.push(id); else return true; return false; }).slice(0, 30);
+    if (ask.length) await KV.kvPipeline([['ZADD', AUTOS(me), 'NX'].concat(...ask.map((id, k) => [String(t - k), id])), ['ZREMRANGEBYRANK', AUTOS(me), '0', '-41'], ['EXPIRE', AUTOS(me), String(TTL)]]);
+  }
+  res.status(200).json({ pass: DAYS, ids, auto, ready, big, room: auto.some((id) => !need.includes(id)) ? await S.room(me) : 0 });
 }
 async function forget(res, body, me) {
   const ids = (Array.isArray(body.ids) ? body.ids : []).filter(idOk).slice(0, 40);
   for (const id of ids) for (let i = 0; i < 3; i++) { const m = await S.load(partId(me, id, i)); if (m) await S.drop(m.id, m.n, m.member); }
-  if (ids.length) await KV.kvPipeline([['ZREM', WANT(me)].concat(ids)]);
+  if (ids.length) await KV.kvPipeline([['ZREM', WANT(me)].concat(ids), ['ZREM', AUTOS(me)].concat(ids)]);
   res.status(200).json({ ok: true });
 }
 async function run(op, res, body, me) {
