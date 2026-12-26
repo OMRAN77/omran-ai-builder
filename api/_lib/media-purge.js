@@ -19,6 +19,7 @@ async function purgeOldShares(kv, opts) {
   const days = (opts && opts.maxAgeDays != null) ? Number(opts.maxAgeDays) : 7;
   const maxAgeSec = Math.max(0, days) * 86400;
   const out = { scanned: 0, deleted: 0, byPrefix: {} };
+  try { await require('./song-share.js').dropCopies(kv); } catch (e) { require('./_swallow.js').swallow(e, '_lib/media-purge:copies'); /* تنتهي أعمارها وحدها */ } // v-song-pass
   for (const g of GROUPS) {
     const keys = await kv.kvList(g.prefix);
     let del = 0;

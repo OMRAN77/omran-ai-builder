@@ -30,20 +30,29 @@ async function takeRoom(id, kind, bytes, ttl, owner) {
   const r = await KV.kvPipeline([['ZREMRANGEBYSCORE', IDX, '-inf', String(now)], ['ZADD', IDX, String(now + ttl), member], ['ZRANGE', IDX, '0', '-1']]);
   if (!Array.isArray(r[2])) return null; // عدّ لا يُقرأ = لا حفظ
   let mine = 0, all = 0, his = 0;
-  for (const m of r[2]) { const p = String(m).split('|'), b = Number(p[2]) || 0; all += b; if (p[1] === kind) { mine += b; if (p[3] === who) his += b; } }
-  const cap = envMb('SONG_STORE_MB', 60);
-  if (all > cap || mine > (kind === 'd' ? cap / 3 : cap * 2 / 3) || (kind === 's' && his > cap / 4)) { await KV.kvPipeline([['ZREM', IDX, member]]); return null; }
+  const cap = envMb('SONG_STORE_MB', 60), size = (m) => Number(m.split('|')[2]) || 0, old = []; // old: النسخ العابرة (v-song-pass) من الأقدم
+  for (const x of r[2]) { const m = String(x), p = m.split('|'), b = size(m); all += b; if (p[1] === kind) { mine += b; if (p[3] === who) his += b; } if (p[1] === 'c' && m !== member) old.push(m); }
+  const out = async (m) => { const b = size(m); old.splice(old.indexOf(m), 1); all -= b; if (kind === 'c') { mine -= b; if (m.split('|')[3] === who) his -= b; } await drop(m.split('|')[0], Math.ceil(b / RAW), m); };
+  if (kind === 'c') { // تتنحّى أقدم نسخه هو، ثمّ أقدم النسخ كلّها؛ ونصف الميزانيّة حدّها
+    for (const m of old.filter((x) => x.split('|')[3] === who)) if (his > cap / 4 && !require('./_owner.js').isOwnerName(owner)) await out(m);
+    while (mine > cap / 2 && old.length) await out(old[0]);
+  }
+  const no = async () => { await KV.kvPipeline([['ZREM', IDX, member]]); return null; };
+  if (mine > (kind === 'd' ? cap / 3 : kind === 'c' ? cap / 2 : cap * 2 / 3) || (kind === 's' && his > cap / 4)) return no(); // مرفوض أصلًا: لا تُمحى نسخة أحد لأجله
+  while (all > cap && old.length) await out(old[0]); // رابط أو نسخة استرجاع يحتاج المكان
+  if (all > cap) return no();
   return member;
 }
-async function put(kind, meta, buf, ttl) {
-  const id = crypto.randomBytes(10).toString('hex');
+async function put(kind, meta, buf, ttl, name) {
+  const id = name || crypto.randomBytes(10).toString('hex');
   const n = Math.ceil(buf.length / RAW), bytes = Math.ceil(buf.length / 3) * 4 + 4096;
   let member = null;
+  const set = kind === 'c' ? (k, key, v, t) => k.kvSetIfAbsent(key, v, t) : setIfAbsentWithRoom; // نسخة عابرة لا تُنظَّف لأجلها روابط الناس
   try {
     member = await takeRoom(id, kind, bytes, ttl, meta.owner);
     if (!member) return '';
-    for (let i = 0; i < n; i++) if (!(await setIfAbsentWithRoom(KV, KEY(id) + ':' + i, buf.subarray(i * RAW, (i + 1) * RAW).toString('base64'), ttl))) throw new Error('chunk');
-    if (!(await setIfAbsentWithRoom(KV, KEY(id), JSON.stringify(Object.assign({}, meta, { id, bytes: buf.length, n, member })), ttl))) throw new Error('meta');
+    for (let i = 0; i < n; i++) if (!(await set(KV, KEY(id) + ':' + i, buf.subarray(i * RAW, (i + 1) * RAW).toString('base64'), ttl))) throw new Error('chunk');
+    if (!(await set(KV, KEY(id), JSON.stringify(Object.assign({}, meta, { id, bytes: buf.length, n, member })), ttl))) throw new Error('meta');
     return id;
   } catch (e) {
     console.error('[song-share] store: ' + (e && e.message));
@@ -74,7 +83,7 @@ function parseRange(h, size) {
 async function audio(req, res) {
   let meta = null;
   try { meta = await load(req.query.id); } catch (e) { res.status(503).json({ error: 'unavailable' }); return; }
-  if (!meta || !(meta.bytes > 0)) { res.status(404).json({ error: 'not_found' }); return; }
+  if (!meta || meta.pass || !(meta.bytes > 0)) { res.status(404).json({ error: 'not_found' }); return; }
   const rg = parseRange(req.headers && req.headers.range, meta.bytes);
   res.setHeader('Accept-Ranges', 'bytes');
   if (rg === false) { res.setHeader('Content-Range', 'bytes */' + meta.bytes); res.status(416).end(); return; }
@@ -273,4 +282,18 @@ async function timeLines(buf, mime, lines) {
   return alignLines(lines, (d.words || []).map((w) => ({ w: w.word, s: w.start })), d.duration);
 }
 
-module.exports = { DRAFT_TTL, SHARE_TTL, RAW, MAX_AUDIO, DAILY_SHARES, IDX, put, putDraft, load, parseRange, audio, photo, publish, unpublish, ownedSongKeys, page, alignLines, timeLines, cleanLines };
+/** قاعدة ممتلئة: النسخ العابرة أوّل ما يُمحى (media-purge) */
+async function dropCopies(kv) {
+  const r = await kv.kvPipeline([['ZRANGE', IDX, '0', '-1']]);
+  for (const m of (Array.isArray(r[0]) ? r[0] : []).map(String).filter((x) => x.split('|')[1] === 'c')) {
+    const [id, , b] = m.split('|');
+    await kv.kvPipeline([['DEL', KEY(id)].concat(Array.from({ length: Math.ceil(Number(b) / RAW) }, (_, i) => KEY(id) + ':' + i)), ['ZREM', IDX, m]]);
+  }
+}
+/** بايتات سجلّ كاملة، أو null لو سقطت منه قطعة */
+async function bytes(meta) {
+  const all = await Promise.all(Array.from({ length: meta.n }, (_, i) => KV.kvGetRaw(KEY(meta.id) + ':' + i)));
+  const b = all.every(Boolean) ? Buffer.concat(all.map((s) => Buffer.from(String(s), 'base64'))) : null;
+  return b && b.length === meta.bytes ? b : null;
+}
+module.exports = { drop, bytes, dropCopies, DRAFT_TTL, SHARE_TTL, RAW, MAX_AUDIO, DAILY_SHARES, IDX, put, putDraft, load, parseRange, audio, photo, publish, unpublish, ownedSongKeys, page, alignLines, timeLines, cleanLines };
