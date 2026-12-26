@@ -1,10 +1,11 @@
 'use strict';
 /* v-song-cloud (المالك ٢٦ ديسمبر ٢٠٢٦: «أبيها تشتغل على كل أجهزتي» ثمّ «الي اريده مجاني»): نسخة دائمة من الأغنية في مخزن كائنات خارج
    Redis (بروتوكول S3؛ يوافقه Backblaze B2 المجّانيّ وغيره)، لصاحبها وحده. المسار نفسه /api/media?action=song وكلّ الأوامر POST برمز الدخول:
-     keep    {id, bytes, mime} ← حجز المساحة: off · done · full · big · later · go (ومعه أوّل قطعة ناقصة)
+     keep    {id, bytes, mime, chat} ← حجز المساحة: off · done · full · big · later · go (ومعه أوّل قطعة ناقصة)
      part    {id, i} + البايتات ← قطعة PART (سقف جسم الطلب في المنصّة ٤٫٥ م.ب، فلا رفع دفعة واحدة ولا CORS على المخزن)
      pull    {id, i} ← القطعة i وعدد القطع في الرأس
      forget  {ids} ← حذف مع المحادثة
+     tidy    ← يحذف ما لم يعد في محادثاته (حُذفت من جهاز آخر، أو سقطت البطاقة بتعديل رسالة، أو رفع لم يكتمل)، ويردّ ما هو محفوظ فعلًا
    بلا المفاتيح الأربعة (SONG_CLOUD_*) كلّ شيء off والتطبيق كما كان. الفهرس زِد‌سِت واحد «id|n|bytes|بصمة صاحبه»: منه السقف الكلّيّ وسقف
    الحساب وجرد حذف الحساب. السقف دون العشرة المجّانيّة؛ امتلأ = الأغنية تبقى على جهازها، ولا تُحذف أغنية أحد لتسع أخرى. */
 const crypto = require('crypto');
@@ -12,7 +13,7 @@ const KV = require('./kv.js');
 
 const PART = 4 * 1024 * 1024;
 const MAX_FILE = 40 * 1024 * 1024;
-const DAILY_KEEPS = 60, DAILY_PARTS = 600;
+const DAILY_KEEPS = 60, GRACE = 48 * 3600000;
 const IDX = 'db/song-cloud/idx', TRASH = 'db/song-cloud/trash';
 const KEY = (id) => 'db/song-cloud/m/' + id;
 const idOk = (id) => /^sd[a-f0-9]{24}$/.test(String(id || ''));
@@ -65,7 +66,9 @@ async function wipe(id, n) {
 /* ───── الحذف: السجلّ أوّلًا (لا تُقرأ بعدها)، ثمّ البايتات؛ وما تعذّر حذفه يبقى محسوبًا في السلّة حتّى يُحذف ───── */
 async function erase(members, kv) {
   if (!members.length) return;
-  await (kv || KV).kvPipeline([['DEL'].concat(members.map((m) => KEY(m.split('|')[0]))), ['SADD', TRASH].concat(members)]);
+  const k = kv || KV;
+  if (typeof (await k.kvPipeline([['SADD', TRASH].concat(members)]))[0] !== 'number') throw new Error('trash'); // أمر فشل وحده يرجع null بلا رمي: بلا سلّة لا يُمحى السجلّ
+  await k.kvPipeline([['DEL'].concat(members.map((m) => KEY(m.split('|')[0])))]);
   await sweep(members, kv);
 }
 async function sweep(members, kv) {
@@ -91,9 +94,9 @@ async function mineOnly(id, me) {
   if (!m) return { m: null };
   return m.owner === me || (await live(m.owner)).key === me ? { m } : { m: null, other: true };
 }
-async function daily(kind, me, max) {
-  const k = 'db/song-cloud/d/' + kind + '/' + new Date().toISOString().slice(0, 10) + '/' + whoOf(me), n = await KV.kvIncr(k);
-  if (n === 1) await KV.kvExpire(k, 90000);
+async function daily(kind, who, add, max) {
+  const k = 'db/song-cloud/d/' + kind + '/' + new Date().toISOString().slice(0, 10) + '/' + who, n = Number(await KV.kvIncrBy(k, add));
+  if (n === add) await KV.kvExpire(k, 90000);
   return n <= max;
 }
 async function keep(req, res, body, me) {
@@ -104,7 +107,7 @@ async function keep(req, res, body, me) {
   if (other) { res.status(403).json({ error: 'forbidden' }); return; }
   if (m && m.got >= m.n) { res.status(200).json({ state: 'done' }); return; }
   if (m && m.bytes === bytes) { res.status(200).json({ state: 'go', from: m.got, part: PART }); return; }
-  if (!(await daily('k', me, DAILY_KEEPS))) { res.status(200).json({ state: 'later' }); return; }
+  if (!(await daily('k', whoOf(me), 1, DAILY_KEEPS))) { res.status(200).json({ state: 'later' }); return; }
   if (m) await erase([m.member]); // رفع سابق لم يكتمل لملفّ آخر الحجم
   const same = (x) => x.startsWith(id + '|');
   let trash = (await index()).trash;
@@ -117,7 +120,7 @@ async function keep(req, res, body, me) {
   const boss = require('./_owner.js').isOwnerName(me);
   if (all > num('GB', 9) * 1e9 || (!boss && his > num('USER_MB', 300) * 1e6)) { await KV.kvPipeline([['ZREM', IDX, member]]); res.status(200).json({ state: 'full' }); return; }
   const mime = /^audio\/[a-z0-9.+-]{1,40}$/i.test(String(body.mime || '')) ? String(body.mime) : 'audio/mpeg';
-  await KV.kvPutJSON(KEY(id), { owner: me, bytes, n, got: 0, mime, member, at: Date.now() });
+  await KV.kvPutJSON(KEY(id), { owner: me, bytes, n, got: 0, mime, member, chat: String(body.chat || '').slice(0, 60), at: Date.now() });
   res.status(200).json({ state: 'go', from: 0, part: PART });
 }
 async function part(req, res, body, me) {
@@ -136,7 +139,9 @@ async function part(req, res, body, me) {
 async function pull(req, res, body, me) {
   const { m } = await mineOnly(body.id, me), i = Number(body.i) || 0;
   if (!m || m.got < m.n || !Number.isInteger(i) || i < 0 || i >= m.n) { res.status(404).json({ error: 'not_found' }); return; }
-  if (!(await daily('p', me, DAILY_PARTS))) { res.status(429).json({ error: 'daily_limit' }); return; }
+  /* التنزيل المجّانيّ محدود أيضًا: سقف للكلّ في اليوم، وسقف لكلّ حساب فلا يأكله واحد */
+  const size = Math.min(PART, m.bytes), mine = require('./_owner.js').isOwnerName(me) || (await daily('p', whoOf(me), size, num('USER_MB', 300) * 1e6));
+  if (!mine || !(await daily('p', 'all', size, num('PULL_GB', 1) * 1e9))) { res.status(429).json({ error: 'daily_limit' }); return; }
   let buf;
   try { buf = Buffer.from(await (await s3('GET', objOf(body.id, i), {})).arrayBuffer()); }
   catch (e) { if (e.status !== 404) throw e; res.status(404).json({ error: 'not_found' }); return; }
@@ -153,12 +158,31 @@ async function forget(req, res, body, me) {
   await erase(members);
   res.status(200).json({ ok: true });
 }
-const OPS = { keep, part, pull, forget };
+/** محادثاته على الخادم هي الحكم، ولا يُحذف إلّا بدليل: محادثتها حُذفت، أو موجودة وليست فيها. محادثة لا يعرفها الخادم (قديمة سقطت من سقف
+    المزامنة) تبقى أغنيتها. ومهلة يومين لمزامنة تأخّرت. */
+async function tidy(req, res, body, me, user) {
+  const ix = await index(), mine = ix.all.filter((x) => x.split('|')[3] === whoOf(me) && !ix.trash.includes(x)), dead = [], ids = [];
+  if (ix.trash.length) await sweep(ix.trash.slice(0, 5));
+  if (mine.length) {
+    const k = encodeURIComponent(String(user).trim().toLowerCase()), strict = { strict: true };
+    const rec = await KV.kvGetJSON('chats:' + k, strict), del = await KV.kvGetJSON('chats_deleted:' + k, strict);
+    const chats = (rec && Array.isArray(rec.projects) ? rec.projects : []).filter(Boolean), text = JSON.stringify(chats), known = new Set(chats.map((p) => String(p.id)).concat(((del && del.ids) || []).map(String)));
+    const metas = (await KV.kvPipeline([['MGET'].concat(mine.map((x) => KEY(x.split('|')[0])))]))[0];
+    if (!Array.isArray(metas)) throw new Error('metas');
+    for (let i = 0; i < mine.length; i++) {
+      const x = mine[i], id = x.split('|')[0], m = metas[i] ? JSON.parse(metas[i]) : null, old = !m || Date.now() - m.at > GRACE;
+      if (old && (!m || m.got < m.n || (m.chat && known.has(m.chat) && !text.includes(id)))) dead.push(x); else if (m && m.got >= m.n) ids.push(id);
+    }
+  }
+  await erase(dead);
+  res.status(200).json({ ids });
+}
+const OPS = { keep, part, pull, forget, tidy };
 async function run(op, req, res, body, user) {
   if (!conf()) { if (op === 'pull') res.status(404).json({ error: 'not_found' }); else res.status(200).json({ state: 'off' }); return; }
   const me = await live(user);
   if (me.gone) { res.status(401).json({ error: 'auth_required' }); return; }
-  await OPS[op](req, res, body, me.key);
+  await OPS[op](req, res, body, me.key, user);
 }
 
 /** لحذف الحساب: أعضاء الفهرس لكلّ أسمائه. قراءة وحدها؛ عطل القراءة يرمي. */

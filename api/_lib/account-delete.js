@@ -228,6 +228,7 @@ async function deleteAccount(input, o) {
   try { await require('./chat-mail.js').forgetUser([...keys], { kv, now: opt.now }); } catch (e) { console.error('[account-delete] chat-mail forget failed'); }
   // السجلّ: شاهد بلا بيانات — والاسم محجوز (v-name-reuse)
   await auth.putUser(key, { deleted: true, deletedAt: Number(opt.now) || Date.now(), selfDeleted: true });
+  try { const c = require('./song-cloud.js'); await c.erase(await c.owned(keys, kv), kv); } catch (e) { console.error('[account-delete] song-cloud late erase failed'); } // ما رُفع أثناء الحذف: بعد الشاهد لا يُحفظ جديد
   return { status: 200, body: { ok: true, removed: removed.length } };
 }
 

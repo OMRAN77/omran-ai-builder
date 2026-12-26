@@ -169,7 +169,7 @@
     live[id] = 'gen'; set(id, { state: 'vgen', task: '', got: 0, t0: Date.now(), err: '' });
     try{
       /* قبل أيّ خصم: الأغنية والمشاهد السابقة على هذا الجهاز، والجهاز يشغّل التركيب */
-      if(!(await K.blobOf(songRef(c)))){ back(id, tt('songGone')); return; }
+      if(!(await K.blobOf(songRef(c)))){ back(id, tt(K.lost(c.from))); return; }
       if(!(await clipsOf(c))){ back(id, tt('svidGone')); return; }
       try{ kill(await S.video.engine()); }catch(e){ __swallow(e, 'svid:engine'); back(id, tt('svidEEngine')); return; }
       K.mark(id, true);
@@ -239,7 +239,7 @@
     var was = live[id]; live[id] = 'mix'; bars[id] = 0; set(id, { state: 'vmix', err: '' });
     try{
       var parts = await clipsOf(c), song = await K.blobOf(songRef(c));
-      if(!parts || !parts.length || !song){ set(id, { err: tt(song ? 'svidGone' : 'songGone') }); return; }
+      if(!parts || !parts.length || !song){ set(id, { err: tt(song ? 'svidGone' : K.lost(c.from)) }); return; }
       var out = await S.video.assemble(c, parts, song, function(p){ bars[id] = p; paint(id); });
       if(urls[id]){ try{ URL.revokeObjectURL(urls[id]); }catch(e){ __swallow(e, 'svid:revoke'); } delete urls[id]; }
       K.blobs[id] = out;

@@ -412,8 +412,8 @@
   /* v-song-play-phone: المالك «الزر التشغيل في الهاتف لا يعمل» — كان يسكت: أغنية سُوّيت على جهاز آخر تُنزَّل حتّى دقيقة بلا علامة،
      ورفض الجهاز ومكالمة مفتوحة وانقطاع الشبكة تُبتلع. الآن ⏳ أثناء التحميل، وكلّ توقّف له سطر على البطاقة. */
   var player = null, playing = '', url = '', raf = 0, want = '', wait = {}, miss = {};
-  async function pull(c){
-    var S = window.__omranSong, k = S && S.cloud ? await S.cloud.get(c) : null; // v-song-cloud: نسخته الدائمة أوّلًا
+  async function pull(c, again){
+    var S = window.__omranSong, k = !again && S && S.cloud ? await S.cloud.get(c) : null; // v-song-cloud: نسخته الدائمة أوّلًا
     if(k === false) miss[c.id] = 1;
     if(k){ idbSet('song-' + c.id, k).catch(function(e){ __swallow(e, 'song:rekeep'); }); return k; }
     var from = c.gift || c.sid;
@@ -501,7 +501,7 @@
   }
   /** رفض الجهاز النسخة المحفوظة: نسخة من الخادم، وإلّا البايتات نفسها من جديد */
   async function renew(id){
-    var c = find(id), old = blobs[id], b = c && await pull(c);
+    var c = find(id), old = blobs[id], b = c && await pull(c, true); // نسخة حسابه رُفعت من هذا الملفّ نفسه: لا تُصلحه، وتنزيلها كلّ ضغطة هدر
     try{ if(!b && old) b = new Blob([await old.arrayBuffer()], { type: old.type }); }catch(e){ __swallow(e, 'song:renew'); }
     if(!b || want !== id) return false;
     blobs[id] = b; src(id, b);
@@ -776,6 +776,6 @@
     }
   }catch(e){ __swallow(e, 'song:open'); }
   window.__omranSong = { starts: starts, flat: flat, cleanWords: cleanWords, errKey: errKey, /* للاختبار، وkit لبطاقة الفيديو (app-46) */
-    kit: { el: el, btn: btn, tt: tt, fill: fill, chips: chips, find: find, patch: patch, set: set, eachMsg: eachMsg, projOf: projOf, touch: touch, persist: persist, refresh: refresh, blobOf: blobOf, blobs: blobs, mounted: mounted,
+    kit: { el: el, btn: btn, tt: tt, fill: fill, chips: chips, find: find, patch: patch, set: set, eachMsg: eachMsg, projOf: projOf, touch: touch, persist: persist, refresh: refresh, blobOf: blobOf, lost: lost, blobs: blobs, mounted: mounted,
       token: token, isOwner: isOwner, wallet: wallet, newJob: newJob, sleep: sleep, mark: mark, marked: marked, json: json, clearPrompt: clearPrompt, rawFrom: rawFrom, rawTo: rawTo, POLITE: POLITE, isDesc: isDesc } };
 })();

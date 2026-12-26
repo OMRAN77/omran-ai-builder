@@ -16235,8 +16235,8 @@ async function mahaAppTool(name, args){
   /* v-song-play-phone: المالك «الزر التشغيل في الهاتف لا يعمل» — كان يسكت: أغنية سُوّيت على جهاز آخر تُنزَّل حتّى دقيقة بلا علامة،
      ورفض الجهاز ومكالمة مفتوحة وانقطاع الشبكة تُبتلع. الآن ⏳ أثناء التحميل، وكلّ توقّف له سطر على البطاقة. */
   var player = null, playing = '', url = '', raf = 0, want = '', wait = {}, miss = {};
-  async function pull(c){
-    var S = window.__omranSong, k = S && S.cloud ? await S.cloud.get(c) : null; // v-song-cloud: نسخته الدائمة أوّلًا
+  async function pull(c, again){
+    var S = window.__omranSong, k = !again && S && S.cloud ? await S.cloud.get(c) : null; // v-song-cloud: نسخته الدائمة أوّلًا
     if(k === false) miss[c.id] = 1;
     if(k){ idbSet('song-' + c.id, k).catch(function(e){ __swallow(e, 'song:rekeep'); }); return k; }
     var from = c.gift || c.sid;
@@ -16324,7 +16324,7 @@ async function mahaAppTool(name, args){
   }
   /** رفض الجهاز النسخة المحفوظة: نسخة من الخادم، وإلّا البايتات نفسها من جديد */
   async function renew(id){
-    var c = find(id), old = blobs[id], b = c && await pull(c);
+    var c = find(id), old = blobs[id], b = c && await pull(c, true); // نسخة حسابه رُفعت من هذا الملفّ نفسه: لا تُصلحه، وتنزيلها كلّ ضغطة هدر
     try{ if(!b && old) b = new Blob([await old.arrayBuffer()], { type: old.type }); }catch(e){ __swallow(e, 'song:renew'); }
     if(!b || want !== id) return false;
     blobs[id] = b; src(id, b);
@@ -16599,7 +16599,7 @@ async function mahaAppTool(name, args){
     }
   }catch(e){ __swallow(e, 'song:open'); }
   window.__omranSong = { starts: starts, flat: flat, cleanWords: cleanWords, errKey: errKey, /* للاختبار، وkit لبطاقة الفيديو (app-46) */
-    kit: { el: el, btn: btn, tt: tt, fill: fill, chips: chips, find: find, patch: patch, set: set, eachMsg: eachMsg, projOf: projOf, touch: touch, persist: persist, refresh: refresh, blobOf: blobOf, blobs: blobs, mounted: mounted,
+    kit: { el: el, btn: btn, tt: tt, fill: fill, chips: chips, find: find, patch: patch, set: set, eachMsg: eachMsg, projOf: projOf, touch: touch, persist: persist, refresh: refresh, blobOf: blobOf, lost: lost, blobs: blobs, mounted: mounted,
       token: token, isOwner: isOwner, wallet: wallet, newJob: newJob, sleep: sleep, mark: mark, marked: marked, json: json, clearPrompt: clearPrompt, rawFrom: rawFrom, rawTo: rawTo, POLITE: POLITE, isDesc: isDesc } };
 })();
 /* ───────── v-song-video: «فيديو للأغنية» (المالك ٢٦ ديسمبر ٢٠٢٦: «في الأغاني أو الشيلة تضيف لي ميزة فيديو، يطلب شو في الفيديو») ─────────
@@ -16773,7 +16773,7 @@ async function mahaAppTool(name, args){
     live[id] = 'gen'; set(id, { state: 'vgen', task: '', got: 0, t0: Date.now(), err: '' });
     try{
       /* قبل أيّ خصم: الأغنية والمشاهد السابقة على هذا الجهاز، والجهاز يشغّل التركيب */
-      if(!(await K.blobOf(songRef(c)))){ back(id, tt('songGone')); return; }
+      if(!(await K.blobOf(songRef(c)))){ back(id, tt(K.lost(c.from))); return; }
       if(!(await clipsOf(c))){ back(id, tt('svidGone')); return; }
       try{ kill(await S.video.engine()); }catch(e){ __swallow(e, 'svid:engine'); back(id, tt('svidEEngine')); return; }
       K.mark(id, true);
@@ -16843,7 +16843,7 @@ async function mahaAppTool(name, args){
     var was = live[id]; live[id] = 'mix'; bars[id] = 0; set(id, { state: 'vmix', err: '' });
     try{
       var parts = await clipsOf(c), song = await K.blobOf(songRef(c));
-      if(!parts || !parts.length || !song){ set(id, { err: tt(song ? 'svidGone' : 'songGone') }); return; }
+      if(!parts || !parts.length || !song){ set(id, { err: tt(song ? 'svidGone' : K.lost(c.from)) }); return; }
       var out = await S.video.assemble(c, parts, song, function(p){ bars[id] = p; paint(id); });
       if(urls[id]){ try{ URL.revokeObjectURL(urls[id]); }catch(e){ __swallow(e, 'svid:revoke'); } delete urls[id]; }
       K.blobs[id] = out;
@@ -17169,13 +17169,13 @@ async function mahaAppTool(name, args){
       b = await K.blobOf(c);
       var job = c.jobQ === text ? c.job || '' : '', name = (c.title || 'audio') + '.' + (c.ext || 'mp3'), mime = c.mime || (b && b.type) || '', f = b, w = b && await plain(b, name, mime);
       if(w){ f = w.blob; mime = 'audio/wav'; name = 'audio.wav'; }
-      if(!b && !job) out = '⚠️ ' + tt('songGone');
+      if(!b && !job) out = '⚠️ ' + tt(K.lost(id));
       else out = await window.omranWatchAnswer(cur, text, { isAudioClip: true, blob: f, size: f ? f.size : 0, mime: mime, name: name, durationSec: (w && w.dur) || c.dur || 0,
         job: job, onJob: function(j){ K.patch(id, { job: j, jobQ: text }); K.persist(); } }, function(m){ said[id] = m; paint(id); });
     }catch(e){ __swallow(e, 'clip:listen'); out = '⚠️ ' + tt('auFailed'); }
     delete said[id];
     var ok = !!out && out.indexOf('⚠️') !== 0, p = K.projOf(id);
-    if(!ok && !b) gone[id] = 1;
+    if(!ok && !b && K.lost(id) === 'songGone') gone[id] = 1;
     K.patch(id, ok ? { q: '', job: '', jobQ: '' } : { q: text });
     if(p){
       var m = { role: 'assistant', content: out, _clip: id }, ms = p.messages, ed = window.__chatEditRequest, k; if(ok) m._lv = level(text); else m._sys = 'song';
@@ -17252,11 +17252,12 @@ async function mahaAppTool(name, args){
 /* ───────── v-song-cloud: الأغنية على كلّ أجهزته (المالك ٢٦ ديسمبر ٢٠٢٦: «أبيها تشتغل على كل أجهزتي»، «الي اريده مجاني») ─────────
  * بطاقة أغنية ملفّها على هذا الجهاز (ملحّنة أو مقطع مرفوع) تُرفع نسختها إلى حسابه في الخلفيّة، واحدة بعد واحدة، قطعًا (api/_lib/song-cloud.js).
  * والجهاز الآخر لا يحتاج علامة في المحادثة: المعرّف نفسه يُسأل عنه عند التشغيل، ثمّ تبقى نسخته على الجهاز فلا تُنزَّل ثانية.
- * الخادم بلا مخزن (off) = لا سطر ولا رفع. الحذف مع المحادثة؛ وحذف بلا شبكة ينتظر في aiapp_song_cloud_del. ١٤ لغة بمفاتيح songCloud*. */
+ * الخادم بلا مخزن (off) = لا سطر ولا رفع. الحذف مع المحادثة، وما فات (بلا شبكة، من جهاز آخر، بطاقة سقطت
+ * بتعديل) يحذفه tidy مرّة في اليوم من محادثات الخادم — غياب البطاقة هنا ليس دليل حذف: الخروج من الحساب يفرّغها. ١٤ لغة بمفاتيح songCloud*. */
 (function(){
   'use strict';
   var S = window.__omranSong; if(!S || !S.kit) return;
-  var K = S.kit, API = '/api/media?action=song&op=', KEPT = 'aiapp_song_cloud', DEL = 'aiapp_song_cloud_del', MAX = 40 * 1024 * 1024, PART = 4 * 1024 * 1024; // = الخادم
+  var K = S.kit, API = '/api/media?action=song&op=', KEPT = 'aiapp_song_cloud', DAY = 'aiapp_song_cloud_at', MAX = 40 * 1024 * 1024, PART = 4 * 1024 * 1024; // = الخادم
   var off = false, at = {}, tried = {}, line = Promise.resolve(), oldForget = window.omranClipForget; // at: go · done · full · big
   function list(k){ try{ var a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a.filter(function(x){ return typeof x === 'string'; }) : []; }catch(e){ __swallow(e, 'cloud:list'); return []; } }
   function put(k, a){ try{ localStorage.setItem(k, JSON.stringify(a.slice(-800))); }catch(e){ __swallow(e, 'cloud:put'); } }
@@ -17273,32 +17274,33 @@ async function mahaAppTool(name, args){
     if(off || kept(id) || !K.token() || !K.find(id)) return;
     var b = await local(id); if(!b || !b.size) return;
     if(b.size > MAX){ say(id, 'big'); return; }
+    var net = typeof navigator !== 'undefined' && navigator.connection; // بيانات الجوّال: الأغنية نعم، والملفّ الكبير ينتظر الواي فاي
+    if(b.size > 8 * 1024 * 1024 && net && (net.saveData || net.type === 'cellular')) return;
     try{
-      var r = await post('keep', { id: id, bytes: b.size, mime: String(b.type || '').split(';')[0] }), d = await K.json(r);
+      var r = await post('keep', { id: id, bytes: b.size, chat: String((K.projOf(id) || {}).id || ''), mime: String(b.type || '').split(';')[0] }), d = await K.json(r);
       if(!r.ok) throw new Error('keep ' + r.status);
       if(d.state === 'off'){ off = true; return; }
       if(d.state === 'go') say(id, 'go');
       for(var bad = 0; d.state === 'go';){
-        if(!K.find(id)) return; // حُذفت المحادثة أثناء الرفع
+        if(!K.find(id)) return; // حُذفت المحادثة أو خرج من حسابه أثناء الرفع
         var i = d.from, q = null;
         try{ r = await post('part', { id: id, i: i }, b.slice(i * PART, (i + 1) * PART), 180000); q = r.ok ? await K.json(r) : null; if(!q && r.status < 500) throw Object.assign(new Error('part ' + r.status), { stop: 1 }); }
         catch(e){ if(e.stop) throw e; __swallow(e, 'cloud:part'); }
         if(q && q.state) d = q; else if(++bad > 3) throw new Error('part'); else await K.sleep(2000 * bad);
       }
       if(d.state === 'done'){
-        if(!K.find(id)){ drop([id]); return; }
         mark(id); say(id, 'done');
         if((K.find(id) || {}).unsaved){ K.patch(id, { unsaved: 0 }); K.persist(); K.refresh(id); }
       }else say(id, d.state === 'full' || d.state === 'big' ? d.state : '');
     }catch(e){ __swallow(e, 'cloud:send'); say(id, ''); }
   }
-  /** الملفّ · null ليس في حسابه · false انقطعت الشبكة */
+  /** الملفّ · null ليس في حسابه · false تعذّر الآن (شبكة، سقف اليوم) */
   async function get(c){
     if(off || !K.token()) return null;
     try{
       for(var parts = [], n = 1, type = '', i = 0; i < n; i++){
         var r = await post('pull', { id: c.id, i: i }, null, 120000);
-        if(!r.ok) return r.status >= 500 ? false : null;
+        if(!r.ok) return r.status === 404 ? null : false;
         n = Number(r.headers.get('X-Song-Parts')) || 1; type = r.headers.get('X-Song-Type') || 'audio/mpeg';
         parts.push(await r.arrayBuffer());
       }
@@ -17307,16 +17309,18 @@ async function mahaAppTool(name, args){
     }catch(e){ __swallow(e, 'cloud:get'); return false; }
   }
   /* ── الحذف ── */
-  async function flush(){
-    var a = list(DEL).slice(0, 40); if(!a.length || !K.token()) return;
-    try{ var r = await post('forget', { ids: a }, null, 120000); if(!r.ok) throw new Error('forget ' + r.status); put(DEL, list(DEL).filter(function(x){ return a.indexOf(x) === -1; })); }
-    catch(e){ __swallow(e, 'cloud:forget'); return; }
-    if(list(DEL).length) await flush();
-  }
   function drop(ids){
-    put(KEPT, list(KEPT).filter(function(x){ return ids.indexOf(x) === -1; })); put(DEL, list(DEL).concat(ids));
-    ids.forEach(function(id){ delete at[id]; });
-    line = line.then(flush).catch(function(e){ __swallow(e, 'cloud:drop'); });
+    put(KEPT, list(KEPT).filter(function(x){ return ids.indexOf(x) === -1; })); ids.forEach(function(id){ delete at[id]; });
+    line = line.then(async function(){ if(K.token()) for(var i = 0; i < ids.length; i += 40) await post('forget', { ids: ids.slice(i, i + 40) }, null, 120000); }).catch(function(e){ __swallow(e, 'cloud:drop'); });
+  }
+  async function tidy(){
+    try{
+      if(off || !K.token() || Date.now() - (Number(localStorage.getItem(DAY)) || 0) < 72000000) return;
+      var r = await post('tidy', {}, null, 120000), d = await K.json(r); if(!r.ok) return;
+      if(d.state === 'off'){ off = true; return; }
+      localStorage.setItem(DAY, String(Date.now()));
+      if(Array.isArray(d.ids)) put(KEPT, d.ids); // ما لم يعد في حسابه يُرفع ثانية حين تُرسم بطاقته
+    }catch(e){ __swallow(e, 'cloud:tidy'); }
   }
   window.omranClipForget = function(pid){
     try{
@@ -17332,9 +17336,9 @@ async function mahaAppTool(name, args){
     w.__cloud = K.el('div', 'omSgS omSgHint', text(c.id)); w.__cloud.setAttribute('role', 'status'); box.appendChild(w.__cloud);
     if(off || kept(c.id) || tried[c.id] || !K.token()) return;
     tried[c.id] = 1;
-    line = line.then(function(){ return send(c.id); }).catch(function(e){ __swallow(e, 'cloud:line'); });
+    line = line.then(function(){ return send(c.id); }).then(tidy).catch(function(e){ __swallow(e, 'cloud:line'); });
   }
   S.cloud = { line: add, get: get, idle: function(){ return line; } };
-  line = line.then(flush).catch(function(e){ __swallow(e, 'cloud:start'); });
+  if(list(KEPT).length) line = line.then(tidy);
 })();
 window.__omLatePartsOk = true;

@@ -93,13 +93,13 @@
       b = await K.blobOf(c);
       var job = c.jobQ === text ? c.job || '' : '', name = (c.title || 'audio') + '.' + (c.ext || 'mp3'), mime = c.mime || (b && b.type) || '', f = b, w = b && await plain(b, name, mime);
       if(w){ f = w.blob; mime = 'audio/wav'; name = 'audio.wav'; }
-      if(!b && !job) out = '⚠️ ' + tt('songGone');
+      if(!b && !job) out = '⚠️ ' + tt(K.lost(id));
       else out = await window.omranWatchAnswer(cur, text, { isAudioClip: true, blob: f, size: f ? f.size : 0, mime: mime, name: name, durationSec: (w && w.dur) || c.dur || 0,
         job: job, onJob: function(j){ K.patch(id, { job: j, jobQ: text }); K.persist(); } }, function(m){ said[id] = m; paint(id); });
     }catch(e){ __swallow(e, 'clip:listen'); out = '⚠️ ' + tt('auFailed'); }
     delete said[id];
     var ok = !!out && out.indexOf('⚠️') !== 0, p = K.projOf(id);
-    if(!ok && !b) gone[id] = 1;
+    if(!ok && !b && K.lost(id) === 'songGone') gone[id] = 1;
     K.patch(id, ok ? { q: '', job: '', jobQ: '' } : { q: text });
     if(p){
       var m = { role: 'assistant', content: out, _clip: id }, ms = p.messages, ed = window.__chatEditRequest, k; if(ok) m._lv = level(text); else m._sys = 'song';
