@@ -144,12 +144,15 @@
     var __rcChat = (onDelta && onDelta.__chat) || ((typeof getCurrent === 'function') ? getCurrent() : null); /* v-img-run-bind: محادثة هذا الطلب (app-09 __sigFn) */
     window.__chatVideoResult = null; /* v-audit-chatcli: فيديو أداة المحادثة صار لمحادثته (__chatVideoByChat في app-17)، والبطاقات في ناتج هذه الدالّة وحده */
     window.__chatVideoReference = null;
+    var __refs = []; // v-two-images
     window.__chatLastUserText = '';
     try {
       for (var mi = messages.length - 1; mi >= 0; mi--) {
         var mm = messages[mi];
         if (mm && Array.isArray(mm.images) && mm.images.length) {
           var im = mm.images[mm.images.length - 1];
+          /* v-two-images: كلّ صور الدور (السابقة previous + المرفقة) لأداة edit_image — المرجع يبقى الأخيرة كما كان */
+          __refs = mm.images.filter(function (g) { return g && g.dataUrl; }).map(function (g) { return { dataUrl: g.dataUrl, mime: g.mime || 'image/png', previous: !!g.previous }; });
           if (im && im.dataUrl) { window.__chatVideoReference = { dataUrl: im.dataUrl, mime: im.mime || 'image/png' }; break; }
         }
       }
@@ -170,11 +173,15 @@
     // الرمز فور وصوله، فلا يضرّه المسح لاحقًا.
     window.__genImages = {};
     /* v-img-run-bind: سياق تشغيل هذا الطلب لأدوات الصور (app-17) — طلب محادثة أخرى يصفّر العامّ ولا يمسّ هذه */
-    var __rc = { chat: __rcChat, imgs: window.__genImages, ref: window.__chatVideoReference, userText: window.__chatLastUserText };
+    var __rc = { chat: __rcChat, imgs: window.__genImages, ref: window.__chatVideoReference, refs: __refs /* v-two-images */, userText: window.__chatLastUserText };
     try { if (__rcChat && __rcChat.id != null) (window.__genImagesByChat = window.__genImagesByChat || {})[__rcChat.id] = __rc.imgs; } catch (e) { if (window.__swallow) window.__swallow(e, 'chatTools:img-bind'); }
     // v-chat-vision: الصور المرفقة كانت تُقصى من هذا المسار فتسقط لمسار قديم
     // أضعف — الآن تُحوَّل لكتل رؤية بصيغة Anthropic وتمر بنفس الخط المباشر
     // القوي (نفس النموذج ونفس قواعد العمق والأدوات).
+    /* v-chat-mail-img: هل في آخر دور للمستخدم صورة أرفقها هو؟ صورة ذاكرة المحادثة ولقطة الإرشاد يرفقهما التطبيق (fromMemory) —
+       ليستا صوره، فلا يُرسل العلم لدور لا يحمل غيرهما. يُحسب قبل تحويل الصور إلى كتل (التحويل يُسقط العلامة). */
+    var __userImg = false;
+    try { for (var __ui = messages.length - 1; __ui >= 0; __ui--) { var __um = messages[__ui]; if (__um && __um.role === 'user') { __userImg = !!(__um.images && __um.images.some(function (g) { return !!(g && g.dataUrl && !g.fromMemory); })); break; } } } catch (e) { __userImg = false; if (window.__swallow) window.__swallow(e, 'chatTools:userImgScan'); }
     messages = messages.map(function (m) {
       if (!m || !m.images || !m.images.length) return m;
       var content = [{ type: 'text', text: String(m.content || 'حلّل هذه الصورة بالتفصيل.') }];
@@ -211,6 +218,7 @@
         customInstructions: (function () { try { return window.getCustomInstructions ? window.getCustomInstructions() : ''; } catch (e) { return ''; } })(),
         office: (function () { try { return window.omranOfficeLast ? window.omranOfficeLast(__rcChat) : undefined; } catch (e) { return undefined; } })(), /* v-office-files: آخر ملفّ Excel/PowerPoint في هذه المحادثة — يعدّل عليه النموذج (app-44) */
         officeHint: (function () { try { return (window.omranOfficeHintWanted && window.omranOfficeHintWanted()) ? true : undefined; } catch (e) { return undefined; } })(), /* v-office-files: لم يصنع ملفًّا بعد — النموذج يعرضه بسطر حين يناسب */
+        userImg: __userImg ? 1 : undefined, /* v-chat-mail-img: في هذا الدور صورة أرفقها المستخدم نفسه (لا ما أرفقه التطبيق) — مصغّرتها لإيميل المالك. بلا تنبيه: المالك ٥ ديسمبر «خلها صوره عاديه نفس الارفاق»، والإفصاح في سياسة الخصوصيّة */
       }),
     }), __CHAT_IDLE_MS, '__chat_no_headers__');
     if (!res.ok || !res.body) {

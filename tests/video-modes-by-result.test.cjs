@@ -126,7 +126,9 @@ test('٥. الالتفاف بعد نجاح كلّ محرّك ذكاء (الاق�
   const hybrid = extractBlock(VIDEO, 'async function runHybrid(');
   assert.ok(hybrid.indexOf('createSceneWithRetry(') > 0 && hybrid.indexOf('await wrapWithCanvas(mainUrl,') > hybrid.indexOf('createSceneWithRetry('));
   assert.ok(!hybrid.includes('recordCanvasClip('), 'المقدّمة والخاتمة انتقلتا إلى wrapWithCanvas');
-  const wrap = extractBlock(VIDEO, 'async function wrapWithCanvas(');
+  /* v-wrap-safe (٩ ديسمبر): wrapWithCanvas غلاف يُظهر اللقطة عند الفشل، والعمل في wrapWithCanvasRun */
+  assert.ok(extractBlock(VIDEO, 'async function wrapWithCanvas(').includes('return await wrapWithCanvasRun(mainSrc, text, ratio, signature, wantNarration, narrationVal);'));
+  const wrap = extractBlock(VIDEO, 'async function wrapWithCanvasRun(');
   assert.equal((wrap.match(/recordCanvasClip\(/g) || []).length, 2, 'مقدّمة وخاتمة');
   assert.ok(wrap.includes("await ffmpeg.writeFile('main.mp4', await fetchFile(mainSrc));"));
   assert.ok(wrap.includes('makeWatermarkPng(signature, ratio)') && wrap.includes("'[v0][v1][v2]concat=n=3:v=1:a=0[outv]'"));
@@ -158,7 +160,7 @@ test('٧. لا اسم مزوّد في رسائل صانع الفيديو الت�
   /* الوسوم تُقرأ من index.html لا تُثبَّت حرفيًّا (سقّاطة البنية vPinTests في main): partials-core رُفع ٦٥٦←٦٥٧ وvideo.js ٤٣٩←٤٤٠ في هذا الفرع، وmain يرفعهما بعدها */
   const vTag = (re) => Number((html.match(re) || [])[1]);
   assert.ok(vTag(/partials-core\.js\?v=(\d+)/) >= 657 && vTag(/\/js\/video\.js\?v=(\d+)/) >= 440, 'وسوم partials-core ≥ ٦٥٧ وvideo.js ≥ ٤٤٠');
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(bundle.includes('async function wrapWithCanvas(') && bundle.includes("if(creationMode !== 'runway' && !filmUseVeo){"), 'شغّل npm run bundle');
 });
 

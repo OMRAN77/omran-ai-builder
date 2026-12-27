@@ -13,7 +13,7 @@ const root = path.resolve(__dirname, '..');
 const partials = fs.readFileSync(path.join(root, 'js/partials-core.js'), 'utf8');
 const studios = fs.readFileSync(path.join(root, 'js/app-12-studios.js'), 'utf8');
 const stocksInit = fs.readFileSync(path.join(root, 'js/app-13-stocks-init.js'), 'utf8');
-const bundle = fs.readFileSync(path.join(root, 'js/app.bundle.js'), 'utf8');
+const bundle = (fs.readFileSync(path.join(root, 'js/app.bundle.js'), 'utf8') + fs.readFileSync(path.join(root, 'js/app.late.js'), 'utf8'));
 
 test('التصميم الداخليّ (designBA): لا input مخفيّ، مقبض جديد، وسحب مباشر على designBAWrap', () => {
   assert.doesNotMatch(partials, /id="designBARange"/, 'العنصر القديم أُزيل');

@@ -19,7 +19,7 @@ function section(src, startMarker, endMarker) {
   return src.slice(s, e);
 }
 
-for (const file of ['js/app-12-studios.js', 'js/app.bundle.js']) {
+for (const file of ['js/app-12-studios.js', 'js/app.late.js']) {
   test(file + ': extraImagesB64 (صور الدمج الإضافية) في نطاق «Portrait Styles» لا «AI Interior Design»', () => {
     const src = fs.readFileSync(path.join(root, file), 'utf8');
     const designAi = section(src, '🏠 AI Interior Design', '🎨 Portrait Styles');

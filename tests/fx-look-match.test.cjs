@@ -107,7 +107,7 @@ test('٣. بطاقة المناسبة للرجال والأطفال تولّد �
     }
   }
   // الحزمة مبنيّة من الجزء، ووسم design-gen المنفصل رُفع
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(bundle.includes("graduation: { women:'formal',  men:'threepiece',  kids:'preppy' },"), 'الحزمة قديمة — npm run bundle');
   assert.ok(Number((/\/js\/design-gen\.js\?v=(\d+)/.exec(read('index.html')) || [])[1]) >= 618, 'وسم design-gen');
 });
@@ -140,7 +140,7 @@ test('٤. الصور الستّ المعاد توليدها: وصف بطاقة �
   assert.ok(tag(STUDIOS, /const __src = 'assets\/fashion\/looks\/' \+ gender \+ '\/' \+ value \+ '\.webp\?v=(\d+)'/) >= 4, 'lookImg');
   assert.ok(tag(STUDIOS, /img: 'assets\/fashion\/looks\/' \+ g \+ '\/' \+ v \+ '\.webp\?v=(\d+)'/) >= 4, 'المعرض');
   assert.ok(tag(DG, /return s \? LOOKS\+st\.gender\+'\/'\+s\+'\.webp\?v=(\d+)'/) >= 4, 'بطاقة المناسبة للرجال والأطفال');
-  assert.ok(tag(read('js/app.bundle.js'), /value \+ '\.webp\?v=(\d+)'; \/\* الوسم يكسر كاش/) >= 4, 'الحزمة قديمة — npm run bundle');
+  assert.ok(tag((read('js/app.bundle.js') + read('js/app.late.js')), /value \+ '\.webp\?v=(\d+)'; \/\* الوسم يكسر كاش/) >= 4, 'الحزمة قديمة — npm run bundle');
   assert.ok(Number((/\/js\/design-gen\.js\?v=(\d+)/.exec(read('index.html')) || [])[1]) >= 619, 'وسم design-gen');
 });
 

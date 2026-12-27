@@ -24,6 +24,9 @@ const fakeT = (known) => (k) => (known === true || (known && known.has(k)) ? 'T:
 
 /* ───────── app-24: مراجعة الكود ───────── */
 const A24 = read('js/app-24-codefix.js');
+/* v-no-eval-check: app-24 يفحص الصياغة بـomranJsSyntaxErr من app-06 (يسبقه في الحزمة) — يُحمَّل معه هنا */
+const A06 = read('js/app-06-checkout.js');
+const HELPER06 = A06.slice(A06.indexOf('let __omAcornP = null;'), A06.indexOf('window.omranJsSyntaxErr = omranJsSyntaxErr;') + 'window.omranJsSyntaxErr = omranJsSyntaxErr;'.length);
 function load24(opts = {}) {
   const { document } = makeDom();
   const saved = [];
@@ -38,6 +41,7 @@ function load24(opts = {}) {
   };
   ctx.window = ctx;
   vm.createContext(ctx);
+  vm.runInContext(HELPER06, ctx);
   vm.runInContext(A24, ctx);
   ctx.__saved = saved;
   return ctx;

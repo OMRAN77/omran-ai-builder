@@ -1333,6 +1333,10 @@ html.mobile-ui[dir="ltr"] #religionModal > div{padding-right:66px !important;}
    (‎.btn‎) وحشوها، بلا لون جديد؛ الارتفاع من app-12-studios.js (ارتفاع «فسّر»، ويطول مع النصّ). والميكروفون دائرة بالارتفاع نفسه. */
 #religionModal #religionInput{display:block; box-sizing:border-box; border-radius:var(--r-2); padding:7px 16px; font:inherit; font-size:var(--fs-3); line-height:16px; resize:none; overflow-y:auto;}#religionModal .mini-mic-field-row{align-items:flex-start;}
 #religionModal .mini-mic-btn{margin-top:0; border-radius:50%;}
+/* v-religion-send: سهم الإرسال دائرة كالميكروفون وبمقاسه (من app-12-studios.js)، بلا لون جديد */
+#religionModal .relSendBtn{display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; width:32px; height:32px; padding:0; margin:0; border-radius:50%; border:1px solid var(--border,#333); background:var(--panel2,#111); color:inherit; cursor:pointer;}
+#religionModal .relSendBtn svg{width:16px; height:16px;}
+#religionModal .relSendBtn:disabled{opacity:.45; cursor:default;}
 html.mobile-ui[dir="rtl"] #emailAssistModal > div{padding-left:66px !important;}
 html.mobile-ui[dir="ltr"] #emailAssistModal > div{padding-right:66px !important;}
 html.mobile-ui[dir="rtl"] #videoMakerModal > div{padding-left:66px !important;}

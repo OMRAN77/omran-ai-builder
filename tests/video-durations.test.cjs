@@ -122,7 +122,7 @@ test('٧. الفتح من المحادثة لغير المالك على قسم �
 
 test('٨. لا اسم مزوّد في نافذة الوضع الطويل للمالك، والحزمة مبنيّة', () => {
   assert.ok(!V.includes('حساب Runway') && !V.includes('your Runway account'));
-  const b = read('js/app.bundle.js');
+  const b = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(b.includes('function showPartialScenes(') && b.includes("const durVal = (_dv === 'adspot')"), 'شغّل npm run bundle');
   const vTag = Number((read('index.html').match(/\/js\/video\.js\?v=(\d+)/) || [])[1]);
   assert.ok(vTag >= 460, 'وسم video.js مرفوع (≥ ٤٦٠) — يُقرأ من index.html لا يُثبَّت (سقّاطة البنية vPinTests)');
@@ -135,7 +135,8 @@ test('٩. (مراجعة ٢٧ أكتوبر) «سينمائي» للزبون يم�
   assert.match(seg, /throwIfDeclined\(cr\);/);
   assert.match(seg, /\{ code: crData\.error, retryAfter: crData\.retryAfter \|\| 0 \}/, 'الرموز محفوظة لرسائلها');
   assert.match(V, /for\(let k = 0; k < 3 && !\(vres && vres\.ok\); k\+\+\)\{/, 'ثلاث محاولات للتحميل');
-  assert.match(V, /if\(!vres \|\| !vres\.ok\)\{\n\s+setStatus\(bT\('✅ تم الانتهاء!','✅ Done!'\)\);\n\s+resultEl\.src = proxyVideoUrl\(videoUrl\);/, 'ثمّ رابط الخادم نفسه');
+  /* v-cinema-backup-play (٩ ديسمبر): رابط البروكسي بلا جلسة كان ٤٠١ (مشغّل فارغ) — الرابط الخامّ كبقيّة الأوضاع؛ رابط خادمنا (/) هو نفسه */
+  assert.match(V, /if\(!vres \|\| !vres\.ok\)\{\n\s+setStatus\(bT\('✅ تم الانتهاء!','✅ Done!'\)\);\n\s+resultEl\.src = videoUrl;/, 'ثمّ الرابط نفسه');
   const r = durSandbox('actor', true, 'film');
   assert.equal(r.du.value, '5', 'قيمة «فيلم» الباقية ترجع ٥ في الممثّل');
   assert.equal(r.du.changes, 1);

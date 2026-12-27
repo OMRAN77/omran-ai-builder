@@ -16,6 +16,9 @@ const { makeDom, sseResponse } = require('./_mini-dom.cjs');
 const ROOT = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const A24 = read('js/app-24-codefix.js');
+/* v-no-eval-check: app-24 يفحص الصياغة بـomranJsSyntaxErr من app-06 (يسبقه في الحزمة) — يُحمَّل معه هنا */
+const A06 = read('js/app-06-checkout.js');
+const HELPER06 = A06.slice(A06.indexOf('let __omAcornP = null;'), A06.indexOf('window.omranJsSyntaxErr = omranJsSyntaxErr;') + 'window.omranJsSyntaxErr = omranJsSyntaxErr;'.length);
 const A05 = read('js/app-05-ui.js');
 const LAZY = ['fr', 'hi', 'ur', 'bn', 'ne', 'id', 'fil', 'tr', 'zh', 'ru', 'es', 'ml'];
 const AR_RE = /[؀-ۿ]/;
@@ -67,6 +70,7 @@ function load(lg, opts = {}) {
   };
   ctx.window = ctx;
   vm.createContext(ctx);
+  vm.runInContext(HELPER06, ctx);
   vm.runInContext(A24, ctx);
   return ctx;
 }

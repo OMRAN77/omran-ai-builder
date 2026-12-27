@@ -248,8 +248,12 @@ test('٧. وسم ملفّات اللغة مرفوع لـv-play-invite (يُقر�
 test('٨. الرابطان الحقيقيّان (المالك ٦ نوفمبر): مجموعة om-ai-testers ورابط اشتراك تطبيق بلي com.omran.aibuilder — والبطاقة تظهر بهما', () => {
   const b = block(null);
   const real = JSON.parse(/const PLAY_TEST = (\{[^}]*\});/.exec(b)[1].replace(/([{,]\s*)(\w+):/g, '$1"$2":').replace(/'/g, '"'));
-  assert.deepEqual(real, { group: 'https://groups.google.com/g/om-ai-testers', optIn: 'https://play.google.com/apps/testing/com.omran.aibuilder' });
-  const r = run({ links: null });
+  /* v-groups-ban (١٢ ديسمبر): جوجل حظرت المجموعة — البطاقة متوقّفة (paused) بالثابت الحقيقيّ، وتعود بالرابطين نفسيهما حين يُحذف */
+  assert.deepEqual(real, { paused: true, group: 'https://groups.google.com/g/om-ai-testers', optIn: 'https://play.google.com/apps/testing/com.omran.aibuilder' });
+  const off = run({ links: null });
+  off.tick();
+  assert.equal(off.els.playInvite, undefined, 'متوقّفة: لا بطاقة تودّي لمجموعة محظورة');
+  const r = run({ links: { group: real.group, optIn: real.optIn } });
   r.tick();
   const card = r.els.playInvite;
   assert.ok(card, 'ظهرت بالرابطين الحقيقيّين');
