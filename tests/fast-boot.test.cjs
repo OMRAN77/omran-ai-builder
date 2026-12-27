@@ -28,7 +28,7 @@ const REVIEWED = {
   mahaAppWinSync: 'سحب نافذة مها', mahaAppHello: 'مكالمة مها (ضغطة)', mahaAppControl: 'مكالمة مها', mahaAppHeard: 'مكالمة مها',
   mahaAppGate: 'أدوات مها أثناء المكالمة', mahaAppTool: 'أدوات مها أثناء المكالمة', mahaAppBrief: 'مكالمة مها',
   mahaAppInside: 'مكالمة مها', mahaAppDockBar: 'إنهاء مكالمة مها', mahaGoldWave: 'موجة مها أثناء المكالمة',
-  omranIsVideoFile: 'إرفاق ملفّ (اختيار/لصق/سحب)', omranVideoAttachment: 'إرفاق ملفّ',
+  omranIsVideoFile: 'إرفاق ملفّ (اختيار/لصق/سحب)', omranVideoAttachment: 'إرفاق ملفّ', omranIsAudioFile: 'إرفاق ملفّ (بعد انتظار om:late-ready)', omranClipSend: 'الإرسال بحارس typeof', omranClipForget: 'حذف محادثة بحارس typeof', /* v-music-upload */
   __VIDEO_TRENDS: 'نصّ خطأ فيديو بحارس، وأدوات الوكيل', omranVideoWriteSend: 'الإرسال', omranVideoWatchSend: 'الإرسال',
   autoSaveVideo: 'بعد توليد فيديو', __omranFavThumb: 'استوديو مفتوح', __omranLsPut: 'استوديو مفتوح',
   __omranAdFinish: 'أدوات الوكيل', __vmkTimelinePlan: 'صانع الفيديو (video.js مؤجّل أيضًا)', __vmkProxyUrl: 'صانع الفيديو',
@@ -148,7 +148,7 @@ function fakeEnv(state) {
   doc.querySelector = (sel) => (/app\.bundle/.test(sel) ? { getAttribute: () => '/js/app.bundle.js?v=deadbeef' } : null);
   doc.querySelectorAll = () => (state.tags || []).map((src) => ({ getAttribute: () => src }));
   const swallowed = [];
-  const ctx = { window: win, document: doc, EventTarget, Event, setTimeout: (f) => { state.timers.push(f); return 1; }, __swallow: (e, k) => swallowed.push(k), console };
+  const ctx = { window: win, document: doc, EventTarget, Event, setTimeout: (f, ms) => { state.timers.push(f); (state.waits = state.waits || []).push(ms); return 1; }, clearTimeout() {}, Date: { now: () => state.now || 0 }, navigator: (state.nav = state.nav || { onLine: true }), __swallow: (e, k) => swallowed.push(k), console };
   win.window = win;
   return { ctx, doc, win, added, swallowed, El };
 }
@@ -169,7 +169,9 @@ test('٤ المحمِّل: يحمّل app.late.js ثمّ om/late بالترتي�
   env.doc.addEventListener('click', () => calls.push('other')); // غير الإقلاع يمرّ كما هو
   env.added[0].onload();
   env.win.addEventListener('DOMContentLoaded', { handleEvent: () => calls.push('dcl-2') });
-  env.added[1].onerror();
+  state.timers.splice(0, 2); // مهلتا ٥ و١٥ ث
+  for (let i = 1; i <= 3; i++) { env.added[i === 1 ? 1 : env.added.length - 1].onerror(); if (i < 3) state.timers.shift()(); } // v-late-retry: ثلاث محاولات
+  assert.deepEqual(env.added.map((s) => s.src).slice(3), ['/js/edu.js?v=1.r1', '/js/edu.js?v=1.r2']);
   assert.deepEqual(calls, []);
   assert.equal(env.win.__omLateReady, false);
   env.added[2].onload();
@@ -213,7 +215,58 @@ test('٦ المحمِّل: بطء الملفّ المؤجّل (١٥ ث) يفكّ
   Object.defineProperty(ev, 'target', { value: btn });
   env.doc.dispatchEvent(ev);
   state.timers.shift()(); // load()
+  state.timers.shift()(); // ٥ ث: لا يُقطع انتظار المحاولة الأولى
+  assert.equal(btn.clicks, 0);
   state.timers.shift()(); // مهلة ١٥ ث
   assert.equal(btn.clicks, 1);
   assert.ok(env.swallowed.includes('late:slow'));
+});
+
+/* ساعة وهميّة: play(url, n) يقرّر مصير كلّ طلب — رقم موجب: يصل بعده، سالب: ينقطع بعده (ملّي ثانية) */
+function clockEnv(play, tags = []) {
+  let now = 1e6, id = 0, tm = [];
+  const st = { vis: 'visible', nav: { onLine: true }, reqs: [], ready: [] }, env = fakeEnv({ timers: [], tags, nav: st.nav });
+  const at = (f, ms) => { tm.push({ id: ++id, t: now + ms, f }); return id; };
+  Object.assign(env.ctx, { setTimeout: at, clearTimeout: (x) => { tm = tm.filter((y) => y.id !== x); }, Date: { now: () => now } });
+  Object.defineProperty(env.doc, 'visibilityState', { get: () => st.vis });
+  env.doc.head.appendChild = (s) => { const ms = play(s.src, st.reqs.length); st.reqs.push([(now - 1e6) / 1000, s.src]); at(() => { if (ms > 0) { if (st.exec) st.exec(s.src); s.onload(); } else s.onerror(); }, Math.abs(ms)); };
+  env.win.addEventListener('om:late-ready', () => st.ready.push([(now - 1e6) / 1000, env.win.__omLateMissing]));
+  vm.runInNewContext(read('js/app-98-late.js'), env.ctx);
+  return Object.assign(st, { env, win: env.win, run(sec) { const end = now + sec * 1000; for (;;) { tm.sort((a, b) => a.t - b.t || a.id - b.id); if (!tm.length || tm[0].t > end) break; const x = tm.shift(); now = x.t; x.f(); } now = end; },
+    online(v) { st.nav.onLine = v; env.win.dispatchEvent(new Event(v ? 'online' : 'offline')); }, see(v) { st.vis = v; env.doc.dispatchEvent(new Event('visibilitychange')); } });
+}
+
+test('٧ v-late-retry: انقطاع لحظة الفتح — المحاولة الثانية تنجح، والضغطة الممسوكة تُعاد بعدها، ولا شيء يبقى ناقصًا', () => {
+  const e = clockEnv((u, n) => (n === 0 ? -100 : 100), ['/js/edu.js?v=1']), btn = new e.env.El('BUTTON');
+  e.env.doc.dispatchEvent(Object.defineProperties(new Event('click', { cancelable: true }), { isTrusted: { value: true }, target: { value: btn } }));
+  e.run(1); assert.equal(e.win.__omLateReady, false); assert.equal(btn.clicks, 0, 'ما زالت ممسوكة');
+  e.run(1); assert.equal(e.reqs[2][1], '/js/app.late.js?v=deadbeef.r1'); assert.deepEqual(e.ready, [[1.2, false]]); assert.equal(btn.clicks, 1);
+  e.online(true); e.see('visible'); e.run(3600); assert.equal(e.reqs.length, 3, 'لا طلب بعد الاكتمال'); assert.equal(e.ready.length, 1); assert.ok(!e.env.swallowed.includes('late:load'));
+});
+
+test('٨ v-late-retry: ما لم يصل سريعًا يُكمَل في الخلفيّة — الناقص وحده، بلا شبكة، وبعد تبديل التطبيقات، ومخفيًّا', () => {
+  let up = false; const late = (u) => /app\.late/.test(u), e = clockEnv((u) => (late(u) && !up ? -100 : 100), ['/js/edu.js?v=1']); let dcl = 0;
+  e.exec = (u) => { if (late(u)) e.env.doc.addEventListener('DOMContentLoaded', () => dcl++); }; e.env.doc.readyState = 'complete';
+  e.run(4); assert.deepEqual(e.ready, [[3.3, true]], 'ثلاث محاولات ثمّ تُفتح'); assert.equal(e.reqs.length, 4);
+  for (let i = 0; i < 20; i++) { e.see('hidden'); e.see('visible'); } e.run(1.2); assert.equal(e.reqs.length, 4, 'التبديل لا يغرق الخادم'); e.run(2); assert.equal(e.reqs.length, 5, 'محاولة واحدة بعد ٣ ث');
+  e.see('hidden'); e.run(1300); assert.equal(e.reqs.length, 5, 'لا طلب وهو مخفيّ'); e.see('visible'); e.run(1); assert.equal(e.reqs.length, 6); up = true; e.run(121);
+  assert.equal(e.reqs.length, 7, 'فشل بعد الرجوع لا يوقف الإعادة'); assert.equal(dcl, 1, 'مستمع الإقلاع فيه نُودي'); assert.equal(e.ready.length, 2); assert.equal(e.win.__omLateMissing, false); assert.ok(!Object.prototype.hasOwnProperty.call(e.env.doc, 'addEventListener'), 'الخطّاف أُزيل');
+  const b = clockEnv(() => (b2.on ? 100 : -100)), b2 = { on: false }; b.nav.onLine = false; b.run(0.2); assert.deepEqual(b.ready, [[0.1, true]], 'بلا شبكة: فورًا'); b.run(1.8); b2.on = true; b.online(true); b.run(2); assert.deepEqual(b.ready[1], [3.2, false], 'انقطاع ثانيتين: لا تنتظر ٣٠ ث');
+});
+
+test('٨-ب v-late-retry: ملفّ واحد بطيء ثمّ ينقطع لا يعطّل الباقي أكثر ممّا كان', () => {
+  const v = (u) => /video-edit/.test(u), e = clockEnv((u) => (v(u) ? -10000 : 600), ['/js/video-edit.js?v=1']); e.run(12); assert.deepEqual(e.ready, [[10, false]], 'أوّل فشل متأخّر = تُفتح، كما قبل'); 
+  const f = clockEnv((u, n) => (v(u) ? (n < 2 ? -2000 : -9000) : 600), ['/js/video-edit.js?v=1']); f.run(6); assert.deepEqual(f.ready, [[5, false]], 'إعادة معلّقة لا تُنتظر بعد ٥ ث'); f.run(3600); assert.ok(f.reqs.length > 5 && f.reqs.length <= 16, 'وتستمرّ بسقف: ' + f.reqs.length);
+});
+
+test('٨-ج v-late-retry: بلا أيّ حدث تبدأ الإعادة وحدها، وبعد انقطاع طويل تعود المحاولات كاملة', () => {
+  const e = clockEnv(() => -100); e.run(3600); assert.deepEqual(e.reqs.slice(3, 6).map((r) => Math.round(r[0])), [13, 43, 104]); assert.equal(e.reqs.length, 15, 'ثلاث سريعة ثمّ ١٢ ولا تزيد');
+  let n = 0; const b = clockEnv(() => (b.nav.onLine && ++n > 1 ? 100 : -100)); b.nav.onLine = false; b.run(1500); assert.equal(b.win.__omLateMissing, true);
+  b.online(true); b.run(60); assert.equal(n, 2, 'أوّل طلب بعد الرجوع انقطع والثاني وصل بلا حدث'); assert.equal(b.win.__omLateMissing, false);
+});
+
+test('٩ v-late-retry: بطاقة الأغنية تبقى محجوزة حتّى يصل الجزء، والاستوديو يتبنّى جزءه ولو تأخّر، ووسم المحاولة يقبله العامل', () => {
+  assert.match(read('js/app-37-cards.js'), /kind === 'song'\) && \(window\.__omLateReady === false \|\| window\.__omLateMissing\)/);
+  assert.match(read('js/app-13-stocks-init.js'), /addEventListener\('om:late-ready', adoptMore\);/);
+  const re = new RegExp(/return !nav && \/(.+)\/\.test\(url\.search\)/.exec(read('sw.js'))[1]); assert.ok(re.test('?v=4f78e316.r12')); assert.ok(re.test('?v=r1'));
 });

@@ -2417,7 +2417,7 @@ async function mahaCallLoop(){
       if(mahaMediaRecorder && mahaMediaRecorder.state === 'recording'){ try{ mahaMediaRecorder.stop(); }catch(_e){ __swallow(_e, "misc:app-08-maha#recstop"); } }
       var __m = mahaMicMsg(e);
       mahaSetState('error', __m);
-      mahaCallActive = false;
+      mahaEndCall(); // v-song-play-phone: شريط المكالمة الشفّاف كان يبقى فوق الشاشة بعد فشل المايك ويأكل كلّ ضغطة تحته
       alert(__m);
       break;
     }

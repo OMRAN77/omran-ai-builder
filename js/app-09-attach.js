@@ -326,7 +326,7 @@ function renderAttachStrip(){
       } else {
         const name = document.createElement('span');
         name.className = 'name';
-        name.textContent = (a.isVideoWatch ? '🎬 ' + (a.label || a.name) : a.name) + (a.pending ? ' ⏳' : (a.error ? ' ⚠️' : ''));
+        name.textContent = (a.isVideoWatch || a.isAudioClip ? (a.isAudioClip ? '🎵 ' : '🎬 ') + (a.label || a.name) : a.name) + (a.pending ? ' ⏳' : (a.error ? ' ⚠️' : ''));
         chip.appendChild(name);
       }
       /* v-paste-attach: عرض محتوى المرفق النصّي في تبويب «الكود» قبل الإرسال */
@@ -1479,14 +1479,28 @@ function omranFilesToTool(files, tool){
 async function omranIngestFiles(files, opts){
   files = Array.from(files || []);
   opts = opts || {};
-  for(const file of files){
+  for(let file of files){
+    let hold = null;
+    const settle = (att) => { const i = pendingAttachments.indexOf(hold); if(i !== -1) pendingAttachments.splice(i, 1, ...(att ? [att] : [])); hold = null; }; // شالها المستخدم وهي ⏳ = لا ترجع
     try{
+      /* v-music-upload: شريحة ⏳ حتّى يُقرأ الملفّ وتُعرف مدّته، فمن ضغط «إرسال» قبلها يُطلب منه الانتظار بدل أن يضيع ملفّه. وapp-32 في
+         الجزء المؤجّل، فمن أرفق قبل وصوله رُفض ملفّه بـ«أرسله PDF»: تُقرأ البايتات أوّلًا (الحقل يُمسح) ثمّ يُنتظر. */
+      if(/^(?:audio|video)\//i.test(file.type || '') || /\.(?:mp3|m4a|aac|og[ga]|opus|wav|flac|mp4|m4v|mov|webm|3gp)$/i.test(file.name || '')){
+        hold = { name: file.name, isImage: false, pending: true, text: '' };
+        pendingAttachments.push(hold); renderAttachStrip();
+        if(window.__omLateReady === false && file.size <= 104857600){
+          file = new File([await file.arrayBuffer()], file.name, { type: file.type || '' });
+          await new Promise((r) => { if(window.__omLateReady !== false) return r(); window.addEventListener('om:late-ready', r, { once: true }); setTimeout(r, 15000); });
+        }
+      }
       /* v-video-watch: الفيديو كان يسقط في الفرع الأخير فيُقرأ نصًّا ثنائيًّا ويُرسل مرفقًا نصّيًّا — صار شريحة 🎬 تُشاهَد
          وتُسمَع عند الإرسال (app-32؛ حدّه ١٠٠MB لا حدّ المرفقات ٢٥MB). */
-      if(typeof window.omranIsVideoFile === 'function' && window.omranIsVideoFile(file)){
-        pendingAttachments.push(await window.omranVideoAttachment(file));
+      if(typeof window.omranIsVideoFile === 'function' && (window.omranIsVideoFile(file) || window.omranIsAudioFile(file))){ // v-music-upload: والصوت شريحة 🎵
+        const att = await window.omranVideoAttachment(file);
+        if(hold) settle(att); else pendingAttachments.push(att);
         continue;
       }
+      if(hold) settle();
       if(file.size > MAX_ATTACH_FILE_BYTES){
         console.error('attach file too large', file.name, file.size);
         pendingAttachments.push({ name: file.name, isImage: false, error: true, text: '⚠️ ' + file.name + ': ' + t('attachTruncated') });
@@ -1556,6 +1570,7 @@ async function omranIngestFiles(files, opts){
       }
     }catch(err){
       console.error('attach read error', err);
+      if(hold) settle();
       /* v-attach-huawei: الفشل الصامت كان يترك الشريط فاضيًا بلا كلمة — شريحة خطأ مرئيّة + بلاغ تشخيصيّ */
       pendingAttachments.push({ name: (file && file.name) || 'file', isImage: false, error: true, text: '⚠️ ' + t('attachReadFail') + ((file && file.name) ? ' (' + file.name + ')' : '') });
       omranPickerDiag('read-failed', null, err);
@@ -6081,7 +6096,7 @@ async function __sendPromptCore(){
     return;
   }
   /* v-video-watch: فيديو مرفق = يُشاهَد ويُسمَع (app-32) — قبل بوّابات الوسائط كي لا يُفهم «وش يقول في الفيديو؟» طلبَ إنشاء فيديو. */
-  const __vwAtt = pendingAttachments.find(a => a && a.isVideoWatch);
+  const __vwAtt = pendingAttachments.find(a => a && a.isVideoWatch); if(!__vwAtt && typeof window.omranClipSend === 'function' && window.omranClipSend(text)) return; /* v-music-upload: مقطع صوت ← بطاقته (app-47) */
   if(typeof window.omranVideoWriteSend === 'function' && omranVideoWriteGate(text, __vwAtt)){ await window.omranVideoWriteSend(text, __vwAtt); return; } if(__vwAtt && typeof window.omranVideoWatchSend === 'function'){ await window.omranVideoWatchSend(text, __vwAtt); return; } if(typeof window.omranSongSend === 'function' && window.omranSongSend(text)) return; /* v-song */
 
   /* v-media-gate: طبقتان قبل أيّ مسار وسائط كلماتيّ — (١) كلام «عن» الوسائط = لا إنشاء؛ (٢) وإلّا المصنّف الرخيص
@@ -6388,7 +6403,7 @@ async function __sendPromptCore(){
   // عند إعادة التوليد نعيد استخدام مرفقات السؤال الأصلي؛ وعند التحرير مع
   // مرفقات جديدة نعتمد الجديدة. هكذا لا تضيع الصورة/الملف بصمت.
   const attachmentsForMsg = pendingAttachments.length ? pendingAttachments.slice() :
-    (__editedOriginal && Array.isArray(__editedOriginal.attachments) ? __editedOriginal.attachments.slice() : []);
+    (__editedOriginal && Array.isArray(__editedOriginal.attachments) ? __editedOriginal.attachments.filter(a => !(a && a.isAudioClip)) : []); // v-music-upload: بلا بايتات ولا نصّ — كان يصل المزوّد «undefined»
   /* v-regen-fullfile: المرفق المحفوظ معاينة ٦٠٠٠ حرف (v-attach-light) — إعادة التوليد والتحرير
      كانت ترسلها للنموذج فيقول «الملفّ مقطوع». النصّ الكامل يُستعاد من IndexedDB في نسخة. */
   for(let __i = 0; __i < attachmentsForMsg.length; __i++){

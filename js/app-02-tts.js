@@ -1243,11 +1243,11 @@ function wordStartOffsets(text){
   while((m = re.exec(text))) offsets.push(m.index);
   return offsets;
 }
-function stopAllSpeaking(){
+function stopAllSpeaking(keepSong){
   currentCloudToken = null; // v-tts-free: مقطع كان قيد الجلب لا يبدأ بعد «إيقاف» (ولا صوت الجهاز البديل)
   if('speechSynthesis' in window) window.speechSynthesis.cancel();
   if(currentCloudAudio){ try{ currentCloudAudio.pause(); }catch(e){ __swallow(e, "misc:app-02-tts#2"); } currentCloudAudio = null; }
-  if(typeof window.omranSongPause === 'function') window.omranSongPause(); // v-song: لا أغنية فوق صوت
+  if(!keepSong && typeof window.omranSongPause === 'function') window.omranSongPause(); // v-song: لا أغنية فوق صوت
   if(ttsHighlightRaf){ cancelAnimationFrame(ttsHighlightRaf); ttsHighlightRaf = null; }
   clearWordHighlight();
   ttsHighlightWordEls = null;
