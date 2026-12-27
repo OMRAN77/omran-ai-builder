@@ -125,6 +125,18 @@ test('٥. كلّ الموجّهات: العلامة في الجسم و?token= و
   assert.equal(seen.body.token, other); assert.equal(seen.user, 'hala1');
 });
 
+test('٥-ب. جسم ثنائيّ مؤطَّر (رفع الأغنية ونشرها): العلامة في سطر JSON الأوّل تصير رمز الكوكي والبايتات لا تُمسّ — كان كلّ رفع يُرفض 401', async () => {
+  const tok = jar(await authVia({ action: 'login', username: 'hala1', password: 'hala1-pass-1', cs: 1 })), cookie = '__Host-om_s=' + encodeURIComponent(tok), S = require('../api/_lib/_session.js');
+  const bytes = Buffer.concat([Buffer.from([0, 10, 255, 123]), Buffer.from('om-cookie\n{"token":"om-cookie"}\n'), require('crypto').randomBytes(5000)]), frame = (o) => Buffer.concat([Buffer.from(JSON.stringify(o) + '\n'), bytes]);
+  await routed({ headers: { cookie }, body: frame({ token: 'om-cookie', id: 'x', i: 0 }) });
+  const at = seen.body.indexOf(10); assert.deepEqual(JSON.parse(seen.body.subarray(0, at)), { token: tok, id: 'x', i: 0 }); assert.ok(seen.body.subarray(at + 1).equals(bytes)); assert.equal(S.tokenOf({ body: seen.body }), tok, 'حاجز الجلسات الملغاة يراه');
+  for (const raw of [bytes, Buffer.from('{ليس JSON\nom-cookie'), Buffer.from('["om-cookie"]\n'), Buffer.alloc(0)]) { await routed({ headers: { cookie }, body: raw }); assert.ok(seen.body.equals(raw), 'ملفّ خام يبقى كما هو'); }
+  await routed({ headers: { cookie }, body: frame({ token: 'om-cookie', photo: 'x'.repeat(420 * 1024) }) }); assert.equal(seen.user, 'hala1', 'إهداء بصورة'); assert.equal(S.tokenOf({ body: Buffer.concat([Buffer.from(' '), frame({ token: 'old.one' })]) }), 'old.one');
+  assert.match(require('fs').readFileSync(require.resolve('../api/_lib/song.js'), 'utf8'), /require\('\.\/_session\.js'\)\.frameHead\(raw\)/);
+  await routed({ body: frame({ token: 'om-cookie' }) }); assert.equal(JSON.parse(seen.body.subarray(0, seen.body.indexOf(10))).token, '', 'بلا كوكي لا جلسة');
+  await routed({ headers: { cookie }, body: frame({ token: 'real.token' }) }); assert.ok(seen.body.equals(frame({ token: 'real.token' })), 'رمز صريح كما هو');
+});
+
 test('٦. تغيير كلمة المرور بالعلامة: الكوكي يأخذ الرمز الجديد، والكوكي القديم يُرفض في كلّ الموجّهات', async () => {
   const old = jar(await authVia({ action: 'login', username: 'hala1', password: 'hala1-pass-1', cs: 1 }));
   const cp = await authVia({ action: 'changePassword', token: 'om-cookie', currentPassword: 'hala1-pass-1', newPassword: 'hala1-pass-2', cs: 1 }, '__Host-om_s=' + encodeURIComponent(old));

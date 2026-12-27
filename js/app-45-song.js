@@ -90,8 +90,13 @@
   var HIS = /(?:هذي|هذا|هذه|ها)\s*(?:ا?ل)?(?:كلمات|كلام|قصيده|شعر|ابيات|نص)|من كلماتي|(?:من|ب)\s*(?:ال)?(?:كلمات|قصيده|ابيات)(?= (?:اللي|الذي|التي|السابق)|$)/; // «من هالكلمات»، «بالقصيدة اللي فوق»
   /* ما بعد الطلب في سطره: وصف للأغنية أو مجاملة، لا بيت منها. «عن…» و«لـ…» وصف إن قصُر، وإلّا فقد يكون بيتًا — والبيت الزائد يُرى في البطاقة ويُحذف، والضائع لا يُلاحَظ */
   var CUE = /^(?:حق|باسم|بمناسبه|بصوت|باسلوب|بطريقه|بشكل|بلهجه|باللهجه|بلحن|لحن|بايقاع|بال(?:خليجي|اماراتي|عربي|فصحي)|مع (?:موسيقي|عود|ايقاع)|في اغنيه|كاغنيه|كانشوده|كنشيد|كشيله|اغنيه|انشوده|نشيد|شيله|خليجي\S*|حزين\S*|هادي\S*|حماسي\S*|رومانسي\S*|وطني\S*|لنا|لي (?:بصوت|باسلوب|بلحن|شيله|نشيد|اغنيه|لو|تكفي)|لي|(?:ال)?(?:سابق|موجود|مرفق)\S*|(?:اللي|الذي|التي) (?:كتب|فوق|قبل|ارسل|رسل|عطي|سو|الف|طرش)\S*|لو سمحت\S*|من فضلك|تكفي|و?شكرا|الله يعافيك|الله يعطيك|الحين|الان|مره ثانيه|علي (?:طريقه|شكل|لحن|ايقاع|اسلوب)|و?(?:ابيها|اباها|ابغاها|اريدها|خلها|خليها)|و(?:غنها|غنيها|سوها))(?=$|[\s،,.!؟?])/;
+  var PLAYED = /^(?:بالعود|بالربابه|بالناي|بالبيانو|علي العود|(?:بدون|بلا|من غير) (?:موسيقي|الات|ايقاع))(?=$|[\s،,.!؟?])/;
+  var WITH = /^و?(?:بال|لل|ال|ب)?(?:عود|ربابه|ناي|بيانو|صوت|لهجه|ايقاع|موسيقي|اماراتي|خليجي|سعودي|شعبي|هادي|هادئ|حزين|حماسي|رومانسي|رجال|رجل|بنت|امراه|لو|سمحت|تكفي|من|فضلك|مع|فقط|بس)(?:ه|يه)?$/;
+  /* «بالعود» وصف حين يكون ما بعده وصفًا كلّه؛ «بالعود والناي نبتدي الليلة» بيت، و«لحنها بالعود جميل» رأي */
+  function played(s){ var m = PLAYED.exec(s); return !!m && s.slice(m[0].length).split(/[\s،,.!؟?]+/).filter(Boolean).every(function(w){ return WITH.test(w); }); }
   function isDesc(s){
     if(/^لي\s/.test(s) && !/^لي (?:بصوت|باسلوب|بلحن|شيله|نشيد|اغنيه|لو|تكفي|الحين)/.test(s)) return false; // «لي خليلٍ…» مطلع قصيدة
+    if(played(s)) return true;
     return CUE.test(s) || (/^(?:عن\s|ل\S{2})/.test(s) && (s.split(/\s+/).length <= 3 || /^\S+(?: \S+){1,3} (?:بمناسبه|بصوت|باسلوب|تكفي|لو سمحت)/.test(s)));
   }
   var ITS = /(?:لحنها|لحنه|لحنهم|لحنيها|لحنيه|غنها|غنيها|غنه|انشدها)$/; // «لحنها جميل» رأي لا طلب
@@ -137,16 +142,18 @@
     if(/(?:^|\s)(?:و|ل|ب)?(?:ال)?ا?حب|غزل|رومانس|زوجتي|زوجي|حبيب|love|romantic/.test(s)) return 'love';
     return 'happy';
   }
+  /* «بالعود»: العود يقود الأغنية — علم ثابت لا نصّ حرّ. «عن العود» موضوع لا آلة */
+  function oudOf(s){ return /(?:^|\s)و?(?:بال|عال|ب|ع)عود(?=$|[\s،,.!])|(?:مع|علي|عزف|موسيقي|صوت) (?:ال)?عود(?=$|[\s،,.!])|\b(?:with|on) (?:an? |the )?oud\b/.test(s); }
   function cleanWords(s){ return String(s || '').replace(/\r\n?/g, '\n').replace(/```[\s\S]*?```/g, '').replace(/[*#_`>]+/g, '').split('\n').map(function(l){ return l.trim(); }).join('\n').replace(/\n{3,}/g, '\n\n').replace(/^[\s:،,.«"“]+|[\s»"”]+$/g, ''); }
   /* التطبيع يحذف التشكيل فتختلف الأطوال: موضع القطع في النصّ الأصليّ يُحسب حرفًا حرفًا */
   function rawFrom(raw, n){ var i = raw.length, k = 0; while(i > 0 && k < n){ i--; k += flat(raw.charAt(i)).length; } return raw.slice(i); }
-  function rawTo(raw, n){ var i = 0, k = 0; while(i < raw.length && k < n){ k += flat(raw.charAt(i)).length; i++; } return raw.slice(0, i); }
+  function rawTo(raw, n){ var i = 0, k = 0; while(i < raw.length && k < n){ k += flat(raw.charAt(i)).length; i++; } while(n && i < raw.length && !flat(raw.charAt(i))) i++; return raw.slice(0, i); }
   /** null أو { lyrics, topic, type, voice, mood, ref } — يُفحص رأس الرسالة (أو ذيلها) وحده: الكلمات نفسها فيها «صورة» و«دعوة» وعلامات سؤال. */
-  function ask(text){
+  function ask(text, last){
     var raw = String(text || '').trim();
     if(!raw || raw.length > 6000) return null;
     var cut = raw.search(/[:：\n]/), head = cut < 0 ? raw : raw.slice(0, cut), rest = cut < 0 ? '' : cleanWords(raw.slice(cut + 1)), many = rest.split('\n').length > 1;
-    var out = function(o, ctx){ ctx = flat(ctx); return { lyrics: o.lyrics || '', topic: o.topic || '', ref: !!o.ref, type: typeOf(ctx), voice: voiceOf(ctx), mood: moodOf(ctx) }; };
+    var out = function(o, ctx){ ctx = flat(ctx); return { lyrics: o.lyrics || '', topic: o.topic || '', ref: !!o.ref, type: typeOf(ctx), voice: voiceOf(ctx), mood: moodOf(ctx), oud: oudOf(ctx) }; };
     var own = function(after){ return rawFrom(head.trim(), after.length); };
     /* بيت على سطر الطلب نفسه من الأغنية: يُضمّ إلى ما بعده. ونقطتان ثمّ سطر جديد = تقديم للكلمات؛ ونقطتان وسط السطر قد تكونان من البيت */
     var withHead = function(after){
@@ -176,7 +183,7 @@
           return out({ ref: true }, h);
         }
         var an = A_NOUN.exec(h), aft = an ? h.slice(an[0].length).trim() : '';
-        if(an && !new RegExp('(?:^|\\s)(?:' + MAKE + '|' + DOES + ')(?=\\s)').test(an[0]) && !many && (OLD.test(aft) || (aft && !FOR.test(aft)))) return null;
+        if(an && !new RegExp('(?:^|\\s)(?:' + MAKE + '|' + DOES + ')(?=\\s)').test(an[0]) && !many && (OLD.test(aft) || (aft && !FOR.test(aft) && !(last && played(aft))))) return null;
         if(an && !(/^(?:ابي|ابا|ابغي|ابغا|اريد|شيل)\s+شيله/.test(h) && !/شيلة/.test(head))){
           var words = new RegExp(WORDS).test(h);
           var wm = new RegExp('(?:^|\\s)(?:ب|هال|بهال)?' + WORDS + '(?=$|[\\s،,.])').exec(h);
@@ -203,15 +210,76 @@
     /* الكلمات أوّلًا والطلب في آخرها: سطر أخير وحده، أو «… اريد تلحين هذا الشعر» */
     var nl = raw.lastIndexOf('\n');
     if(nl > 0){
-      var r = ask(raw.slice(nl + 1)), up = cleanWords(raw.slice(0, nl));
-      if(r && r.ref && up.length >= 16){ r.lyrics = up; r.ref = false; return r; }
+      var r = ask(raw.slice(nl + 1), true), up = cleanWords(raw.slice(0, nl));
+      if(r && r.ref && up.length >= 16){ r.lyrics = poemOnly(up); r.ref = false; return r; }
+      var ts = tailSong(raw, nl, r && r.topic);
+      if(ts){
+        var o = out({ lyrics: ts.lyrics }, ts.ask);
+        if(o.mood === 'happy') o.mood = moodOf(flat(ts.lyrics)); // لم يصف الجوّ: من قصيدته
+        return o;
+      }
     }
     var end = tailAsk(raw);
     if(end){
       var before = cleanWords(rawTo(raw, end.index));
-      if(before.length >= 24) return out({ lyrics: before }, end[1]);
+      if(before.length >= 24) return out({ lyrics: before.replace(/[\s،]+$/, '') }, end[1]);
     }
     return null;
+  }
+  /* v-song-tail: قصيدة كاملة ثمّ «سولي اغنيه بالعود والصوت إماراتي» — في سطر وحده أو ملصوقًا بآخر بيت. «سوي لحن» ملصوقة قد تكون من البيت فلا تُعدّ */
+  var LEAD = '(?:(?:و?بعدين|الحين|الان|يلا|هل|تقدر|تقدرين|فضلا|ارجوك|لو سمحت|لو سمحتي|من فضلك|ممكن|تكفي|بالعود|يا (?:مها|عمران)|(?:هذي|هذه|هاي) (?:الكلمات|كلماتي|القصيده|قصيدتي|الابيات))[\\s،,.]+)*';
+  var T_SONG = new RegExp('(?:^|[\\s،,.])(' + LEAD + '(?:' + WANT + '\\s+)?و?(?:سو|سوي|سوو|سولي|سويلي|سوولي|تسوي|تسويلي|تسولي|اعمل|اعملي|اعمللي|سجل|سجلي|سجللي|لحنلي|سوها|سويها|خلها|حولها)' + LI + '(?:\\s+(?:منها|منه))?\\s+(?:الي\\s+)?(?:اغنيه|انشوده|نشيد|شيله)|' + LEAD + 'و?(?:لحن|لحنلي|غن|غني)' + LI + '\\s+' + THIS + '\\s*' + WORDS + ')(?=$|[\\s،,.!؟?])([^\\n]*)$');
+  var STYLE = /^و?\s?(?:بال|عال|لل|ال|ب|ع)?(?:عود|ربابه|ناي|صوت|لهجه|ايقاع|موسيقي|طرب|جلسه|لحن|اسلوب|كلمات|اماراتي|خليجي|شعبي|عربي|بدوي|تراثي|قديم|هادي|هادئ|كامل|قصير|طويل|راب|حزين|حماسي|رومانسي|حلو|جميل|رجال|رجل|بنت|دون|لا|غير|مع|علي|ها(?:ل)?\s?(?:كلمات|قصيده|ابيات)|فيها (?:عود|ايقاع|موسيقي|ناي)|من (?:ها|هذ|غير|ال))/;
+  function styled(x){ x = x.replace(/^[\s:،,.!؟?]+/, '').trim(); return !x || (x.split(/\s+/).length <= 14 && (STYLE.test(x) || isDesc(x))); }
+  /* «مثلها عن الوطن»، «بكلمات ثانية»، «وزيد عليها بيتين»: كلمات غير التي لصقها — للمساعد */
+  var ANOTHER = /(?:^|\s)و?(?:ب|ل|علي )?(?:مثل|زي|نفس|غير (?:ال)?كلمات|كلمات (?:ثاني|جديد|اخري|غير|مختلف)|كمل|تكمل|زيد|تزيد|ضيف|صحح|تصحح|عدل|تعدل|ترجم|تترجم|اختصر|(?:ال)?انجليزي|(?:اغنيه|شيله|نشيد) (?:ثاني|غير)|(?:لكن|بس) غير|علي ها(?:ل)?(?:وزن|قافيه))|\blike (?:this|it|that)\b|\bsimilar\b|\bsame\b|\bnew\b|\banother\b|\bdifferent\b/;
+  /* مهمّة أخرى مع الأغنية («زيد عليها بيتين وسوي أغنية»، «… واحذف البيت الأخير») أو سؤال أو تحيّة: قد توافق القافية صدفة */
+  var TASK = /(?:^|\s)و?(?:زيد|ضيف|صحح|عدل|كمل|اكمل|احذف|امسح|اختصر|ترجم|اشرح|كرر|حط|بدل|رتب|لخص|اكتب|غير)(?:ي|لي|ها|ه|يها)?(?=\s|$)|(?:^|\s)و?شيلي? (?:ال|اخر|اول|اسم|كلم)|(?:^|\s)و?خلها بال|(?:^|\s)بكلمات(?:ك|\s)|(?:^|\s)(?:ال)?(?:بيت|بيتين|شرح|نوته|نمطها|مشهور\S*)(?=\s|$)|(?:^|\s)ولا (?:شيله|نشيد|اغنيه)|\b(?:but|change|better|add|fix|edit|translate|correct|rewrite|other|explain|first|last|in (?:spanish|french|english|arabic|hindi|urdu))\b/;
+  var CHAT = /(?:^|\s)(?:كيف|وش|ايش|شو|شنو|ليش|ليه|كم|بكم|مين|منو|رايك|رايكم|هلا|مرحبا|السلام عليكم|شكرا|مشكور|اعرف|كتبتها|اهداء|هديه|تعديل|تغير|(?:ال)?(?:كلمات|قصيده|بيتين|ابيات))(?=\s|$)|[؟?]/;
+  /* قافية: آخر حرفين في أغلب الأسطر أو الأعجاز أو الصدور، أو حرف واحد (غير ه ا ي) في ثلاثة أرباع الأسطر */
+  function rhymed(l){
+    var e = l.map(function(x){ return flat(x).replace(/[^\p{L}]+/gu, ''); });
+    var most = function(g, k, part){ var n = {}, top = 0; g.forEach(function(x){ x = x.slice(-k); if(k > 1 || !/[هاي]/.test(x)){ n[x] = (n[x] || 0) + 1; top = Math.max(top, n[x]); } }); return top >= 2 && top >= g.length * part; };
+    if(l.length < 4) return most(e, 2, 1);
+    return most(e, 2, .6) || most(e, 1, .75) || [1, 0].some(function(z){ return most(e.filter(function(x, i){ return i % 2 === z; }), 2, .6); });
+  }
+  var LABEL = /^(?:(?:ال)?(?:قصيده|كلمات|نص)(?: (?:ال)?(?:اغنيه|قصيده|كامله|شعر))*|lyrics)\s*[:：]\s*$/;
+  /** ٢ قصيدة بيّنة، ١ أسطر قد تكون أبياتًا، ٠ كلام أو قائمة أو شيفرة */
+  function poemy(s){
+    var l = s.split('\n').filter(Boolean), some = function(re){ return l.filter(function(x){ return re.test(x); }).length; };
+    if(l.length < 3 || !verse(s) || some(/[;{}=<>]|https?:|^(?:[-•]|\d+[.)-])\s/) || some(/[0-9٠-٩]/) > l.length / 3 || some(/[؟?]\s*$/) > l.length / 2 || s.split(/\s+/).length < l.length * 2) return 0;
+    if(rhymed(l)) return 2;
+    return l.length >= 4 && !brief(s) ? 1 : 0;
+  }
+  /* ما قبل الطلب في سطره بيت من القصيدة: ثلاث كلمات فأكثر على قافية سطر آخر. «مين غنى…»، «صححها و…»، «كيف تسوي…» ليست بيتًا */
+  function joins(up){
+    var l = up.split('\n').filter(function(x){ return x.trim(); }).map(function(x){ return flat(x).replace(/[^\p{L}\s]+/gu, '').trim(); }), z = l.pop() || '';
+    return z.split(/\s+/).length > 2 && !TASK.test(z) && !CHAT.test(flat(up.trim().split('\n').pop())) && l.some(function(x){ return x.slice(-2) === z.slice(-2) || (!/[هاي]$/.test(z) && x.slice(-1) === z.slice(-1)); });
+  }
+  function tailSong(raw, nl, lineAsk){
+    var line = raw.slice(nl + 1), f = flat(line), m = T_SONG.exec(f), own = !!lineAsk || (!!m && m.index === 0), up, tail;
+    if(own && line.length <= 160){ up = raw.slice(0, nl); tail = f; } // السطر الأخير كلّه طلب
+    else if(m && !own && styled(m[2])){ up = raw.slice(0, nl + 1) + rawTo(line, m.index); tail = m[1] + m[2]; }
+    else return null;
+    if(NOT.test(tail) || ANOTHER.test(tail) || TASK.test(tail) || /(?:^|\s)و?(?:غنى|غنّى|سوى|سوّى)(?=\s)/.test(line) || /^و(?:غن|سجل)/.test(tail) || (own && m && !styled(m[2]))) return null; // «غنّى هذي الكلمات» خبر، و«وغنّي هالكلمات» قد تكون ختام القصيدة
+    if(!own && (/^و|^تسو|^تعمل/.test(tail) || /^(?:و?بعدين|الحين|الان|يلا|تكفي|بالعود|ارجوك|يا )|^(?:هل\s+)?تقدر(?:ين)?\s+(?!ت)|^(?:هل|تقدر|تقدرين|فضلا|لو سمحتي?|من فضلك|ممكن|(?:هذي|هذه|هاي) \S+)\s+و?(?:لحن|غن)/.test(tail) || !joins(up))) return null; // «… وسوي أغنية»: قبلها مهمّة أخرى لا بيت // «أحبك موت يا مها سولي…»: من البيت أو من الطلب؟ يُترك للمساعد
+    var all = cleanWords(up), poem = poemOnly(all).replace(/[\s،,]+$/, ''), sure = poemy(poem);
+    if(/^(?:ابي|ابغي|اريد|بغيت|ودي)\S* (?:\S+ )?(?:تطبيق|موقع|برنامج|لعبه|متجر)|^(?:(?:اكتب|ترجم|صحح|لخص|صمم|برمج|اشرح)\S*|عدل(?:لي|ها|ه)?|سولي|سويلي|سوي لي|write|make|create|build|translate)(?=\s|$)/.test(flat(poem))) return null;
+    var first = flat(poem.split('\n')[0]); if(new RegExp(WORDS).test(first) && (ANOTHER.test(first) || /(?:^|\s)راي(?:ك|كم)(?:\s|$)/.test(first))) return null; // «ابي تصحح لي هالقصيدة:»، «شو رأيك في قصيدتي»: عمل آخر عليها أوّلًا
+    if(poem.split('\n').filter(Boolean).length < 4) sure = Math.min(sure, 1); // ثلاثة أسطر آخرها «ات» قد تكون وصف محلّ
+    return sure === 2 || (sure === 1 && new RegExp('(?:^|\\s)(?:منها|(?:من |ب)?' + THIS + '\\s*' + WORDS + ')(?=$|\\s)').test(tail)) ? { lyrics: poem, ask: tail } : null; // ما لا يبين أنّه قصيدة يذهب إلى المساعد كما كان
+  }
+  /* ما نُسخ مع القصيدة في رأسها: «هذي الكلمات كاملة:»، «العنوان:» وسطره، «الشاعر: فلان»، «القصيدة:» — لا يُغنّى. ولا يُحذف بيت: قبل «القصيدة:» سطر واحد على الأكثر */
+  function poemOnly(s){
+    var l = s.split('\n'), at = 0, body = 0;
+    for(var i = 0; i < l.length && i < 12; i++){
+      var x = flat(l[i]).trim(); if(!x) continue;
+      if(LABEL.test(x)){ if(body < 2) at = i + 1; break; }
+      if(!body && (/^(?:الشاعر|العنوان|عنوان القصيده)\s*[:：]\s*\S/.test(x) || (/^(?:هذي|هذه|هاي|تفضل) ال(?:كلمات|قصيده|ابيات)(?=[\s:：])[^:：]*[:：]$/.test(x) && !/(?:تقول|اقول|يقول)\s*[:：]$/.test(x)))){ at = i + 1; continue; }
+      if(!/[:：]$/.test(x)) body++;
+    }
+    var r = at ? l.slice(at).join('\n').trim() : s;
+    return r.length >= 24 && verse(r) ? r : s;
   }
   /** بيانات عن صاحب الأغنية («اسمها نورة»، «عمرها ٥») لا أبيات: منها تُكتب الكلمات */
   function brief(s){
@@ -233,9 +301,12 @@
   function verse(s){ var l = s.split('\n').filter(Boolean); return l.length >= 2 && l.filter(function(x){ return flat(x).length <= 80; }).length > l.length / 2; }
   /* نوتة كتبها المساعد («دو ـ ري ـ مي») شرح للحن لا كلمات */
   var NOTES = /(?:^|\s)(?:دو|ري|مي|فا|صول|لا|سي)↑?(?:\s*[ـ\-–—]\s*(?:دو|ري|مي|فا|صول|لا|سي)↑?){2,}/m;
+  /* إرشاد المساعد: «اكتب «لحّن هذي الكلمات» فتفتح بطاقة الأغنية» — لا يُغنّى */
+  var GUIDE = /(?:اكتب|قل|قول|ارسل)\S*[^\n]{0,12}لحني? (?:هذي|هذه) الكلمات|[«"“]لحني? (?:(?:هذي|هذه) )?الكلمات[»"”]|(?:ظهر|طلع)[^\n]{0,12}حدث الصفحه|بطاقه الاغنيه|^[^\p{L}]*لحن (?:هذي|هذه) الكلمات[^\p{L}]*$|(?:^|\s)(?:اداه|ميزه) (?:ال)?(?:اغاني|توليد|غناء|تلحين)[^\n]{0,40}(?:مو|غير|مب) متاح/u;
+  var REFUSE = /(?:^|\s)(?:اداه|ميزه)\s[^\n]{0,40}(?:مو|غير|مب) متاح|ما اقدر [^\n]{0,30}(?:تسجيل|توليد|اغني)/;
   /* عناوين يضعها المساعد حول الكلمات: «## 🎵 يا دار»، «**[المذهب — يتكرّر]**» — ليست ممّا يُغنّى */
   function noHeads(s){
-    return String(s || '').split('\n').filter(function(l){ var x = l.replace(/[*_\s]+/g, ' ').trim(); return !/^#{1,6}\s/.test(l) && !/^[\[(（【][^\])）】]*[\])）】]\s*:?$/.test(x) && !/^(?:🎵|🎶|🎤|🎼)/.test(x) && !/^(?:(?:ال)?(?:مذهب|كورس|لازمه|ختام|خاتمه|مقدمه)|المقطع \S+|verse(?: \d+)?|chorus|bridge|intro|outro)\s*:?$/.test(flat(x)); }).join('\n');
+    return String(s || '').split('\n').filter(function(l){ if(GUIDE.test(flat(l))) return false; var x = l.replace(/[*_\s]+/g, ' ').trim(); return !/^#{1,6}\s/.test(l) && !/^[\[(（【][^\])）】]*[\])）】]\s*:?$/.test(x) && !/^(?:🎵|🎶|🎤|🎼)/.test(x) && !/^(?:(?:ال)?(?:مذهب|كورس|لازمه|ختام|خاتمه|مقدمه)|المقطع \S+|verse(?: \d+)?|chorus|bridge|intro|outro)\s*:?$/.test(flat(x)); }).join('\n');
   }
   /* ردّ المساعد بلا تقديمه («تفضّل قصيدتك:») ولا سؤاله الأخير («تحب أعدّل عليها؟») */
   function poemOf(w){
@@ -245,26 +316,60 @@
     var s = b.join('\n\n'), l = s.split('\n').filter(Boolean), bul = l.filter(function(x){ return /^(?:[-•]|\d+[.)-])\s/.test(x); }).length;
     return verse(s) && bul <= l.length / 2 ? s : '';
   }
+  /* «ابدا» بعد قصيدة طلب غناءها فأجابه المساعد بأنّ الأداة غير متاحة (محادثة قبل هذا الإصلاح): الطلب نفسه. وما فيه سؤال أو عرض آخر من المساعد يبقى له */
+  var GO = /^(?:يلا )?(?:ابدا|ابدي|يلا|سوها|سويها|نفذ|go|start)[\s.!]*$/;
+  function goOn(text){
+    var ms = (getCurrent() || {}).messages || [], i = ms.length - 1;
+    if(!GO.test(flat(text).trim())) return null;
+    for(; i > 0 && i > ms.length - 8; i -= 2){
+      var a = ms[i], u = ms[i - 1];
+      if(!a || !u || a.role !== 'assistant' || a._sys || a.cards || a._loading || u.role !== 'user' || (u.attachments && u.attachments.length)) return null;
+      var af = flat(a.content).replace(/(?:ما|مو|لا) [اب]قدر/g, '');
+      if(!(REFUSE.test(flat(a.content)) || GUIDE.test(flat(a.content))) || /[؟?]\s*$/.test(a.content) || /(?:^|\s)[اب]قدر(?:\s|$)|بدالها|بدلها|(?:قل|قول|قولي|اكتب|اكتبي) [«"“]?(?:ابدا|يلا|كمل|نعم)/.test(af)) return null; // «لكن أقدر أسوي لك صورة»: وافق على عرض آخر
+      if(GO.test(flat(u.content).trim())) continue;
+      var w = ask(u.content); if(!w || !w.lyrics) return null;
+      w.lyrics = lastWords(getCurrent()) || w.lyrics; return w; // كمّلها المساعد أو صحّحها: نسخته
+    }
+    return null;
+  }
+  /* الكلمات التي طلب غناءها فردّ عليها المساعد عند i («ابدا» بينهما لا يُحسب). طلب آخر بينهما («اكتب لي عن البحر») = '' */
+  function askedBefore(ms, i){
+    for(var k = i - 1; k >= 0 && k >= ms.length - 8; k--){
+      var u = ms[k]; if(u && u.cards) return ''; // أغنية سابقة أُجيبت ببطاقتها
+      if(!u || u.role !== 'user' || typeof u.content !== 'string' || GO.test(flat(u.content).trim())) continue;
+      return (ask(u.content) || {}).lyrics || '';
+    }
+    return '';
+  }
+  /* في ردّه كلمات تُغنّى؟ «الأداة مو متاحة» أو وصف يستشهد ببيت: لا. قصيدة جديدة، أو قصيدته مكمَّلة أو مصحَّحة: نعم */
+  function worded(got, his){
+    if(!his) return true;
+    var g = got.split('\n').filter(Boolean), h = his.split('\n').filter(Boolean), same = g.filter(function(l){ return h.indexOf(l) >= 0; }).length;
+    return same ? g.length >= h.length : poemy(got) === 2;
+  }
   /* أقرب قصيدة في آخر المحادثة: من المساعد، أو ألصقها هو (لا طلبه «اكتب لي قصيدة…») — «العفو!» بينهما لا يحجبها */
+  var from = null; // طلبه السابق الذي أُخذت منه الكلمات: وصفه («بالعود»، «بصوت بنت») يبقى
   function lastWords(cur){
-    var ms = (cur && cur.messages) || [], plain = null;
+    var ms = (cur && cur.messages) || [], plain = null; from = null;
     for(var i = ms.length - 1; i >= 0 && i >= ms.length - 8; i--){
       var m = ms[i];
       if(m && m.cards && m.cards.kind === 'song' && m.cards.song && m.cards.song.lyrics) return m.cards.song.lyrics; // «سوها شيلة» بعد أغنية: كلماتها نفسها
       if(!m || m._sys || m._loading || m.cards || typeof m.content !== 'string') continue;
       if(m.role === 'assistant' && NOTES.test(m.content)) continue;
       var w = cleanWords(m.role === 'assistant' ? noHeads(m.content) : m.content);
+      if(m.role === 'user'){ var q = ask(m.content); if(q && q.lyrics){ from = q; return q.lyrics; } } // قصيدته مع طلبها: بلا سطر الطلب
+      if(m.role === 'assistant' && (REFUSE.test(flat(m.content)) || GUIDE.test(flat(m.content))) && !worded(poemOf(w), askedBefore(ms, i))) continue;
       if(m.role === 'assistant'){
         var p = poemOf(w);
         if(p.length >= 24) return p;
         if(plain === null) plain = w.length >= 24 && !/[؟?]\s*$/.test(w) ? w : '';
       }
-      else if(m.role === 'user' && verse(w) && w.length >= 24 && !/^(?:اكتب|سو|الف|ابي|ابغي|اريد|عطني|ترجم|صحح|ممكن|write|make|create|translate)/.test(flat(w))) return w;
+      else if(m.role === 'user' && verse(w) && w.length >= 24 && !/^(?:اكتب|سو|الف|ابي|ابغي|اريد|عطني|ترجم|صحح|ممكن|write|make|create|translate)/.test(flat(w))) return poemOnly(w);
     }
     return plain || '';
   }
   function send(text){
-    var V = window.__omranSong.video, want = ask(text); // v-song-video
+    var V = window.__omranSong.video, want = ask(text) || (window.__chatEditRequest ? null : goOn(text)); // v-song-video
     if(!want && V){
       if(V.send(text)) return true;
       var sp = V.split(text); want = sp && ask(sp.song);
@@ -286,12 +391,21 @@
     var cur = getCurrent();
     if(!cur){ cur = { id: 'p_' + Date.now(), title: '', messages: [], code: '', codeType: 'html' }; state.projects.push(cur); state.currentId = cur.id; }
     if(cur.messages.length === 0) cur.title = String(text).slice(0, 30);
-    if(want.ref) want.lyrics = lastWords(cur);
+    if(want.ref){
+      want.lyrics = lastWords(cur);
+      if(from){ // وصف طلبه السابق يبقى ما لم يقل غيره الآن
+        var now = flat(text); want.oud = want.oud || from.oud;
+        if(want.voice === 'male' && !/رجال|رجل|رجولي|شاب|شباب|ذكر|\bmale\b|\bman\b/.test(now)) want.voice = from.voice;
+        if(want.mood === 'happy' && !/فرح|سعيد|مرح|happy/.test(now)) want.mood = from.mood;
+        if(want.type === 'gulf' && !/خليجي|اماراتي/.test(now)) want.type = from.type;
+      }
+    }
     var um = { role: 'user', content: text }; if(want.file) um.attachments = want.file;
     var ed = window.__chatEditRequest;
     if(ed && ed.projectId === cur.id && ed.index >= 0 && ed.index < cur.messages.length) cur.messages.splice(ed.index, cur.messages.length - ed.index, um);
     else cur.messages.push(um);
     var song = { id: 'sg' + newJob(), state: want.topic && !want.lyrics ? 'writing' : 'form', lyrics: want.lyrics, topic: want.topic, type: want.type, voice: want.voice, mood: want.mood };
+    if(want.oud) song.oud = 1;
     if(want.video) song.video = want.video;
     if(want.lyrics.length > MAX) song.err = 'songELong';
     cur.messages.push({ role: 'assistant', _sys: 'song', content: tt('songIntro'), cards: { kind: 'song', song: song } });
@@ -355,7 +469,7 @@
     live[id] = 'make'; mark(job, true);
     set(id, { state: 'working', job: job, t0: Date.now(), err: '' });
     try{
-      var r = await post('create', { token: token(), confirmed: true, job: job, lyrics: lyr, type: c.type, voice: c.voice, mood: c.mood, title: c.title || '', to: c.to || '' }, 295000);
+      var r = await post('create', { token: token(), confirmed: true, job: job, lyrics: lyr, type: c.type, voice: c.voice, mood: c.mood, oud: c.oud ? 1 : undefined, title: c.title || '', to: c.to || '' }, 295000);
       if(r.ok && r.headers.get('X-Song')){ var got = await unframe(r); await done(id, job, got.meta, got.blob); return; }
       var d = await json(r);
       if(r.ok || (r.status >= 500 && !d.error)) await follow(id, job); // المعرّف نفسه يعمل بعد، أو بوّابة قطعت الردّ

@@ -42,6 +42,16 @@ function cookieToken(req) {
   try { return decodeURIComponent(m[1]).trim(); } catch (e) { return ''; } // كوكي مشوّه = لا جلسة
 }
 
+/* v-song-raw-login (المالك ٢٧ ديسمبر «وحدة بس تفتح»): جسم ثنائيّ مؤطَّر = سطر JSON فيه token ثمّ بايتات الملفّ (رفع الأغنية ونشرها). كان يصل Buffer
+   فلا تُرى العلامة داخله، وكلّ رفع من صفحة مسجَّلة يُرفض 401. */
+const FRAME_HEAD = 1024 * 1024; // صورة الإهداء (حتّى ٤٢٠ ك.ب) في السطر نفسه
+/** سطر JSON الأوّل من جسم مؤطَّر: { o, end }، أو null لملفّ خام. song.js يقرأ به أيضًا: قارئان مختلفان = رمز ملغى يمرّ من الحاجز */
+function frameHead(buf) {
+  const nl = buf.indexOf(10), end = nl < 0 ? buf.length : nl;
+  if (!end || end > FRAME_HEAD) return null;
+  try { const o = JSON.parse(buf.subarray(0, end).toString('utf8')); return o && typeof o === 'object' && !Array.isArray(o) ? { o, end } : null; } catch (e) { return null; } // ليس مؤطَّرًا
+}
+
 /** يبدّل العلامة بالرمز من الكوكي في الجسم و?query وAuthorization. بلا كوكي تصير ''، فيُعامل الطلب بلا جلسة. لا يرمي. */
 function adoptCookieSession(req) {
   if (!req) return;
@@ -64,6 +74,9 @@ function adoptCookieSession(req) {
       if (b.indexOf(COOKIE_SENTINEL) !== -1) {
         try { const o = JSON.parse(b); if (swap(o)) req.body = JSON.stringify(o); } catch (e) { return; /* جسم ليس JSON — يبقى كما هو */ }
       }
+    } else if (Buffer.isBuffer(b)) {
+      const f = frameHead(b);
+      if (f && swap(f.o)) req.body = Buffer.concat([Buffer.from(JSON.stringify(f.o)), b.subarray(f.end)]);
     } else swap(b);
   } catch (e) { require('./_swallow.js').swallow(e, '_session:adoptCookieSession'); }
 }
@@ -100,7 +113,7 @@ function tokenOf(req) {
   return t === COOKIE_SENTINEL ? cookieToken(req) : t;
 }
 function tokenOfRaw(req) {
-  const b = (req && req.body && typeof req.body === 'object') ? req.body : {};
+  const raw = req && req.body, b = Buffer.isBuffer(raw) ? (frameHead(raw) || { o: {} }).o : raw && typeof raw === 'object' ? raw : {};
   const q = (req && req.query) || {};
   if (b.token) return String(b.token);
   if (q.token) return String(q.token);
@@ -163,4 +176,4 @@ async function recordSessionVersion(username, sv) {
 
 function __resetSessionVersionsForTest() { __sv = { at: 0, map: {} }; }
 
-module.exports = { SESSION_COOKIE, COOKIE_SENTINEL, cookieToken, adoptCookieSession, issueSession, clearSessionCookie, sessionCookie, sessionUser, tokenOf, tokenVersion, sessionRevoked, recordSessionVersion, __resetSessionVersionsForTest };
+module.exports = { SESSION_COOKIE, COOKIE_SENTINEL, cookieToken, frameHead, adoptCookieSession, issueSession, clearSessionCookie, sessionCookie, sessionUser, tokenOf, tokenVersion, sessionRevoked, recordSessionVersion, __resetSessionVersionsForTest };
