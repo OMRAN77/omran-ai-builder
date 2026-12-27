@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" class="paused">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -47,6 +47,12 @@ html.one li { display: none; }
 html.one li.cur { display: flex; }
 html.one li.cur .btn { font-size: 18px; padding: 16px 14px; }
 html.one .back.on { display: block; }
+/* v-groups-ban (١٢ ديسمبر): جوجل حظرت مجموعة المختبرين («spam, malware») — الخطوات مخفيّة ورسالة توقّف مكانها لين ترجع المجموعة.
+   للإرجاع احذف class="paused" من <html> (ومثله paused: true في PLAY_TEST داخل app-10). */
+.pausedMsg { display: none; }
+html.paused .pausedMsg { display: block; }
+html.paused .sub, html.paused ol, html.paused .dots, html.paused .back, html.paused .note { display: none !important; }
+.pausedMsg p { font-size: 16px; line-height: 1.7; margin: 0 0 18px; }
 </style>
 </head>
 <body>
@@ -54,6 +60,10 @@ html.one .back.on { display: block; }
   <img class="logo" src="/icons/icon-192-v2.png" alt="om ai" width="72" height="72">
   <h1 data-t="title">جرّب om ai قبل الكلّ</h1>
   <p class="sub" data-t="sub">اضغط الزرّ، وارجع لهذي الصفحة بعد كلّ خطوة</p>
+  <div class="pausedMsg" id="pausedMsg">
+    <p data-t="paused">تجربة أندرويد متوقّفة مؤقّتًا، وبنرجّعها خلال أيّام. تقدر تستخدم om ai الحين من المتصفّح.</p>
+    <a class="btn" href="/" data-t="open">افتح om ai</a>
+  </div>
   <div class="dots" id="dots" aria-hidden="true"><i></i><i></i><i></i></div>
   <ol>
     <li id="s1">
@@ -94,6 +104,7 @@ html.one .back.on { display: block; }
     s2: 'Turn on testing', s2h: 'Tap “Become a tester”, then come back here. Not there? You have not joined the group — “Start over”', b2: 'Turn on testing',
     s3: 'Install the app', s3h: 'Says “Item not found”? You have not joined the group — “Start over”. Joined? Wait two minutes and try again', b3: 'Get it on Google Play',
     back: 'Start over',
+    paused: 'Android testing is paused for now; it will be back in a few days. You can use om ai in your browser right now.', open: 'Open om ai',
     note: '<b>Important:</b> use the same Gmail account that is on your phone for all three steps, and keep the app for 14 days. iPhone will not work: Android only.'
   };
   var q = (location.search.match(/[?&]lang=(\w+)/) || [])[1];

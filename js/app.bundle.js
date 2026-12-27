@@ -3890,10 +3890,11 @@ function wordStartOffsets(text){
   while((m = re.exec(text))) offsets.push(m.index);
   return offsets;
 }
-function stopAllSpeaking(){
+function stopAllSpeaking(keepSong){
   currentCloudToken = null; // v-tts-free: مقطع كان قيد الجلب لا يبدأ بعد «إيقاف» (ولا صوت الجهاز البديل)
   if('speechSynthesis' in window) window.speechSynthesis.cancel();
   if(currentCloudAudio){ try{ currentCloudAudio.pause(); }catch(e){ __swallow(e, "misc:app-02-tts#2"); } currentCloudAudio = null; }
+  if(!keepSong && typeof window.omranSongPause === 'function') window.omranSongPause(); // v-song: لا أغنية فوق صوت
   if(ttsHighlightRaf){ cancelAnimationFrame(ttsHighlightRaf); ttsHighlightRaf = null; }
   clearWordHighlight();
   ttsHighlightWordEls = null;
@@ -4529,6 +4530,10 @@ const I18N = {
     imgUnchanged: "⚠️ ما تنفّذ التعديل: الصورة رجعت نفسها بدون تغيير، فما عرضتها ولا انحسبت عليك. وضّح وش يتغيّر بالضبط أو اكتب الطلب بصيغة ثانية.", /* v-img-honest */
     /* v-img-format: تحويل الصيغة محلّيًّا */ imgConvertDone: "✅ حوّلتها إلى {fmt} — نفس الصورة بدون أي تغيير، وجاهزة للحفظ.", imgConvertSame: "الصورة أصلًا بصيغة {fmt} — هذي هي جاهزة للحفظ.", imgConvertAsk: "أيّ صيغة تبيها؟ PNG (أنقى جودة) أو JPG (أصغر حجمًا) أو WEBP (أخفّ للمواقع). اكتب مثلًا: حوّلها jpg", imgConvertGuess: "(فهمت «{word}» على أنّها {fmt} — إذا تبي صيغة ثانية قل: حوّلها jpg)", imgConvertFail: "تعذّر تحويل الصيغة في هذا المتصفّح — جرّب PNG أو JPG.",
     /* v-cards: بطاقات الخيارات */ stCards: "🛍️ يجمع لك خيارات منظّمة…", trCards: "عرضتُ {n} بطاقات لـ«{q}»", trCardsNone: "لا بطاقات لـ«{q}»", cardsOpen: "افتح", cardsPriceSite: "السعر في الموقع" /* v-google-cards */,
+    /* v-song: «لحّن كلماتي» */ songPassAsk: "هذي الأغنية على جهازك الثاني. افتح التطبيق عليه شوي، وتوصل هنا بروحها. وإذا كان مفتوح من قبل، حدّث صفحته.", songStopped: "وقفت الأغنية. اضغط ▶ وتكمل من مكانها.", songPassLater: "ما قدرت أرسلها لجهازك الثاني الحين. بحاول مرة ثانية.", songPassCame: "وصلت الأغنية وانحفظت على هذا الجهاز. اضغط ▶", songPassOk: "جاهزة لأجهزتك الثانية أسبوع. شغّلها هناك مرة وتبقى عليه.", songPassBig: "الملف أكبر من ١٠ ميجا، فما ينتقل بروحه. ارفعه من هذا الجهاز.", songCloudDay: "وصلنا حد التنزيل لليوم. جرّب بكرة، أو شغّلها من الجهاز اللي سوّيتها عليه.", songUnsaved: "⚠️ جهازك ممتلئ وما انحفظت الأغنية. نزّلها الحين قبل ما تسكّر الصفحة.", songLoading: "⏳ أحمّل الأغنية…", songCallOn: "عندك مكالمة مفتوحة. سكّرها وبعدها شغّل الأغنية.", songTap: "الأغنية جاهزة. اضغط ▶ مرّة ثانية.", songNoPlay: "ما اشتغلت على هذا الجهاز. نزّلها وشغّلها من ملفّاتك.", songNoNet: "ما نزلت الأغنية. تأكّد من الإنترنت واضغط ▶ مرّة ثانية.", songTitle: "لحّن كلماتك", songIntro: "جهّزت لك بطاقة الأغنية — راجع الكلمات واختر اللحن 👇", songPh: "اكتب كلماتك هنا، أو اكتب فكرة قصيرة واضغط «اكتب لي الكلمات»", songWrite: "اكتب لي الكلمات", songRewrite: "كلمات غيرها", songWriteFree: "مجّانًا — الخصم عند التلحين فقط", songWriting: "أكتب لك الكلمات…", songType: "النوع", songTGulf: "خليجيّة", songTShela: "شيلة", songTNasheed: "نشيد بلا موسيقى", songTKids: "أطفال", songTPop: "حديثة", songTAd: "إعلان محلّ", songVoice: "الصوت", songVMale: "رجل", songVFemale: "امرأة", songVGroup: "مجموعة", songMood: "الجوّ", songMHappy: "فرح", songMCalm: "هادئ", songMLove: "حبّ", songMSad: "حزين", songMStrong: "حماسيّ", songMake: "لحّن الأغنية", songAgain: "لحن ثاني", songPts: "{n} نقطة", songWorking: "ألحّن كلماتك وأغنّيها…", songWorkingSub: "تاخذ دقيقة إلى ثلاث. تقدر تكمّل محادثتك، والأغنية تنزل هنا.", songReady: "أغنيتك جاهزة", songPlay: "تشغيل", songPause: "إيقاف", songSeek: "موضع التشغيل", songGone: "الأغنية محفوظة على الجهاز اللي سوّيتها منه، ومش موجودة على هذا الجهاز.", songSeed: "سوّ أغنية لـ", songHint: "جرّب: سوّ أغنية لأمي 🎵", songCheck: "شوف النتيجة", songOffline: "ما قدرنا نوصل للنتيجة — تأكّد من الإنترنت واضغط تحت. ما راح تدفع مرّة ثانية.", songGift: "رابط إهداء", songGiftTo: "لمن الإهداء؟ (اختياريّ)", songGiftPhoto: "صورة (اختياريّ)", songGiftMake: "سوّ الرابط", songGiftWait: "أجهّز الرابط…", songGiftNote: "الرابط يشتغل ٧ أيّام، وأيّ شخص معه الرابط يقدر يفتح الصفحة.", songGiftSend: "أرسل الإهداء", songGiftOpen: "افتح الصفحة", songGiftOff: "أوقف الرابط", songGiftMsg: "سوّيت لك أغنية «{t}» 🎵", songGiftMsgTo: "سوّيت أغنية إهداء إلى {n} 🎁🎵 «{t}»", songEQuran: "القرآن الكريم لا يُلحَّن. اكتب كلمات ثانية أو دعاء أو نشيد.", songEUnsafe: "ما نقدر نلحّن هذي الكلمات. غيّر الكلمات المسيئة وجرّب.", songECopy: "هذي كلمات أغنية معروفة. اطلب كلمات جديدة عن نفس الفكرة.", songEBlocked: "الكلمات انرفضت من فحص السلامة، ونقاطك رجعت. غيّر الكلمات وجرّب.", songELong: "الكلمات طويلة — خلّها أقلّ من {n} حرف.", songEShort: "الكلمات قصيرة — اكتب سطرين على الأقلّ.", songEIdea: "اكتب فكرة قصيرة في سطر واحد، مثل: أغنية لأمي بمناسبة سلامتها.", songEBusy: "فيه أغنية ثانية تتلحّن الحين — انتظرها تخلص.", songEFull: "الأغاني عليها زحمة اليوم ووصلنا الحدّ. جرّب بكرة — ما انخصم شي.", songEWrite: "ما قدرت أكتب الكلمات الحين. جرّب مرّة ثانية.", songEWriteLimit: "وصلت حدّ كتابة الكلمات اليوم. اكتب كلماتك بنفسك أو جرّب بكرة.", songEPoints: "نقاطك ما تكفي للأغنية.", songEShareFull: "روابط الإهداء ممتلئة الحين. شارك ملفّ الأغنية، أو جرّب بعدين.", songEShareBig: "الأغنية كبيرة على الرابط. شارك ملفّ الأغنية بدله.", songEPhoto: "ما قدرنا نستخدم هذي الصورة. جرّب صورة ثانية.", songEShareLimit: "وصلت حدّ روابط الإهداء اليوم. شارك ملفّ الأغنية، أو جرّب بكرة.", songEShare: "ما ضبط الرابط. جرّب مرّة ثانية.", songELogin: "سجّل دخولك من جديد ثمّ جرّب.", songEFail: "ما ضبطت الأغنية، ونقاطك ما راحت. جرّب مرّة ثانية.", songELost: "انقطع الطلب قبل ما توصل الأغنية. لو انخصمت نقاطك بترجع لك وحدها.",
+    /* v-music-upload: مقطع موسيقيّ مرفق */ auUploading: "🎵 أرفع المقطع…", auWatching: "👂 أسمع المقطع…", auCharged: "👂 خُصم {n} نقطة · مقطع {d}", auNoPoints: "رصيدك {p} نقطة، وسماع هذا المقطع يحتاج {n} نقطة.", auTooBig: "المقطع أكبر من 100 ميغابايت. قصّه ثمّ أرسله.", auTooLong: "المقطع أطول من 10 دقائق. أرسل مقطعًا أقصر.", auFormat: "صيغة الصوت غير مدعومة. أرسله بصيغة MP3 أو M4A أو WAV.", auFailed: "تعذّر سماع المقطع، ولم تُخصم أيّ نقاط. أعد المحاولة.", auLogin: "سجّل دخولك أوّلًا عشان أسمع المقطع.", auDefaultQ: "اكتب كلمات هذا المقطع", auUnavailable: "خدمة سماع المقاطع متوقّفة مؤقّتًا، ولم تُخصم أيّ نقاط. جرّب بعد قليل.", auReady: "وصل مقطعك. اسمعه، أو سوّ له فيديو، أو اسألني عن كلماته.", auListen: "اكتب كلماته", auUnsaved: "ما قدرنا نحفظ المقطع على جهازك، فبيختفي إذا سكّرت الصفحة.", auLost: "انقطع الاتّصال قبل أن يصل الجواب. اضغط الزرّ على البطاقة ويكمل بلا خصم ثانٍ.",
+    /* v-song-cloud: الأغنية على كلّ أجهزته */ songCloudGo: "أحفظها في حسابك…", songCloudOk: "محفوظة في حسابك، وتشتغل على كل أجهزتك.", songCloudFull: "مساحة الحفظ امتلأت. الأغنية على هذا الجهاز فقط، نزّلها عشان ما تضيع.", songCloudBig: "الملف أكبر من ٤٠ ميجا، فيبقى على هذا الجهاز فقط.",
+    /* v-song-video: «فيديو للأغنية» */ svidBtn: "سوّ لها فيديو", svidTitle: "فيديو للأغنية", svidIntro: "قول لي شو تبي يطلع في الفيديو 👇", svidAsk: "شو تبي يطلع في الفيديو؟", svidAskMore: "شو تبي يطلع في المشهد الجديد؟", svidPh: "مثال: خيل عربيّة تركض في الصحرا وقت الغروب", svidShape: "مقاس الفيديو", svidTall: "طولي للجوّال", svidWide: "عرضي", svidWords: "الكلمات على الفيديو", svidWordsOn: "مع الكلمات", svidWordsOff: "بدون كلمات", svidNote: "مشهد من ١٠ ثوانٍ يتكرّر بنعومة على طول الأغنية. وبعده تقدر تزيد مشاهد ثانية.", svidAfter: "بعد الأغنية تطلع لك بطاقة الفيديو.", svidMake: "سوّ الفيديو", svidMore: "زيد مشهد", svidBack: "رجوع للفيديو", svidWorking: "أصوّر لك المشهد…", svidWorkingSub: "تاخذ دقيقة إلى خمس. تقدر تكمّل محادثتك.", svidMixing: "أركّب الأغنية على الفيديو…", svidMixingSub: "التركيب على جهازك وياخذ كم دقيقة. خلّ الصفحة مفتوحة.", svidReady: "فيديو أغنيتك جاهز", svidRemix: "ركّبه مرّة ثانية مجّانًا", svidClip: "نزّل المشهد وحده", svidGone: "الفيديو محفوظ على الجهاز اللي سوّيته منه، ومش موجود على هذا الجهاز.", svidEDesc: "اكتب شو تبي يطلع في الفيديو.", svidEEngine: "جهازك ما قدر يشغّل التركيب، فما بدأنا وما انخصم شي. حدّث الصفحة أو جرّب متصفّح ثاني.", svidELost: "انقطع الطلب قبل ما يوصل الفيديو. لو انخصم شي بيرجع لك وحده.", svidEFail: "ما ضبط الفيديو، ورصيدك ما راح. جرّب مرّة ثانية أو غيّر الوصف.", svidEMix: "المشهد جاهز ومحفوظ، بس التركيب ما كمل. ركّبه مرّة ثانية بدون أيّ خصم.", svidUnsaved: "ما قدرنا نحفظه على جهازك. نزّله الحين قبل ما تسكّر الصفحة.", svidExpired: "انتهى وقت المشهد قبل ما ينزل على جهازك. لازم تسوّيه من جديد.",
     /* v-office-files: كرت ملفّ Excel/PowerPoint */ stOffice: "📄 يجهّز ملفّك…", trOfficeOk: "جهّزتُ الملفّ 📄", trOfficeFail: "لم يُجهَّز الملفّ", officeDownload: "تحميل", officePdf: "PDF للطباعة", officeSheets: "{n} ورقة", officeSlides: "{n} شريحة", officeFreeBadge: "ملفّك المجّانيّ لهذا الشهر", officeBuilding: "يجهّز الملفّ…", officeFail: "تعذّر تجهيز الملفّ — جرّب مرّة ثانية", officeGatePlans: "استخدمت ملفّك المجّانيّ لهذا الشهر — الملفّات الجديدة والتعديل عليها بالاشتراك", officeGateLogin: "سجّل دخولك — عندك ملفّ Excel أو PowerPoint مجّانيّ كلّ شهر", officeSubscribe: "اشترك الآن", officeLogin: "تسجيل الدخول", officeEditHint: "للتعديل اكتب طلبك تحت — مثل: كبّر الخط، زد ١٠ أسماء", officeFreeHint: "التعديل عليه أو ملفّ آخر هذا الشهر بالاشتراك", officeTotal: "المجموع", plansWhyOffice: "ملفّات Excel وPowerPoint الجديدة والتعديل عليها للمشتركين — ملفّ مجّانيّ واحد كلّ شهر", officeHint1: "جرّب: سوّ لي كشف حضور جاهز للطباعة 📄", officeHint2: "جرّب: عرض بوربوينت عن أي موضوع 📊", officeHint3: "جرّب: جدول مصاريف البيت الشهرية 📄",
     /* v-share-sheet: نافذة المشاركة الموحّدة */ shareSheetTitle: "مشاركة", shareCopy: "نسخ", shareSheetCopied: "تمّ النسخ", shareMore: "المزيد", shareMessages: "الرسائل", shareEmail: "البريد", shareFail: "تعذّرت المشاركة — جرّب نسخ الرابط", sharePreparing: "جارٍ تجهيز الرابط…", shareLinkFail: "تعذّر تجهيز الرابط", shareNextBtn: "↗️ مشاركة", shareFileBig: "الملفّ أكبر من حدّ رابط المشاركة — حمّله وأرسله، أو من «المزيد» في الجوّال",
     /* v-call-agent: بطاقة «اتّصل بالنيابة عنّي» ونافذة التجربة والنتيجة (app-42) */ callAgentTitle: "مكالمة بالنيابة عنك", callAgentGoal: "الهدف", callAgentMax: "حدّ المكالمة {n} دقائق", callAgentFreeOwner: "مجانيّة للمالك", callAgentUserPrice: "للمستخدم: {land} نقطة/دقيقة أرضي · {mob} موبايل", callAgentPrice: "{n} نقطة لكلّ دقيقة", callAgentTry: "🎧 جرّب عليّ", callAgentDial: "📞 اتّصل فعليًّا", callAgentEnd: "إنهاء المكالمة", callAgentCancel: "إلغاء المكالمة", callAgentDisclosure: "يعرّف المساعد بنفسه أنّه آليّ في أوّل المكالمة، ولا يُسجَّل الصوت.", callAgentConfirm: "سيتّصل المساعد الآن فعليًّا بـ«{b}». متابعة؟", callAgentTrialTitle: "مكالمة تجريبيّة", callAgentTrialHint: "أنت تمثّل «{b}» — قل «ألو» ويبدأ المساعد.", callAgentStConnecting: "يجهّز المكالمة…", callAgentStMic: "بانتظار إذن المايك…", callAgentStLive: "المكالمة جارية", callAgentStQueued: "يبدأ الاتّصال…", callAgentStRinging: "يرنّ…", callAgentStCompleted: "انتهت المكالمة", callAgentStBusy: "الخطّ مشغول", callAgentStNoAnswer: "لم يردّ أحد", callAgentStFailed: "تعذّرت المكالمة", callAgentStCanceled: "أُلغيت المكالمة", callAgentStDropped: "انقطعت المكالمة", callAgentStTimeout: "توقّفت المتابعة — راجعها لاحقًا", callAgentWhoAgent: "المساعد", callAgentWhoCallee: "الطرف الآخر", callAgentOcBooked: "تمّ الحجز", callAgentOcNotAvailable: "غير متاح", callAgentOcNeedsUser: "يحتاج قرارك", callAgentOcDeclined: "اعتذر الطرف الآخر", callAgentOcFailed: "لم تنجح", callAgentDetails: "المؤكَّد", callAgentFollowUp: "الخطوة التالية", callAgentDuration: "المدّة", callAgentResultHead: "📞 نتيجة المكالمة مع «{b}»: {s}", callAgentResultNone: "انتهت المكالمة بلا نتيجة مسجّلة.", callAgentErrOwner: "متاحة للمالك فقط حاليًّا.", callAgentErrExpired: "انتهت صلاحيّة هذه البطاقة — اطلب المكالمة من جديد.", callAgentErrNoKey: "الخدمة غير مهيّأة بعد.", callAgentErrRelay: "الاتّصال الفعليّ غير مفعّل بعد — استعمل «جرّب عليّ».", callAgentErrNoPhone: "لا يوجد رقم لهذه الجهة.", callAgentErrBadPhone: "الرقم غير مسموح: أرقام الإمارات فقط، بلا طوارئ ولا أرقام خدمات.", callAgentErrBusy: "عندك مكالمة جارية — انتظر حتّى تنتهي.", callAgentErrHours: "الاتّصال الفعليّ متاح من ٨ صباحًا إلى ١٠ مساءً بتوقيت الإمارات.", callAgentErrGeneric: "تعذّر بدء المكالمة — حاول مرّة ثانية.", callAgentErrMaha: "أنهِ مكالمة {voice} أوّلًا.", callAgentErrActive: "في مكالمة جارية الآن.", callAgentErrNoRtc: "هذا المتصفّح لا يدعم المكالمات الصوتيّة.", callAgentErrCancel: "تعذّر الإلغاء — حاول مرّة ثانية.", /* v-call-agent-r2 */ callAgentPlace: "الرقم من الخرائط", callAgentCaller: "يتّصل نيابةً عن", callAgentShare: "قد يذكر للجهة", callAgentErrTrialBusy: "أنهِ المكالمة التجريبيّة أوّلًا." /* v-call-agent-paid */, callAgentErrPlan: "المكالمة الآليّة للمشتركين بباقة سارية.", callAgentErrPoints: "رصيدك لا يكفي — المكالمة تحجز {n} نقطة.", callAgentHold: "يُحجز {n} نقطة قبل المكالمة ويُرجع الباقي حسب المدّة، والمكالمة التي لا يُردّ عليها مجّانيّة.", callAgentTrialConfirm: "المكالمة التجريبيّة بنفس سعر المكالمة الحقيقيّة. متابعة؟", /* v-call-link */ callAgentLink: "🔗 أرسل رابط", callAgentLinkWa: "افتح واتساب", callAgentLinkMsg: "السلام عليكم، {n} يسألك سؤالًا سريعًا عبر مساعده الآليّ في om ai. افتح الرابط وردّ بصوتك: {u}", callAgentStSent: "أُرسل الرابط — بانتظار أن يفتحه", callAgentStOpened: "فتح الرابط", callAgentStExpired: "انتهت صلاحيّة الرابط", callAgentErrLinkLimit: "وصلت حدّ روابط اليوم — جرّب غدًا.", callAgentOcAnswered: "وصل الردّ", stCall: "📞 يجهّز كرت الاتّصال…",
@@ -4563,7 +4568,7 @@ const I18N = {
     sbProjSearch: 'بحث عن مشروع',
     sbDeleteAll: 'حذف الكل',
     pricingPointsTitle: 'باقات النقاط',
-    pricingPointsDesc: 'النقاط عملة موحدة — تُصرف على مها الصوتية والفيديو والصور، بدون اشتراك. مها: 15 نقطة/دقيقة • صورة: 20 • صورة إبداعية: 35 • فيديو: 55 • فيديو بالصوت: 175 • فيديو سينمائي: 120',
+    pricingPointsDesc: 'النقاط عملة موحدة — تُصرف على مها الصوتية والفيديو والصور، بدون اشتراك. مها: 15 نقطة/دقيقة • صورة: 20 • صورة إبداعية: 35 • فيديو: 55 • فيديو بالصوت: 175 • فيديو سينمائي: 120 • أغنية: 20',
     pricingWalletLabel: 'رصيدك من النقاط',
     pricingPointsUnit: 'نقطة',
     pricingBuyBtn: 'شراء',
@@ -5976,7 +5981,7 @@ const I18N = {
     emailAsst_connectText: "اربط حساب Gmail الخاص بك ليقرأ الذكاء الاصطناعي إيميلاتك ويقترح ردودًا جاهزة تعتمدها قبل الإرسال.", emailAsst_connectBtn: "🔗 ربط Gmail", emailAsst_disclaimer: "⚠️ لن يتم إرسال أي رد إلا بعد موافقتك الصريحة على كل رسالة.", emailAsst_title: "📧 مساعد البريد الذكي", emailAsst_refresh: "تحديث", emailAsst_loading: "جارٍ فحص بريدك…", emailAsst_empty: "لا توجد إيميلات جديدة تحتاج ردًا الآن.",
     emailAsst_notConnected: "لم يتم ربط Gmail، يرجى إعادة الربط.", emailAsst_send: "✅ إرسال", emailAsst_ignore: "🚫 تجاهل هذا المرسل", emailAsst_sending: "جارٍ الإرسال…", emailAsst_sent: "✅ تم الإرسال", emailAsst_ignored: "🚫 تم التجاهل — لن يظهر مرة أخرى", emailAsst_error: "❌ خطأ: ", emailAsst_voiceBtn: "ملخص صوتي", emailAsst_addToCalendar: "📅 أضف للتقويم", emailAsst_addingEvent: "جارٍ إضافة الموعد…",
     emailAsst_eventAdded: "✅ انضاف لتقويمك", emailAsst_calReauth: "أعد ربط Gmail للسماح بالوصول للتقويم", emailAsst_voiceLoading: "🔊 جارٍ تجهيز الملخص الصوتي…", emailAsst_voiceEmpty: "لا توجد إيميلات لتلخيصها.", emailAsst_urgent: "🔴 عاجل", emailAsst_normal: "🟡 عادي", emailAsst_low: "⚪ منخفض", /* v-email-safe: مفتاح ناقص/مشغول/فشل بدل مسوّدة فارغة */ emailAsst_draftNoKey: "المسوّدات متوقّفة الآن: خدمة الكتابة غير مضبوطة في الخادم.", emailAsst_draftBusy: "خدمة الكتابة مشغولة أو بلغت حدّها الآن — حاول بعد قليل.", emailAsst_draftFailed: "تعذّرت كتابة مسوّدة لهذه الرسالة — اضغط «تحديث» وحاول مرّة ثانية.", /* v-email-cache: إعادة توليد / المزيد / جارٍ الكتابة / الاحتياط (للمالك) */ emailAsst_regen: "إعادة توليد", emailAsst_more: "المزيد", emailAsst_drafting: "جارٍ كتابة المسوّدة…", emailAsst_draftFallback: "المسوّدات بالمحرّك الاحتياطيّ الآن: مفتاح الكتابة الأساسيّ ناقص أو مرفوض.", /* v-email-thread: الترجمة / معنى الردّ */ emailAsst_translation: "الترجمة:", emailAsst_draftMeaning: "معنى الردّ:",
-    /* v-app-director: قسم «مخرج التطبيق» للمالك وحده — ٢٦ نصًّا (١٤ لغة) */ vdTab: "مخرج التطبيق", vdSub: "اكتب ما تريد فيديو عنه واختر اللغة والمتحدّث والمدّة — يكتب الفكرة والسيناريو، يصوّر شاشات التطبيق الحقيقيّة، يجهّز نماذج الأنماط، يسجّل التعليق ويجمّع الفيديو كاملًا.", vdPh: "مثال: فيديو عن أنماط الصور بصوت مها", vdLang: "اللغة", vdSpeaker: "المتحدّث", vdMinutes: "المدّة بالدقائق", vdRef: "صورتك مرجعًا لنماذج الأنماط (اختياريّ)", vdGo: "سوّ الفيديو", vdStepPlan: "يكتب الفكرة والسيناريو", vdStepShots: "يصوّر شاشات التطبيق", vdStepSamples: "يجهّز نماذج الأنماط", vdStepVoice: "يسجّل التعليق", vdStepJoin: "يجمّع الفيديو", vdScene: "المشهد {i} من {n}", vdQueued: "في الانتظار على الجسر", vdDone: "جاهز — {m} دقيقة و{s} ثانية", vdDownload: "تحميل الفيديو", vdFail: "ما قدرت أكمل الفيديو", vdFailPlan: "تعذّر كتابة السيناريو — تحقّق من مفتاح المخرج في الخادم", vdFailBridge: "تعذّر الوصول إلى الجسر — تحقّق من عنوان الجسر وسرّه في الخادم", vdFailRender: "فشل التصوير أو الدمج على الجسر", vdSaved: "حُفظ في فيديوهاتي", vdWarnSamples: "{n} نموذج لم يُولَّد فصار لقطة شاشة", vdEmpty: "اكتب الطلب أوّلًا", vdMaha: "مها", vdAbdullah: "عبدالله", /* v-app-director-voice: مع صوت/بدون صوت + الصوت الاحتياطيّ */ vdVoiceLabel: "التعليق الصوتيّ", vdVoiceOn: "مع صوت", vdVoiceOff: "بدون صوت", vdVoiceBackup: "صوت احتياطيّ (غير صوت مها وعبدالله)", vdFailVoice: "تعذّر تسجيل التعليق — اختر «بدون صوت» ليكتمل الفيديو بنصّ على الشاشة", vdFailBridgeOld: "الجسر يعمل بنسخة قديمة لا تعرف مسار الفيديو — أعد نشره من الفرع الرئيسيّ", /* v-bridge-disk */ vdFailDisk: "مساحة القرص على الجسر ما تكفي لفيديو جديد — كبّر قرص Railway (Volume) ثمّ أعد المحاولة", /* v-app-director-watchdog: ما صار بطاقة عنوان أو مقطعًا ثابتًا يُعلَن لا يُخفى */ vdWarnShots: "{n} مشهد تعذّر تصويره فصار بطاقة عنوان", vdWarnStills: "{n} مقطع أُعيد صورةً ثابتة بلا حركة كاميرا", /* v-director-story: نوع «قصة» (٧ نصوص) */ vdKind: "النوع", vdKindApp: "عرض التطبيق", vdKindStory: "قصة", /* v-director-timed: «بتوقيتي» — خطّ زمنيّ بمقاطع ومدد وملاحظات حتّى ٥ دقائق */ vdKindTimed: "بتوقيتي", vdSubTimed: "اكتب فيديوك بالتوقيت: لكلّ مقطع مدّته ووش يصير فيه، لين ٥ دقائق. كلّ مقطع يتولّد بمحرّك الفيديو ثمّ تندمج كلّها في فيديو واحد.", vdTlLeft: "باقي {r} من {max}", vdTlTime: "الوقت", vdTlNote: "وش يصير في هالمقطع", vdTlDur: "المدّة", vdTlPh: "مثال: البطل يمشي في السوق القديم وقت الغروب", vdTlAdd: "أضف مقطع", vdTlSplit: "المقطع الطويل يتقسّم مشاهد ويندمج تلقائيًّا", vdTlSec: "{n} ثانية", vdTlSum: "{k} مقاطع · {t} · {c} مشهد يتولّد ويندمج", vdTlFull: "وصلت ٥ دقائق، وهذا الحدّ", vdTlOver: "المجموع يتعدّى ٥ دقائق. قصّر مقطعًا أو احذفه", vdTlEmpty: "أضف مقطعًا واحدًا على الأقلّ", vdTlNeedNote: "اكتب وش يصير في المقطع {i} أوّلًا", vdTlDel: "احذف المقطع", vdTlScene: "يولّد المشهد {i} من {n}", vdTlJoin: "يدمج المشاهد في فيديو واحد", vdTlDone: "جاهز: {t}", vdTlConfirm: "هذا الفيديو راح يولّد {c} مشهد ({t}). التكلفة التقديريّة الحقيقيّة: {lo}–{hi}$ من رصيد محرّك الفيديو. نكمل؟", vdTlCredits: "رصيد الفيديو ما يكفي ({c} من {n} مطلوبة). ما انخصم شي.", vdTlNoJoin: "تعذّر دمج المشاهد في فيديو واحد. حمّلها من الروابط تحت.", vdTlScenePart: "مشهد {i}", /* v-director-publish: «انشر في حساباتي» تحت فيديو المخرج */ vdPubBtn: "انشر في حساباتي", vdPubCap: "النصّ اللي ينزل مع الفيديو", vdPubPh: "اكتب الوصف والهاشتاقات…", vdPubGo: "انشر الآن", vdPubLoading: "يجيب حساباتك الموصولة…", vdPubNoAcc: "ما فيه حسابات موصولة بخدمة النشر", vdPubReauth: "{p} يحتاج إعادة ربط", vdPubNoKey: "خدمة النشر غير مفعّلة: أضف مفتاحها UPLOAD_POST_API_KEY في Vercel", vdPubNeedCap: "اكتب النصّ اللي ينزل مع الفيديو", vdPubPick: "اختر منصّة وحدة على الأقلّ", vdPubConfirm: "الفيديو بينزل للعامّة في: {p}. متأكّد؟", vdPubUp: "يرفع الفيديو… {p}%", vdPubSent: "انرسل — المنصّات تنشره خلال دقائق", vdPubOk: "نزل", vdPubNo: "ما نزل", vdPubWait: "ينتظر", vdPubOpen: "افتح المنشور", vdPubSnap: "Snapchat — من الكمبيوتر", vdPubSnapMsg: "نزل الفيديو وانفتحت صفحة سناب: اسحب الملفّ فيها، واختر «قصّتي» أو Spotlight، ثمّ Post to Snapchat.", vdPubDone: "خلص النشر: {ok} من {n}", vdPubSlow: "النشر طوّل — شوف حساباتك بعد شوي", vdPubFail: "ما قدر ينشر", vdPubLimit: "خلص حدّ النشر لهذا الشهر", vdPubBig: "الفيديو أكبر من {n} ميغا", vdPubAgain: "انرسل قبل إلى {p}، فما انرسل له مرّة ثانية", vdPubUnsure: "ما تأكّدنا إنّه وصل — نتابع حالته تحت", vdPubLost: "ما وصل للمنصّات وما نزل شي — جرّب النشر مرّة ثانية", vdPubSwitch: "غيّر الحساب", /* v-director-upload */ vdUpBtn: "ارفع فيديو جاهز وانشره في حساباتك", vdUpHint: "mp4 أو mov أو webm — حتّى {n} ميغا", vdUpBadType: "هذا الملفّ ما ينشر — اختر فيديو mp4 أو mov أو webm", vdUpReplace: "الفيديو اللي سوّاه المخرج بيختفي من هنا — حمّله أوّل إذا تبيه. تكمل؟", /* v-director-endcard */ vdEcLabel: "أضف باركود التطبيق في آخر الفيديو (٤ ثواني)", vdEcWork: "يضيف باركود التطبيق… {p}%", vdEcDone: "انضاف باركود التطبيق في آخر الفيديو", vdEcFail: "ما قدرت أضيف الباركود لهذا الفيديو — تقدر تنشره بدونه", vdEcHeavy: "الفيديو ثقيل على هذا الجهاز لإضافة الباركود — جرّبه من الكمبيوتر أو انشره بدونه", vdEcLine: "حمّل تطبيق om ai", /* v-director-erase: «امسح اسم أو كتابة» قبل النشر */ vdErBtn: "امسح اسم أو كتابة من الفيديو", vdErUndo: "رجّع الأصل", vdErHint: "ارسم مربّعًا على الاسم أو الكتابة (تقدر أكثر من واحد)، وحرّك الشريط للّقطة اللي تبان فيها. الدائرة في ركن المربّع تحذفه.", vdErFree: "امسح مجانًا", vdErAi: "امسح بالذكاء (مدفوع)", vdErClear: "شيل المربّعات", vdErClose: "إغلاق", vdErNeedBox: "ارسم مربّعًا على الكتابة أوّل", vdErWork: "يمسح الكتابة… {p}%", vdErUp: "يرفع المقاطع للمسح بالذكاء… {p}%", vdErWait: "الذكاء يمسح… {d} من {n} مقاطع", vdErJoin: "يركّب الفيديو… {p}%", vdErDone: "انمسحت الكتابة — تقدر تنشره", vdErSome: "انمسحت الكتابة — {f} من {n} مقاطع ما رجعت من الذكاء فانمسحت مجانًا", vdErFail: "ما قدرت أمسح الكتابة — الأصل باقي", vdErHeavy: "الفيديو ثقيل على هذا الجهاز للمسح — جرّبه من الكمبيوتر", vdErCap: "وصلت حدّ اليوم للمسح بالذكاء — جرّب «امسح مجانًا»", vdErConfirm: "المسح بالذكاء: {n} مقطع × ٥ سنت = حوالي {c} سنت. نكمل؟", vdErLose: "المسح بالذكاء شغّال وانخصم — تلغيه؟", vdErNoFrame: "ما قدرت أعرض لقطة من هذا الفيديو في هذا المتصفّح", vdErLong: "الفيديو أطول من حدّ المسح بالذكاء — جرّب «امسح مجانًا»", vdTooLong: "الطلب أطول من ٦٠٠ حرف — للنصّ الطويل اختر النوع «قصة».", vdSubStory: "الصق قصّتك واختر اللغة والراوي — تُقرأ بكلامك كما هي، وتُرسم لكلّ مقطع لقطة بشخصيّات ثابتة، ثمّ يُجمَّع الفيديو كاملًا.", vdPhStory: "الصق قصّتك هنا — تُقرأ بكلامك كما هي (حتى ٣٠٠٠ حرف)", vdStepDraw: "يرسم مشاهد القصة", vdStepFrames: "يجهّز المشاهد", vdWarnDraw: "{n} مشهد تعذّر رسمه فصار بطاقة نصّ",
+    /* v-app-director: قسم «مخرج التطبيق» للمالك وحده — ٢٦ نصًّا (١٤ لغة) */ vdTab: "مخرج التطبيق", vdSub: "اكتب ما تريد فيديو عنه واختر اللغة والمتحدّث والمدّة — يكتب الفكرة والسيناريو، يصوّر شاشات التطبيق الحقيقيّة، يجهّز نماذج الأنماط، يسجّل التعليق ويجمّع الفيديو كاملًا.", vdPh: "مثال: فيديو عن أنماط الصور بصوت مها", vdLang: "اللغة", vdSpeaker: "المتحدّث", vdMinutes: "المدّة بالدقائق", vdRef: "صورتك مرجعًا لنماذج الأنماط (اختياريّ)", vdGo: "سوّ الفيديو", vdStepPlan: "يكتب الفكرة والسيناريو", vdStepShots: "يصوّر شاشات التطبيق", vdStepSamples: "يجهّز نماذج الأنماط", vdStepVoice: "يسجّل التعليق", vdStepJoin: "يجمّع الفيديو", vdScene: "المشهد {i} من {n}", vdQueued: "في الانتظار على الجسر", vdDone: "جاهز — {m} دقيقة و{s} ثانية", vdDownload: "تحميل الفيديو", vdFail: "ما قدرت أكمل الفيديو", vdFailPlan: "تعذّر كتابة السيناريو — تحقّق من مفتاح المخرج في الخادم", vdFailBridge: "تعذّر الوصول إلى الجسر — تحقّق من عنوان الجسر وسرّه في الخادم", vdFailRender: "فشل التصوير أو الدمج على الجسر", vdSaved: "حُفظ في فيديوهاتي", vdWarnSamples: "{n} نموذج لم يُولَّد فصار لقطة شاشة", vdEmpty: "اكتب الطلب أوّلًا", vdMaha: "مها", vdAbdullah: "عبدالله", /* v-app-director-voice: مع صوت/بدون صوت + الصوت الاحتياطيّ */ vdVoiceLabel: "التعليق الصوتيّ", vdVoiceOn: "مع صوت", vdVoiceOff: "بدون صوت", vdVoiceBackup: "صوت احتياطيّ (غير صوت مها وعبدالله)", vdFailVoice: "تعذّر تسجيل التعليق — اختر «بدون صوت» ليكتمل الفيديو بنصّ على الشاشة", vdFailBridgeOld: "الجسر يعمل بنسخة قديمة لا تعرف مسار الفيديو — أعد نشره من الفرع الرئيسيّ", /* v-bridge-disk */ vdFailDisk: "مساحة القرص على الجسر ما تكفي لفيديو جديد — كبّر قرص Railway (Volume) ثمّ أعد المحاولة", /* v-app-director-watchdog: ما صار بطاقة عنوان أو مقطعًا ثابتًا يُعلَن لا يُخفى */ vdWarnShots: "{n} مشهد تعذّر تصويره فصار بطاقة عنوان", vdWarnStills: "{n} مقطع أُعيد صورةً ثابتة بلا حركة كاميرا", /* v-director-story: نوع «قصة» (٧ نصوص) */ vdKind: "النوع", vdKindApp: "عرض التطبيق", vdKindStory: "قصة", /* v-director-timed: «بتوقيتي» — خطّ زمنيّ بمقاطع ومدد وملاحظات حتّى ٥ دقائق */ vdKindTimed: "بتوقيتي", vdSubTimed: "اكتب فيديوك بالتوقيت: لكلّ مقطع مدّته ووش يصير فيه، لين ٥ دقائق. كلّ مقطع يتولّد بمحرّك الفيديو ثمّ تندمج كلّها في فيديو واحد.", vdTlLeft: "باقي {r} من {max}", vdTlTime: "الوقت", vdTlNote: "وش يصير في هالمقطع", vdTlDur: "المدّة", vdTlPh: "مثال: البطل يمشي في السوق القديم وقت الغروب", vdTlAdd: "أضف مقطع", vdTlSplit: "المقطع الطويل يتقسّم مشاهد ويندمج تلقائيًّا", vdTlSec: "{n} ثانية", vdTlSum: "{k} مقاطع · {t} · {c} مشهد يتولّد ويندمج", vdTlFull: "وصلت ٥ دقائق، وهذا الحدّ", vdTlOver: "المجموع يتعدّى ٥ دقائق. قصّر مقطعًا أو احذفه", vdTlEmpty: "أضف مقطعًا واحدًا على الأقلّ", vdTlNeedNote: "اكتب وش يصير في المقطع {i} أوّلًا", vdTlDel: "احذف المقطع", vdTlScene: "يولّد المشهد {i} من {n}", vdTlJoin: "يدمج المشاهد في فيديو واحد", vdTlDone: "جاهز: {t}", vdTlConfirm: "هذا الفيديو راح يولّد {c} مشهد ({t}). التكلفة التقديريّة الحقيقيّة: {lo}–{hi}$ من رصيد محرّك الفيديو. نكمل؟", vdTlCredits: "رصيد الفيديو ما يكفي ({c} من {n} مطلوبة). ما انخصم شي.", vdTlNoJoin: "تعذّر دمج المشاهد في فيديو واحد. حمّلها من الروابط تحت.", vdTlScenePart: "مشهد {i}", /* v-director-publish: «انشر في حساباتي» تحت فيديو المخرج */ vdPubBtn: "انشر في حساباتي", vdPubCap: "النصّ اللي ينزل مع الفيديو", vdPubPh: "اكتب الوصف والهاشتاقات…", vdPubGo: "انشر الآن", vdPubLoading: "يجيب حساباتك الموصولة…", vdPubNoAcc: "ما فيه حسابات موصولة بخدمة النشر", vdPubReauth: "{p} يحتاج إعادة ربط", vdPubNoKey: "خدمة النشر غير مفعّلة: أضف مفتاحها UPLOAD_POST_API_KEY في Vercel", vdPubNeedCap: "اكتب النصّ اللي ينزل مع الفيديو", vdPubPick: "اختر منصّة وحدة على الأقلّ", vdPubConfirm: "الفيديو بينزل للعامّة في: {p}. متأكّد؟", vdPubUp: "يرفع الفيديو… {p}%", vdPubSent: "انرسل — المنصّات تنشره خلال دقائق", vdPubOk: "نزل", vdPubNo: "ما نزل", vdPubWait: "ينتظر", vdPubOpen: "افتح المنشور", vdPubSnap: "Snapchat — من الكمبيوتر", vdPubSnapMsg: "نزل الفيديو وانفتحت صفحة سناب: اسحب الملفّ فيها، واختر «قصّتي» أو Spotlight، ثمّ Post to Snapchat.", vdPubDone: "خلص النشر: {ok} من {n}", vdPubSlow: "النشر طوّل — شوف حساباتك بعد شوي", vdPubFail: "ما قدر ينشر", vdPubLimit: "خلص حدّ النشر لهذا الشهر", vdPubBig: "الفيديو أكبر من {n} ميغا", vdPubAgain: "انرسل قبل إلى {p}، فما انرسل له مرّة ثانية", vdPubUnsure: "ما تأكّدنا إنّه وصل — نتابع حالته تحت", vdPubLost: "ما وصل للمنصّات وما نزل شي — جرّب النشر مرّة ثانية", vdPubSwitch: "غيّر الحساب", /* v-fb-page-pick */ vdPubFbPages: "فيسبوك يسمح بالنشر التلقائيّ على الصفحات فقط، لا على الملفّ الشخصيّ. في نافذة فيسبوك اختر كلّ صفحاتك، ثمّ اضغط اسم الحساب هنا لتختار صفحة النشر.", /* v-director-upload */ vdUpBtn: "ارفع فيديو جاهز وانشره في حساباتك", vdUpHint: "mp4 أو mov أو webm — حتّى {n} ميغا", vdUpBadType: "هذا الملفّ ما ينشر — اختر فيديو mp4 أو mov أو webm", vdUpReplace: "الفيديو اللي سوّاه المخرج بيختفي من هنا — حمّله أوّل إذا تبيه. تكمل؟", /* v-director-endcard */ vdEcLabel: "أضف باركود التطبيق في آخر الفيديو (٤ ثواني)", vdEcWork: "يضيف باركود التطبيق… {p}%", vdEcDone: "انضاف باركود التطبيق في آخر الفيديو", vdEcFail: "ما قدرت أضيف الباركود لهذا الفيديو — تقدر تنشره بدونه", vdEcHeavy: "الفيديو ثقيل على هذا الجهاز لإضافة الباركود — جرّبه من الكمبيوتر أو انشره بدونه", vdEcLine: "حمّل تطبيق om ai", /* v-director-erase: «امسح اسم أو كتابة» قبل النشر */ vdErBtn: "امسح اسم أو كتابة من الفيديو", vdErUndo: "رجّع الأصل", vdErHint: "ارسم مربّعًا على الاسم أو الكتابة (تقدر أكثر من واحد)، وحرّك الشريط للّقطة اللي تبان فيها. الدائرة في ركن المربّع تحذفه.", vdErFree: "امسح مجانًا", vdErAi: "امسح بالذكاء (مدفوع)", vdErClear: "شيل المربّعات", vdErClose: "إغلاق", vdErNeedBox: "ارسم مربّعًا على الكتابة أوّل", vdErWork: "يمسح الكتابة… {p}%", vdErUp: "يرفع المقاطع للمسح بالذكاء… {p}%", vdErWait: "الذكاء يمسح… {d} من {n} مقاطع", vdErJoin: "يركّب الفيديو… {p}%", vdErDone: "انمسحت الكتابة — تقدر تنشره", vdErSome: "انمسحت الكتابة — {f} من {n} مقاطع ما رجعت من الذكاء فانمسحت مجانًا", vdErFail: "ما قدرت أمسح الكتابة — الأصل باقي", vdErHeavy: "الفيديو ثقيل على هذا الجهاز للمسح — جرّبه من الكمبيوتر", vdErCap: "وصلت حدّ اليوم للمسح بالذكاء — جرّب «امسح مجانًا»", vdErConfirm: "المسح بالذكاء: {n} مقطع × ٥ سنت = حوالي {c} سنت. نكمل؟", vdErLose: "المسح بالذكاء شغّال وانخصم — تلغيه؟", vdErNoFrame: "ما قدرت أعرض لقطة من هذا الفيديو في هذا المتصفّح", vdErLong: "الفيديو أطول من حدّ المسح بالذكاء — جرّب «امسح مجانًا»", vdTooLong: "الطلب أطول من ٦٠٠ حرف — للنصّ الطويل اختر النوع «قصة».", vdSubStory: "الصق قصّتك واختر اللغة والراوي — تُقرأ بكلامك كما هي، وتُرسم لكلّ مقطع لقطة بشخصيّات ثابتة، ثمّ يُجمَّع الفيديو كاملًا.", vdPhStory: "الصق قصّتك هنا — تُقرأ بكلامك كما هي (حتى ٣٠٠٠ حرف)", vdStepDraw: "يرسم مشاهد القصة", vdStepFrames: "يجهّز المشاهد", vdWarnDraw: "{n} مشهد تعذّر رسمه فصار بطاقة نصّ",
     /* v-i18n-14: مفاتيح التلفزيون كانت تُستدعى بلا مدخل في القاموس فتظهر إنجليزيّة في ١٢ لغة */ tvDramaWorld: "دراما ومنوّعات", tvUnavailable: "لا يوجد بث مباشر داخل التطبيق", tvDiagNativeHls: "HLS أصلي", tvDiagLinks: "روابط",
   },
   en: {
@@ -6078,6 +6083,10 @@ const I18N = {
     imgUnchanged: "⚠️ The edit wasn't applied: the picture came back unchanged, so I didn't show it and it wasn't counted against you. Say exactly what should change, or phrase it differently.", /* v-img-honest */
     /* v-img-format: تحويل الصيغة محلّيًّا */ imgConvertDone: "✅ Converted to {fmt} — the same picture, unchanged, ready to save.", imgConvertSame: "The picture is already {fmt} — here it is, ready to save.", imgConvertAsk: "Which format do you want? PNG (best quality), JPG (smaller file) or WEBP (lighter for websites). For example: convert to jpg", imgConvertGuess: "(I read «{word}» as {fmt} — for another format say: convert to jpg)", imgConvertFail: "This browser couldn't convert the format — try PNG or JPG.",
     /* v-cards */ stCards: "🛍️ Gathering organized options…", trCards: "Showed {n} cards for “{q}”", trCardsNone: "No cards for “{q}”", cardsOpen: "Open", cardsPriceSite: "Price on site" /* v-google-cards */,
+    /* v-song: «لحّن كلماتي» */ songPassAsk: "This song is on your other device. Open the app there for a moment and it will arrive here by itself. If it is already open there, refresh the page.", songStopped: "The song stopped. Tap ▶ to continue from where it was.", songPassLater: "Couldn’t send it to your other device right now. I’ll try again.", songPassCame: "The song has arrived and is saved on this device. Tap ▶", songPassOk: "Ready for your other devices for a week. Play it there once and it stays there.", songPassBig: "The file is over 10 MB, so it can’t move by itself. Upload it from this device.", songCloudDay: "Today's download limit is reached. Try again tomorrow, or play it on the device you made it on.", songUnsaved: "⚠️ Your device is full and the song wasn’t saved. Download it now, before you close the page.", songLoading: "⏳ Loading the song…", songCallOn: "A call is open. End it, then play the song.", songTap: "The song is ready. Tap ▶ again.", songNoPlay: "It couldn’t play on this device. Download it and play it from your files.", songNoNet: "The song didn’t download. Check your internet and tap ▶ again.", songTitle: "Turn your words into a song", songIntro: "Your song card is ready — check the words and pick the style 👇", songPh: "Write your words here, or type a short idea and tap “Write the lyrics”", songWrite: "Write the lyrics", songRewrite: "Different lyrics", songWriteFree: "Free — points are used only when the song is made", songWriting: "Writing your lyrics…", songType: "Style", songTGulf: "Gulf song", songTShela: "Sheila", songTNasheed: "Nasheed, no music", songTKids: "Kids", songTPop: "Modern", songTAd: "Shop ad", songVoice: "Voice", songVMale: "Man", songVFemale: "Woman", songVGroup: "Group", songMood: "Mood", songMHappy: "Happy", songMCalm: "Calm", songMLove: "Love", songMSad: "Sad", songMStrong: "Energetic", songMake: "Make the song", songAgain: "Another melody", songPts: "{n} points", songWorking: "Composing and singing your words…", songWorkingSub: "This takes one to three minutes. You can keep chatting; the song will appear here.", songReady: "Your song is ready", songPlay: "Play", songPause: "Pause", songSeek: "Playback position", songGone: "This song is saved on the device you made it on and is not on this one.", songSeed: "Make a song for", songHint: "Try: Make a song for my mom 🎵", songCheck: "Check the result", songOffline: "We could not reach the result. Check your internet, then tap below. You will not pay again.", songGift: "Gift link", songGiftTo: "Who is it for? (optional)", songGiftPhoto: "Photo (optional)", songGiftMake: "Create the link", songGiftWait: "Creating the link…", songGiftNote: "The link works for 7 days, and anyone who has it can open the page.", songGiftSend: "Send the gift", songGiftOpen: "Open the page", songGiftOff: "Turn off the link", songGiftMsg: "I made you a song: “{t}” 🎵", songGiftMsgTo: "I made a song for {n} 🎁🎵 “{t}”", songEQuran: "The Holy Quran is not set to music. Use other words, a prayer or a nasheed.", songEUnsafe: "We cannot sing these words. Change the harmful parts and try again.", songECopy: "These are the lyrics of a known song. Ask for new lyrics on the same idea.", songEBlocked: "The safety check refused these words, and your points are back. Change the words and try again.", songELong: "The lyrics are too long — keep them under {n} characters.", songEShort: "The lyrics are too short — write at least two lines.", songEIdea: "Write a short idea on one line, for example: a song for my mom's recovery.", songEBusy: "Another song is being made now. Wait for it to finish.", songEFull: "Songs have reached today's limit. Try again tomorrow — nothing was charged.", songEWrite: "The lyrics could not be written now. Please try again.", songEWriteLimit: "You reached today's limit for written lyrics. Write your own words or try tomorrow.", songEPoints: "You do not have enough points for a song.", songEShareFull: "Gift links are full right now. Share the song file, or try later.", songEShareBig: "The song is too big for a link. Share the song file instead.", songEPhoto: "We could not use this photo. Try another one.", songEShareLimit: "You reached today's limit for gift links. Share the song file, or try tomorrow.", songEShare: "The link did not work. Please try again.", songELogin: "Sign in again, then retry.", songEFail: "The song did not work, and you kept your points. Please try again.", songELost: "The request was cut off before the song arrived. If points were taken, they will come back on their own.",
+    /* v-music-upload: مقطع موسيقيّ مرفق */ auUploading: "🎵 Uploading the clip…", auWatching: "👂 Listening to the clip…", auCharged: "👂 {n} points used · {d} clip", auNoPoints: "You have {p} points; listening to this clip needs {n}.", auTooBig: "The clip is larger than 100 MB. Trim it, then send it.", auTooLong: "The clip is longer than 10 minutes. Send a shorter one.", auFormat: "Unsupported audio format. Send it as MP3, M4A or WAV.", auFailed: "Couldn’t listen to the clip, and no points were used. Please try again.", auLogin: "Sign in first so I can listen to the clip.", auDefaultQ: "Write the words of this clip", auUnavailable: "Listening to clips is temporarily unavailable, and no points were used. Please try again shortly.", auReady: "Your clip is here. Play it, make a video for it, or ask me about its words.", auListen: "Write its words", auUnsaved: "We couldn’t save the clip on this device, so it will be gone when you close the page.", auLost: "The connection dropped before the answer arrived. Press the button on the card to continue; you won’t be charged twice.",
+    /* v-song-cloud: الأغنية على كلّ أجهزته */ songCloudGo: "Saving to your account…", songCloudOk: "Saved to your account. Plays on all your devices.", songCloudFull: "Storage is full. This song is on this device only, so download it to keep it.", songCloudBig: "The file is over 40 MB, so it stays on this device only.",
+    /* v-song-video: «فيديو للأغنية» */ svidBtn: "Make a video for it", svidTitle: "Video for your song", svidIntro: "Tell me what the video should show 👇", svidAsk: "What should the video show?", svidAskMore: "What should the new scene show?", svidPh: "Example: Arabian horses running in the desert at sunset", svidShape: "Video size", svidTall: "Tall, for phones", svidWide: "Wide", svidWords: "Lyrics on the video", svidWordsOn: "With lyrics", svidWordsOff: "No lyrics", svidNote: "One 10-second scene that repeats smoothly for the whole song. You can add more scenes after it.", svidAfter: "The video card will appear after the song.", svidMake: "Make the video", svidMore: "Add a scene", svidBack: "Back to the video", svidWorking: "Filming your scene…", svidWorkingSub: "Takes one to five minutes. You can keep chatting.", svidMixing: "Putting the song on the video…", svidMixingSub: "This runs on your device and takes a few minutes. Keep this page open.", svidReady: "Your song video is ready", svidRemix: "Try again for free", svidClip: "Download the scene only", svidGone: "The video is saved on the device you made it on, and isn't on this one.", svidEDesc: "Write what the video should show.", svidEEngine: "Your device couldn't start the video editor, so nothing was made or charged. Refresh the page or try another browser.", svidELost: "The request was cut off before the video arrived. Anything that was charged will come back on its own.", svidEFail: "The video didn't work, and your balance is unchanged. Try again or change the description.", svidEMix: "Your scene is ready and saved, but adding the song didn't finish. Try again at no charge.", svidUnsaved: "We couldn't save it on this device. Download it now, before you close the page.", svidExpired: "The scene expired before it reached your device. You'll need to make it again.",
     /* v-office-files: كرت ملفّ Excel/PowerPoint */ stOffice: "📄 Preparing your file…", trOfficeOk: "Prepared the file 📄", trOfficeFail: "File not prepared", officeDownload: "Download", officePdf: "PDF to print", officeSheets: "{n} sheets", officeSlides: "{n} slides", officeFreeBadge: "Your free file this month", officeBuilding: "Preparing the file…", officeFail: "Couldn't prepare the file — try again", officeGatePlans: "You've used your free file this month — new files and edits are for subscribers", officeGateLogin: "Sign in — you get one free Excel or PowerPoint file every month", officeSubscribe: "Subscribe now", officeLogin: "Sign in", officeEditHint: "To edit, type your request below — e.g. bigger font, add 10 names", officeFreeHint: "Editing it or another file this month needs a subscription", officeTotal: "Total", plansWhyOffice: "New Excel and PowerPoint files and edits are for subscribers — one free file every month", officeHint1: "Try: make me a printable attendance sheet 📄", officeHint2: "Try: a PowerPoint about any topic 📊", officeHint3: "Try: a monthly home expenses sheet 📄",
     /* v-share-sheet: نافذة المشاركة الموحّدة */ shareSheetTitle: "Share", shareCopy: "Copy", shareSheetCopied: "Copied", shareMore: "More", shareMessages: "Messages", shareEmail: "Email", shareFail: "Couldn't share — try copying the link", sharePreparing: "Preparing the link…", shareLinkFail: "Couldn't prepare the link", shareNextBtn: "↗️ Share", shareFileBig: "The file is too big for a share link — download it and send it, or use More on your phone",
     /* v-call-agent */ callAgentTitle: "Call on your behalf", callAgentGoal: "Goal", callAgentMax: "Call limit: {n} min", callAgentFreeOwner: "Free for the owner", callAgentUserPrice: "For users: {land} points/min landline · {mob} mobile", callAgentPrice: "{n} points per minute", callAgentTry: "🎧 Try it on me", callAgentDial: "📞 Call for real", callAgentEnd: "End call", callAgentCancel: "Cancel call", callAgentDisclosure: "The assistant says it is automated at the start of the call. No audio is recorded.", callAgentConfirm: "The assistant will now really call “{b}”. Continue?", callAgentTrialTitle: "Trial call", callAgentTrialHint: "You play “{b}”. Say “hello” and the assistant begins.", callAgentStConnecting: "Setting up the call…", callAgentStMic: "Waiting for microphone permission…", callAgentStLive: "Call in progress", callAgentStQueued: "Starting the call…", callAgentStRinging: "Ringing…", callAgentStCompleted: "Call ended", callAgentStBusy: "Line busy", callAgentStNoAnswer: "No answer", callAgentStFailed: "Call failed", callAgentStCanceled: "Call cancelled", callAgentStDropped: "Call dropped", callAgentStTimeout: "Stopped following — check back later", callAgentWhoAgent: "Assistant", callAgentWhoCallee: "Other side", callAgentOcBooked: "Booked", callAgentOcNotAvailable: "Not available", callAgentOcNeedsUser: "Needs your decision", callAgentOcDeclined: "Declined", callAgentOcFailed: "Did not succeed", callAgentDetails: "Confirmed", callAgentFollowUp: "Next step", callAgentDuration: "Duration", callAgentResultHead: "📞 Call result with “{b}”: {s}", callAgentResultNone: "The call ended with no recorded result.", callAgentErrOwner: "Available to the owner only for now.", callAgentErrExpired: "This card has expired. Ask for the call again.", callAgentErrNoKey: "The service is not set up yet.", callAgentErrRelay: "Real calls are not enabled yet. Use “Try it on me”.", callAgentErrNoPhone: "There is no number for this place.", callAgentErrBadPhone: "Number not allowed: UAE numbers only, no emergency or service numbers.", callAgentErrBusy: "You already have a call in progress. Wait for it to end.", callAgentErrHours: "Real calls are available from 8 AM to 10 PM UAE time.", callAgentErrGeneric: "Could not start the call. Try again.", callAgentErrMaha: "End the call with {voice} first.", callAgentErrActive: "A call is already in progress.", callAgentErrNoRtc: "This browser does not support voice calls.", callAgentErrCancel: "Could not cancel. Try again.", /* v-call-agent-r2 */ callAgentPlace: "Number from the map", callAgentCaller: "On behalf of", callAgentShare: "May tell them", callAgentErrTrialBusy: "End the trial call first." /* v-call-agent-paid */, callAgentErrPlan: "Automated calls are for users with an active plan.", callAgentErrPoints: "Not enough points — the call holds {n} points.", callAgentHold: "{n} points are held before the call; the rest comes back based on its length. Unanswered calls are free.", callAgentTrialConfirm: "The trial call costs the same as a real call. Continue?", /* v-call-link */ callAgentLink: "🔗 Send a link", callAgentLinkWa: "Open WhatsApp", callAgentLinkMsg: "Hi, {n} has a quick question for you through their AI assistant in om ai. Open the link and answer by voice: {u}", callAgentStSent: "Link sent — waiting for them to open it", callAgentStOpened: "They opened the link", callAgentStExpired: "The link has expired", callAgentErrLinkLimit: "You reached today’s link limit — try tomorrow.", callAgentOcAnswered: "Answer received", stCall: "📞 Preparing the call card…",
@@ -6114,7 +6123,7 @@ const I18N = {
     sbProjSearch: 'Search projects',
     sbDeleteAll: 'Delete all',
     pricingPointsTitle: 'Points Packs',
-    pricingPointsDesc: 'Points are one universal currency — spend them on Maha voice, videos and images, no subscription needed. Maha: 15 pts/min • Image: 20 • Creative image: 35 • Video: 55 • Video with sound: 175 • Cinematic video: 120',
+    pricingPointsDesc: 'Points are one universal currency — spend them on Maha voice, videos and images, no subscription needed. Maha: 15 pts/min • Image: 20 • Creative image: 35 • Video: 55 • Video with sound: 175 • Cinematic video: 120 • Song: 20',
     pricingWalletLabel: 'Your points balance',
     pricingPointsUnit: 'pts',
     pricingBuyBtn: 'Buy',
@@ -7525,7 +7534,7 @@ Style (the owner's fingerprint — every reply): a warm, genuinely enthusiastic 
     emailAsst_connectText: "Connect your Gmail account so the AI can read your emails and suggest ready replies you approve before sending.", emailAsst_connectBtn: "🔗 Connect Gmail", emailAsst_disclaimer: "⚠️ No reply is ever sent without your explicit approval on each message.", emailAsst_title: "📧 AI Email Assistant", emailAsst_refresh: "Refresh", emailAsst_loading: "Scanning your inbox…",
     emailAsst_empty: "No new emails need a reply right now.", emailAsst_notConnected: "Gmail is not connected, please reconnect.", emailAsst_send: "✅ Send", emailAsst_ignore: "🚫 Ignore this sender", emailAsst_sending: "Sending…", emailAsst_sent: "✅ Sent", emailAsst_ignored: "🚫 Ignored — won't show again", emailAsst_error: "❌ Error: ", emailAsst_voiceBtn: "Voice summary", emailAsst_addToCalendar: "📅 Add to Calendar",
     emailAsst_addingEvent: "Adding event…", emailAsst_eventAdded: "✅ Added to your calendar", emailAsst_calReauth: "Reconnect Gmail to allow calendar access", emailAsst_voiceLoading: "🔊 Preparing voice summary…", emailAsst_voiceEmpty: "No emails to summarize.", emailAsst_urgent: "🔴 Urgent", emailAsst_normal: "🟡 Normal", emailAsst_low: "⚪ Low", /* v-email-safe: مفتاح ناقص/مشغول/فشل بدل مسوّدة فارغة */ emailAsst_draftNoKey: "Drafts are paused: the writing service is not set up on the server.", emailAsst_draftBusy: "The writing service is busy or at its limit right now — try again shortly.", emailAsst_draftFailed: "Couldn’t write a draft for this email — tap Refresh and try again.", /* v-email-cache: إعادة توليد / المزيد / جارٍ الكتابة / الاحتياط (للمالك) */ emailAsst_regen: "Regenerate", emailAsst_more: "Load more", emailAsst_drafting: "Writing the draft…", emailAsst_draftFallback: "Drafts are using the backup engine: the main writing key is missing or rejected.", /* v-email-thread: الترجمة / معنى الردّ */ emailAsst_translation: "Translation:", emailAsst_draftMeaning: "What the reply says:",
-    /* v-app-director: قسم «مخرج التطبيق» للمالك وحده — ٢٦ نصًّا (١٤ لغة) */ vdTab: "App Director", vdSub: "Describe the video you want, pick the language, the speaker and the length — it writes the idea and script, captures real app screens, prepares style samples, records the narration and assembles the full video.", vdPh: "Example: a video about portrait styles narrated by Maha", vdLang: "Language", vdSpeaker: "Speaker", vdMinutes: "Length in minutes", vdRef: "Your photo as a reference for style samples (optional)", vdGo: "Make the video", vdStepPlan: "Writing the idea and script", vdStepShots: "Capturing app screens", vdStepSamples: "Preparing style samples", vdStepVoice: "Recording the narration", vdStepJoin: "Assembling the video", vdScene: "Scene {i} of {n}", vdQueued: "Waiting on the bridge", vdDone: "Ready — {m} min {s} s", vdDownload: "Download video", vdFail: "Could not finish the video", vdFailPlan: "Could not write the script — check the director key on the server", vdFailBridge: "Could not reach the bridge — check the bridge URL and secret on the server", vdFailRender: "Capture or assembly failed on the bridge", vdSaved: "Saved to My videos", vdWarnSamples: "{n} sample(s) could not be generated and became screenshots", vdEmpty: "Write the request first", vdMaha: "Maha", vdAbdullah: "Abdullah", /* v-app-director-voice: مع صوت/بدون صوت + الصوت الاحتياطيّ */ vdVoiceLabel: "Narration", vdVoiceOn: "With voice", vdVoiceOff: "No voice", vdVoiceBackup: "Backup voice (not Maha/Abdullah)", vdFailVoice: "The narration could not be recorded — choose “No voice” to finish the video with on-screen text", vdFailBridgeOld: "The bridge is running an old version without the video route — redeploy it from the main branch", /* v-bridge-disk */ vdFailDisk: "The bridge's disk doesn't have room for a new video — enlarge the Railway volume, then try again", /* v-app-director-watchdog: ما صار بطاقة عنوان أو مقطعًا ثابتًا يُعلَن لا يُخفى */ vdWarnShots: "{n} screen(s) could not be captured and became title cards", vdWarnStills: "{n} segment(s) were re-encoded as still frames without camera motion", /* v-director-story: نوع «قصة» (٧ نصوص) */ vdKind: "Type", vdKindApp: "App showcase", vdKindStory: "Story", /* v-director-timed: «بتوقيتي» — خطّ زمنيّ بمقاطع ومدد وملاحظات حتّى ٥ دقائق */ vdKindTimed: "My timeline", vdSubTimed: "Write your video on a timeline: give each part a length and what happens in it, up to 5 minutes. Each part is generated by the video engine, then all are joined into one video.", vdTlLeft: "{r} left of {max}", vdTlTime: "Time", vdTlNote: "What happens in this part", vdTlDur: "Length", vdTlPh: "Example: the hero walks through the old market at sunset", vdTlAdd: "Add part", vdTlSplit: "Long parts are split into scenes and joined automatically", vdTlSec: "{n} sec", vdTlSum: "{k} parts · {t} · {c} scenes to generate and join", vdTlFull: "You've reached 5 minutes, the limit", vdTlOver: "That goes past 5 minutes. Shorten or remove a part", vdTlEmpty: "Add at least one part", vdTlNeedNote: "Write what happens in part {i} first", vdTlDel: "Remove part", vdTlScene: "Generating scene {i} of {n}", vdTlJoin: "Joining the scenes into one video", vdTlDone: "Ready: {t}", vdTlConfirm: "This video will generate {c} scenes ({t}). Estimated real cost: ${lo}–${hi} from the video engine credits. Continue?", vdTlCredits: "Not enough video credits ({c} of {n} needed). Nothing was charged.", vdTlNoJoin: "Couldn't join the scenes into one video. Download them from the links below.", vdTlScenePart: "Scene {i}", /* v-director-publish: «انشر في حساباتي» تحت فيديو المخرج */ vdPubBtn: "Post to my accounts", vdPubCap: "Text posted with the video", vdPubPh: "Write the caption and hashtags…", vdPubGo: "Post now", vdPubLoading: "Loading your connected accounts…", vdPubNoAcc: "No accounts are connected to the posting service", vdPubReauth: "{p} needs reconnecting", vdPubNoKey: "Posting service is off: add its key UPLOAD_POST_API_KEY in Vercel", vdPubNeedCap: "Write the text to post with the video", vdPubPick: "Pick at least one platform", vdPubConfirm: "The video will go public on: {p}. Are you sure?", vdPubUp: "Uploading the video… {p}%", vdPubSent: "Sent — the platforms will post it within minutes", vdPubOk: "Posted", vdPubNo: "Not posted", vdPubWait: "Waiting", vdPubOpen: "Open post", vdPubSnap: "Snapchat — from computer", vdPubSnapMsg: "The video downloaded and Snapchat's upload page opened: drag the file in, choose My Story or Spotlight, then Post to Snapchat.", vdPubDone: "Posting finished: {ok} of {n}", vdPubSlow: "Posting is taking long — check your accounts shortly", vdPubFail: "Couldn't post", vdPubLimit: "This month's posting limit is used up", vdPubBig: "The video is larger than {n} MB", vdPubAgain: "Already sent to {p}, so it wasn't sent there again", vdPubUnsure: "Couldn't confirm it arrived — checking its status below", vdPubLost: "It never reached the platforms and nothing was posted — try posting again", vdPubSwitch: "Switch account", /* v-director-upload */ vdUpBtn: "Upload a ready video and post it to your accounts", vdUpHint: "mp4, mov or webm — up to {n} MB", vdUpBadType: "This file can't be posted — choose an mp4, mov or webm video", vdUpReplace: "The video the director made will be removed from here — download it first if you want to keep it. Continue?", /* v-director-endcard */ vdEcLabel: "Add the app's QR code at the end of the video (4 s)", vdEcWork: "Adding the app's QR code… {p}%", vdEcDone: "The app's QR code was added at the end of the video", vdEcFail: "Couldn't add the QR code to this video — you can post it without it", vdEcHeavy: "This video is too heavy for this device to add the QR code — try a computer or post it without it", vdEcLine: "Get the om ai app", /* v-director-erase: «امسح اسم أو كتابة» قبل النشر */ vdErBtn: "Erase a name or text from the video", vdErUndo: "Restore the original", vdErHint: "Draw a box over the name or text (you can draw several), and move the slider to a frame where it shows. The circle on a box's corner deletes it.", vdErFree: "Erase for free", vdErAi: "Erase with AI (paid)", vdErClear: "Clear boxes", vdErClose: "Close", vdErNeedBox: "Draw a box over the text first", vdErWork: "Erasing the text… {p}%", vdErUp: "Uploading the clips for AI erasing… {p}%", vdErWait: "AI is erasing… {d} of {n} clips", vdErJoin: "Putting the video together… {p}%", vdErDone: "The text was erased — you can post it", vdErSome: "The text was erased — {f} of {n} clips didn't come back from the AI and were erased for free", vdErFail: "Couldn't erase the text — the original is kept", vdErHeavy: "This video is too heavy for this device to erase — try a computer", vdErCap: "Today's AI erasing limit is reached — try “Erase for free”", vdErConfirm: "AI erasing: {n} clip(s) × 5¢ = about {c}¢. Continue?", vdErLose: "AI erasing is running and already paid — cancel it?", vdErNoFrame: "Couldn't show a frame of this video in this browser", vdErLong: "This video is longer than the AI erase limit — try “Erase for free”", vdTooLong: "The request is longer than 600 characters — choose the type “Story” for long text.", vdSubStory: "Paste your story and pick the language and narrator — it is read word for word, each passage gets a shot with consistent characters, then the full video is assembled.", vdPhStory: "Paste your story here — it is narrated word for word (up to 3,000 characters)", vdStepDraw: "Draws the story scenes", vdStepFrames: "Prepares the scenes", vdWarnDraw: "{n} scene(s) could not be drawn and became text cards",
+    /* v-app-director: قسم «مخرج التطبيق» للمالك وحده — ٢٦ نصًّا (١٤ لغة) */ vdTab: "App Director", vdSub: "Describe the video you want, pick the language, the speaker and the length — it writes the idea and script, captures real app screens, prepares style samples, records the narration and assembles the full video.", vdPh: "Example: a video about portrait styles narrated by Maha", vdLang: "Language", vdSpeaker: "Speaker", vdMinutes: "Length in minutes", vdRef: "Your photo as a reference for style samples (optional)", vdGo: "Make the video", vdStepPlan: "Writing the idea and script", vdStepShots: "Capturing app screens", vdStepSamples: "Preparing style samples", vdStepVoice: "Recording the narration", vdStepJoin: "Assembling the video", vdScene: "Scene {i} of {n}", vdQueued: "Waiting on the bridge", vdDone: "Ready — {m} min {s} s", vdDownload: "Download video", vdFail: "Could not finish the video", vdFailPlan: "Could not write the script — check the director key on the server", vdFailBridge: "Could not reach the bridge — check the bridge URL and secret on the server", vdFailRender: "Capture or assembly failed on the bridge", vdSaved: "Saved to My videos", vdWarnSamples: "{n} sample(s) could not be generated and became screenshots", vdEmpty: "Write the request first", vdMaha: "Maha", vdAbdullah: "Abdullah", /* v-app-director-voice: مع صوت/بدون صوت + الصوت الاحتياطيّ */ vdVoiceLabel: "Narration", vdVoiceOn: "With voice", vdVoiceOff: "No voice", vdVoiceBackup: "Backup voice (not Maha/Abdullah)", vdFailVoice: "The narration could not be recorded — choose “No voice” to finish the video with on-screen text", vdFailBridgeOld: "The bridge is running an old version without the video route — redeploy it from the main branch", /* v-bridge-disk */ vdFailDisk: "The bridge's disk doesn't have room for a new video — enlarge the Railway volume, then try again", /* v-app-director-watchdog: ما صار بطاقة عنوان أو مقطعًا ثابتًا يُعلَن لا يُخفى */ vdWarnShots: "{n} screen(s) could not be captured and became title cards", vdWarnStills: "{n} segment(s) were re-encoded as still frames without camera motion", /* v-director-story: نوع «قصة» (٧ نصوص) */ vdKind: "Type", vdKindApp: "App showcase", vdKindStory: "Story", /* v-director-timed: «بتوقيتي» — خطّ زمنيّ بمقاطع ومدد وملاحظات حتّى ٥ دقائق */ vdKindTimed: "My timeline", vdSubTimed: "Write your video on a timeline: give each part a length and what happens in it, up to 5 minutes. Each part is generated by the video engine, then all are joined into one video.", vdTlLeft: "{r} left of {max}", vdTlTime: "Time", vdTlNote: "What happens in this part", vdTlDur: "Length", vdTlPh: "Example: the hero walks through the old market at sunset", vdTlAdd: "Add part", vdTlSplit: "Long parts are split into scenes and joined automatically", vdTlSec: "{n} sec", vdTlSum: "{k} parts · {t} · {c} scenes to generate and join", vdTlFull: "You've reached 5 minutes, the limit", vdTlOver: "That goes past 5 minutes. Shorten or remove a part", vdTlEmpty: "Add at least one part", vdTlNeedNote: "Write what happens in part {i} first", vdTlDel: "Remove part", vdTlScene: "Generating scene {i} of {n}", vdTlJoin: "Joining the scenes into one video", vdTlDone: "Ready: {t}", vdTlConfirm: "This video will generate {c} scenes ({t}). Estimated real cost: ${lo}–${hi} from the video engine credits. Continue?", vdTlCredits: "Not enough video credits ({c} of {n} needed). Nothing was charged.", vdTlNoJoin: "Couldn't join the scenes into one video. Download them from the links below.", vdTlScenePart: "Scene {i}", /* v-director-publish: «انشر في حساباتي» تحت فيديو المخرج */ vdPubBtn: "Post to my accounts", vdPubCap: "Text posted with the video", vdPubPh: "Write the caption and hashtags…", vdPubGo: "Post now", vdPubLoading: "Loading your connected accounts…", vdPubNoAcc: "No accounts are connected to the posting service", vdPubReauth: "{p} needs reconnecting", vdPubNoKey: "Posting service is off: add its key UPLOAD_POST_API_KEY in Vercel", vdPubNeedCap: "Write the text to post with the video", vdPubPick: "Pick at least one platform", vdPubConfirm: "The video will go public on: {p}. Are you sure?", vdPubUp: "Uploading the video… {p}%", vdPubSent: "Sent — the platforms will post it within minutes", vdPubOk: "Posted", vdPubNo: "Not posted", vdPubWait: "Waiting", vdPubOpen: "Open post", vdPubSnap: "Snapchat — from computer", vdPubSnapMsg: "The video downloaded and Snapchat's upload page opened: drag the file in, choose My Story or Spotlight, then Post to Snapchat.", vdPubDone: "Posting finished: {ok} of {n}", vdPubSlow: "Posting is taking long — check your accounts shortly", vdPubFail: "Couldn't post", vdPubLimit: "This month's posting limit is used up", vdPubBig: "The video is larger than {n} MB", vdPubAgain: "Already sent to {p}, so it wasn't sent there again", vdPubUnsure: "Couldn't confirm it arrived — checking its status below", vdPubLost: "It never reached the platforms and nothing was posted — try posting again", vdPubSwitch: "Switch account", /* v-fb-page-pick */ vdPubFbPages: "Facebook only allows automatic posting to Pages, not personal profiles. In the Facebook window select all your Pages, then click the account name here to choose the Page to post to.", /* v-director-upload */ vdUpBtn: "Upload a ready video and post it to your accounts", vdUpHint: "mp4, mov or webm — up to {n} MB", vdUpBadType: "This file can't be posted — choose an mp4, mov or webm video", vdUpReplace: "The video the director made will be removed from here — download it first if you want to keep it. Continue?", /* v-director-endcard */ vdEcLabel: "Add the app's QR code at the end of the video (4 s)", vdEcWork: "Adding the app's QR code… {p}%", vdEcDone: "The app's QR code was added at the end of the video", vdEcFail: "Couldn't add the QR code to this video — you can post it without it", vdEcHeavy: "This video is too heavy for this device to add the QR code — try a computer or post it without it", vdEcLine: "Get the om ai app", /* v-director-erase: «امسح اسم أو كتابة» قبل النشر */ vdErBtn: "Erase a name or text from the video", vdErUndo: "Restore the original", vdErHint: "Draw a box over the name or text (you can draw several), and move the slider to a frame where it shows. The circle on a box's corner deletes it.", vdErFree: "Erase for free", vdErAi: "Erase with AI (paid)", vdErClear: "Clear boxes", vdErClose: "Close", vdErNeedBox: "Draw a box over the text first", vdErWork: "Erasing the text… {p}%", vdErUp: "Uploading the clips for AI erasing… {p}%", vdErWait: "AI is erasing… {d} of {n} clips", vdErJoin: "Putting the video together… {p}%", vdErDone: "The text was erased — you can post it", vdErSome: "The text was erased — {f} of {n} clips didn't come back from the AI and were erased for free", vdErFail: "Couldn't erase the text — the original is kept", vdErHeavy: "This video is too heavy for this device to erase — try a computer", vdErCap: "Today's AI erasing limit is reached — try “Erase for free”", vdErConfirm: "AI erasing: {n} clip(s) × 5¢ = about {c}¢. Continue?", vdErLose: "AI erasing is running and already paid — cancel it?", vdErNoFrame: "Couldn't show a frame of this video in this browser", vdErLong: "This video is longer than the AI erase limit — try “Erase for free”", vdTooLong: "The request is longer than 600 characters — choose the type “Story” for long text.", vdSubStory: "Paste your story and pick the language and narrator — it is read word for word, each passage gets a shot with consistent characters, then the full video is assembled.", vdPhStory: "Paste your story here — it is narrated word for word (up to 3,000 characters)", vdStepDraw: "Draws the story scenes", vdStepFrames: "Prepares the scenes", vdWarnDraw: "{n} scene(s) could not be drawn and became text cards",
     /* v-i18n-14 */ tvDramaWorld: "Drama & Shows", tvUnavailable: "No in-app live stream", tvDiagNativeHls: "native HLS", tvDiagLinks: "links",
   }
 };window.I18N = I18N;
@@ -7617,7 +7626,7 @@ function loadLangFile(lg){
     /* v-video-dialogue-fit (799): تنبيه «الحوار أطول من مدّة الفيديو» في «سريع» و«سينمائي» (١٤ لغة) */
     /* v-i18n-14 (798): ترجمات فحص اللغات الـ١٤ (bT وقوائم الساعة والشعر والمعاملات وآلة الزمن ومفاتيح التلفزيون) */
     /* v-call-link (808): زرّ «أرسل رابط» في كرت الاتّصال — رسالة الواتساب وحالات الرابط (١٤ لغة) */
-    sc.src = 'i18n/' + lg + '.js?v=814'; /* v-hw-resubmit-2 (774): أسطر «أفكار بلا صورة» في الديكور (١٤ لغة) · v-video-subs (771): «الفيديو بالذكاء الاصطناعي للمشتركين» — سطر الباقات وردّ الميزة (١٤ لغة) · v-rest-fixes (769): سقف الصور في الساعة وبدء الفيديو (زحام · رفض) — ١٤ لغة · v-app-director-watchdog (768): نصّا «تعذّر تصويره» و«صورة ثابتة» لمخرج التطبيق بعد دمج main (١٤ لغة) · v-misc (767): الدفعة ٦ — المتفرّقات من حزم ten-a (ملاحظة القدرات، رفض سلّة ستايل AI، نصوص الطوابع والتعديل، وغيرها) — ١٤ لغة · v-en-ui (766): الدفعة ٥ — ردّ الحدّ وتأكيد النقاط وصفحة المالك والإحالة ومراجعة الكود والبورصة ولوحة الطوابع وأزرار لوحة العمل واسم أنماط الصور (١٤ لغة) · v-acct-delete (765): ١٢ نصًّا لحذف الحساب من «حسابي» + v-logout-wipe: تأكيدا الخروج + v-about-truth: «عن البرنامج» بلا مزوّدين (١٤ لغة) · v-plans-real-balance (764): نصّان لسطر الباقات بالرصيد الحقيقيّ — «رصيدك وتحتاج» و«رصيدك وما يكفي» (١٤ لغة) · v-owner-inbox (763): خمسة مفاتيح لصندوق المالك (١٤ لغة) · v-ai-video-speed (749): خمس حالات جديدة لـ«فيديو AI فقط» في القاموس الثنائيّ · v-rich-reply (744): زرّ بطاقة الأسئلة «اعرض التفاصيل» (١٤ لغة) · v-work-log (743): ستّة نصوص لصندوق العمل — «عمل لمدّة» و«الطلب/النتيجة» والوقت (١٤ لغة) · v-read-panel (742): «الكود المقروء» ونصّ رقم الموضع (١٤ لغة) · v-cards (741): بطاقات الخيارات — أربعة مفاتيح (١٤ لغة) · v-app-director-bridge-check (740): نصّ «الجسر بنسخة قديمة» (١٤ لغة) · v-app-director-voice (739): أربعة نصوص «مع صوت/بدون صوت» والصوت الاحتياطيّ (١٤ لغة) · v-app-director (738): ٢٦ نصًّا لقسم «مخرج التطبيق» للمالك (١٤ لغة) · v-img-format (737): خمسة نصوص تحويل الصيغة · v-video-enhance-pro (736): ١٦ نصًّا لزرّ «تحسين احترافي» (١٤ لغة) · v-owner-claude-all (735): ثمانية نصوص لمنتقي المالك — «الجهد» ومستوياته الستّة و«نماذج أخرى» (١٤ لغة) · v-no-provider-names (734): أسماء المزوّدين خرجت من خيارات صانع الفيديو (١٤ لغة) · v-no-recovery-code (733): حُذفت سبعة مفاتيح رمز الاسترجاع (١٤ لغة) · v-vmk-clean-video (732): ١٩ نصًّا لقسم «تحسين فيديو» (١٤ لغة) · v-video-write/v-vmk-sections (730): نصوص مساعد الكتابة والأقسام والشخصيّات (١٤ لغة) · v-themes-ten (729): أسماء الثيمات العشرة · v-chat-edit (728): ثلاثة نصوص لتعديل التصميم الكبير بالمقاطع — طُبّق / لم يُطبَّق / انقطع (١٤ لغة). قبله v-inspire (727): ستّة نصوص لشاشة «اقتراحات» — «الإلهام» و«اقتراحات سريعة» و«مدينتك الحقيقيّة» (١٤ لغة). قبله v-formal-account (726): نصوص «حسابي» و«الباقات والنقاط» بلا رموز تعبيريّة (١٤ لغة). v-media-merge (725): قسم «صور وفيديو» ونصوص الباقات بلا أعداد صور/فيديو (١٤ لغة). v-google-login-help (724): نصّ «سجّلت بحساب Google؟» تحت خطأ الدخول بإيميل (١٤ لغة). قبله v-plans-gate (723): ٧ نصوص — سطر سبب فتح الباقات، تنبيه انتهاء الاشتراك وقربه، و«تحليل الفيديو متوقّف مؤقّتًا». قبله v-video-watch (722) + v-paypal-honest + v-fair-video: «وصلنا دفعك» وPro بلا «أولوية» وأسعار الفيديو (١٤ لغة). قبله v-pdf-docs: ٤ نصوص (تحويل Word والنصوص إلى PDF). قبله v-living-all: «ذاكرتي الحيّة» لكلّ مسجَّل (٨ نصوص) + v-redis-capacity (لا نصوص). قبله v-themes (٢): حذف «المحادثات الجديدة» مع «بيت» الخشبيّ (بعد دمج v-living-memory على ٧١٧). قبله v-living-memory: نصوص «الذاكرة الحيّة». قبله v-themes: أسماء الثيمات الثلاثة عشر. قبله v-frame-design: نصوص التصميم الجديد. قبله v-skin-wood: «خشبي» و«المحادثات الجديدة». قبله v-phone-link: نصوص ربط الهاتف والاسترجاع به. قبله v-actor-lipsync: صوت الممثل (رجل/امرأة) وحذف «(Veo 3)» من اسم الوضع. قبله v-video-seq-cooldown + v-film-mode-gate: مفتاحا انتظار المشهد التالي وبوّابة «فيلم متكامل». قبله v-agent-log: agThought وagExplored وagNoOutput. قبله v-fashion-variety: ثلاثة مفاتيح للأزياء (رقم التصميم، ١٠٠+ تصميم، شرح الإضافات). قبله v-account-tidy: نصّ خانة الإيميل، ودمجه مع v-browser-install. قبله v-browser-install: خطوات التثبيت لكلّ متصفّح. قبله دمج v-free-first-day وv-simple-login وv-settings-groups. قبله v-settings-groups: مجموعات الإعدادات ورأس الحساب، وv-simple-login: مفاتيح شاشة الدخول البسيطة. قبله v-checkout-login: مفتاحا التسجيل أوّلًا والتجديد التلقائيّ. قبله v-maha-plans: قسم مها ودقائقها. قبله v-price-tabs: أقسام الأسعار. قبله v-media-plans: مفاتيح اشتراكات الصور والفيديو وجودة الصور. قبله v-reply-export: مفتاح fileReadyTitle. قبله v-img-honest: مفتاح imgUnchanged. قبله v-settings-tidy: عنوان «مشاريعي والنسخ الاحتياطي». قبله v-owner-page. قبله v-img-undo: مفاتيح الرجوع لنسخة الصورة. قبله v-tv-no-youtube: حُذف مفتاح زرّ يوتيوب من الـ14 لغة (وقبله v-tv-matches)  · v-lighting-3d (745): ألوان الإضاءة السبعة الجديدة (١٤ لغة) · v-plan-models (746): «الوكيل الذكي» خرج من بطاقة Pro بالـ١٤ لغة · v-video-write-ask (747): نصّ «الكتابة على الفيديو غير متاحة بعد» (١٤ لغة) · v-decor-18 (748): أسماء ٦٥ خيار ديكور جديدًا (١٤ لغة) — ٧٤٧ أخذه main لـv-video-write-ask قبل الدمج · v-call-agent (750): ٥١ نصًّا لبطاقة «اتّصل بالنيابة عنّي» ونافذة التجربة والنتيجة (١٤ لغة) · v-name-no-at (751): nameNoAt بالـ١٤ لغة · v-google-cards (752): «السعر في الموقع» على البطاقة بلا سعر (١٤ لغة) — ٧٥١ أخذه main لـv-name-no-at قبل الدمج · v-vip-verified (753): خمسة نصوص لتأكيد الإيميل برمز في «حسابي» (١٤ لغة) — ٧٥٢ أخذه main لـv-google-cards قبل الدمج · v-director-story (778): نوع «قصة» في «مخرج التطبيق» — تسعة نصوص (١٤ لغة) · v-reply-dialect (779): «لهجة الصوت العربي» وأسماء اللهجات الستّ (١٤ لغة) · v-hw-1316 (781): نائب صندوق الكتابة «اكتب رسالتك هنا» في ١٢ لغة كان «ابنِ تطبيقًا أو لعبة» · v-google-retry (782): نصّ access_denied «أُلغي أو لم تسمح به» لا اتّهام المستخدم بالإلغاء (١٢ لغة) · v-play-invite (783): بطاقة دعوة مختبري Google Play (١٤ لغة) · v-pub-snap (811): زرّ سناب من الكمبيوتر (١٤ لغة) */ /* v-fx-mukhawara (755): اسم «مخورة إماراتية» في __BI بالـ١٢ لغة — ٧٥٣ و٧٥٤ أخذهما main قبل الدمج */ /* v-email-safe (756): ثلاثة نصوص لمساعد البريد — مفتاح الكتابة ناقص / مشغول / تعذّرت المسوّدة (١٤ لغة) */ /* v-email-cache (757): أربعة نصوص لمساعد البريد — إعادة توليد / المزيد / جارٍ كتابة المسوّدة / الاحتياط للمالك (١٤ لغة) */ /* v-email-thread (758): «الترجمة» و«معنى الردّ» لمساعد البريد (١٤ لغة) */ /* v-unverified-email (759): رسالة «هذا الإيميل غير مؤكَّد…» وتنبيه «أكّد إيميلك» وزرّه «أرسل الكود» (١٤ لغة) — ٧٥٦–٧٥٨ أخذها main قبل الدمج */ /* v-call-agent-paid (760): أربعة نصوص لاتّصال المشترك بالنقاط — الباقة والرصيد والحجز وتأكيد التجربة (١٤ لغة؛ ٧٥٥ و٧٥٩ أخذهما main قبل الدمج) */ /* v-provider-fail (761): svcPaused «الخدمة متوقّفة مؤقّتًا» لأدوات القراءة والاقتراح (١٤ لغة) */ /* v-ready-sheet (772): ٦ نصوص صندوق «الملفّ جاهز» (نسخ الصورة، نسخ الرابط، تمّ النسخ، تعذّر النسخ، تعذّرت المشاركة، تمّ التحميل) — ١٤ لغة */ /* v-fx-dedupe (773): «خليجي تقليدي» لباسًا لا بحرًا/خليجًا (١٠ لغات)، و«لون واحد» بالصينيّة 单色同色系 لا «أبيض وأسود» */ /* v-audit-fixes (775): نصوص إصلاحات الفحص الشامل — رسائل الدخول والأخطاء الودّيّة والاستوديوهات والتعليم والأدوات والتصدير والمحادثة والصوت (١٤ لغة)؛ ٧٧٤ نشره main بنصوص هواوي فارتفع الوسم مرّة أخرى · v-video-modes-by-result (776): أسماء الأوضاع بالنتيجة ومربّع «مقدّمة وخاتمة بتوقيعك» (١٤ لغة) · v-video-durations (777): «فيلم متكامل» بلا «سريع» (١٤ لغة) · v-office-files (784): كرت ملفّ Excel/PowerPoint في المحادثة (١٤ لغة) · v-director-timed (785): ثلاثة وعشرون نصًّا لـ«بتوقيتي» في مخرج التطبيق (١٤ لغة) · v-share-next (786): أمثلة خانة الكتابة ونافذة المشاركة و«مشاركة» بجانب كلّ تحميل (١٤ لغة) · v-owner-reset-link (787): «رابط استرجاع الحساب» للمالك (١٤ لغة) · v-owner-reset-find (788): رسالتا حساب Google والحساب الغائب (١٤ لغة) · v-director-publish (789): «انشر في حساباتي» في مخرج التطبيق (١٤ لغة) · v-bridge-disk (790): «مساحة قرص الجسر» في المخرج (١٤ لغة) · v-owner-reset-records (792): «حسابات محتملة» و«أين بحثت» و«ما اكتمل البحث» و«بحث PayPal الكامل مقفل» لرابط الاسترجاع (١٤ لغة) · v-owner-link-sub (793): ١٣ نصًّا لـ«ربط اشتراك Stripe» في لوحة المالك (١٤ لغة) — ٧٩٢ أخذه main لـv-owner-reset-records قبل الدمج · v-director-upload (795): «ارفع فيديو جاهز» في مخرج التطبيق (١٤ لغة) · v-director-endcard (796): «باركود التطبيق في آخر الفيديو» في مخرج التطبيق — ٦ نصوص (١٤ لغة) · v-director-erase (797): «امسح اسم أو كتابة» في مخرج التطبيق (١٤ لغة) */ /* v-lock-fixes (791): نصوص بنود الأبواب المقفلة — الباقة الأدنى والتجديد بالبطاقة وتحميل PayPal وتجهيز Google Pay والتحقّق من الدفع، ونصّ نجاح الدفع بلا «وضع تجريبي» (١٤ لغة) */ /* v-audit-main (805): دمج main (٨٠٤) فوق فرع الأبواب المقفلة (٧٩١) */ /* v-audit-main-2 (807): دمج main (٨٠٦) فوق الأبواب المقفلة (٨٠٥) · v-talk-room-simple (810): شريط «خل ربعك يلقونك» بعد التسجيل (١٤ لغة) · v-religion-dialog (812): عنوان حقل المتابعة ومثاله في «التفسير الديني» (١٤ لغة) · v-socpub-switch (813): «غيّر الحساب» جنب المنصّة الموصولة في لوحة النشر (١٤ لغة) · v-room-ml-fit (814): اسم «غرفة الربع» ونصّ بطاقتها بالملايالامية = اسم الصفحة (ml) */
+    sc.src = 'i18n/' + lg + '.js?v=822'; /* v-hw-resubmit-2 (774): أسطر «أفكار بلا صورة» في الديكور (١٤ لغة) · v-video-subs (771): «الفيديو بالذكاء الاصطناعي للمشتركين» — سطر الباقات وردّ الميزة (١٤ لغة) · v-rest-fixes (769): سقف الصور في الساعة وبدء الفيديو (زحام · رفض) — ١٤ لغة · v-app-director-watchdog (768): نصّا «تعذّر تصويره» و«صورة ثابتة» لمخرج التطبيق بعد دمج main (١٤ لغة) · v-misc (767): الدفعة ٦ — المتفرّقات من حزم ten-a (ملاحظة القدرات، رفض سلّة ستايل AI، نصوص الطوابع والتعديل، وغيرها) — ١٤ لغة · v-en-ui (766): الدفعة ٥ — ردّ الحدّ وتأكيد النقاط وصفحة المالك والإحالة ومراجعة الكود والبورصة ولوحة الطوابع وأزرار لوحة العمل واسم أنماط الصور (١٤ لغة) · v-acct-delete (765): ١٢ نصًّا لحذف الحساب من «حسابي» + v-logout-wipe: تأكيدا الخروج + v-about-truth: «عن البرنامج» بلا مزوّدين (١٤ لغة) · v-plans-real-balance (764): نصّان لسطر الباقات بالرصيد الحقيقيّ — «رصيدك وتحتاج» و«رصيدك وما يكفي» (١٤ لغة) · v-owner-inbox (763): خمسة مفاتيح لصندوق المالك (١٤ لغة) · v-ai-video-speed (749): خمس حالات جديدة لـ«فيديو AI فقط» في القاموس الثنائيّ · v-rich-reply (744): زرّ بطاقة الأسئلة «اعرض التفاصيل» (١٤ لغة) · v-work-log (743): ستّة نصوص لصندوق العمل — «عمل لمدّة» و«الطلب/النتيجة» والوقت (١٤ لغة) · v-read-panel (742): «الكود المقروء» ونصّ رقم الموضع (١٤ لغة) · v-cards (741): بطاقات الخيارات — أربعة مفاتيح (١٤ لغة) · v-app-director-bridge-check (740): نصّ «الجسر بنسخة قديمة» (١٤ لغة) · v-app-director-voice (739): أربعة نصوص «مع صوت/بدون صوت» والصوت الاحتياطيّ (١٤ لغة) · v-app-director (738): ٢٦ نصًّا لقسم «مخرج التطبيق» للمالك (١٤ لغة) · v-img-format (737): خمسة نصوص تحويل الصيغة · v-video-enhance-pro (736): ١٦ نصًّا لزرّ «تحسين احترافي» (١٤ لغة) · v-owner-claude-all (735): ثمانية نصوص لمنتقي المالك — «الجهد» ومستوياته الستّة و«نماذج أخرى» (١٤ لغة) · v-no-provider-names (734): أسماء المزوّدين خرجت من خيارات صانع الفيديو (١٤ لغة) · v-no-recovery-code (733): حُذفت سبعة مفاتيح رمز الاسترجاع (١٤ لغة) · v-vmk-clean-video (732): ١٩ نصًّا لقسم «تحسين فيديو» (١٤ لغة) · v-video-write/v-vmk-sections (730): نصوص مساعد الكتابة والأقسام والشخصيّات (١٤ لغة) · v-themes-ten (729): أسماء الثيمات العشرة · v-chat-edit (728): ثلاثة نصوص لتعديل التصميم الكبير بالمقاطع — طُبّق / لم يُطبَّق / انقطع (١٤ لغة). قبله v-inspire (727): ستّة نصوص لشاشة «اقتراحات» — «الإلهام» و«اقتراحات سريعة» و«مدينتك الحقيقيّة» (١٤ لغة). قبله v-formal-account (726): نصوص «حسابي» و«الباقات والنقاط» بلا رموز تعبيريّة (١٤ لغة). v-media-merge (725): قسم «صور وفيديو» ونصوص الباقات بلا أعداد صور/فيديو (١٤ لغة). v-google-login-help (724): نصّ «سجّلت بحساب Google؟» تحت خطأ الدخول بإيميل (١٤ لغة). قبله v-plans-gate (723): ٧ نصوص — سطر سبب فتح الباقات، تنبيه انتهاء الاشتراك وقربه، و«تحليل الفيديو متوقّف مؤقّتًا». قبله v-video-watch (722) + v-paypal-honest + v-fair-video: «وصلنا دفعك» وPro بلا «أولوية» وأسعار الفيديو (١٤ لغة). قبله v-pdf-docs: ٤ نصوص (تحويل Word والنصوص إلى PDF). قبله v-living-all: «ذاكرتي الحيّة» لكلّ مسجَّل (٨ نصوص) + v-redis-capacity (لا نصوص). قبله v-themes (٢): حذف «المحادثات الجديدة» مع «بيت» الخشبيّ (بعد دمج v-living-memory على ٧١٧). قبله v-living-memory: نصوص «الذاكرة الحيّة». قبله v-themes: أسماء الثيمات الثلاثة عشر. قبله v-frame-design: نصوص التصميم الجديد. قبله v-skin-wood: «خشبي» و«المحادثات الجديدة». قبله v-phone-link: نصوص ربط الهاتف والاسترجاع به. قبله v-actor-lipsync: صوت الممثل (رجل/امرأة) وحذف «(Veo 3)» من اسم الوضع. قبله v-video-seq-cooldown + v-film-mode-gate: مفتاحا انتظار المشهد التالي وبوّابة «فيلم متكامل». قبله v-agent-log: agThought وagExplored وagNoOutput. قبله v-fashion-variety: ثلاثة مفاتيح للأزياء (رقم التصميم، ١٠٠+ تصميم، شرح الإضافات). قبله v-account-tidy: نصّ خانة الإيميل، ودمجه مع v-browser-install. قبله v-browser-install: خطوات التثبيت لكلّ متصفّح. قبله دمج v-free-first-day وv-simple-login وv-settings-groups. قبله v-settings-groups: مجموعات الإعدادات ورأس الحساب، وv-simple-login: مفاتيح شاشة الدخول البسيطة. قبله v-checkout-login: مفتاحا التسجيل أوّلًا والتجديد التلقائيّ. قبله v-maha-plans: قسم مها ودقائقها. قبله v-price-tabs: أقسام الأسعار. قبله v-media-plans: مفاتيح اشتراكات الصور والفيديو وجودة الصور. قبله v-reply-export: مفتاح fileReadyTitle. قبله v-img-honest: مفتاح imgUnchanged. قبله v-settings-tidy: عنوان «مشاريعي والنسخ الاحتياطي». قبله v-owner-page. قبله v-img-undo: مفاتيح الرجوع لنسخة الصورة. قبله v-tv-no-youtube: حُذف مفتاح زرّ يوتيوب من الـ14 لغة (وقبله v-tv-matches)  · v-lighting-3d (745): ألوان الإضاءة السبعة الجديدة (١٤ لغة) · v-plan-models (746): «الوكيل الذكي» خرج من بطاقة Pro بالـ١٤ لغة · v-video-write-ask (747): نصّ «الكتابة على الفيديو غير متاحة بعد» (١٤ لغة) · v-decor-18 (748): أسماء ٦٥ خيار ديكور جديدًا (١٤ لغة) — ٧٤٧ أخذه main لـv-video-write-ask قبل الدمج · v-call-agent (750): ٥١ نصًّا لبطاقة «اتّصل بالنيابة عنّي» ونافذة التجربة والنتيجة (١٤ لغة) · v-name-no-at (751): nameNoAt بالـ١٤ لغة · v-google-cards (752): «السعر في الموقع» على البطاقة بلا سعر (١٤ لغة) — ٧٥١ أخذه main لـv-name-no-at قبل الدمج · v-vip-verified (753): خمسة نصوص لتأكيد الإيميل برمز في «حسابي» (١٤ لغة) — ٧٥٢ أخذه main لـv-google-cards قبل الدمج · v-director-story (778): نوع «قصة» في «مخرج التطبيق» — تسعة نصوص (١٤ لغة) · v-reply-dialect (779): «لهجة الصوت العربي» وأسماء اللهجات الستّ (١٤ لغة) · v-hw-1316 (781): نائب صندوق الكتابة «اكتب رسالتك هنا» في ١٢ لغة كان «ابنِ تطبيقًا أو لعبة» · v-google-retry (782): نصّ access_denied «أُلغي أو لم تسمح به» لا اتّهام المستخدم بالإلغاء (١٢ لغة) · v-play-invite (783): بطاقة دعوة مختبري Google Play (١٤ لغة) · v-pub-snap (811): زرّ سناب من الكمبيوتر (١٤ لغة) */ /* v-fx-mukhawara (755): اسم «مخورة إماراتية» في __BI بالـ١٢ لغة — ٧٥٣ و٧٥٤ أخذهما main قبل الدمج */ /* v-email-safe (756): ثلاثة نصوص لمساعد البريد — مفتاح الكتابة ناقص / مشغول / تعذّرت المسوّدة (١٤ لغة) */ /* v-email-cache (757): أربعة نصوص لمساعد البريد — إعادة توليد / المزيد / جارٍ كتابة المسوّدة / الاحتياط للمالك (١٤ لغة) */ /* v-email-thread (758): «الترجمة» و«معنى الردّ» لمساعد البريد (١٤ لغة) */ /* v-unverified-email (759): رسالة «هذا الإيميل غير مؤكَّد…» وتنبيه «أكّد إيميلك» وزرّه «أرسل الكود» (١٤ لغة) — ٧٥٦–٧٥٨ أخذها main قبل الدمج */ /* v-call-agent-paid (760): أربعة نصوص لاتّصال المشترك بالنقاط — الباقة والرصيد والحجز وتأكيد التجربة (١٤ لغة؛ ٧٥٥ و٧٥٩ أخذهما main قبل الدمج) */ /* v-provider-fail (761): svcPaused «الخدمة متوقّفة مؤقّتًا» لأدوات القراءة والاقتراح (١٤ لغة) */ /* v-ready-sheet (772): ٦ نصوص صندوق «الملفّ جاهز» (نسخ الصورة، نسخ الرابط، تمّ النسخ، تعذّر النسخ، تعذّرت المشاركة، تمّ التحميل) — ١٤ لغة */ /* v-fx-dedupe (773): «خليجي تقليدي» لباسًا لا بحرًا/خليجًا (١٠ لغات)، و«لون واحد» بالصينيّة 单色同色系 لا «أبيض وأسود» */ /* v-audit-fixes (775): نصوص إصلاحات الفحص الشامل — رسائل الدخول والأخطاء الودّيّة والاستوديوهات والتعليم والأدوات والتصدير والمحادثة والصوت (١٤ لغة)؛ ٧٧٤ نشره main بنصوص هواوي فارتفع الوسم مرّة أخرى · v-video-modes-by-result (776): أسماء الأوضاع بالنتيجة ومربّع «مقدّمة وخاتمة بتوقيعك» (١٤ لغة) · v-video-durations (777): «فيلم متكامل» بلا «سريع» (١٤ لغة) · v-office-files (784): كرت ملفّ Excel/PowerPoint في المحادثة (١٤ لغة) · v-director-timed (785): ثلاثة وعشرون نصًّا لـ«بتوقيتي» في مخرج التطبيق (١٤ لغة) · v-share-next (786): أمثلة خانة الكتابة ونافذة المشاركة و«مشاركة» بجانب كلّ تحميل (١٤ لغة) · v-owner-reset-link (787): «رابط استرجاع الحساب» للمالك (١٤ لغة) · v-owner-reset-find (788): رسالتا حساب Google والحساب الغائب (١٤ لغة) · v-director-publish (789): «انشر في حساباتي» في مخرج التطبيق (١٤ لغة) · v-bridge-disk (790): «مساحة قرص الجسر» في المخرج (١٤ لغة) · v-owner-reset-records (792): «حسابات محتملة» و«أين بحثت» و«ما اكتمل البحث» و«بحث PayPal الكامل مقفل» لرابط الاسترجاع (١٤ لغة) · v-owner-link-sub (793): ١٣ نصًّا لـ«ربط اشتراك Stripe» في لوحة المالك (١٤ لغة) — ٧٩٢ أخذه main لـv-owner-reset-records قبل الدمج · v-director-upload (795): «ارفع فيديو جاهز» في مخرج التطبيق (١٤ لغة) · v-director-endcard (796): «باركود التطبيق في آخر الفيديو» في مخرج التطبيق — ٦ نصوص (١٤ لغة) · v-director-erase (797): «امسح اسم أو كتابة» في مخرج التطبيق (١٤ لغة) */ /* v-lock-fixes (791): نصوص بنود الأبواب المقفلة — الباقة الأدنى والتجديد بالبطاقة وتحميل PayPal وتجهيز Google Pay والتحقّق من الدفع، ونصّ نجاح الدفع بلا «وضع تجريبي» (١٤ لغة) */ /* v-audit-main (805): دمج main (٨٠٤) فوق فرع الأبواب المقفلة (٧٩١) */ /* v-audit-main-2 (807): دمج main (٨٠٦) فوق الأبواب المقفلة (٨٠٥) · v-talk-room-simple (810): شريط «خل ربعك يلقونك» بعد التسجيل (١٤ لغة) · v-religion-dialog (812): عنوان حقل المتابعة ومثاله في «التفسير الديني» (١٤ لغة) · v-socpub-switch (813): «غيّر الحساب» جنب المنصّة الموصولة في لوحة النشر (١٤ لغة) · v-room-ml-fit (814): اسم «غرفة الربع» ونصّ بطاقتها بالملايالامية = اسم الصفحة (ml) */
     sc.onload = sc.onerror = function(){
       (I18N_LOADING[lg]||[]).forEach(function(f){ try{ f(); }catch(_){ __swallow(_, "misc:app-04-i18n-state#1"); }});
       delete I18N_LOADING[lg];
@@ -8090,6 +8099,15 @@ function idbSet(key, val){
     tx.objectStore(IDB_STORE).put(val, key);
     tx.oncomplete = () => { db.close(); res(); };
     tx.onerror = () => { db.close(); rej(tx.error); };
+    tx.onabort = () => { db.close(); rej(tx.error); }; /* v-song: امتلاء المساحة يُجهض المعاملة بلا error — كان الانتظار لا ينتهي */
+  }));
+}
+function idbDel(key){
+  return idbOpen().then(db => new Promise((res, rej) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).delete(key);
+    tx.oncomplete = () => { db.close(); res(); };
+    tx.onerror = tx.onabort = () => { db.close(); rej(tx.error); };
   }));
 }
 function idbGet(key){
@@ -8778,6 +8796,12 @@ function __chatsMergeServer(server, deletedIds){
       && !/^\s*</.test(p.code) && /(^|\n)\s*(import |def |print\()/.test(p.code)) p.codeType = 'python';
   };
   var fpBefore = __fingerprint(state.projects);
+  /* v-song-video: بطاقة فيديو الأغنية تتقدّم داخل رسالتها (نموذج ← رقم مهمّة مدفوعة ← فيديو) فلا يتغيّر عدد الرسائل. نسخة قديمة منها من جهاز
+     آخر كانت تمحو الفيديو المدفوع: المحلّيّة تبقى ما لم تكن نسخة السيرفر أبعد منها (مشاهد أكثر أو مركَّبة) وفيها المهمّة الجارية هنا. */
+  var __vidCard = function(m){ var c = m && m.cards && m.cards.song; return c && c.v ? c : null; }, __cardNewer = false;
+  var __sameVidCard = function(a, b){ var x = __vidCard(a), y = __vidCard(b); return !!(x && y && x.id === y.id); };
+  var __newerVidCard = function(lm, sm){ var x = __vidCard(lm), y = __vidCard(sm), a = x.clips || 0, b = y.clips || 0;
+    return (!x.task || (y.tasks || []).indexOf(x.task) !== -1) && (b > a || (b === a && !x.mixed && !!y.mixed)); };
   // v381c: بسّط — السيرفر هو المصدر الوحيد.
   const localById = Object.create(null);
   state.projects.forEach(p => { if(p && p.id) localById[p.id] = p; });
@@ -8795,6 +8819,7 @@ function __chatsMergeServer(server, deletedIds){
         const merged = sMsgs.map((sm, idx) => {
           const lm = lMsgs[idx];
           if(!lm) return sm;
+          if(__sameVidCard(lm, sm)) return __newerVidCard(lm, sm) ? sm : lm;
           // لو المحلي فيه محتوى والسيرفر فاضي → خذ المحلي
           if(lm.content && (!sm.content || sm.content === '[media]')) return lm;
           // لو المحلي أطول بكثير → خذ المحلي (السيرفر مقصوص)
@@ -8808,6 +8833,8 @@ function __chatsMergeServer(server, deletedIds){
           return sm;
         });
         local.messages = merged;
+      }else if(sMsgs.length === lMsgs.length){
+        lMsgs.forEach((lm, idx) => { if(__sameVidCard(lm, sMsgs[idx]) && __newerVidCard(lm, sMsgs[idx])){ lMsgs[idx] = sMsgs[idx]; __cardNewer = true; } });
       }
       if(sp.title && !local.title) local.title = sp.title;
       if((Number(sp.updatedAt) || 0) > (Number(local.updatedAt) || 0)) local.updatedAt = Number(sp.updatedAt); // v-chat-order: كتابة من جهاز آخر
@@ -8831,7 +8858,7 @@ function __chatsMergeServer(server, deletedIds){
   result.sort((a, b) => __projTs(a) - __projTs(b));
   state.projects = result;
   var fpAfter = __fingerprint(result);
-  if(fpAfter === fpBefore){
+  if(fpAfter === fpBefore && !__cardNewer){
     // v382: لا تغيير → لا إعادة رسم = لا وميض
     return false;
   }
@@ -9305,6 +9332,7 @@ function histDeleteProject(p, provKey){
   if(!confirm(t('confirmDeleteProject').replace('{name}', p.title))) return;
   const __delId = p.id;
   try{ if(window.chatsMarkDeleted) chatsMarkDeleted(__delId); }catch(e){ __swallow(e, 'hist:delete#tombstone'); }
+  if(typeof window.omranClipForget === 'function') window.omranClipForget(__delId); // v-music-upload: ملفّه المرفوع يُحذف معها
   state.projects = state.projects.filter(x => x.id !== __delId);
   if(state.currentId === __delId){
     const sameProv = state.projects.filter(x => (x.provider || provKey) === provKey);
@@ -9906,7 +9934,7 @@ function renderMessages(keepScroll){
     if(m.role !== 'user' && Array.isArray(m._agParts) && m._agParts.length && window.omranAgentLog){
       try{ div.appendChild(window.omranAgentLog.render(m._agParts)); }catch(e){ __swallow(e, 'agent:log'); }
     }
-    if (m.cards && typeof window.omranRenderCards === 'function') { try{ div.appendChild(window.omranRenderCards(m.cards)); }catch(e){ __swallow(e, 'ui:cards'); } } /* v-cards: الرقائق والبطاقات فوق نصّ الردّ (كما شريط صور البحث) — المواقع بزرّ المصادر تحته */
+    if (m.cards && typeof window.omranRenderCards === 'function') { try{ div.appendChild(window.omranRenderCards(m.cards)); }catch(e){ __swallow(e, 'ui:cards'); } } else if(m.cards) window.__omCardsMissed = 1; /* v-song-phone-keep: رُسمت من المرآة قبل app-37 فضاعت البطاقة */ /* v-cards: الرقائق والبطاقات فوق نصّ الردّ (كما شريط صور البحث) — المواقع بزرّ المصادر تحته */
     div.appendChild(textDiv);
     // v-read-panel: `مسار:سطر` في ردّ قرأ ملفّات GitHub يصير رقمًا يفتح السطر في لوحة «الكود المقروء»
     if(m.role !== 'user' && Array.isArray(m._agParts) && window.omranReadPanel){
@@ -10117,7 +10145,7 @@ function renderMessages(keepScroll){
           if(__big && typeof window.omranGoldBadgeFill === 'function'){
             window.omranGoldBadgeFill(chip, a);
           } else {
-            chip.textContent = a.isVideoWatch ? '🎬 ' + (a.label || a.name) : '📄 ' + a.name; // v-video-watch
+            chip.textContent = a.isVideoWatch || a.isAudioClip ? (a.isAudioClip ? '🎵 ' : '🎬 ') + (a.label || a.name) : '📄 ' + a.name; // v-video-watch
           }
           if(a.text){
             chip.style.cursor = 'pointer';
@@ -10181,7 +10209,7 @@ function renderMessages(keepScroll){
       const __copyKey = m.role === 'user' ? 'copyCode' : 'copyMsgTitle';
       if(m.role !== 'user'){
         // إعادة توليد آخر الدور من سؤال المستخدم نفسه — بلا فقاعة مكررة.
-        if(!document.documentElement.classList.contains('mobile-ui') && !m._loading && !m.askAllReply && !m.isAskAllPrep && !__limitMsg){
+        if(!document.documentElement.classList.contains('mobile-ui') && !m._loading && !m.askAllReply && !m.isAskAllPrep && !__limitMsg && !(m.cards && m.cards.kind === 'song')){ /* v-song: الإعادة تمسح ما بعد السؤال — والأغنية مدفوعة */
           const retryBtn = document.createElement('button');
           retryBtn.type = 'button';
           retryBtn.title = t('msgRegenerate');
@@ -11408,6 +11436,7 @@ function renderMessages(keepScroll){
   }
   function backSync(){
     if(backIgnore) return; /* رجوع منّا لم يصل بعد: نكمل عند popstate (دفعٌ قبله يسابقه) */
+    if(window.__omranBackHold) return; /* v-tv-dubaiplus-frame: التلفزيون يرجع فوق مدخل إطار دبي+ — يطلب sync حين ينتهي */
     var open = openLayers(), st = backState(), cur = backOurs(st) ? st.omranSeq : 0, popCur = false;
     backStack = backStack.filter(function(x){
       if(open.indexOf(x.id) >= 0) return true;
@@ -11455,7 +11484,7 @@ function renderMessages(keepScroll){
   /* الشاشات التي تُنشأ عند فتحها (التلفزيون): نربطها لحظة أول لمسة قبل وصول الحدث إليها */
   document.addEventListener('touchstart', ensureBound, { capture: true, passive: true });
   /* v-maha-win-touch: ids/sheet لمراقبة إغلاق مها — «داخل النافذة» يُقرأ من الخريطة نفسها لا من نسخة */
-  window.omranSwipeBack = { close: function(){ var t = topTool(); return t ? closeTool(t) : false; }, top: topTool,
+  window.omranSwipeBack = { close: function(){ var t = topTool(); return t ? closeTool(t) : false; }, top: topTool, sync: backSchedule,
     ids: function(){ return Object.keys(MAP); }, sheet: function(id){ return !!SELF[id]; } };
 })();
 // ===== v199: reply action bar helpers (⋮ convert menu) =====
@@ -13304,7 +13333,7 @@ $('#btnDeleteAll').onclick = () => {
   if(!confirm(t('confirmDeleteAll'))) return;
   // v381: حذف كل المحادثات عبر chats_delete (tombstone) — ما يمسح السيرفر بالكامل.
   const __allIds = state.projects.map(p => p.id).filter(Boolean);
-  try{ __allIds.forEach(id => { if(window.chatsMarkDeleted) chatsMarkDeleted(id); }); }catch(err){ __swallow(err, "misc:app-05-ui#5"); }
+  try{ __allIds.forEach(id => { if(window.chatsMarkDeleted) chatsMarkDeleted(id); if(typeof window.omranClipForget === 'function') window.omranClipForget(id); }); }catch(err){ __swallow(err, "misc:app-05-ui#5"); }
   state.projects = [];
   const id = 'p_' + Date.now();
   state.projects.push({id, title: t('defaultProjectTitle'), messages: [], code: ''});
@@ -13590,6 +13619,7 @@ $('#btnDeleteAll').onclick = () => {
     if(!confirm(t('confirmDeleteChat'))) return;
     const __delId = state.currentId;
     try{ if(window.chatsMarkDeleted) chatsMarkDeleted(__delId); }catch(err){ __swallow(err, "misc:app-05-ui#12"); }
+    if(typeof window.omranClipForget === 'function') window.omranClipForget(__delId); // v-music-upload
     state.projects = state.projects.filter(p => p.id !== __delId);
     if(!state.projects.length){
       state.projects.push({id: 'p_' + Date.now(), title: t('defaultProjectTitle'), messages: [], code: ''});
@@ -19394,7 +19424,7 @@ function __omranShownRunStartedAt(){
   }catch(e){ __swallow(e, 'ui:stop-grace'); return 0; }
 }
 btnStop.onclick = () => {
-  stopAllSpeaking();
+  stopAllSpeaking(true); // إيقاف الردّ لا يوقف أغنية تشتغل
   if(isListening && recognizer){ recognizer.stop(); }
   if(genAbortController){
     const __startedAt = __omranShownRunStartedAt();
@@ -22900,7 +22930,7 @@ async function mahaCallLoop(){
       if(mahaMediaRecorder && mahaMediaRecorder.state === 'recording'){ try{ mahaMediaRecorder.stop(); }catch(_e){ __swallow(_e, "misc:app-08-maha#recstop"); } }
       var __m = mahaMicMsg(e);
       mahaSetState('error', __m);
-      mahaCallActive = false;
+      mahaEndCall(); // v-song-play-phone: شريط المكالمة الشفّاف كان يبقى فوق الشاشة بعد فشل المايك ويأكل كلّ ضغطة تحته
       alert(__m);
       break;
     }
@@ -24064,7 +24094,7 @@ function renderAttachStrip(){
       } else {
         const name = document.createElement('span');
         name.className = 'name';
-        name.textContent = (a.isVideoWatch ? '🎬 ' + (a.label || a.name) : a.name) + (a.pending ? ' ⏳' : (a.error ? ' ⚠️' : ''));
+        name.textContent = (a.isVideoWatch || a.isAudioClip ? (a.isAudioClip ? '🎵 ' : '🎬 ') + (a.label || a.name) : a.name) + (a.pending ? ' ⏳' : (a.error ? ' ⚠️' : ''));
         chip.appendChild(name);
       }
       /* v-paste-attach: عرض محتوى المرفق النصّي في تبويب «الكود» قبل الإرسال */
@@ -25217,14 +25247,28 @@ function omranFilesToTool(files, tool){
 async function omranIngestFiles(files, opts){
   files = Array.from(files || []);
   opts = opts || {};
-  for(const file of files){
+  for(let file of files){
+    let hold = null;
+    const settle = (att) => { const i = pendingAttachments.indexOf(hold); if(i !== -1) pendingAttachments.splice(i, 1, ...(att ? [att] : [])); hold = null; }; // شالها المستخدم وهي ⏳ = لا ترجع
     try{
+      /* v-music-upload: شريحة ⏳ حتّى يُقرأ الملفّ وتُعرف مدّته، فمن ضغط «إرسال» قبلها يُطلب منه الانتظار بدل أن يضيع ملفّه. وapp-32 في
+         الجزء المؤجّل، فمن أرفق قبل وصوله رُفض ملفّه بـ«أرسله PDF»: تُقرأ البايتات أوّلًا (الحقل يُمسح) ثمّ يُنتظر. */
+      if(/^(?:audio|video)\//i.test(file.type || '') || /\.(?:mp3|m4a|aac|og[ga]|opus|wav|flac|mp4|m4v|mov|webm|3gp)$/i.test(file.name || '')){
+        hold = { name: file.name, isImage: false, pending: true, text: '' };
+        pendingAttachments.push(hold); renderAttachStrip();
+        if(window.__omLateReady === false && file.size <= 104857600){
+          file = new File([await file.arrayBuffer()], file.name, { type: file.type || '' });
+          await new Promise((r) => { if(window.__omLateReady !== false) return r(); window.addEventListener('om:late-ready', r, { once: true }); setTimeout(r, 15000); });
+        }
+      }
       /* v-video-watch: الفيديو كان يسقط في الفرع الأخير فيُقرأ نصًّا ثنائيًّا ويُرسل مرفقًا نصّيًّا — صار شريحة 🎬 تُشاهَد
          وتُسمَع عند الإرسال (app-32؛ حدّه ١٠٠MB لا حدّ المرفقات ٢٥MB). */
-      if(typeof window.omranIsVideoFile === 'function' && window.omranIsVideoFile(file)){
-        pendingAttachments.push(await window.omranVideoAttachment(file));
+      if(typeof window.omranIsVideoFile === 'function' && (window.omranIsVideoFile(file) || window.omranIsAudioFile(file))){ // v-music-upload: والصوت شريحة 🎵
+        const att = await window.omranVideoAttachment(file);
+        if(hold) settle(att); else pendingAttachments.push(att);
         continue;
       }
+      if(hold) settle();
       if(file.size > MAX_ATTACH_FILE_BYTES){
         console.error('attach file too large', file.name, file.size);
         pendingAttachments.push({ name: file.name, isImage: false, error: true, text: '⚠️ ' + file.name + ': ' + t('attachTruncated') });
@@ -25294,6 +25338,7 @@ async function omranIngestFiles(files, opts){
       }
     }catch(err){
       console.error('attach read error', err);
+      if(hold) settle();
       /* v-attach-huawei: الفشل الصامت كان يترك الشريط فاضيًا بلا كلمة — شريحة خطأ مرئيّة + بلاغ تشخيصيّ */
       pendingAttachments.push({ name: (file && file.name) || 'file', isImage: false, error: true, text: '⚠️ ' + t('attachReadFail') + ((file && file.name) ? ' (' + file.name + ')' : '') });
       omranPickerDiag('read-failed', null, err);
@@ -26363,6 +26408,7 @@ async function omranApplyChatImgBudget(lastTurn, imgs, turns){
   try{ textChars = new Blob([JSON.stringify(turns || [])]).size; }catch(e){ textChars = JSON.stringify(turns || []).length * 2; }
   const b = await omranChatImgBudget(imgs, textChars);
   if(b.images.length) lastTurn.images = b.images;
+  if(b.images.some(g => g && g.previous)) lastTurn.content = String(lastTurn.content || '') + '\n\n' + OMRAN_PREV_IMG_NOTE; // v-two-images: الملاحظة إن بقيت السابقة
   if(b.dropped){
     let t = String(lastTurn.content || '');
     if(b.droppedMemory) t = t.replace(/\n*\[ملاحظة للنموذج: الصورة memory\.png[^\]]*\]/, '');
@@ -27681,6 +27727,30 @@ function omranOwnerUndoIsImage(messages){
     return false;
   }catch(e){ __swallow(e, 'ui:owner-undo'); return false; }
 }
+/* v-two-images (المالك ١٤ ديسمبر «شوفلي المشكله»): هل في آخر n رسائل صورة (مرفق حقيقيّ أو رسمة بالرمز __IMG_n__ أو رابط /i/)؟
+   شرط إرفاق الصورة السابقة مع صورة جديدة — صورة قديمة بعيدة لا تُعاد. */
+function omranRecentImageTurn(messages, n){
+  try{
+    const list = Array.isArray(messages) ? messages.slice(-(n || 6)) : [];
+    return list.some((m) => !!m && ((Array.isArray(m.attachments) && m.attachments.some(a => a && a.isImage && !a._fromMemory))
+      || (m.role === 'assistant' && /__IMG_\d+__|\(\s*\/i\/[\w-]+\.(?:jpe?g|png|webp)\s*\)/i.test(String(m.content || '')))));
+  }catch(e){ __swallow(e, 'ui:recent-image'); return false; }
+}
+const OMRAN_PREV_IMG_NOTE = '[ملاحظة للنموذج: مع هذه الرسالة صورتان — الأولى previous.png هي آخر صورة سابقة في المحادثة أرفقها التطبيق، والأخيرة هي ما أرفقه المستخدم الآن. إن طلب (الآن أو في رسالة سابقة) وضع المرفقة داخل السابقة — باركود أو شعار أو ختم أو توقيع — فاستدعِ edit_image مرّة واحدة بـbase: "previous" وpaste {x, y, w} (مركز اللصق وعرضه نسبًا من السابقة، مقيسة ممّا تراه فيها)، وضع في instruction ما يتغيّر غير ذلك ومعه إزالة ما سيغطّيه اللصق، أو اتركها فارغة للّصق وحده. لا تطلب إرسال الصورة مرّة أخرى. وإن لم تكن الرسالة عن السابقة فتجاهلها ولا تذكرها.]';
+/* v-two-images: صورة جديدة وحيدة بعد صورة حديثة في المحادثة (ملصق ثمّ باركوده) — كانت الجديدة تكتب فوق lastEditedImage، والخادم يُسقط
+   صور الأدوار السابقة (v-image-stale)، فلا يرى النموذج إلّا واحدة ويطلب الأخرى في كلّ دور. تُلتقط السابقة قبل الكتابة فوقها، وتُرسل
+   مع الجديدة في دور المحادثة وحده (omranPrevFirst) — لا مسارات التعديل المحلّيّة، فتلك تعدّ الصور للدمج. */
+function omranPrevImageForChat(cur, imageAttachments){
+  try{
+    const fresh = (imageAttachments || []).filter(a => a && a.dataUrl && !a._fromMemory);
+    const pb = cur && cur.lastEditedImage && cur.lastEditedImage.b64;
+    if(fresh.length !== 1 || !pb || String(fresh[0].dataUrl).split(',')[1] === pb || !omranRecentImageTurn(cur.messages, 6)) return null;
+    const mime = cur.lastEditedImage.mime || 'image/png';
+    return { dataUrl: 'data:' + mime + ';base64,' + pb, mime: mime, name: 'previous.png', fromMemory: true, previous: true };
+  }catch(e){ __swallow(e, 'upload:prev-image'); return null; }
+}
+/* صور الدور الأخير: السابقة أوّلًا والمرفقة تبقى الأخيرة (مرجع الأدوات)؛ الميزانيّة بعدها تُسقط صورة الذاكرة أوّلًا، والملاحظة في omranApplyChatImgBudget. */
+function omranPrevFirst(imgs, prev){ if(prev && Array.isArray(imgs) && imgs.length === 1) imgs.unshift(prev); return imgs; }
 function omranPrevTurnHadImage(messages){
   try{
     const list = Array.isArray(messages) ? messages : [];
@@ -29794,8 +29864,8 @@ async function __sendPromptCore(){
     return;
   }
   /* v-video-watch: فيديو مرفق = يُشاهَد ويُسمَع (app-32) — قبل بوّابات الوسائط كي لا يُفهم «وش يقول في الفيديو؟» طلبَ إنشاء فيديو. */
-  const __vwAtt = pendingAttachments.find(a => a && a.isVideoWatch);
-  if(typeof window.omranVideoWriteSend === 'function' && omranVideoWriteGate(text, __vwAtt)){ await window.omranVideoWriteSend(text, __vwAtt); return; } if(__vwAtt && typeof window.omranVideoWatchSend === 'function'){ await window.omranVideoWatchSend(text, __vwAtt); return; }
+  const __vwAtt = pendingAttachments.find(a => a && a.isVideoWatch); if(!__vwAtt && typeof window.omranClipSend === 'function' && window.omranClipSend(text)) return; /* v-music-upload: مقطع صوت ← بطاقته (app-47) */
+  if(typeof window.omranVideoWriteSend === 'function' && omranVideoWriteGate(text, __vwAtt)){ await window.omranVideoWriteSend(text, __vwAtt); return; } if(__vwAtt && typeof window.omranVideoWatchSend === 'function'){ await window.omranVideoWatchSend(text, __vwAtt); return; } if(typeof window.omranSongSend === 'function' && window.omranSongSend(text)) return; /* v-song */
 
   /* v-media-gate: طبقتان قبل أيّ مسار وسائط كلماتيّ — (١) كلام «عن» الوسائط = لا إنشاء؛ (٢) وإلّا المصنّف الرخيص
      على الخادم. يُستدعى فقط حين تحوي الرسالة كلمة وسائط وبلا صورة مرفقة؛ تعذّره = null فتحكم التعابير المضيَّقة. */
@@ -30101,7 +30171,7 @@ async function __sendPromptCore(){
   // عند إعادة التوليد نعيد استخدام مرفقات السؤال الأصلي؛ وعند التحرير مع
   // مرفقات جديدة نعتمد الجديدة. هكذا لا تضيع الصورة/الملف بصمت.
   const attachmentsForMsg = pendingAttachments.length ? pendingAttachments.slice() :
-    (__editedOriginal && Array.isArray(__editedOriginal.attachments) ? __editedOriginal.attachments.slice() : []);
+    (__editedOriginal && Array.isArray(__editedOriginal.attachments) ? __editedOriginal.attachments.filter(a => !(a && a.isAudioClip)) : []); // v-music-upload: بلا بايتات ولا نصّ — كان يصل المزوّد «undefined»
   /* v-regen-fullfile: المرفق المحفوظ معاينة ٦٠٠٠ حرف (v-attach-light) — إعادة التوليد والتحرير
      كانت ترسلها للنموذج فيقول «الملفّ مقطوع». النصّ الكامل يُستعاد من IndexedDB في نسخة. */
   for(let __i = 0; __i < attachmentsForMsg.length; __i++){
@@ -30112,7 +30182,7 @@ async function __sendPromptCore(){
       if(typeof __full === 'string' && __full.length > String(__a.text || '').length) attachmentsForMsg[__i] = Object.assign({}, __a, { text: __full });
     }catch(e){ __swallow(e, 'upload:regen-fullfile'); }
   }
-  const imageAttachments = attachmentsForMsg.filter(a => a.isImage);
+  const imageAttachments = attachmentsForMsg.filter(a => a.isImage); const __prevForChat = omranPrevImageForChat(cur, imageAttachments); // v-two-images: قبل أن يكتب المرفق فوق lastEditedImage
   const textAttachments = attachmentsForMsg.filter(a => !a.isImage);
   /* v-file-analyze: ملف نصّي/كودي مرفق بلا أمر بناء صريح = طلب تحليل لا بناء.
      بدونه كان وجود كود سابق في المشروع (cur.code) يكفي لتصنيف الرسالة بناءً،
@@ -30406,7 +30476,7 @@ function __friendlyErr(e){
     }
     // 🖼️ تعديل الصور بالأوامر النصية: صورة مرفقة + طلب تعديل → Gemini يرجع الصورة معدّلة
     // Follow-up edits on the same image work too ("زين، الحين كبّر الخط").
-    const __imgEditRe = /(?:^|[\s،,.!؟?()"'«»])(?:تعديل|عدل|عدّل|شيل|ابعد|أبعد|غير|غيّر|ضيف|أضف|اضف|حط|امسح|احذف|ازل|أزل|اجعل|خل|لون|لوّن|كبر|كبّر|صغر|صغّر|زخرف|اكتب|ارسم|حسن|حسّن|حول|حوّل|صمم|صمّم|نسق|نسّق|رتب|رتّب|ديكور|سوي|سوّي|سولي|دمج|ادمج|أدمج)|سو لي|\b(?:edit|change|add|put|remove|erase|make|recolor|write|draw|enhance|convert|transform|redesign|restyle|decor|merge|combine)\b/i; // v720: مطابقة على بداية كلمة فقط — «ادخل» ليست «خل» و«احوله» تبقى تمر عبر استثناء المواضيع
+    const __imgEditRe = /(?:^|[\s،,.!؟?()"'«»])(?:تعديل|عدل|عدّل|شيل|ابعد|أبعد|غير|غيّر|ضيف|أضف|اضف|حط|امسح|احذف|ازل|أزل|اجعل|خل|لون|لوّن|كبر|كبّر|صغر|صغّر|زخرف|اكتب|ارسم|حسن|حسّن|حول|حوّل|صمم|صمّم|نسق|نسّق|رتب|رتّب|ديكور|سوي|سوّي|سولي|دمج|ادمج|أدمج)|(?:^|[\s،,.!؟?()"'«»])(?:ضع|ركّ?ب|لبّ?س)(?:ها|ه|ي|لي)?(?=$|[\s،,.!؟?])|سو لي|\b(?:edit|change|add|put|remove|erase|make|recolor|write|draw|enhance|convert|transform|redesign|restyle|decor|merge|combine)\b/i; // v720: مطابقة على بداية كلمة فقط — «ادخل» ليست «خل» و«احوله» تبقى تمر عبر استثناء المواضيع
     const __srcImg = imageAttachments.length ? imageAttachments[imageAttachments.length - 1] : null;
     // v-no-img-on-paste (أمر المالك: «الصور بالطلب أو تعديل صورة مرفقة فقط»):
     // نصّ ملصوق طويل (قصّة/شرح/تقرير) بلا صورة مرفقة وبلا طلب صريح للصورة = يُمنع
@@ -31291,7 +31361,7 @@ function __showImgLoading(el, ar, en, key){ /* v-img-edit-label: key = مفتا�
          وتعليمة «الصورة مرفقة» تُرسل بلا صورة فيؤلّف النموذج وصفًا. صور هذا الدور
          (المرفقة أو المستدعاة من الذاكرة) تُلحق بالدور الأخير. */
       const __turnImgs = (__lastM && __lastM.apiImages && __lastM.apiImages.length) ? __lastM.apiImages
-        : ((__lastM === __nextUserMessage) ? imageAttachments.filter(function(a){ return a && a.isImage && a.dataUrl; }).slice(0, 6).map(function(a){ return { dataUrl: a.dataUrl, mime: a.mime || 'image/png', name: a.name || '', fromMemory: !!a._fromMemory }; }) : []);
+        : ((__lastM === __nextUserMessage) ? imageAttachments.filter(function(a){ return a && a.isImage && a.dataUrl; }).slice(0, 6).map(function(a){ return { dataUrl: a.dataUrl, mime: a.mime || 'image/png', name: a.name || '', fromMemory: !!a._fromMemory }; }) : []); omranPrevFirst(__turnImgs, __lastM === __nextUserMessage ? __prevForChat : null); // v-two-images
       if(__lastTurn && __lastTurn.role === 'user' && !cur.adMode && __turnImgs.length) await omranApplyChatImgBudget(__lastTurn, __turnImgs, __turns); // v-chat-img-budget
 
       __turns.forEach(m => apiMessages.push(m));
@@ -32324,10 +32394,13 @@ window.addEventListener('appinstalled', () => {
    والخطوتان زرّان أساسيّان — .btn العاديّ في الوضع الأسود نصّ بلا صندوق. */
 (function(){
   // المالك ٦ نوفمبر: المجموعة om-ai-testers (أيّ أحد ينضمّ) مضافة لمسار Alpha المغلق، والتطبيق في بلي com.omran.aibuilder
-  const PLAY_TEST = { group: 'https://groups.google.com/g/om-ai-testers', optIn: 'https://play.google.com/apps/testing/com.omran.aibuilder' };
+  /* v-groups-ban (المالك ١٢ ديسمبر بلقطة: «Banned content warning — om ai testers has been identified as containing spam, malware…»):
+     جوجل حظرت المجموعة، فالبطاقة كانت تودّي الناس لتحذير «برمجيّات خبيثة» باسم التطبيق. متوقّفة لين ترجع المجموعة بعد طلب المراجعة —
+     للإرجاع احذف «paused: true» (ومثله صنف paused في android.html). */
+  const PLAY_TEST = { paused: true, group: 'https://groups.google.com/g/om-ai-testers', optIn: 'https://play.google.com/apps/testing/com.omran.aibuilder' };
   const SEEN = 'aiapp_play_invite_x', SESSION = 'aiapp_play_invite_s';
   try {
-    if(!PLAY_TEST.group || !PLAY_TEST.optIn) return;
+    if(PLAY_TEST.paused || !PLAY_TEST.group || !PLAY_TEST.optIn) return;
     const ua = navigator.userAgent || '';
     if(!/Android/i.test(ua) || /HUAWEI|HarmonyOS|HONOR|HuaweiBrowser|HMSCore/i.test(ua) || /;\s*wv\)/.test(ua)) return;
     if(localStorage.getItem(SEEN) === '1' || sessionStorage.getItem(SESSION) === '1') return;
@@ -32502,6 +32575,9 @@ window.addEventListener('appinstalled', () => {
     let started = false;
     const click = () => {
       try {
+        /* v-open-late (٩ ديسمبر): v-fast-boot نقل أدوات الفيديو والاستوديوهات إلى app.late.js — b.click() قبل جاهزيّتها يقع على زرّ
+           بلا معالج (app-98-late لا يمسك إلّا نقرات المستخدم)، فكانت صفحات /tools/video تفتح الرئيسيّة بلا الأداة */
+        if(window.__omLateReady === false){ window.addEventListener('om:late-ready', click, { once: true }); return; }
         const b = document.getElementById(id);
         const paused = (typeof OMRAN_PAUSED_TOOLS !== 'undefined' && Array.isArray(OMRAN_PAUSED_TOOLS)) ? OMRAN_PAUSED_TOOLS : [];
         if(!b || paused.indexOf(id) >= 0 || getComputedStyle(b).display === 'none') return;
@@ -32524,7 +32600,7 @@ window.addEventListener('appinstalled', () => {
 /* ---------- Share App button ---------- */
 /* v-talk-room (المالك ٢٣ نوفمبر: «اتصال نفس الي في اللعبه»): «غرفة الربع» صفحة مستقلّة ‎/room‎ — صوت وكتابة بين الناس مباشرة (WebRTC) */
 const btnTalkRoom = $('#btnTalkRoom');
-if(btnTalkRoom){ btnTalkRoom.onclick = () => { window.location.href = '/room'; }; }
+if(btnTalkRoom){ btnTalkRoom.onclick = () => { window.location.href = '/room'; }; }      // v-rab3-calls: straight to the calls (ربعك وزرّا الصوت والفيديو) — no in-between page
 const btnShareApp = $('#btnShareApp');
 if(btnShareApp){
   btnShareApp.onclick = async () => {
@@ -36184,7 +36260,7 @@ function omranFunnelPanel(box, T, ltr, token){
     Object.keys(MORE.options).forEach((k) => { STUDIO_OPTIONS[k] = MORE.options[k]; });
     injectMoreTabs();
   }
-  window.addEventListener('om:late-ready', adoptMore, { once: true });
+  window.addEventListener('om:late-ready', adoptMore); // بلا once: قد يصل الجزء بعد إعادة المحاولة (v-late-retry)
   /* v-style-match (تدقيق ٢٥ أكتوبر، «الصور ما تطابق الشي اللي اخترته»): البطاقات المصحَّحة لها رقم مراجعة — نفس
      REV في api/_lib/studio-card-fix.js (tests/studio-card-fix يقارنهما). الرقم في الرابط (&r=) لأنّ الصورة القديمة
      مخزّنة «immutable» سنة كاملة في المتصفّح وكاش الشبكة؛ و__tab يأخذ مراجعة أوّل خيار (الخادم يرسمه هو). */
@@ -37818,6 +37894,33 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
       return String(uj.url);
     } catch (e) { if (window.__swallow) window.__swallow(e, 'chatTools:pics-share'); return ''; }
   }
+  /* v-two-images (المالك ١٤ ديسمبر «شوفلي المشكله»: ملصق «باغيرا» ثمّ باركود التطبيق «حطّه بدل كرتون بالعربي» — دوّامة «أرسل الثاني»):
+     لصق صورة فوق أخرى بالبكسل لا بالرسم. الباركود والشعار يُلصقان كما هما: نموذج الصور يعيد رسم المربّعات فلا يُمسح الباركود.
+     box = { x, y, w } نسب من الأساس: مركز اللصق وعرضه؛ الارتفاع بنسبة الملصق نفسه. التكبير بلا تنعيم (حواف المربّعات حادّة)،
+     والتصغير بتنعيم عالٍ. الناتج PNG بلا فقد. */
+  function omranPasteBox(W, H, ow, oh, box) {
+    var num = function (v, d) { v = Number(v); return isFinite(v) ? v : d; };
+    var fw = Math.min(1, Math.max(0.03, num(box && box.w, 0.2)));
+    var w = Math.max(1, Math.round(W * fw)), h = Math.max(1, Math.round(w * oh / Math.max(1, ow)));
+    if (h > H) { h = H; w = Math.max(1, Math.round(h * ow / Math.max(1, oh))); }
+    var cx = Math.min(1, Math.max(0, num(box && box.x, 0.5))) * W, cy = Math.min(1, Math.max(0, num(box && box.y, 0.5))) * H;
+    var x = Math.round(Math.min(W - w, Math.max(0, cx - w / 2))), y = Math.round(Math.min(H - h, Math.max(0, cy - h / 2)));
+    return { x: x, y: y, w: w, h: h };
+  }
+  async function omranPasteExact(baseUrl, overUrl, box) {
+    var load = function (src) { return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { rej(new Error('paste-load')); }; im.src = src; }); };
+    var b = await load(baseUrl), o = await load(overUrl);
+    var W = b.naturalWidth || b.width, H = b.naturalHeight || b.height, ow = o.naturalWidth || o.width, oh = o.naturalHeight || o.height;
+    var r = omranPasteBox(W, H, ow, oh, box);
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var cx = cv.getContext('2d');
+    cx.drawImage(b, 0, 0, W, H);
+    cx.imageSmoothingEnabled = r.w < ow; if (cx.imageSmoothingEnabled) cx.imageSmoothingQuality = 'high';
+    cx.drawImage(o, r.x, r.y, r.w, r.h);
+    return { b64: cv.toDataURL('image/png').split(',')[1], mime: 'image/png', rect: r, W: W, H: H };
+  }
+  window.omranPasteBox = omranPasteBox; // للاختبار
+
   function engineWhy(j) {
     try {
       if (!(typeof omranOwnerUi === 'function' && omranOwnerUi()) || !j || !j.__diag) return '';
@@ -38090,8 +38193,15 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
            (المصدر: آخر صورة أرفقها المستخدم — app-18 يحفظها في __chatVideoReference). */
         if (name === 'edit_image') {
           var instr = String((args && args.instruction) || '').trim();
-          if (!instr) return 'تعليمة التعديل فارغة — لم يُعدَّل شيء.';
-          var ref = REF;
+          /* v-two-images: الصورة السابقة في المحادثة (يرفقها app-09 مع الصورة الجديدة في الدور نفسه، علامتها previous) أساسًا
+             للتعديل، والمرفقة تُلصق فوقها بالبكسل (paste). بلاهما كما كان حرفيًّا. */
+          var refsAll = (RC && Array.isArray(RC.refs)) ? RC.refs : [];
+          var prevRef = refsAll.filter(function (x) { return x && x.previous && x.dataUrl; })[0] || null;
+          var pasteBox = (args && args.paste && typeof args.paste === 'object') ? args.paste : null;
+          var wantPrev = !!(args && args.base === 'previous');
+          if (wantPrev && !prevRef) return 'لا توجد صورة سابقة مرفقة مع هذه الرسالة — عدّل الصورة المرفقة نفسها أو اطلب من المستخدم إرفاق الصورتين.';
+          if (!instr && !pasteBox) return 'تعليمة التعديل فارغة — لم يُعدَّل شيء.';
+          var ref = wantPrev ? { dataUrl: prevRef.dataUrl, mime: prevRef.mime } : REF;
           var srcB64 = ref && ref.dataUrl ? String(ref.dataUrl).split(',')[1] : '';
           /* v-nano-pro-edit: بلا مرفق في هذا الدور نعود لآخر صورة في المحادثة (المرفوعة أو المولّدة)
              بدل الاعتذار — فكان النموذج يهرب إلى generate_image ويرسم صورة جديدة بلا علاقة بالمصدر. */
@@ -38102,32 +38212,48 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
             } catch (e) { typeof __swallow === 'function' && __swallow(e, 'app-17-agent-tools:357'); /* guard-ok — المحادثة الحالية اختيارية هنا */ }
           }
           if (!srcB64) return 'لا توجد صورة مرفقة في هذه الرسالة لتعديلها — اطلب من المستخدم إرفاقها.';
+          var overUrl = '';
+          if (pasteBox) {
+            var over = wantPrev ? REF : prevRef;
+            overUrl = over && over.dataUrl ? String(over.dataUrl) : '';
+            if (!overUrl || String(overUrl).split(',')[1] === srcB64) return 'لا توجد صورة ثانية في هذه الرسالة لتُلصق — اللصق يحتاج الصورتين معًا (السابقة والمرفقة). لم يُعدَّل شيء.';
+          }
           /* v-image-memory: متابعة على آخر نتيجة = نرسل أدوار السلسلة السابقة كسياق */
           var tcur = null; try { tcur = CHAT(); } catch (e) { tcur = null; }
           var tFollow = !!(tcur && tcur.lastEditedImage && tcur.lastEditedImage.b64 === srcB64);
           var tHist = (tFollow && Array.isArray(tcur.imageTurns) && tcur.imageTurns.length) ? tcur.imageTurns.slice(-3) : undefined;
           var er = null, ej = null;
-          try {
-            er = await fetch('/api/media?action=maha-image', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                prompt: instr,
-                userText: String((args && args.userText) || UTXT || '').replace(/\s*\[[^\[\]]*\]\s*$/, '').slice(0, 600),
-                editImageBase64: srcB64,
-                editMimeType: ref.mime || 'image/png',
-                history: tHist,
-                token: (window.authGet && window.authGet('aiapp_auth_token')) || '',
-                guestId: window.getGuestId ? window.getGuestId() : '',
-                forceEngine: provEngine(),
-              }),
-            });
-            try { ej = await er.json(); } catch (e) { ej = null; }
-          } catch (e) { return 'تعذّر تعديل الصورة: ' + String((e && e.message) || e).slice(0, 100); }
-          if (!er.ok || !ej || !ej.imageBase64) {
-            /* v-img-honest: الخادم قاس الناتج فوجده الصورة نفسها — النموذج يعرف ذلك فلا يروي «تمّ» */
-            if (ej && ej.error === 'image_unchanged') return 'لم يُنفَّذ التعديل: رجعت الصورة نفسها بلا تغيير (مقيسة بالبكسل)، فلم تُعرض ولم تُحسب على المستخدم. قل له ذلك بصراحة، لا تدّعِ أنّ شيئًا تغيّر، واقترح صياغة أوضح.';
-            return 'تعذّر تعديل الصورة: ' + (((ej && ej.error) || ('HTTP ' + er.status)) + '').slice(0, 120) + engineWhy(ej);
+          if (instr) {
+            try {
+              er = await fetch('/api/media?action=maha-image', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  prompt: instr,
+                  userText: String((args && args.userText) || UTXT || '').replace(/\s*\[[^\[\]]*\]\s*$/, '').slice(0, 600),
+                  editImageBase64: srcB64,
+                  editMimeType: ref.mime || 'image/png',
+                  history: tHist,
+                  token: (window.authGet && window.authGet('aiapp_auth_token')) || '',
+                  guestId: window.getGuestId ? window.getGuestId() : '',
+                  forceEngine: provEngine(), viaChat: true, /* v-chat-mail-edit: دور المحادثة حمل الأصل — الإيميل يأخذ الناتج وحده */
+                }),
+              });
+              try { ej = await er.json(); } catch (e) { ej = null; }
+            } catch (e) { return 'تعذّر تعديل الصورة: ' + String((e && e.message) || e).slice(0, 100); }
+            if (!er.ok || !ej || !ej.imageBase64) {
+              /* v-img-honest: الخادم قاس الناتج فوجده الصورة نفسها — النموذج يعرف ذلك فلا يروي «تمّ» */
+              if (ej && ej.error === 'image_unchanged') return 'لم يُنفَّذ التعديل: رجعت الصورة نفسها بلا تغيير (مقيسة بالبكسل)، فلم تُعرض ولم تُحسب على المستخدم. قل له ذلك بصراحة، لا تدّعِ أنّ شيئًا تغيّر، واقترح صياغة أوضح.';
+              return 'تعذّر تعديل الصورة: ' + (((ej && ej.error) || ('HTTP ' + er.status)) + '').slice(0, 120) + engineWhy(ej);
+            }
+          } else {
+            ej = { imageBase64: srcB64, mimeType: ref.mime || 'image/png', engine: 'paste' }; // لصق وحده: بلا محرّك ولا نداء مدفوع
+          }
+          var pasted = null;
+          if (pasteBox) {
+            try { pasted = await omranPasteExact('data:' + (ej.mimeType || 'image/png') + ';base64,' + ej.imageBase64, overUrl, pasteBox); }
+            catch (e) { return 'تعذّر لصق الصورة الثانية: ' + String((e && e.message) || e).slice(0, 80) + (instr ? ' (التعديل نفسه نُفّذ لكنّه لم يُعرض)' : '') + '. لم يُعرض شيء.'; }
+            ej = Object.assign({}, ej, { imageBase64: pasted.b64, mimeType: pasted.mime });
           }
           var etok = omranNextTok(IMGS, CHAT());
           IMGS[etok] = 'data:' + (ej.mimeType || 'image/png') + ';base64,' + ej.imageBase64;
@@ -38147,7 +38273,8 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
           /* v-img-honest (المالك: «يقولي شي والتنفيذ صفر»): النموذج كان يرى «✅» وحدها فيروي «تمّ تغيير كلّ شيء» مهما خرج.
              الآن يصله حكم التنفيذ (ej.verdict) وتقرير ما يُرى فعلًا، ويُطلب منه ألّا يدّعي أكثر منه. */
           var ev = ej.verdict === 'not_done' ? ' — الفحص: الطلب لم يظهر في الصورة' : (ej.verdict === 'partial' ? ' — الفحص: نُفّذ جزء فقط' : (ej.verdict === 'done' ? ' — الفحص: نُفّذ' : ''));
-          return (ej.verdict === 'not_done' ? '⚠️' : '✅') + ' عُدّلت الصورة (engine: ' + (ej.engine || 'gemini') + ')' + ev + (ej.caption ? '. ما يُرى فعلًا: «' + String(ej.caption).slice(0, 400) + '» — صِف للمستخدم هذا وحده ولا تدّعِ أكثر منه' : '') + '. ضع هذا الرمز وحده في سطر داخل ردّك: ' + etok + (eUrl ? ' — رابطها في التطبيق: ' + eUrl + ' — لرفعها إلى المستودع: write_github ملف {path, image: "' + etok + '"}.' : ''); // v-agent-img
+          var pv = pasted ? ' — لُصقت الصورة الثانية كما هي بالبكسل (بلا إعادة رسم، فالباركود يبقى قابلًا للمسح) في المستطيل x=' + pasted.rect.x + ' y=' + pasted.rect.y + ' بعرض ' + pasted.rect.w + ' وارتفاع ' + pasted.rect.h + ' من ' + pasted.W + '×' + pasted.H + ' — إن غطّت شيئًا مهمًّا فاعرض نقلها' : ''; // v-two-images
+          return (ej.verdict === 'not_done' ? '⚠️' : '✅') + ' عُدّلت الصورة (engine: ' + (ej.engine || 'gemini') + ')' + ev + pv + (ej.caption ? '. ما يُرى فعلًا: «' + String(ej.caption).slice(0, 400) + '» — صِف للمستخدم هذا وحده ولا تدّعِ أكثر منه' : '') + '. ضع هذا الرمز وحده في سطر داخل ردّك: ' + etok + (eUrl ? ' — رابطها في التطبيق: ' + eUrl + ' — لرفعها إلى المستودع: write_github ملف {path, image: "' + etok + '"}.' : ''); // v-agent-img
         }
         // 📍 موقع المستخدم الحالي — يُطلب إذن المتصفح هنا فقط، عند استدعاء
         // الأداة فعلًا، لا عند فتح الصفحة. الإحداثيات تُستهلك في نداء التحويل
@@ -38347,12 +38474,15 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
     var __rcChat = (onDelta && onDelta.__chat) || ((typeof getCurrent === 'function') ? getCurrent() : null); /* v-img-run-bind: محادثة هذا الطلب (app-09 __sigFn) */
     window.__chatVideoResult = null; /* v-audit-chatcli: فيديو أداة المحادثة صار لمحادثته (__chatVideoByChat في app-17)، والبطاقات في ناتج هذه الدالّة وحده */
     window.__chatVideoReference = null;
+    var __refs = []; // v-two-images
     window.__chatLastUserText = '';
     try {
       for (var mi = messages.length - 1; mi >= 0; mi--) {
         var mm = messages[mi];
         if (mm && Array.isArray(mm.images) && mm.images.length) {
           var im = mm.images[mm.images.length - 1];
+          /* v-two-images: كلّ صور الدور (السابقة previous + المرفقة) لأداة edit_image — المرجع يبقى الأخيرة كما كان */
+          __refs = mm.images.filter(function (g) { return g && g.dataUrl; }).map(function (g) { return { dataUrl: g.dataUrl, mime: g.mime || 'image/png', previous: !!g.previous }; });
           if (im && im.dataUrl) { window.__chatVideoReference = { dataUrl: im.dataUrl, mime: im.mime || 'image/png' }; break; }
         }
       }
@@ -38373,7 +38503,7 @@ window.__OPT_XL = {"📷 من صورتي":{"fr":"📷 De ma photo","hi":"📷 �
     // الرمز فور وصوله، فلا يضرّه المسح لاحقًا.
     window.__genImages = {};
     /* v-img-run-bind: سياق تشغيل هذا الطلب لأدوات الصور (app-17) — طلب محادثة أخرى يصفّر العامّ ولا يمسّ هذه */
-    var __rc = { chat: __rcChat, imgs: window.__genImages, ref: window.__chatVideoReference, userText: window.__chatLastUserText };
+    var __rc = { chat: __rcChat, imgs: window.__genImages, ref: window.__chatVideoReference, refs: __refs /* v-two-images */, userText: window.__chatLastUserText };
     try { if (__rcChat && __rcChat.id != null) (window.__genImagesByChat = window.__genImagesByChat || {})[__rcChat.id] = __rc.imgs; } catch (e) { if (window.__swallow) window.__swallow(e, 'chatTools:img-bind'); }
     // v-chat-vision: الصور المرفقة كانت تُقصى من هذا المسار فتسقط لمسار قديم
     // أضعف — الآن تُحوَّل لكتل رؤية بصيغة Anthropic وتمر بنفس الخط المباشر
@@ -40658,6 +40788,12 @@ if(document.readyState === 'loading'){
      فالتنظيف داخله = لا إطار بالإيموجي أبدًا، في كلّ نصّ يُكتب بإيموجي لا هذا الزرّ وحده. */
   var queue = [];
   function flush(){ var q = queue; queue = []; q.forEach(walk); }
+  /* v-genw-order (المالك ٩ ديسمبر «الفيديوات ماتشتغل»): بطاقة انتظار التوليد تعرف الانشغال من إيموجي سطر الحالة («🚀 جاري…»)،
+     ومراقبها كان يُنشأ قبل هذا فيقرأ النصّ الخامّ أوّلًا. v-late-2 نقل app-34 إلى الحزمة المؤجّلة فصار مراقبها بعد هذا — والمراقبون
+     يُنادَون بترتيب إنشائهم — فلا ترى إلّا النصّ المنظَّف: لا بطاقة في صانع الفيديو والأنماط والأزياء والاستوديو والديكور منذ ١ ديسمبر.
+     من يحتاج النصّ قبل التنظيف يسجّل قارئه هنا، فيُنادى قبل flush أيًّا كان ترتيب التحميل. */
+  var preClean = window.__omPreClean = window.__omPreClean || [];
+  function readRaw(){ for(var i = 0; i < preClean.length; i++){ try{ preClean[i](); }catch(e){ __swallow(e, 'clean-ui:pre-clean'); } } }
   function schedule(n){ queue.push(n); }
   function start(){
     if(!document.body) return;
@@ -40669,6 +40805,7 @@ if(document.readyState === 'loading'){
           else if(m.type === 'characterData') schedule(m.target);
           else if(m.type === 'attributes') schedule(m.target);
         });
+        readRaw(); /* v-genw-order: قبل أن يُقصّ الإيموجي */
         flush(); /* قبل الرسم */
       }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title', 'aria-label'] });
     }catch(e){ __swallow(e, 'clean-ui:observer'); }
@@ -40802,12 +40939,18 @@ if(document.readyState === 'loading'){
     r.appendChild(body);
     return r;
   }
+  /* محادثة رُسمت قبل وصول هذا الجزء (مخزن الهاتف مُسح فقُرئت من المرآة): نصّها ظهر وبطاقتها لا. تُرسم مرّة حين يكتمل التحميل */
+  if(window.__omCardsMissed && typeof window.addEventListener === 'function') window.addEventListener('om:late-ready', function(){
+    window.__omCardsMissed = 0; window.__renderMsgSig = '';
+    try{ if(typeof renderAll === 'function') renderAll(true); }catch(e){ __swallow(e, 'cards:missed'); }
+  }, { once: true });
   window.omranRenderCards = function(cards){
     if(cards && cards.kind === 'call' && typeof window.omranCallCard === 'function') return window.omranCallCard(cards.call, cards); // v-call-agent: بطاقة المكالمة (app-42)
     if(cards && cards.kind === 'office' && typeof window.omranOfficeCard === 'function') return window.omranOfficeCard(cards.office); // v-office-files: كرت ملفّ Excel/PowerPoint (app-44)
+    if(cards && cards.kind === 'song' && typeof window.omranSongCard === 'function') return window.omranSongCard(cards.song); // v-song: بطاقة الأغنية (app-45)
     /* v-late-2: السطران فوق يتخطّيان ما دامت دالّتا app-42 وapp-44 لم تصلا (app.late.js) — محادثة محفوظة تُرسم عند الإقلاع قبلهما، فمكانهما
        يُحجز ويُستبدل بالبطاقة الحقيقيّة عند om:late-ready (لا شبكة فارغة دائمة). رسمٌ جديد قبل الجاهزيّة يحجز مكانًا جديدًا. */
-    if(cards && (cards.kind === 'call' || cards.kind === 'office') && window.__omLateReady === false){
+    if(cards && (cards.kind === 'call' || cards.kind === 'office' || cards.kind === 'song') && (window.__omLateReady === false || window.__omLateMissing)){ // v-late-retry: لم يصل بعد كلّ المحاولات
       var ph = document.createElement('div');
       ph.className = 'omCardsWrap omCardsLate';
       window.addEventListener('om:late-ready', function(){
@@ -41393,7 +41536,7 @@ if(document.readyState === 'loading'){
    ٢) كلّ <script type="om/late" src="…"> في index.html (ملفّات أدوات مستقلّة)، بترتيبها في الصفحة.
    هذه الملفّات كُتبت لتُنفَّذ قبل DOMContentLoaded: مستمع DOMContentLoaded/load يُضاف أثناء تحميلها يُعلَّق ويُنادى بالترتيب
    بعد آخرها — كما كان بعد الحزمة الواحدة. ضغطة قبل اكتمالها لا تضيع: تُمسك وتُعاد على العنصر نفسه حين تجهز، فزرّ أداة لم
-   تصل دالّتها بعد لا يصير ميّتًا (الإمساك لا يزيد عمّا كان: قبل هذا لا شيء يستجيب حتّى ينتهي تحميل الكلّ). فشل ملفّ أو بطؤه (١٥ ث) يفكّ الإمساك، فلا تتجمّد الواجهة بسبب هذا الجزء أبدًا. */
+   تصل دالّتها بعد لا يصير ميّتًا (الإمساك لا يزيد عمّا كان: قبل هذا لا شيء يستجيب حتّى ينتهي تحميل الكلّ). فشل ملفّ بعد محاولاته أو بطؤه (١٥ ث) يفكّ الإمساك، فلا تتجمّد الواجهة بسبب هذا الجزء أبدًا. */
 (function(){
   var w = window, d = document;
   if(w.__omLateReady !== undefined) return;
@@ -41444,15 +41587,60 @@ if(document.readyState === 'loading'){
       }catch(e){ __swallow(e, 'late:' + x[1]); }
     });
   }
-  function finish(){
-    if(w.__omLateReady) return;
-    unhook();
+  /* v-late-retry (المالك ٢٧ ديسمبر «أضف إعادة المحاولة»): انقطاع لحظة الفتح كان يُسقط الملفّ حتّى تُحدَّث الصفحة، فلا أغاني ولا استوديوهات.
+     لكلّ ملفّ حالته: ما ينقطع في أوّل ٤ ثوانٍ يُعاد سريعًا (٣ محاولات) والضغطة ممسوكة، ولا تُنتظر إعادة بعد ٥ ثوانٍ — تُفتح الواجهة بما وصل
+     والناقص يُكمَل في الخلفيّة: حين ترجع الشبكة أو يُرجع إلى التطبيق، وإلّا على مهل. وصوله يطلق om:late-ready مرّة ثانية.
+     __omLateMissing: app.late.js لم يصل بعد — بطاقة الأغنية تبقى محجوزة لا فارغة. */
+  var files = [], t0 = 0, last = 0, opened = false, over = false, tries = 0, turn = 0, timer = 0, due = 0;
+  function lacking(){ return files.filter(function(f){ return !f.ok; }); }
+  function get(f){
+    var s = d.createElement('script');
+    /* المحاولات التالية بوسم مختلف: ردّ خطأ خُبّئ خمس دقائق (Cache-Control على ‎/js/‎) لا يُقرأ ثانية */
+    s.src = f.n++ ? f.src + (f.src.indexOf('?') === -1 ? '?v=r' : '.r') + (++tries) : f.src;
+    s.async = false; /* تُنزَّل معًا وتُنفَّذ بترتيب الإدراج */
+    f.on = true;
+    if(!hooked.length){ hook(d); hook(w); }
+    s.onload = function(){ f.on = false; f.ok = true; settle(true); }; /* بعد التنفيذ حتّى لو رمى الملفّ */
+    s.onerror = function(){
+      f.on = false; last = Date.now();
+      if(!opened && f.n < 3 && last - t0 < 4000 && !(typeof navigator !== 'undefined' && navigator.onLine === false)){
+        f.on = f.late = true; setTimeout(function(){ get(f); }, f.n * 1000);
+      }else __swallow(new Error('late script failed: ' + f.src), 'late:load');
+      settle(false);
+    };
+    (d.head || d.documentElement).appendChild(s);
+  }
+  /** بعد كلّ ملفّ: أوّل مرّة حين لا يبقى ما يُنتظر، ثمّ مع كلّ ناقص يصل */
+  function settle(came){
+    if(!opened && files.some(function(f){ return f.on && (!f.late || !over); })) return;
+    if(!files.some(function(f){ return f.on; })) unhook();
+    if(opened && !came) return again();
+    var start = !opened;
+    opened = true;
+    w.__omLateMissing = !files[0].ok;
     try{ flush(); }
     finally{
       w.__omLateReady = true;
       try{ w.dispatchEvent(new Event('om:late-ready')); }catch(e){ __swallow(e, 'late:event'); }
       release();
+      if(start && lacking().length){ w.addEventListener('online', wake); d.addEventListener('visibilitychange', wake); }
+      again();
     }
+  }
+  function arm(ms){
+    var at = Date.now() + ms;
+    if(timer){ if(due <= at) return; clearTimeout(timer); }
+    due = at; timer = setTimeout(run, ms);
+  }
+  /* العدّاد للمحاولات الفعليّة وحدها: التبديل بين التطبيقات لا يستهلكها */
+  function again(){ if(turn < 12 && lacking().some(function(f){ return !f.on; })) arm([10, 30, 60, 120][Math.min(turn, 3)] * 1000); }
+  function wake(e){ if(e.type === 'online') turn = 0; /* رجعت الشبكة: محاولات انقطاعها لا تُحسب */ if(d.visibilityState !== 'hidden' && lacking().length) arm(Math.max(0, 3000 - (Date.now() - last))); }
+  function run(){
+    timer = 0;
+    var list = lacking().filter(function(f){ return !f.on; });
+    if(!list.length || d.visibilityState === 'hidden') return; // الرجوع إلى التطبيق يوقظها
+    turn++; last = Date.now();
+    list.forEach(get);
   }
 
   function lateSrc(){
@@ -41464,17 +41652,10 @@ if(document.readyState === 'loading'){
     var list = [lateSrc()];
     var tags = d.querySelectorAll('script[type="om/late"][src]');
     for(var i = 0; i < tags.length; i++) list.push(tags[i].getAttribute('src'));
-    var left = list.length;
-    function one(){ left--; if(left <= 0) finish(); }
-    hook(d); hook(w);
-    list.forEach(function(src){
-      var s = d.createElement('script');
-      s.src = src;
-      s.async = false; /* تُنزَّل معًا وتُنفَّذ بترتيب الإدراج */
-      s.onload = one; /* بعد التنفيذ حتّى لو رمى الملفّ */
-      s.onerror = function(){ __swallow(new Error('late script failed: ' + src), 'late:load'); one(); };
-      (d.head || d.documentElement).appendChild(s);
-    });
+    t0 = Date.now();
+    files = list.map(function(src){ return { src: src, n: 0, on: true, ok: false }; });
+    files.forEach(get);
+    setTimeout(function(){ over = true; if(!opened) settle(false); }, 5000);
     setTimeout(function(){ if(!released){ __swallow(new Error('late scripts slow (15s)'), 'late:slow'); release(); } }, 15000);
   }
   /* setTimeout بعد DOMContentLoaded: معالجات الإقلاع ترسم الشاشة أوّلًا، ثمّ تبدأ الملفّات المؤجّلة */

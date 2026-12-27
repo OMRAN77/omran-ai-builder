@@ -913,6 +913,14 @@ html.mobile-ui #videoMakerModal .vmk-pub-who{display:none}
 /* v-socpub-switch: الاسم يفتح «غيّر الحساب» — خطّ منقّط يقول إنّه يُضغط، والمؤشّر يدًا */
 html:not(.mobile-ui) #videoMakerModal .vmk-pub-who.is-swap{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 html:not(.mobile-ui) #videoMakerModal .vmk-pub-who.is-swap:hover,html:not(.mobile-ui) #videoMakerModal .vmk-pub-who.is-swap:focus-visible{color:var(--text,#f2f2f2);text-decoration-style:solid;outline:none}
+/* v-fb-page-pick: قائمة صفحات فيسبوك الممنوحة تحت صفّ المنصّات — الحاسوب وحده (اسم الحساب الذي يفتحها مخفيّ على الجوّال). */
+html:not(.mobile-ui) #videoMakerModal .vmk-pub-pick{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:4px}
+html:not(.mobile-ui) #videoMakerModal .vmk-pub-pick-b{padding:6px 12px;border-radius:999px;border:1px solid rgba(232,194,122,.35);background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer;unicode-bidi:plaintext}
+html:not(.mobile-ui) #videoMakerModal .vmk-pub-pick-b:hover:not(:disabled),html:not(.mobile-ui) #videoMakerModal .vmk-pub-pick-b:focus-visible{border-color:#e8c27a;outline:none}
+html:not(.mobile-ui) #videoMakerModal .vmk-pub-pick-b.is-cur{background:#c9964a;border-color:#c9964a;color:#1a1408;cursor:default;opacity:1}
+html:not(.mobile-ui) #videoMakerModal .vmk-pub-pick-b:disabled:not(.is-cur){opacity:.55;cursor:default}
+html:not(.mobile-ui) #videoMakerModal .vmk-pub-pick-b.is-relink{border-style:dashed;color:var(--muted,#9a9a9e)}
+html.mobile-ui #videoMakerModal .vmk-pub-pick{display:none}
 html[data-mode="light"] #videoMakerModal button.vmk-dir-dl,html[data-mode="light"] #videoMakerModal #vdTlAdd{color:#8a5a12;background:#fff}
 html[data-mode="light"] #videoMakerModal .vmk-pub{background:#fff;border-color:rgba(0,0,0,.12)}
 html[data-mode="light"] #videoMakerModal .vmk-pub-msg.err,html[data-mode="light"] #videoMakerModal .vmk-pub-res li.is-fail span{color:#b42318}

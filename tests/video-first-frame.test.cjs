@@ -255,7 +255,8 @@ test('٩. السينمائيّ: الأنمي يصل — الإطار أنمي و
 
 test('١٠. الواجهة: التوقيع لا يقصّ الفيديو، والأسلوب يصل كلّ محرّك، و«حرّكها» وحدها والكرتونيّة الجاهزة تبقى صورتها', () => {
   const V = read('js/app-11-video.js');
-  assert.match(V, /'-filter_complex', 'overlay=0:H-h', '-c:a', 'copy', 'main_wm\.mp4'/, 'أمر التوقيع بلا shortest');
+  /* v-sig-place (٩ ديسمبر): العلامة انتقلت داخل رسم الدمج بعد التحجيم — والقاعدة نفسها: بلا shortest */
+  assert.match(V, /'\[v1s\]\[3:v\]overlay=0:H-h,format=yuv420p\[v1\];'/, 'أمر التوقيع بلا shortest');
   assert.doesNotMatch(V, /'overlay=[^']*shortest=1/, 'shortest=1 مع صورة ثابتة يقصّ الفيديو إلى إطار واحد (قيس: ١٢٠ ← ١)');
   assert.match(V, /quality: wantQuality \? 'high' : 'fast', style \}; \/\* v-video-first-frame: الأسلوب كان لا يصل \*\/\n\s+if\(filmHeroBase64\)[^\n]*\n\s+const cr = await \(window\.postWithConfirm\n\s+\? window\.postWithConfirm\('\/api\/video\?action=omni-create'/);
   assert.match(V, /quality: wantQuality \? 'high' : 'fast', style, durationSeconds: \(dlg\.script \? dlg\.need : Math\.max\(durSecs, dlg\.need\)\) \|\| undefined \}; \/\* v-video-first-frame: الأسلوب كان لا يصل · v-video-durations: والمدّة \*\/\n\s+if\(filmHeroBase64\)[^\n]*\n\s+const cr = await \(window\.postWithConfirm\n\s+\? window\.postWithConfirm\('\/api\/video\?action=minimax-create'/);
@@ -286,7 +287,7 @@ test('١١. الترندات فوق والصانع تحتها: الوصف بوس
   assert.match(C, /#videoMakerModal \.vmk-studio\.vmk-trends-top\{overflow-y:auto;/);
   assert.match(C, /#videoMakerModal \.vmk-studio\.vmk-trends-top \.vmk-main\{max-height:none;overflow:visible\}/);
   const H = read('index.html');
-  assert.ok(H.includes('src="/js/video.js?v=479"'), 'وسم video.js رُفع');
+  assert.ok(H.includes('src="/js/video.js?v=481"'), 'وسم video.js رُفع');
   assert.ok(Number((H.match(/css\/modules\.css\?v=(\d+)/) || [])[1]) >= 663, 'وسم modules رُفع');
   // تشغيل build الحقيقيّ على بطاقة مصغّرة: الترندات بُنيت قبل الاستوديو (الترتيب الذي أنزلها للأسفل)
   const el = (id, cls) => ({ id: id || '', className: cls || '', classList: { _s: new Set((cls || '').split(' ').filter(Boolean)), add(c) { this._s.add(c); }, contains(c) { return this._s.has(c); }, toggle(c, on) { if (on === false || (on === undefined && this._s.has(c))) this._s.delete(c); else this._s.add(c); } }, children: [], parentElement: null, dataset: {}, style: { setProperty() {} }, attrs: {}, getAttribute(k) { return this.attrs[k]; }, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener() {} });

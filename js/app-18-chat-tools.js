@@ -144,12 +144,15 @@
     var __rcChat = (onDelta && onDelta.__chat) || ((typeof getCurrent === 'function') ? getCurrent() : null); /* v-img-run-bind: محادثة هذا الطلب (app-09 __sigFn) */
     window.__chatVideoResult = null; /* v-audit-chatcli: فيديو أداة المحادثة صار لمحادثته (__chatVideoByChat في app-17)، والبطاقات في ناتج هذه الدالّة وحده */
     window.__chatVideoReference = null;
+    var __refs = []; // v-two-images
     window.__chatLastUserText = '';
     try {
       for (var mi = messages.length - 1; mi >= 0; mi--) {
         var mm = messages[mi];
         if (mm && Array.isArray(mm.images) && mm.images.length) {
           var im = mm.images[mm.images.length - 1];
+          /* v-two-images: كلّ صور الدور (السابقة previous + المرفقة) لأداة edit_image — المرجع يبقى الأخيرة كما كان */
+          __refs = mm.images.filter(function (g) { return g && g.dataUrl; }).map(function (g) { return { dataUrl: g.dataUrl, mime: g.mime || 'image/png', previous: !!g.previous }; });
           if (im && im.dataUrl) { window.__chatVideoReference = { dataUrl: im.dataUrl, mime: im.mime || 'image/png' }; break; }
         }
       }
@@ -170,7 +173,7 @@
     // الرمز فور وصوله، فلا يضرّه المسح لاحقًا.
     window.__genImages = {};
     /* v-img-run-bind: سياق تشغيل هذا الطلب لأدوات الصور (app-17) — طلب محادثة أخرى يصفّر العامّ ولا يمسّ هذه */
-    var __rc = { chat: __rcChat, imgs: window.__genImages, ref: window.__chatVideoReference, userText: window.__chatLastUserText };
+    var __rc = { chat: __rcChat, imgs: window.__genImages, ref: window.__chatVideoReference, refs: __refs /* v-two-images */, userText: window.__chatLastUserText };
     try { if (__rcChat && __rcChat.id != null) (window.__genImagesByChat = window.__genImagesByChat || {})[__rcChat.id] = __rc.imgs; } catch (e) { if (window.__swallow) window.__swallow(e, 'chatTools:img-bind'); }
     // v-chat-vision: الصور المرفقة كانت تُقصى من هذا المسار فتسقط لمسار قديم
     // أضعف — الآن تُحوَّل لكتل رؤية بصيغة Anthropic وتمر بنفس الخط المباشر

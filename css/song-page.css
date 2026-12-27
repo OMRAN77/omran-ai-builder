@@ -1,0 +1,23 @@
+/* v-song: صفحة الإهداء ‎/song‎ (js/song-page.js) — مستقلّة عن أنماط التطبيق */
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:#0d0b14;color:#f6f2ff;font-family:'Segoe UI',Tahoma,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+.wrap{max-width:560px;margin:0 auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;gap:18px;padding:22px 18px calc(24px + env(safe-area-inset-bottom,0px))}
+.top{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.pic{display:block;width:min(260px,62vw);height:min(260px,62vw);border-radius:28px;object-fit:cover;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.note{width:120px;height:120px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:54px;background:linear-gradient(145deg,#0f766e,#1e1b4b);box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.to{font-size:15px;font-weight:700;color:#f5d77a;overflow-wrap:anywhere}
+h1{margin:0;font-size:26px;line-height:1.35;overflow-wrap:anywhere}
+.play{-webkit-appearance:none;appearance:none;border:0;cursor:pointer;width:72px;height:72px;border-radius:50%;background:#10b981;color:#04120c;font-size:26px;line-height:1;flex:0 0 auto}
+.ctl{display:flex;align-items:center;gap:14px}
+.ctl input{flex:1;min-width:0;height:32px;accent-color:#10b981;direction:ltr}
+.time{direction:ltr;font-size:13px;color:#b9b2cc;font-variant-numeric:tabular-nums}
+.lines{position:relative;flex:1 1 auto;min-height:220px;max-height:46vh;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px}
+.line{-webkit-appearance:none;appearance:none;border:0;background:none;cursor:pointer;font:inherit;font-size:20px;line-height:1.75;color:#8f88a6;text-align:center;padding:4px 10px;border-radius:12px;transition:color .2s}
+.line.on{color:#fff;font-weight:800;background:rgba(16,185,129,.16)}
+.msg{text-align:center;color:#d8d2ea;font-size:16px;line-height:1.7;min-height:1em}
+.cta{display:block;text-align:center;text-decoration:none;background:#059669;color:#fff;font-weight:800;font-size:16px;padding:15px 18px;border-radius:999px}
+.by{text-align:center;font-size:12.5px;color:#b9b2cc}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #f5d77a;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.line{transition:none}}

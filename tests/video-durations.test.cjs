@@ -135,7 +135,8 @@ test('٩. (مراجعة ٢٧ أكتوبر) «سينمائي» للزبون يم�
   assert.match(seg, /throwIfDeclined\(cr\);/);
   assert.match(seg, /\{ code: crData\.error, retryAfter: crData\.retryAfter \|\| 0 \}/, 'الرموز محفوظة لرسائلها');
   assert.match(V, /for\(let k = 0; k < 3 && !\(vres && vres\.ok\); k\+\+\)\{/, 'ثلاث محاولات للتحميل');
-  assert.match(V, /if\(!vres \|\| !vres\.ok\)\{\n\s+setStatus\(bT\('✅ تم الانتهاء!','✅ Done!'\)\);\n\s+resultEl\.src = proxyVideoUrl\(videoUrl\);/, 'ثمّ رابط الخادم نفسه');
+  /* v-cinema-backup-play (٩ ديسمبر): رابط البروكسي بلا جلسة كان ٤٠١ (مشغّل فارغ) — الرابط الخامّ كبقيّة الأوضاع؛ رابط خادمنا (/) هو نفسه */
+  assert.match(V, /if\(!vres \|\| !vres\.ok\)\{\n\s+setStatus\(bT\('✅ تم الانتهاء!','✅ Done!'\)\);\n\s+resultEl\.src = videoUrl;/, 'ثمّ الرابط نفسه');
   const r = durSandbox('actor', true, 'film');
   assert.equal(r.du.value, '5', 'قيمة «فيلم» الباقية ترجع ٥ في الممثّل');
   assert.equal(r.du.changes, 1);
