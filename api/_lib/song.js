@@ -369,9 +369,9 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') { res.status(405).json({ error: 'Method not allowed' }); return; }
   let body = req.body;
   if (Buffer.isBuffer(body)) { // نشر الأغنية: الإطار نفسه الذي يُرسَل به ردّ التوليد (سطر JSON ثمّ البايتات)
-    const nl = body.indexOf(10), raw = body;
-    try { body = JSON.parse(raw.subarray(0, nl < 0 ? raw.length : nl).toString('utf8')) || {}; } catch (e) { body = {}; }
-    if (nl >= 0) body.audio = raw.subarray(nl + 1);
+    const raw = body, f = require('./_session.js').frameHead(raw);
+    body = f ? f.o : {};
+    if (f && f.end < raw.length) body.audio = raw.subarray(f.end + 1);
   } else if (!body || typeof body === 'string') { try { body = JSON.parse(body || '{}'); } catch (e) { body = {}; } }
   const user = require('./points.js').verifyPointsToken(body && body.token);
   if (!user) { res.status(401).json({ error: 'auth_required' }); return; }

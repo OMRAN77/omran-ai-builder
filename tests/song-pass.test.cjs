@@ -115,7 +115,7 @@ test('٩ الانتظار: ضغطة بعد يومين تجدّده، وطلب ج
   d.ls.aiapp_song_wait = JSON.stringify({ [id(0)]: Date.now() - 3 * 86400000 }); assert.equal(await C.get(song(0)), 'ask'); assert.ok(Date.now() - JSON.parse(d.ls.aiapp_song_wait)[id(0)] < 60000); for (let i = 1; i < 7; i++) await C.get(song(i));
   for (const i of [0, 6]) await w.up(id(i), f); await until(() => d.idb['song-' + id(0)] && d.idb['song-' + id(6)], 'الأقدم والأحدث'); assert.equal(Object.keys(JSON.parse(d.ls.aiapp_song_wait)).length, 5); d.ctx.document.hidden = true;
   const ops2 = [], k = app({ cloud: true, token: 'sara', projects: chat(A).concat(chat(B)), server: async ({ op, body }) => { ops2.push(op); if (op === 'part') return J({ state: 'done', from: 1 }); return J(op === 'keep' ? { state: 'go', from: 0 } : { ids: [] }); } });
-  k.ctx.document.hidden = true; k.idb['song-' + A] = new Blob([f]); k.card(k.win.__omranSong.kit.find(A)); await idle(k); assert.deepEqual(ops2, []); k.win.__omranSong.kit.blobs[B] = new Blob([f]); k.card(k.win.__omranSong.kit.find(B)); for (let i = 0; i < 3; i++) await idle(k); assert.equal(ops2.filter((x) => x === 'part').length, 2);
+  k.ctx.navigator = { userAgent: 'Mozilla/5.0 (Linux; Android 12) Mobile', connection: { type: 'wifi' } }; k.ctx.document.hidden = true; k.idb['song-' + A] = new Blob([f]); k.card(k.win.__omranSong.kit.find(A)); await idle(k); assert.deepEqual(ops2, []); k.win.__omranSong.kit.blobs[B] = new Blob([f]); k.card(k.win.__omranSong.kit.find(B)); for (let i = 0; i < 3; i++) await idle(k); assert.equal(ops2.filter((x) => x === 'part').length, 2);
 });
 
 test('١٠ لا يعد بما لم يحدث: هاتف بلا مساحة يقولها، وجهاز لم يستطع الإرسال يقولها، والانتظار يظهر بعد إعادة الفتح', async (t) => {
@@ -169,7 +169,8 @@ test('١٤ النقل الصامت لا يمسح أغنية جديدة ولا م
 });
 
 test('١٥ حصّة النقل الصامت غير حصّة ▶ والجديدة، ومن على بيانات الجوّال أو لا يُعرف نوع شبكته لا يطلب، وصفحة قديمة لا ترفع الكلّ', async (t) => {
-  const w = world(t), f = Buffer.alloc(500, 7), own = (id) => w.run('keep', { id, bytes: 500, auto: 1 }); let n = 0; for (let i = 0; i < 60; i++) if ((await own(nth(i))).j.state === 'go') n++; assert.equal(n, 36); assert.equal(await w.up(A, f), 'done', 'الجديدة لها مكانها');
+  const w = world(t), f = Buffer.alloc(500, 7), own = async (id) => { const k = await w.run('keep', { id, bytes: 500, auto: 1 }); if (k.j.state === 'go') await w.run('part', { id, i: 0, bytes: 500, audio: f, auto: 1 }); return k; }; let n = 0;
+  for (let i = 0; i < 90; i++) assert.equal((await w.run('keep', { id: nth(99), bytes: 500, auto: 1 })).j.state, 'go', 'رفع لم يصل لا يُعدّ من حصّة اليوم'); for (let i = 0; i < 60; i++) if ((await own(nth(100 + i))).j.state === 'go') n++; assert.equal(n, 36); assert.equal(await w.up(A, f), 'done', 'الجديدة لها مكانها');
   for (const nav of [{ connection: { type: 'cellular' } }, { connection: { saveData: true, type: 'wifi' } }, { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile Safari' }, { userAgent: 'Mozilla/5.0 (Macintosh)', maxTouchPoints: 5 }]) { const d = w.device({ token: 'sara', projects: chats(3) }); d.ctx.navigator = nav; await round(d); assert.deepEqual(d.calls.map((c) => [c.op, c.body.need.length]), [['wants', 0]], JSON.stringify(nav)); }
   const d = w.device({ token: 'sara', projects: chats(3) }); d.ctx.navigator = { userAgent: 'Mozilla/5.0 (Linux; Android 12)', connection: { type: 'wifi' } }; await round(d); assert.equal(d.calls[0].body.need.length, 3);
   const r = (await w.run('wants', {})).j; assert.deepEqual([r.ids.length, r.auto.length], [0, 3], 'الصفحة القديمة تقرأ ids وحدها'); await w.run('pull', { id: nth(1), i: 0 }); assert.deepEqual((await w.run('wants', {})).j.ids, [nth(1)]);
@@ -207,4 +208,22 @@ test('١٩ الجديدة والمضغوطة لا تنتظران النقل ال
   const mark = (id) => w.kvs.get('db/song-pass/t/' + w.P.partId('sara', id, 0)), left = (id) => w.exp[Object.keys(w.z).find((m) => m.startsWith(w.P.partId('sara', id, 0)))] - Date.now() / 1000; assert.equal(mark(first), 't'); assert.ok(left(first) > 6 * 86400, 'أسبوع لا يوم');
   await w.run('wants', { got: [first] }); assert.equal(mark(first), 't', 'جهاز ثالث أخذها'); await w.run('wants', { mine: [first] }); assert.equal(mark(first), '1');
   const g = w.device({ token: 'sara', projects: chats(8) }); assert.equal(await g.win.__omranSong.cloud.get(g.win.__omranSong.kit.find(nth(7))), 'ask'); g.idb['song-' + nth(7)] = new Blob([f]); g.ctx.document.hidden = false; await round(g); assert.deepEqual(g.calls.filter((c) => c.op === 'wants')[0].body.mine, [nth(7)]); assert.ok(!(await w.run('wants', {})).j.ids.includes(nth(7)), 'لم تعد مطلوبة');
+});
+
+test('٢٠ «وحدة بس تفتح»: حفظ بطيء في الهاتف لا يوقف الباقي، والكمبيوتر يرفع وصفحته خلف غيرها، والهاتف المخفيّ لا يسأل', async (t) => {
+  const w = world(t), f = crypto.randomBytes(2000), pc = w.device({ token: 'sara', projects: chats(3) }), ph = w.device({ token: 'sara', projects: chats(3) }), wifi = { userAgent: 'Mozilla/5.0 (Linux; Android 12) Mobile', connection: { type: 'wifi' } };
+  ph.ctx.navigator = wifi; for (let i = 0; i < 3; i++) pc.idb['song-' + nth(i)] = new Blob([f]);
+  const K = ph.win.__omranSong.kit, real = K.stash, sleep = K.sleep; K.sleep = (ms) => sleep(ms > 1000 ? ms / 100 : ms); K.stash = (...a) => sleep(150).then(() => real(...a)); // حفظ يأخذ أكثر من المهلة القديمة (٤ ث ÷ ١٠٠)
+  pc.ctx.document.hidden = true; await round(ph); await round(pc); for (let i = 0; i < 2; i++) { await round(ph); await new Promise((z) => setTimeout(z, 600)); }
+  assert.equal([0, 1, 2].filter((i) => ph.idb['song-' + nth(i)]).length, 3); assert.equal(ph.ls.aiapp_song_stop, undefined);
+  const n = pc.calls.length; await round(pc, 3 * 3600000); assert.equal(pc.calls.length, n, 'بعد ساعتين بلا استعمال يسكت'); const h = w.device({ token: 'sara', projects: chats(3) }); h.ctx.navigator = wifi; h.ctx.document.hidden = true; await round(h); assert.equal(h.calls.length, 0);
+});
+
+test('٢١ حصّة البايتات تُقال قبل الرفع لا بعده، وصفحتان في الجهاز نفسه لا ترفعان معًا', async (t) => {
+  const w = world(t), day = new Date().toISOString().slice(0, 10), who = require(abs('song-cloud.js')).whoOf('sara'), k = (kind, x) => 'db/song-cloud/d/' + kind + '/' + day + '/' + x, ask = async (auto) => (await w.run('keep', { id: A, bytes: 5 * MB, auto })).j.state;
+  assert.equal(await ask(1), 'go'); for (const [kind, x, v] of [['ua', who, 118e6], ['ua', 'all', 598e6]]) { w.kvs.set(k(kind, x), String(v)); assert.equal(await ask(1), 'later', kind + x); assert.equal(await ask(0), 'go', 'الجديدة لها حصّتها'); w.kvs.delete(k(kind, x)); }
+  w.kvs.set(k('u', who), String(198e6)); assert.equal(await ask(0), 'later'); w.kvs.delete(k('u', who)); assert.equal(w.kvs.has(k('s', who)), false, 'السؤال لا يُعدّ');
+  const two = world(t), f = crypto.randomBytes(3000), ph = two.device({ token: 'sara', projects: chats(3) }); ph.ctx.navigator = { userAgent: 'Mozilla/5.0 (Linux; Android 12) Mobile', connection: { type: 'wifi' } }; await round(ph);
+  let last = Promise.resolve(); const locks = { request: (n, fn) => { const r = last.then(fn); last = r.catch(() => {}); return r; } }, tabs = [0, 1].map(() => { const d = two.device({ token: 'sara', projects: chats(3) }); d.ctx.navigator = { locks }; for (let i = 0; i < 3; i++) d.idb['song-' + nth(i)] = new Blob([f]); return d; });
+  await Promise.all(tabs.map((d) => round(d))); await Promise.all(tabs.map(idle)); assert.equal(tabs.flatMap(ops).filter((x) => x === 'part').length, 3);
 });

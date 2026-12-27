@@ -101,6 +101,8 @@ async function daily(kind, who, add, max) {
   if (n === add) await KV.kvExpire(k, 90000);
   return n <= max;
 }
+/** ما عُدّ اليوم بلا أن يزيد */
+const spent = async (kind, who) => Number(await KV.kvGetRaw('db/song-cloud/d/' + kind + '/' + new Date().toISOString().slice(0, 10) + '/' + who)) || 0;
 async function keep(req, res, body, me, user) {
   const id = String(body.id || ''), bytes = Math.trunc(Number(body.bytes));
   if (!idOk(id) || !(bytes > 0)) { res.status(400).json({ error: 'bad_data' }); return; }
@@ -194,4 +196,4 @@ async function owned(keys, kv) {
 }
 /** الجرد اليوميّ (email-sweep) */
 async function drain() { if (!conf()) return 'off'; const t = (await index()).trash; await sweep(t); return t.length; }
-module.exports = { run, drain, toss, sweep, has: (op) => Object.prototype.hasOwnProperty.call(OPS, op), owned, erase, sign, conf, whoOf, daily, idOk, PART, MAX_FILE };
+module.exports = { run, drain, toss, sweep, has: (op) => Object.prototype.hasOwnProperty.call(OPS, op), owned, erase, sign, conf, whoOf, daily, spent, idOk, PART, MAX_FILE };

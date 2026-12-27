@@ -9,7 +9,7 @@
 const crypto = require('crypto');
 const KV = require('./kv.js');
 const S = require('./song-share.js');
-const { whoOf, daily, idOk, PART } = require('./song-cloud.js');
+const { whoOf, daily, spent, idOk, PART } = require('./song-cloud.js');
 
 const DAYS = 7, TTL = DAYS * 86400;
 const MAX_FILE = 10 * 1024 * 1024;   // بعد base64 دون ربع الميزانيّة (حصّة الحساب)
@@ -18,6 +18,13 @@ const DAILY_KEEPS = 60, DAY_USER = 200e6, DAY_ALL = 1e9;
 const OWN = 0.6, OWN_TTL = 86400;    // ما يعبر وحده: ٦٠٪ من كلّ سقف، فيبقى للجديدة والمضغوطة مكانهما؛ ونسخته يومًا
 /** سقف يوميّ: ما يعبر وحده يُعدّ في حصّته أوّلًا، ولا يمسّ السقف العامّ إن انتهت */
 const quota = async (kind, who, add, max, auto) => (!auto || await daily(kind + 'a', who, add, max * OWN)) && daily(kind, who, add, max);
+/** يُسأل قبل الرفع ولا يزيد شيئًا. عدد الأغاني يُحسب حين تصل أوّل قطعة ('s') لا حين تُنوى: رفعٌ يفشل كان ينهي حصّة اليوم بلا أغنية؛
+    والبايتات هنا أيضًا: حصّة انتهت كانت تُكتشف بعد أن تُرفع ٤ م.ب، كلّ جولة */
+async function mayKeep(who, bytes, fresh, auto) {
+  const caps = (auto ? [['sa', who, 1, DAILY_KEEPS * OWN], ['ua', who, bytes, DAY_USER * OWN], ['ua', 'all', bytes, DAY_ALL * OWN]] : []).concat([['s', who, 1, DAILY_KEEPS], ['u', who, bytes, DAY_USER], ['u', 'all', bytes, DAY_ALL]]);
+  const was = await Promise.all(caps.map(([kind, w]) => spent(kind, w)));
+  return caps.every(([kind, , add, max], k) => (kind[0] === 's' && !fresh) || was[k] + add <= max);
+}
 const WANT = (me) => 'db/song-pass/w/' + whoOf(me);
 const AUTOS = (me) => WANT(me) + '/a'; // ما طلبه الجهاز وحده: قائمة منفصلة، فطلب ▶ يبقى طلبًا أسبوعًا
 const BIG = (me, id) => 'db/song-pass/big/' + whoOf(me) + '/' + id;
@@ -45,7 +52,7 @@ async function keep(res, body, me) {
   const at = await from(me, id, bytes);
   if (at === count(bytes)) { await done(me, id, at); res.status(200).json({ state: 'done', pass: DAYS }); return; }
   if (body.auto && (await S.room(me)) < bytes - at * PART) { res.status(200).json({ state: 'later', full: 1, pass: DAYS }); return; } // نسخ سبقتها لم تُستلم بعد: لا تُزاح
-  if (at === 0 && !(await quota('k', whoOf(me), 1, DAILY_KEEPS, body.auto))) { res.status(200).json({ state: 'later', pass: DAYS }); return; }
+  if (!(await mayKeep(whoOf(me), bytes - at * PART, at === 0, body.auto))) { res.status(200).json({ state: 'later', pass: DAYS }); return; }
   res.status(200).json({ state: 'go', from: at, part: PART, pass: DAYS });
 }
 async function part(res, body, me) {
@@ -65,6 +72,7 @@ async function part(res, body, me) {
     ok = await S.put('c', { owner: me, pass: 1, parts: n, total: bytes, mime, auto }, buf, ttl, pid);
   } finally { await KV.kvPipeline([['DEL', lock]]); }
   if (!ok) { res.status(200).json({ state: 'later', pass: DAYS }); return; }
+  if (i === 0) await quota('s', whoOf(me), 1, DAILY_KEEPS, auto);
   if (i === n - 1) await done(me, id, n);
   res.status(200).json({ state: i === n - 1 ? 'done' : 'go', from: i + 1, pass: DAYS });
 }
