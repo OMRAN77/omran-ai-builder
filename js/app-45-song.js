@@ -823,7 +823,7 @@
           var p = $('#prompt'); if(!p || p.value) return;
           p.value = tt('songSeed') + ' ';
           p.dispatchEvent(new Event('input', { bubbles: true }));
-          p.focus();
+          var a = document.activeElement; if(!a || a === document.body) p.focus(); /* v-late-retry: قد يصل الجزء متأخّرًا وهو يكتب في خانة أخرى */
         }catch(e){ __swallow(e, 'song:seed'); }
       };
       var ready = (typeof loadLangFile === 'function' && typeof lang === 'string') ? loadLangFile(lang) : null;

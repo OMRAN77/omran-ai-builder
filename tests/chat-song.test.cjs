@@ -210,7 +210,7 @@ test('١٠ البطاقة المرسومة ثانية هي العقدة نفسه
 
 test('١١ الربط: قبل مصنّف الوسائط، وبحجز مكان البطاقة، وإيقاف الأغنية مع كلام التطبيق، وبلا «إعادة» تمسح أغنية مدفوعة', () => {
   const s = read('js/app-09-attach.js'), i = s.indexOf("window.omranSongSend(text)) return;"); assert.ok(i > 0 && i < s.indexOf('let __mediaLane = null;')); assert.equal(s.split('omranSongSend(text)').length, 2);
-  const c = read('js/app-37-cards.js'); assert.match(c, /cards\.kind === 'office' \|\| cards\.kind === 'song'\) && window\.__omLateReady === false/); assert.match(c, /return window\.omranSongCard\(cards\.song\)/);
+  const c = read('js/app-37-cards.js'); assert.match(c, /cards\.kind === 'office' \|\| cards\.kind === 'song'\) && \(window\.__omLateReady === false/); assert.match(c, /return window\.omranSongCard\(cards\.song\)/);
   assert.match(read('js/app-02-tts.js'), /typeof window\.omranSongPause === 'function'\) window\.omranSongPause\(\)/); assert.match(read('js/app-04-i18n-state.js'), /!\(m\.cards && m\.cards\.kind === 'song'\)\)\{/);
   assert.ok(require('../api/_lib/bundle-core.js').LATE_PARTS.includes('app-45-song.js'));
 });

@@ -120,7 +120,8 @@ test('٦ الاستوديو: __STUDIO_MORE يُتبنّى في مستمع om:lat
   const reads = src.split('\n').filter((l) => l.includes('window.__STUDIO_MORE'));
   assert.equal(reads.length, 1);
   assert.match(reads[0], /const m = window\.__STUDIO_MORE;/);
-  const fn = src.slice(src.indexOf('function adoptMore(){'), src.indexOf("window.addEventListener('om:late-ready', adoptMore, { once: true });"));
+  const fn = src.slice(src.indexOf('function adoptMore(){'), src.indexOf("window.addEventListener('om:late-ready', adoptMore);"));
+  assert.ok(fn.length > 100 && fn.length < 900, 'المقطع هو adoptMore وحدها');
   assert.match(fn, /STUDIO_OPTIONS\[k\] = MORE\.options\[k\]/);
   assert.match(fn, /injectMoreTabs\(\);/);
   assert.match(src, /let MORE = \{ features: \[\], options: \{\} \};/);
