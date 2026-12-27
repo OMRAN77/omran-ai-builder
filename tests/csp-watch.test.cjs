@@ -1,5 +1,5 @@
 'use strict';
-/* v-csp-watch — الخطوة قبل إزالة 'unsafe-eval' من سياسة التطبيق: سياسة مراقَبة (Report-Only) بلا eval، وكلّ مخالفة (مراقَبة أو
+/* v-csp-watch → v-csp-enforce — كانت الخطوة قبل إزالة 'unsafe-eval' من سياسة التطبيق: سياسة مراقَبة (Report-Only) بلا eval، وكلّ مخالفة (مراقَبة أو
    منع فعليّ) تصل سجلّ أخطاء العميل مرّة واحدة. يحرس: الترويسة في vercel.json، والمستمع في app-00 (تكرار وسقف)، وChromium حقيقيّ. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,14 +15,14 @@ const appRule = V.headers.find((r) => r.source === '/((?!sandbox\\.html$).*)');
 const H = (k) => (appRule.headers.find((h) => h.key === k) || {}).value || '';
 const dir = (csp, name) => ((csp.split(';').map((s) => s.trim()).find((s) => s.startsWith(name + ' ')) || '').split(/\s+/).slice(1));
 
-test('١. السياسة المراقَبة = سياسة التطبيق نفسها بلا unsafe-eval (ومعها wasm-unsafe-eval لـffmpeg وpyodide)', () => {
-  const enf = H('Content-Security-Policy'), ro = H('Content-Security-Policy-Report-Only');
-  assert.ok(ro, 'لا سياسة مراقَبة');
-  assert.ok(dir(enf, 'script-src').includes("'unsafe-eval'"), 'المنفَّذة لم تتغيّر بعد');
-  assert.ok(!dir(ro, 'script-src').includes("'unsafe-eval'") && dir(ro, 'script-src').includes("'wasm-unsafe-eval'"));
-  assert.equal(ro.replace("'wasm-unsafe-eval'", "'unsafe-eval'"), enf, 'لا فرق آخر بينهما');
+test('١. v-csp-enforce (٨ ديسمبر): السياسة المنفَّذة بلا unsafe-eval (ومعها wasm-unsafe-eval لـffmpeg وpyodide)، والمراقَبة أُزيلت بعد أسبوعها', () => {
+  const enf = H('Content-Security-Policy');
+  assert.ok(!dir(enf, 'script-src').includes("'unsafe-eval'"), 'eval ممنوع في التطبيق');
+  assert.ok(dir(enf, 'script-src').includes("'wasm-unsafe-eval'"));
+  assert.equal(H('Content-Security-Policy-Report-Only'), '', 'لا مراقبة مكرّرة — المستمع يبلّغ عن [منع] نفسه');
   const sb = V.headers.find((r) => r.source === '/sandbox.html');
-  assert.ok(!sb.headers.some((h) => h.key === 'Content-Security-Policy-Report-Only'), 'المعاينات خارج المراقبة');
+  const sbc = sb.headers.find((h) => h.key === 'Content-Security-Policy').value;
+  assert.ok(dir(sbc, 'script-src').includes("'unsafe-eval'"), 'المعاينات (أصل معزول) تبقى تسمح بـeval لكود المستخدم');
 });
 
 function listener() {
@@ -58,27 +58,27 @@ async function chromium() {
   return null;
 }
 
-test('٣. Chromium بترويستي vercel.json: new Function يعمل (المنفَّذة) ويصل بلاغه [مراقبة] مرّة واحدة', async (t) => {
+test('٣. Chromium بترويسة vercel.json: new Function ممنوع (EvalError) ويصل بلاغه [منع] مرّة واحدة', async (t) => {
   const browser = await chromium();
   if (!browser) { t.skip('Chromium غير متاح هنا'); return; }
   const posts = [];
-  const page0 = '<!doctype html><script src="/js/app-00-swallow.js"></script><script>window.R=[];for(var i=0;i<3;i++)R.push(new Function("return 7")());</script>';
+  const page0 = '<!doctype html><script src="/js/app-00-swallow.js"></script><script>window.R=[];for(var i=0;i<3;i++){try{R.push(new Function("return 7")());}catch(e){R.push(e.name);}}</script>';
   const srv = http.createServer((req, res) => {
     const p = new URL(req.url, 'http://x').pathname;
     if (p === '/api/system') { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => { posts.push(JSON.parse(b)); res.end('{}'); }); return; }
     if (p === '/js/app-00-swallow.js') { res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' }); res.end(read('js/app-00-swallow.js')); return; }
     const strip = (v) => v.replace(/;?\s*upgrade-insecure-requests/, '');
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': strip(H('Content-Security-Policy')), 'Content-Security-Policy-Report-Only': strip(H('Content-Security-Policy-Report-Only')) });
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': strip(H('Content-Security-Policy')) });
     res.end(page0);
   });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   try {
     const page = await browser.newPage();
     await page.goto('http://127.0.0.1:' + srv.address().port + '/');
-    assert.deepEqual(await page.evaluate(() => window.R), [7, 7, 7], 'eval ما زال مسموحًا');
+    assert.deepEqual(await page.evaluate(() => window.R), ['EvalError', 'EvalError', 'EvalError'], 'eval ممنوع');
     for (let i = 0; i < 40 && !posts.length; i++) await new Promise((r) => setTimeout(r, 50));
     await new Promise((r) => setTimeout(r, 200));
     assert.equal(posts.length, 1, JSON.stringify(posts));
-    assert.equal(posts[0].message, 'CSP [مراقبة] script-src ← eval');
+    assert.equal(posts[0].message, 'CSP [منع] script-src ← eval');
   } finally { await browser.close(); srv.close(); }
 });
