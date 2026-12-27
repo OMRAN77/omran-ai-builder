@@ -434,7 +434,7 @@ function omranLoadHeic2Any(){
   if(__omranHeicLoading) return __omranHeicLoading;
   __omranHeicLoading = new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = '/js/vendor/heic2any.min.js?v=1';
+    s.src = '/js/vendor/heic2any.min.js?v=2';
     s.onload = resolve; s.onerror = () => { __omranHeicLoading = null; reject(new Error('load-failed')); };
     document.head.appendChild(s);
   });
@@ -1159,7 +1159,7 @@ function openCapabilitiesMenu(anchorBtn){
     var b = document.createElement('button');
     b.type = 'button';
     b.textContent = it.icon + '  ' + it.label;
-    b.onclick = function(e){ e.stopPropagation(); openFeatureById(it.id); closeMsgMoreMenu(); };
+    b.onclick = function(e){ e.stopPropagation(); if(!(typeof window.omranToolInChat === 'function' && window.omranToolInChat(it.id))) openFeatureById(it.id); closeMsgMoreMenu(); }; /* v-tool-dock */
     menu.appendChild(b);
   });
   document.body.appendChild(menu);

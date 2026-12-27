@@ -393,6 +393,59 @@
       if(box) box.textContent = lines.join('\n');
     }catch(e){ if(box) box.textContent = '❌ ' + oT('ownerCostsFail') + ': ' + oErr(e); }
   };
+  /* v-mail-why (المالك ١٠ ديسمبر: «المحادثات ماوصلت على الايميل ولا اي شي»): إيميل تجربة وإشعار تجربة الآن، وردّ مزوّد البريد نفسه
+     (الرمز والسبب) مع ما يعنيه، ونتيجة آخر جرد يوميّ — بدل أن يسكت البريد ولا يُعرف أين انقطع. الخادم: mail-check.js. */
+  window.mailPushCheck = async function(){
+    /* كلّ ضغطة إيميل حقيقيّ وإشعار حقيقيّ وواحدة من ستّ في الساعة، والردّ قد يتأخّر ٢٠ ث: لا ضغطة ثانية حتّى يعود الأوّل */
+    if(window.__omMailBusy) return;
+    window.__omMailBusy = true;
+    const box = document.getElementById('adminHealthBox'), btn = document.getElementById('adminMailCheckBtn');
+    if(btn) btn.disabled = true;
+    if(box) box.textContent = oT('ownerMailRunning');
+    oShow(box);
+    try{
+      const r = await fetch('/api/system?action=health&mailtest=1&token=' + (typeof ownerToken === 'function' ? ownerToken() : ''), { cache: 'no-store' });
+      const d = await r.json().catch(() => ({}));
+      if(d && d.error === 'too_many'){ if(box) box.textContent = '⏳ ' + oT('ownerMailTooMany'); return; }
+      if(!r.ok || !d || !d.ok){ if(box) box.textContent = '❌ ' + oT('ownerMailFail') + ' (' + r.status + ')' + (d && d.message ? ': ' + oLtr(d.message) : ''); return; }
+      const k = d.keys || {}, m = d.mail || {}, p = d.push || {}, lines = [];
+      const why = String(m.why || '');
+      if(m.reason === 'no-key') lines.push('❌ ' + oT('ownerMailMissing', { name: oLtr('RESEND_API_KEY') }));
+      else if(m.reason === 'no-owner-email') lines.push('❌ ' + oT('ownerMailMissing', { name: oLtr('OWNER_NOTIFY_EMAIL') }));
+      else if(m.ok) lines.push('✅ ' + oT('ownerMailSent', { to: oLtr(m.to || '') }));
+      else if(!m.status) lines.push('⚠️ ' + oT('ownerMailNoAnswer') + (m.error ? ' ' + oLtr('(' + m.error + ')') : ''));
+      else {
+        /* ٤٢٩ بلا «quota» (حدّ الطلبات في الثانية) و٥xx: عابر عند المزوّد — لا «لا يصل أيّ إيميل» ولا نصيحة ترقية باقة */
+        const temp = !/quota/i.test(why) && (m.status === 429 || m.status >= 500);
+        lines.push(temp ? '⚠️ ' + oT('ownerMailTemp', { status: m.status }) : '❌ ' + oT('ownerMailRefused', { status: m.status }));
+        if(why) lines.push('   ' + oLtr(why));
+        /* المعنى من الرمز والنصّ: مرسل الاختبار يصل صاحب الحساب وحده · مفتاح غلط · حصّة · نطاق غير موثّق */
+        if(temp){ /* السطر أعلاه يكفي */ }
+        else if(m.status === 403 && (/testing emails|own email|verify a domain/i.test(why) || (d.sender === 'resend.dev' && !/api key/i.test(why)))) lines.push('↳ ' + oT('ownerMailHintSender', { to: oLtr('OWNER_NOTIFY_EMAIL'), from: oLtr('MAIL_FROM') }));
+        else if(m.status === 401 || /api.?key/i.test(why)) lines.push('↳ ' + oT('ownerMailHintKey', { name: oLtr('RESEND_API_KEY') }));
+        else if(/quota/i.test(why)) lines.push('↳ ' + oT('ownerMailHintQuota', { name: oLtr('USER_MSG_MAIL_DAY_CAP') }));
+        else if(/domain/i.test(why)) lines.push('↳ ' + oT('ownerMailHintDomain', { name: oLtr('MAIL_FROM') }));
+      }
+      if(k.chatMail === false) lines.push('↳ ' + oT('ownerMailOff', { name: oLtr('CHAT_MAIL=off') }));
+      if(p.sent) lines.push('✅ ' + oT('ownerPushSent'));
+      else if(p.reason === 'gone') lines.push('❌ ' + oT('ownerPushGone'));
+      else if(p.reason === 'no-subscription') lines.push('❌ ' + oT('ownerPushNone'));
+      else lines.push('❌ ' + oT('ownerPushFailed', { why: oLtr(p.reason === 'no-vapid' ? 'VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY' : (p.reason + (p.status ? ' ' + p.status : ''))) }));
+      if(k.ownerLive === false) lines.push('↳ ' + oT('ownerMailOff', { name: oLtr('OWNER_LIVE=off') }));
+      const L = d.last, c = L && L.chats, at = L && L.at ? (function(){ try{ return new Date(L.at).toLocaleString('en-GB', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }); }catch(_){ return String(L.at); } })() : '';
+      lines.push('');
+      if(!L || !c) lines.push('🗓️ ' + oT('ownerDigestNever'));
+      else if(c.error) lines.push('🗓️ ' + oT('ownerDigestLast', { at: oLtr(at), n: 0 }) + '\n   ❌ ' + oLtr(c.error));
+      else if(c.reason === 'off') lines.push('🗓️ ' + oT('ownerDigestOff', { at: oLtr(at) }));
+      else if(c.reason === 'empty') lines.push('🗓️ ' + oT('ownerDigestEmpty', { at: oLtr(at) }));
+      else {
+        lines.push('🗓️ ' + oT('ownerDigestLast', { at: oLtr(at), n: c.sent || 0 }));
+        (c.days || []).forEach(function(x){ const r = [x.reason, x.status, x.why].filter(Boolean).join(' '); lines.push('   · ' + oLtr(x.day + ': ' + x.count + ' ' + (x.ok ? '✓' : '✗' + (r ? ' (' + r + ')' : '')))); });
+      }
+      if(box) box.textContent = lines.join('\n');
+    }catch(e){ if(box) box.textContent = '❌ ' + oT('ownerMailFail') + ': ' + oErr(e); }
+    finally{ window.__omMailBusy = false; if(btn) btn.disabled = false; }
+  };
   /* v-media-purge: «تنظيف التطبيق» عند المالك — يحذف روابط المشاركة الأقدم من ٧ أيّام (الخادم يتحقّق من المالك). */
   window.purgeOldMedia = async function(){
     const btn = document.getElementById('acctCleanupBtnEl');

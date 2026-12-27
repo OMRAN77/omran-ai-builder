@@ -31,7 +31,7 @@
   document.head.appendChild(css);
 
   function visible(el){
-    if(!el) return false;
+    if(!el || (el.closest && el.closest('.omTdHost'))) return false; /* v-tool-dock: أداة داخل بطاقة محادثة ليست طبقة فوق الشاشة — لا سحب يغلقها ولا مدخل رجوع */
     var cs = getComputedStyle(el);
     if(cs.display === 'none' || cs.visibility === 'hidden') return false;
     var r = el.getBoundingClientRect();
