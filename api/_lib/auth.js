@@ -805,6 +805,19 @@ function mailAttachments(list) {
     return content && filename && /^image\/(?:jpeg|png)$/.test(type) && /^[A-Za-z0-9_-]+$/.test(cid) ? { content, filename, content_type: type, content_id: cid } : null;
   }).filter(Boolean).slice(0, 60);
 }
+/* v-mail-why: سبب الرفض من جسم ردّ Resend ({ name, message }) سطرًا واحدًا ≤١٦٠ حرفًا، والعناوين مخفيّة (يُكتب في سجلّ أخطاء المالك). */
+function maskEmails(s) {
+  return String(s == null ? '' : s).replace(/([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/g, '$1***@$2');
+}
+async function mailWhy(r) {
+  try {
+    const raw = typeof r.text === 'function' ? await r.text() : '';
+    let j = null;
+    try { j = JSON.parse(raw); } catch (e) { j = null; } // guard-ok — جسم غير JSON: النصّ الخام نفسه
+    const parts = j && typeof j === 'object' ? [j.name, j.message].filter((x) => typeof x === 'string' && x.trim()) : [String(raw || '')];
+    return maskEmails(parts.join(': ')).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+  } catch (e) { return ''; } // guard-ok — جسم لا يُقرأ (مهلة/شبكة): الرمز وحده كما كان
+}
 async function sendMail(toEmail, subject, html, opts) {
   if (!RESEND_API_KEY) return false;
   try {
@@ -816,8 +829,11 @@ async function sendMail(toEmail, subject, html, opts) {
       body: JSON.stringify(Object.assign({ from: MAIL_FROM, reply_to: String(process.env.OWNER_NOTIFY_EMAIL || '').trim() || undefined, to: [toEmail], subject, html }, attachments.length ? { attachments } : {})),
       signal: AbortSignal.timeout(Math.min(120000, Math.max(10000, Number(o.timeoutMs) || 10000))),
     });
-    if (o.result && typeof o.result === 'object') o.result.status = r.status; // v-chat-mail-img: رفض صريح (4xx) أم لا — المتّصل يقرّر الإعادة
-    if (!r.ok) logError('auth:mail', new Error('resend_' + r.status), { status: r.status });
+    /* v-mail-why (المالك ١٠ ديسمبر: «المحادثات ماوصلت على الايميل ولا اي شي»): الرفض كان يُسجَّل «resend_403» وحده — لا يُعرف أهو مفتاح
+       ملغى أم مرسل الاختبار لا يرسل إلّا لإيميل حساب Resend أم حصّة اليوم. الآن اسم الخطأ ونصّه من جسم الردّ، والعناوين مخفيّة. */
+    const why = r.ok ? '' : await mailWhy(r);
+    if (o.result && typeof o.result === 'object') { o.result.status = r.status; if (why) o.result.why = why; } // v-chat-mail-img: رفض صريح (4xx) أم لا — المتّصل يقرّر الإعادة
+    if (!r.ok) logError('auth:mail', new Error('resend_' + r.status + (why ? ' ' + why : '')), { status: r.status });
     return r.ok;
   } catch (e) {
     if (opts && opts.result && typeof opts.result === 'object') opts.result.error = String((e && e.name) || 'error'); // مهلة أو شبكة: لا يُعرف أوصل
@@ -1835,6 +1851,7 @@ module.exports.UndecryptableUserRecord = UndecryptableUserRecord;
 module.exports.userPath = userPath;
 module.exports.RESERVED_USERNAMES = RESERVED_USERNAMES;
 module.exports.sendMail = sendMail;     // v-signup-notify
+module.exports.maskEmails = maskEmails; // v-mail-why: mail-check.js
 module.exports.escapeHtml = escapeHtml; // v-signup-notify
 
 // A ban set from the admin panel only ever guarded the *login* endpoint.
