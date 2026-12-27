@@ -207,7 +207,7 @@ test('١١ الصفحات المستقلّة (الإعلانات، غرفة ال
 test('١٢ الربط: البوّابة مرّة واحدة بعد الأغنية وقبل مصنّف الوسائط، البطاقة ومكانها المحجوز، الجزء مؤجَّل، والسحب لا يغلق أداة في بطاقة', () => {
   const s = read('js/app-09-attach.js'), i = s.indexOf("window.omranToolSend(text)) return;");
   assert.ok(i > s.indexOf("window.omranSongSend(text)) return;") && i < s.indexOf('let __mediaLane = null;')); assert.equal(s.split('omranToolSend(text)').length, 2);
-  const c = read('js/app-37-cards.js'); assert.match(c, /cards\.kind === 'call' \|\| cards\.kind === 'tool' \|\| cards\.kind === 'office' \|\| cards\.kind === 'song'\) && window\.__omLateReady === false/); assert.match(c, /return window\.omranToolCard\(cards\.tool\)/);
+  const c = read('js/app-37-cards.js'); assert.match(c, /cards\.kind === 'call' \|\| cards\.kind === 'tool' \|\| cards\.kind === 'office' \|\| cards\.kind === 'song'\) && \(?window\.__omLateReady === false/); assert.match(c, /return window\.omranToolCard\(cards\.tool\)/);
   assert.ok(require('../api/_lib/bundle-core.js').LATE_PARTS.includes('app-46-tool-dock.js')); assert.ok(read('.vercelignore').split('\n').includes('js/app-46-tool-dock.js'));
   assert.match(read('js/app-05-swipe-back.js'), /if\(!el \|\| \(el\.closest && el\.closest\('\.omTdHost'\)\)\) return false;/);
   const m = read('js/app-04-i18n-state.js'); assert.match(m, /!\(m\.cards && m\.cards\.kind === 'tool'\) && !\(m\.cards && m\.cards\.kind === 'song'\)\)\{/); assert.match(m, /window\.omranToolInChat\(__hint\.id\)\)\) openFeatureById\(__hint\.id\)/);

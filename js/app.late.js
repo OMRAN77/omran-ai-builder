@@ -12020,7 +12020,15 @@ function stud2ErrText(e, prefix, fbKey){
 (function(){
   var MAX_BYTES = 100 * 1024 * 1024, MAX_SEC = 600;
   var EXT_RE = /\.(mp4|m4v|mov|webm|3gp|mpe?g|avi|wmv|flv)$/i;
-  function isVideoFile(f){ return !!f && (/^video\//i.test(f.type || '') || EXT_RE.test(f.name || '')); }
+  /* v-music-upload (المالك ٢٦ ديسمبر: «إذا أرسلت مقطع موسيقي… لا أستطيع تحميل المقطع»): الصوت كان يُرفض بـ«أرسله PDF أو DOCX» — صار شريحة 🎵 (app-47).
+     كلّ نصّ هنا له مقابل للصوت: vwX ← auX. القوائم النصّيّة (m3u/pls) ليست صوتًا، وMIDI نوتة لا صوت. */
+  var AUD_EXT_RE = /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|amr|wma|aiff?)$/i, AUD_NO_RE = /\.(amr|wma|aiff?)$/i, AUD_NO_TYPE = /^audio\/(amr|3gpp|x-ms-wma|x-aiff|aiff)/i;
+  function isAudioFile(f){
+    var ty = String((f && f.type) || ''), n = String((f && f.name) || '');
+    return !!f && ((/^audio\//i.test(ty) && !/(?:mpegurl|scpls|midi?|3gpp2?)$/i.test(ty) && !/\.midi?$/i.test(n)) || (!/^video\/(?!ogg)/i.test(ty) && AUD_EXT_RE.test(n)));
+  }
+  function tx(att, k){ return t(att && att.isAudioClip ? k.replace(/^vw/, 'au') : k); }
+  function isVideoFile(f){ return !!f && !isAudioFile(f) && (/^video\//i.test(f.type || '') || EXT_RE.test(f.name || '')); }
   function fmtDur(sec){
     var all = Math.max(0, Math.round(Number(sec) || 0)), s = all % 60;
     return Math.floor(all / 60) + ':' + (s < 10 ? '0' : '') + s;
@@ -12038,7 +12046,11 @@ function stud2ErrText(e, prefix, fbKey){
         url = URL.createObjectURL(blob);
         var v = document.createElement('video');
         v.preload = 'metadata'; v.muted = true;
-        v.onloadedmetadata = function(){ fin(v.duration); };
+        v.onloadedmetadata = function(){
+          if(v.duration !== Infinity) return fin(v.duration);
+          v.ondurationchange = function(){ if(isFinite(v.duration)) fin(v.duration); }; // تسجيل المتصفّح (webm) بلا مدّة في رأسه: القفز إلى آخره يكشفها
+          v.currentTime = 1e101;
+        };
         v.onerror = function(){ fin(0); };
         setTimeout(function(){ fin(0); }, 8000);
         v.src = url;
@@ -12047,12 +12059,16 @@ function stud2ErrText(e, prefix, fbKey){
   }
   // البايتات تُقرأ لحظة الاختيار: بعض المتصفّحات تفصل الملفّ بعد مسح حقل الاختيار (درس v405 في مسار الأرشيف).
   async function makeAttachment(file){
-    var name = file.name || 'video.mp4';
-    if(file.size > MAX_BYTES) return { name: name, isImage: false, error: true, text: '⚠️ ' + name + ': ' + t('vwTooBig') };
+    var au = isAudioFile(file) ? { isAudioClip: true } : null, name = file.name || (au ? 'audio.mp3' : 'video.mp4');
+    var no = function(k){ return { name: name, isImage: false, error: true, text: '⚠️ ' + name + ': ' + tx(au, k) }; };
+    if(au && (AUD_NO_RE.test(name) || AUD_NO_TYPE.test(file.type || ''))) return no('vwFormat');
+    if(file.size > MAX_BYTES) return no('vwTooBig');
     var blob = new Blob([await file.arrayBuffer()], { type: file.type || '' });
     var dur = await readDuration(blob);
-    if(dur > MAX_SEC + 2) return { name: name, isImage: false, error: true, text: '⚠️ ' + name + ': ' + t('vwTooLong') };
-    return { name: name, isImage: false, isVideoWatch: true, blob: blob, mime: file.type || '', size: file.size, durationSec: dur, label: name + (dur ? ' · ' + fmtDur(dur) : '') };
+    if(dur > MAX_SEC + 2) return no('vwTooLong');
+    var att = { name: name, isImage: false, blob: blob, mime: file.type || '', size: file.size, durationSec: dur, label: name + (dur ? ' · ' + fmtDur(dur) : '') };
+    att[au ? 'isAudioClip' : 'isVideoWatch'] = true;
+    return att;
   }
   function b64(buf){
     var bytes = new Uint8Array(buf), s = '';
@@ -12062,6 +12078,7 @@ function stud2ErrText(e, prefix, fbKey){
   async function api(step, payload){
     var r = await fetch('/api/video?action=video-watch&step=' + step, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(step === 'start' ? 120000 : 320000) : undefined, // طلب معلّق لا يوقف طابور ما بعده؛ والقطعة ٣٫٥ م.ب تحتاج دقائق على خطّ بطيء
       body: JSON.stringify(Object.assign({ token: authGet('aiapp_auth_token') || '' }, payload)),
     });
     var d = await r.json().catch(function(){ return {}; });
@@ -12073,18 +12090,17 @@ function stud2ErrText(e, prefix, fbKey){
     var s = (d && d.__diag) || (local && isOwnerUi() ? local : '');
     return s ? ' [' + String(s).slice(0, 300) + ']' : '';
   }
-  function errText(d){
+  function errText(d, att){
     var c = d && d.error;
-    if(c === 'auth') return t('vwLogin');
-    if(c === 'too_big') return t('vwTooBig');
-    if(c === 'too_long') return t('vwTooLong');
-    if(c === 'format') return t('vwFormat');
-    if(c === 'points_insufficient') return t('vwNoPoints').replace('{p}', String(d.points || 0)).replace('{n}', String(d.needed || ''));
-    if(c === 'unavailable') return t('vwUnavailable'); // v-plans-gate: رصيد المزوّد عندنا — لا ذنب للمستخدم ولا تحويل للباقات
+    if(c === 'auth') return tx(att, 'vwLogin');
+    if(c === 'too_big') return tx(att, 'vwTooBig');
+    if(c === 'too_long') return tx(att, 'vwTooLong');
+    if(c === 'format') return tx(att, 'vwFormat');
+    if(c === 'points_insufficient') return tx(att, 'vwNoPoints').replace('{p}', String(d.points || 0)).replace('{n}', String(d.needed || ''));
+    if(c === 'unavailable') return tx(att, 'vwUnavailable'); // v-plans-gate: رصيد المزوّد عندنا — لا ذنب للمستخدم ولا تحويل للباقات
     if(c === 'limit') return t('portraitLimitReached'); // v-audit-video (srv-video-4): حدّ فتح الرفع لليوم — النصّ العامّ القائم بالـ١٤ لغة
-    return t('vwFailed');
+    return tx(att, 'vwFailed');
   }
-  var lastWatch = null;
   /* v-owner-solo-all (المالك: «كل واحد بروحه»): الفيديو المرفق كان يجيب عنه محرّك المشاهدة وحده فلا يرى مزوّد المالك سؤاله. للمالك
      ومزوّده ذي الأدوات: المحرّك يشاهد (المشاهدة تحتاج محرّك فيديو — والخصم كما هو)، ومزوّده يجيب سؤاله من نتيجتها وسياق المحادثة. */
   function ownerProv(){
@@ -12094,22 +12110,26 @@ function stud2ErrText(e, prefix, fbKey){
       return (typeof TOOL_PROVIDERS !== 'undefined' && TOOL_PROVIDERS.indexOf(sel) !== -1) ? sel : '';
     }catch(e){ __swallow(e, 'vwatch:owner-sel'); return ''; }
   }
-  async function ownerAnswer(cur, text, w){
+  async function ownerAnswer(cur, text, w, att){
     var prov = ownerProv();
     if(!prov || !w || !w.result) return '';
-    var hist = cur.messages.slice(-9, -1).filter(function(m){ return m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content; })
+    var ms = cur.messages, last = ms[ms.length - 1];
+    if(att && att.isAudioClip) ms = ms.filter(function(m){ return m && !m._sys; }).concat(last && last.role === 'user' ? [] : [null]); // سؤاله وحده يُستثنى، وبطاقة المقطع ليست كلامًا
+    var hist = ms.slice(-9, -1).filter(function(m){ return m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content; })
       .map(function(m){ return { role: m.role, content: m.content }; });
     var r = await window.callChatWithTools(hist.concat([
-      { role: 'system', content: 'نتيجة مشاهدة الفيديو المرفق (من محرّك المشاهدة — أنت لا ترى الفيديو نفسه، فاعتمد عليها ولا تدّعِ ما ليس فيها):\n' + w.result },
-      { role: 'user', content: text || t('vwDefaultQ') },
+      { role: 'system', content: (att && att.isAudioClip ? 'نتيجة سماع المقطع الصوتيّ المرفق (من محرّك السماع — أنت لا تسمع المقطع نفسه' : 'نتيجة مشاهدة الفيديو المرفق (من محرّك المشاهدة — أنت لا ترى الفيديو نفسه') + '، فاعتمد عليها ولا تدّعِ ما ليس فيها):\n' + w.result },
+      { role: 'user', content: text || tx(att, 'vwDefaultQ') },
     ]), null, prov, { noTools: true });
     var out = String((r && r.reply) || '').trim();
     return out ? out + w.tail : '';
   }
-  async function watch(text, att, status){
+  async function watch(text, att, status, got){
+    if(att.job){ var old = await poll(att.job, text, att, status, got, true); if(old !== null) return old; }
+    if(!att.blob && att.isAudioClip) return '⚠️ ' + t('songGone'); // قُطع بعد الرفع: النتيجة محفوظة على الخادم بلا خصم ثانٍ
     var s = await api('start', { size: att.size, mime: att.mime, name: att.name, durationSec: att.durationSec });
-    if(!s.d.ok) return '⚠️ ' + errText(s.d) + diag(s.d, 'start ' + s.status);
-    var id = s.d.id, chunk = Number(s.d.chunk) || 2621440, off = 0;
+    if(!s.d.ok) return '⚠️ ' + errText(s.d, att) + diag(s.d, 'start ' + s.status);
+    var id = s.d.id, chunk = Number(s.d.chunk) || 2621440, off = 0; if(att.onJob) att.onJob(id);
     while(off < att.size){
       var data = b64(await att.blob.slice(off, Math.min(att.size, off + chunk)).arrayBuffer());
       var r = null;
@@ -12118,26 +12138,43 @@ function stud2ErrText(e, prefix, fbKey){
         if(r && r.status < 500) break;
         await sleep(1500 * (k + 1));
       }
-      if(!r) return '⚠️ ' + t('vwFailed') + diag(null, 'chunk@' + off + ': network');
+      if(!r) return '⚠️ ' + tx(att, 'vwFailed') + diag(null, 'chunk@' + off + ': network');
       if(r.status === 409 && isFinite(r.d.expected)){ off = Number(r.d.expected); continue; }
-      if(!r.d.ok) return '⚠️ ' + errText(r.d) + diag(r.d, 'chunk@' + off + ' ' + r.status);
+      if(!r.d.ok) return '⚠️ ' + errText(r.d, att) + diag(r.d, 'chunk@' + off + ' ' + r.status);
       off = Number(r.d.offset) || att.size;
-      status(t('vwUploading') + ' ' + Math.min(99, Math.floor(off * 100 / att.size)) + '%');
+      status(tx(att, 'vwUploading') + ' ' + Math.min(99, Math.floor(off * 100 / att.size)) + '%');
       if(r.d.done) break;
     }
-    status(t('vwWatching'));
-    for(var i = 0; i < 80; i++){ // pending (المحرّك يجهّز الملفّ) أو busy (تشغيل سابق لم ينتهِ) ← انتظار ثمّ إعادة؛ النتيجة محفوظة بلا خصم ثانٍ
+    return poll(id, text, att, status, got);
+  }
+  async function poll(id, text, att, status, got, again){
+    status(tx(att, 'vwWatching'));
+    for(var i = 0; i < 110; i++){ // pending (المحرّك يجهّز الملفّ) أو busy (تشغيل سابق لم ينتهِ) ← انتظار ثمّ إعادة؛ النتيجة محفوظة بلا خصم ثانٍ
       var q = null;
       try{ q = await api('run', { id: id, prompt: text, lang: lang }); }catch(e){ q = null; }
       if(q && q.d.ok && !q.d.pending){
-        var __tail = (q.d.cost ? '\n\n' + t('vwCharged').replace('{n}', String(q.d.cost)).replace('{d}', fmtDur(q.d.sec)) : '') + diag(q.d);
-        lastWatch = { result: String(q.d.result || ''), tail: __tail }; // v-owner-solo-all: نتيجة المشاهدة منفصلة عن سطر الخصم لمزوّد المالك
+        var __tail = (q.d.cost ? '\n\n' + tx(att, 'vwCharged').replace('{n}', String(q.d.cost)).replace('{d}', fmtDur(q.d.sec)) : '') + diag(q.d);
+        got.w = { result: String(q.d.result || ''), tail: __tail }; // v-owner-solo-all: نتيجة المشاهدة منفصلة عن سطر الخصم لمزوّد المالك
         return String(q.d.result || '') + __tail;
       }
-      if(q && !q.d.ok && q.d.error !== 'busy') return '⚠️ ' + errText(q.d) + diag(q.d, 'run ' + q.status);
+      if(again && q && (q.d.error === 'not_found' || q.d.error === 'not_uploaded')) return null;
+      if(q && !q.d.ok && !q.d.error && att.isAudioClip) return '⚠️ ' + t('auLost') + diag(q.d, 'run ' + q.status); // قُطعت الدالّة: قد يكون الخصم تمّ والجواب محفوظ، فلا نقول «لم يُخصم»
+      if(q && !q.d.ok && q.d.error !== 'busy') return '⚠️ ' + errText(q.d, att) + diag(q.d, 'run ' + q.status);
       await sleep(3000);
     }
-    return '⚠️ ' + t('vwFailed') + diag(null, 'run: timeout');
+    return '⚠️ ' + t(att.isAudioClip ? 'auLost' : 'vwFailed') + diag(null, 'run: timeout');
+  }
+  /** يرفع ويسمع/يشاهد ويرجع الردّ جاهزًا: مزوّد المالك يجيب من النتيجة إن اختاره، وإلّا نتيجة المحرّك */
+  var line = Promise.resolve(); // للحساب رفع واحد مفتوح على الخادم: فيديو ومقطع معًا يمرّان بالدور
+  function answer(cur, text, att, status){
+    var p = line.then(function(){ return answerNow(cur, text, att, status); });
+    line = p.catch(function(){ /* الخطأ يصل المنادي في p؛ هنا الدور فقط */ });
+    return p;
+  }
+  async function answerNow(cur, text, att, status){
+    var got = {}, reply = await watch(text, att, status, got); // got محلّيّ: مقطع يُسمع وفيديو يُشاهَد معًا لا يتبادلان النتيجة
+    if(got.w){ try{ reply = (await ownerAnswer(cur, text, got.w, att)) || reply; }catch(e){ __swallow(e, 'vwatch:owner-answer'); } } // v-owner-solo-all: فشل مزوّده = نتيجة المشاهدة كما كانت
+    return reply;
   }
   async function send(text, att){
     if(!att) return;
@@ -12168,11 +12205,7 @@ function stud2ErrText(e, prefix, fbKey){
     messagesEl.appendChild(box);
     try{ box.scrollIntoView({ block: 'end', behavior: 'smooth' }); }catch(e){ __swallow(e, 'vwatch:scroll'); }
     var reply = '';
-    lastWatch = null;
-    try{
-      reply = await watch(text, att, function(msg){ box.textContent = msg; });
-      if(lastWatch){ try{ reply = (await ownerAnswer(cur, text, lastWatch)) || reply; }catch(e){ __swallow(e, 'vwatch:owner-answer'); } } // v-owner-solo-all: فشل مزوّده = نتيجة المشاهدة كما كانت
-    }
+    try{ reply = await answer(cur, text, att, function(msg){ box.textContent = msg; }); }
     catch(e){ __swallow(e, 'vwatch:run'); reply = '⚠️ ' + t('vwFailed') + diag(null, 'client: ' + ((e && e.message) || e)); }
     finally{
       try{ box.remove(); }catch(e){ __swallow(e, 'vwatch:box'); }
@@ -12201,7 +12234,9 @@ function stud2ErrText(e, prefix, fbKey){
   }
   window.omranVideoWriteSend = writeSend;
   window.omranIsVideoFile = isVideoFile;
+  window.omranIsAudioFile = isAudioFile;
   window.omranVideoAttachment = makeAttachment;
+  window.omranWatchAnswer = answer; // app-47
   window.omranVideoWatchSend = send;
 })();
 /* v-gen-wait (أمر المالك: «الموجود فقط كلام يقول جاري توليد الصوره
@@ -15825,6 +15860,7 @@ async function mahaAppTool(name, args){
     for(var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
     return s;
   }
+  if(typeof window.addEventListener === 'function'){ window.addEventListener('pagehide', function(){ if(window.omranSongPlaying()) keepSpot(); }); }
   function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
   function mark(job, on){ try{ if(on) localStorage.setItem('aiapp_song_' + job, '1'); else localStorage.removeItem('aiapp_song_' + job); }catch(e){ __swallow(e, 'song:mark'); } }
   function marked(job){ try{ return localStorage.getItem('aiapp_song_' + job) === '1'; }catch(e){ return false; } }
@@ -16062,7 +16098,7 @@ async function mahaAppTool(name, args){
       /* مرفق: ملفّ نصّ واحد و«لحّن هذي القصيدة» = الكلمات منه؛ وغير ذلك للمسار العاديّ الذي يقرأ المرفقات */
       var at = (typeof pendingAttachments !== 'undefined' && pendingAttachments) || [];
       if(at.length){
-        var a0 = at[0], tx = at.length === 1 && a0 && !a0.isImage && !a0.isVideoWatch && !a0.error && typeof a0.text === 'string' ? cleanWords(a0.text) : '';
+        var a0 = at[0], tx = at.length === 1 && a0 && !a0.isImage && !a0.isVideoWatch && !a0.isAudioClip && !a0.error && typeof a0.text === 'string' ? cleanWords(a0.text) : '';
         if(!want.ref || tx.length < 24 || tx.length > 6000 || tx.indexOf('⚠️') === 0) return false;
         want.lyrics = tx; want.ref = false; want.file = at.slice();
       }
@@ -16186,7 +16222,7 @@ async function mahaAppTool(name, args){
     mark(job, false);
     if(p && !find(sid)){
       var lines = (Array.isArray(meta.lines) ? meta.lines : []).map(function(l){ return typeof l.s === 'number' ? { t: String(l.t || ''), s: l.s } : { t: String((l && l.t) || '') }; });
-      p.messages.push({ role: 'assistant', content: '🎵 ' + (meta.title || tt('songReady')), cards: { kind: 'song', song: { id: sid, state: 'done', from: id, title: meta.title || '', to: meta.to || '', type: meta.type, voice: meta.voice, mood: meta.mood, lines: lines, sid: meta.id || '', bytes: blob.size } } });
+      p.messages.push({ role: 'assistant', content: '🎵 ' + (meta.title || tt('songReady')), cards: { kind: 'song', song: { id: sid, state: 'done', from: id, title: meta.title || '', to: meta.to || '', type: meta.type, voice: meta.voice, mood: meta.mood, lines: lines, sid: meta.id || '', bytes: blob.size, unsaved: kept ? 0 : 1 } } });
       p.updatedAt = Date.now(); p.lastMsgWasImageEdit = false; touch(p);
     }
     var vd = (find(id) || {}).video; // «شيلة … مع فيديو»: بطاقة الفيديو تلي الأغنية الأولى، بلا خصم
@@ -16197,22 +16233,82 @@ async function mahaAppTool(name, args){
   }
 
   /* ───── الصوت ───── */
-  var player = null, playing = '', url = '', raf = 0;
-  async function blobOf(c){
-    if(blobs[c.id]) return blobs[c.id];
-    var b = null;
-    try{ b = await idbGet('song-' + c.id); }catch(e){ __swallow(e, 'song:idb'); }
+  /* v-song-play-phone: المالك «الزر التشغيل في الهاتف لا يعمل» — كان يسكت: أغنية سُوّيت على جهاز آخر تُنزَّل حتّى دقيقة بلا علامة،
+     ورفض الجهاز ومكالمة مفتوحة وانقطاع الشبكة تُبتلع. الآن ⏳ أثناء التحميل، وكلّ توقّف له سطر على البطاقة. */
+  var player = null, playing = '', url = '', raf = 0, want = '', wait = {}, miss = {}, fly = {}; // miss: ١ شبكة، أو سبب من app-48
+  /* v-song-phone-keep: «اول شي اشتغل في الهاتف وبند» — نسخة لم يسعها الهاتف كانت تشتغل مرّة ثمّ تختفي بلا كلمة. loose: لم تُحفظ هنا (لهذا الجهاز، فلا تُكتب في المحادثة) */
+  var loose = {}, stopped = '', pend = '', pendAt = 0, mine = 0, spot = 0, SPOT = 'aiapp_song_spot';
+  function stash(id, b, quiet){
+    return idbSet('song-' + id, b).then(function(){
+      delete loose[id];
+      try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(e){ __swallow(e, 'song:persist'); }); }catch(e){ __swallow(e, 'song:persist'); }
+      return true;
+    }, function(e){ __swallow(e, 'song:rekeep'); if(!quiet){ loose[id] = 1; refresh(id); } return false; });
+  }
+  /** قراءة الجهاز لا تعلّق الزرّ: مخزن لا يردّ خلال ٤ ثوانٍ = تُطلب من الخادم */
+  function here(id){ return Promise.race([idbGet('song-' + id), sleep(4000)]); }
+  /** مكان الوقوف يبقى بعد إغلاق الهاتف للصفحة */
+  function keepSpot(){ try{ spot = Date.now(); if(player && playing && player.currentTime > 3 && !player.ended) localStorage.setItem(SPOT, JSON.stringify({ id: playing, at: Math.floor(player.currentTime) })); }catch(e){ __swallow(e, 'song:spot'); } }
+  function dropSpot(){ try{ localStorage.removeItem(SPOT); }catch(e){ __swallow(e, 'song:spot'); } }
+  function spotOf(id){ try{ var o = JSON.parse(localStorage.getItem(SPOT) || 'null'); return o && o.id === id && o.at > 3 ? o.at : null; }catch(e){ __swallow(e, 'song:spot'); return null; } }
+  /** أزرار شاشة القفل وشريط الإشعارات، واسم الأغنية فيهما */
+  function lockScreen(){
+    try{
+      var ms = navigator.mediaSession, c = find(playing); if(!ms || !c) return;
+      if(typeof MediaMetadata === 'function') ms.metadata = new MediaMetadata({ title: c.title || tt('songReady'), artist: 'om ai', artwork: [{ src: '/icons/icon-512-v2.png?icon=black-20261022', sizes: '512x512', type: 'image/png' }] });
+      ms.setActionHandler('play', function(){ if(playing && player && player.paused) toggle(playing).catch(function(e){ __swallow(e, 'song:lock'); }); });
+      ms.setActionHandler('pause', pause);
+    }catch(e){ __swallow(e, 'song:session'); }
+  }
+  /** صوت آخر بدأ (فيديو الأغنية، قراءة ردّ، مكالمة) أو انتهت: شاشة القفل تتبعه هو لا الأغنية */
+  function release(){
+    try{ var ms = navigator.mediaSession; if(ms && ms.metadata){ ms.setActionHandler('play', null); ms.setActionHandler('pause', null); ms.metadata = null; } }catch(e){ __swallow(e, 'song:session'); }
+  }
+  async function pull(c, again){
+    var S = window.__omranSong, k = !again && S && S.cloud ? await S.cloud.get(c) : null; // v-song-cloud: نسخته الدائمة أوّلًا
+    if(k === false) miss[c.id] = 1; else if(typeof k === 'string'){ miss[c.id] = k; k = null; } // day · ask · big
+    if(k){ stash(c.id, k); return k; }
     var from = c.gift || c.sid;
-    if(!b && from){ try{ var r = await fetch(API + 'audio&id=' + encodeURIComponent(from), { signal: AbortSignal.timeout(60000) }); if(r.ok){ b = await r.blob(); idbSet('song-' + c.id, b).catch(function(e){ __swallow(e, 'song:rekeep'); }); } }catch(e){ __swallow(e, 'song:refetch'); } }
+    if(!from) return null;
+    try{
+      var r = await fetch(API + 'audio&id=' + encodeURIComponent(from), { signal: AbortSignal.timeout(60000) });
+      if(r.ok){ var b = await r.blob(); stash(c.id, b); return b; }
+      if(r.status !== 404 && !miss[c.id]) miss[c.id] = 1;
+    }catch(e){ __swallow(e, 'song:refetch'); miss[c.id] = miss[c.id] || 1; }
+    return null;
+  }
+  /** طلب واحد لكلّ أغنية: ضغطات «تحميل» و▶ أثناء التنزيل تنتظره ولا تنزّل ثانية */
+  function blobOf(c){
+    if(blobs[c.id]) return Promise.resolve(blobs[c.id]);
+    return fly[c.id] || (fly[c.id] = seek(c).finally(function(){ delete fly[c.id]; }));
+  }
+  async function seek(c){
+    var b = null;
+    delete miss[c.id];
+    try{ b = await here(c.id); }catch(e){ __swallow(e, 'song:idb'); }
+    if(!b) b = await pull(c);
     if(b) blobs[c.id] = b;
     return b || null;
   }
+  /** تحت زرّ التشغيل لا آخر البطاقة: هناك يغطّيه صندوق الكتابة على الجوّال */
+  function say(id, k){ var w = mounted[id], u = w && w.__ui; if(u) u.hint.textContent = k ? tt(k) : ''; }
+  function lost(id){ return { day: 'songCloudDay', ask: 'songPassAsk', big: 'songPassBig' }[miss[id]] || (miss[id] ? 'songNoNet' : 'songGone'); }
   function busyVoice(){
     try{ return (typeof mahaCallActive !== 'undefined' && !!mahaCallActive) || (typeof mahaCallStarting !== 'undefined' && !!mahaCallStarting) || (typeof callAgentBusy === 'function' && !!callAgentBusy()); }
     catch(e){ return false; }
   }
-  function pause(){ try{ if(player && !player.paused) player.pause(); }catch(e){ __swallow(e, 'song:pause'); } }
-  window.omranSongPause = pause; // stopAllSpeaking (app-02): صوت الردود ومها والمكالمات يوقف الأغنية
+  /** أغنية ضغط ▶ عليها ووصلت من جهازه الآخر: تبدأ وحدها إن كانت آخر ما ضغط، خلال دقيقتين، ولا صوت ولا تسجيل الآن */
+  function expected(id){
+    if(pend !== id || Date.now() - pendAt > 120000 || document.hidden || busyVoice() || window.omranSongPlaying()) return false;
+    try{
+      if((typeof isListening !== 'undefined' && isListening) || (typeof micStarting !== 'undefined' && micStarting)) return false;
+      if((typeof currentCloudAudio !== 'undefined' && currentCloudAudio) || (typeof currentCloudToken !== 'undefined' && currentCloudToken)) return false;
+      return !(window.speechSynthesis && window.speechSynthesis.speaking);
+    }catch(e){ return false; }
+  }
+  function pause(){ try{ if(player && !player.paused){ mine = 1; player.pause(); } }catch(e){ __swallow(e, 'song:pause'); } }
+  window.omranSongPlaying = function(){ return !!(player && !player.paused); }; // selfdiag: لا إعادة تحميل تحت أغنية تشتغل
+  window.omranSongPause = function(){ pause(); release(); }; // stopAllSpeaking (app-02): صوت الردود ومها والمكالمات يوقف الأغنية
   /* بلا أزمنة من الخادم: تُوزَّع الأسطر على المدّة بطول نصّها بعد مقدّمة قصيرة */
   function starts(c, dur){
     var ls = c.lines || [];
@@ -16226,7 +16322,7 @@ async function mahaAppTool(name, args){
   function tick(){
     if(raf){ cancelAnimationFrame(raf); raf = 0; }
     var w = mounted[playing], u = w && w.__ui, c = find(playing);
-    if(!player || !u || !c) return;
+    if(!player || !u || !c || wait[playing] === 2) return;
     var dur = isFinite(player.duration) ? player.duration : 0, now = player.currentTime;
     u.play.textContent = player.paused ? '▶' : '❚❚';
     u.play.setAttribute('aria-label', tt(player.paused ? 'songPlay' : 'songPause'));
@@ -16242,26 +16338,76 @@ async function mahaAppTool(name, args){
     }
     if(!player.paused) raf = requestAnimationFrame(tick);
   }
+  function src(id, b){
+    if(url){ try{ URL.revokeObjectURL(url); }catch(e){ __swallow(e, 'song:revoke'); } }
+    url = URL.createObjectURL(b); playing = id;
+    if(!player){
+      player = new Audio(); ['play', 'pause', 'ended', 'loadedmetadata', 'seeked', 'timeupdate'].forEach(function(ev){ player.addEventListener(ev, tick); });
+      player.addEventListener('pause', function(){
+        var own = mine; mine = 0; keepSpot();
+        if(!own && !player.ended && playing && !wait[playing]){ stopped = playing; say(playing, 'songStopped'); } // أوقفها الهاتف (قفل الشاشة، تطبيق آخر) لا هو
+      });
+      player.addEventListener('play', function(){ if(stopped){ if(stopped === playing) say(playing, ''); stopped = ''; } });
+      player.addEventListener('timeupdate', function(){ if(!player.paused && Date.now() - spot > 5000) keepSpot(); });
+      player.addEventListener('ended', function(){ dropSpot(); release(); });
+      player.addEventListener('seeked', function(){ if(!player.paused || wait[playing]) return; if(player.currentTime > 3) keepSpot(); else if(spotOf(playing) != null) dropSpot(); }); // حرّكها وهي واقفة
+      player.addEventListener('error', function(){ if(!wait[playing]){ pause(); tick(); say(playing, 'songNoPlay'); } });
+    }
+    player.src = url; mine = 0; // المصدر الجديد يلغي حدث الإيقاف المنتظر، فلا يُحسب على الأغنية التالية
+  }
   async function load(id){
     var c = find(id), b = c && await blobOf(c);
-    if(!b){ var w = mounted[id]; if(w && w.__ui) w.__ui.note.textContent = tt('songGone'); return false; }
+    if(want !== id) return false; // ضغط أغنية أخرى وهذه تُحمَّل
+    if(!b){ say(id, lost(id)); return false; }
     if(playing === id && player) return true;
     pause();
-    if(url){ try{ URL.revokeObjectURL(url); }catch(e){ __swallow(e, 'song:revoke'); } }
     var old = playing;
-    url = URL.createObjectURL(b); playing = id;
-    if(!player){ player = new Audio(); ['play', 'pause', 'ended', 'loadedmetadata', 'seeked', 'timeupdate'].forEach(function(ev){ player.addEventListener(ev, tick); }); }
-    player.src = url;
+    src(id, b);
     if(old && old !== id) refresh(old);
     return true;
   }
+  /** null = بدأ الصوت، وإلّا الخطأ. جهاز لا يردّ لا يعلّق الزرّ. والرفض يترك paused=false في المتصفّح، فالمنادي يوقفه وإلّا ضاعت الضغطة التالية */
+  function start(){
+    return new Promise(function(ok){
+      var t = setTimeout(function(){ ok({ name: 'TimeoutError' }); }, 10000), end = function(e){ clearTimeout(t); ok(e); };
+      try{ Promise.resolve(player.play()).then(function(){ end(null); }, function(e){ end(e || { name: 'Error' }); }); }catch(e){ end(e); }
+    });
+  }
+  /** رفض الجهاز النسخة المحفوظة: نسخة من الخادم، وإلّا البايتات نفسها من جديد */
+  async function renew(id){
+    var c = find(id), old = blobs[id], b = c && await pull(c, true); // نسخة حسابه رُفعت من هذا الملفّ نفسه: لا تُصلحه، وتنزيلها كلّ ضغطة هدر
+    try{ if(!b && old && !(c.bytes && old.size !== c.bytes)) b = new Blob([await old.arrayBuffer()], { type: old.type }); }catch(e){ __swallow(e, 'song:renew'); }
+    if(!b && c) b = await pull(c); // ملفّ الجهاز لم يعد يُقرأ
+    if(!b || want !== id) return false;
+    blobs[id] = b; src(id, b);
+    return true;
+  }
   async function toggle(id, at){
-    if(playing === id && player && !player.paused && at == null){ pause(); return; }
-    if(busyVoice()) return;
-    if(!(await load(id))) return;
-    try{ if(typeof stopAllSpeaking === 'function') stopAllSpeaking(); }catch(e){ __swallow(e, 'song:hush'); }
-    if(at != null) player.currentTime = at;
-    try{ await player.play(); }catch(e){ __swallow(e, 'song:play'); }
+    if(playing === id && player && !player.paused && at == null){ if(want === id) want = ''; pause(); return; } // أغنية أخرى تُحمَّل تبقى مطلوبة
+    if(busyVoice()){ say(id, 'songCallOn'); return; }
+    if(wait[id] && want === id) return; // تُحمَّل
+    want = pend = id; pendAt = Date.now(); wait[id] = 1; say(id, '');
+    var slow = setTimeout(function(){ wait[id] = 2; var w = mounted[id]; if(w && w.__ui) w.__ui.play.textContent = '⏳'; say(id, 'songLoading'); }, 300), end = '';
+    try{
+      var first = playing !== id;
+      if(!(await load(id))){ end = want === id ? lost(id) : ''; return; }
+      if(busyVoice()){ end = 'songCallOn'; return; }
+      try{ if(typeof stopAllSpeaking === 'function') stopAllSpeaking(); }catch(e){ __swallow(e, 'song:hush'); }
+      if(at == null && first) at = spotOf(id);
+      if(at != null) player.currentTime = at;
+      var e = await start();
+      if(e && at == null && player.currentTime > 0) at = player.currentTime; // النسخة البديلة تكمل من المكان نفسه
+      if(e && want === id && e.name !== 'NotAllowedError' && e.name !== 'AbortError' && await renew(id)){
+        if(busyVoice()){ end = 'songCallOn'; return; }
+        if(at != null) player.currentTime = at;
+        e = await start();
+      }
+      if(e){ if(want === id && playing === id) pause(); __swallow(e, 'song:play'); if(want === id && e.name !== 'AbortError') end = e.name === 'NotAllowedError' ? 'songTap' : 'songNoPlay'; }
+    }finally{
+      clearTimeout(slow); delete wait[id]; say(id, end);
+      var w = mounted[id]; if(w && w.__ui && !(playing === id && player && !player.paused)) w.__ui.play.textContent = '▶';
+      if(playing === id){ tick(); if(player && !player.paused) lockScreen(); }
+    }
   }
 
   /* ───── البطاقة ───── */
@@ -16271,6 +16417,7 @@ async function mahaAppTool(name, args){
     st.textContent = '.omSgWrap{margin:6px 0 10px;max-width:560px;white-space:normal;}'
       + '.msg .omSg{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--border,rgba(255,255,255,.14));border-radius:var(--r-3,14px);background:rgba(127,127,127,.10);color:var(--text,#eee) !important;}'
       + '.msg .omSgT{font-size:15px;font-weight:800;line-height:1.4;color:var(--text,#eee) !important;overflow-wrap:anywhere;}'
+      + '.omSgHint:empty{display:none;}'
       + '.msg .omSgS{font-size:12.5px;line-height:1.55;color:var(--muted,#9aa3b2) !important;}'
       + '.msg .omSgErr{font-size:13px;line-height:1.55;font-weight:700;color:#f87171 !important;}'
       + '.omSgArea{box-sizing:border-box;width:100%;min-height:150px;resize:vertical;padding:10px 12px;border-radius:12px;border:1px solid var(--border,rgba(255,255,255,.18));background:rgba(127,127,127,.10);color:var(--text,#eee);font:inherit;font-size:15px;line-height:1.8;}'
@@ -16335,18 +16482,21 @@ async function mahaAppTool(name, args){
     var bar = el('div', 'omSgBar'); bar.appendChild(el('i')); box.appendChild(bar);
     if(sub) box.appendChild(el('div', 'omSgS', sub));
   }
-  function fileName(c){ return (String(c.title || 'om ai').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 60) || 'om ai') + '.mp3'; }
+  function fileName(c){ return (String(c.title || 'om ai').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 60) || 'om ai') + '.' + (c.ext || 'mp3'); }
   function doneCard(box, c, w){
     var ui = w.__ui = { rows: [], on: -1, drag: false };
     box.appendChild(el('div', 'omSgT', '🎵 ' + (c.title || tt('songReady')))).dir = 'auto';
     if(c.to) box.appendChild(el('div', 'omSgS', '🎁 ' + c.to));
     var row = el('div', 'omSgRow');
-    ui.play = btn('omSgMain omSgPlay', '▶', function(){ toggle(c.id); }); ui.play.setAttribute('aria-label', tt('songPlay'));
+    ui.play = btn('omSgMain omSgPlay', wait[c.id] === 2 ? '⏳' : '▶', function(){ toggle(c.id); }); ui.play.setAttribute('aria-label', tt('songPlay'));
     ui.seek = el('input', 'omSgSeek'); ui.seek.type = 'range'; ui.seek.min = '0'; ui.seek.max = '1000'; ui.seek.value = '0'; ui.seek.setAttribute('aria-label', tt('songSeek'));
     ui.seek.addEventListener('input', function(){ ui.drag = true; });
     ui.seek.addEventListener('change', function(){ ui.drag = false; if(playing === c.id && player && isFinite(player.duration)) player.currentTime = player.duration * Number(ui.seek.value) / 1000; });
     ui.time = el('span', 'omSgTime', '0:00');
     row.appendChild(ui.play); row.appendChild(ui.seek); row.appendChild(ui.time); box.appendChild(row);
+    ui.hint = el('div', 'omSgS omSgHint', wait[c.id] === 2 ? tt('songLoading') : stopped === c.id ? tt('songStopped') : ''); ui.hint.setAttribute('role', 'status'); box.appendChild(ui.hint);
+    if((c.unsaved && !c.own) || loose[c.id]) box.appendChild(el('div', 'omSgS', tt('songUnsaved')));
+    if(window.__omranSong.cloud) window.__omranSong.cloud.line(box, c, w); // v-song-cloud
     ui.box = el('div', 'omSgLines');
     (c.lines || []).forEach(function(l, i){
       var b = el('button', 'omSgLine', l.t); b.type = 'button'; b.dir = 'auto';
@@ -16355,9 +16505,9 @@ async function mahaAppTool(name, args){
     });
     box.appendChild(ui.box);
     ui.note = el('div', 'omSgS', ''); ui.note.setAttribute('role', 'status');
-    var withBlob = function(fn){ return function(){ blobOf(c).then(function(b){ if(b) fn(b); else ui.note.textContent = tt('songGone'); }).catch(function(e){ __swallow(e, 'song:blob'); }); }; };
+    var withBlob = function(fn){ return function(){ if(!blobs[c.id]) ui.note.textContent = tt('songLoading'); blobOf(c).then(function(b){ ui.note.textContent = ''; if(b) fn(b); else ui.note.textContent = tt(lost(c.id)); }).catch(function(e){ __swallow(e, 'song:blob'); }); }; };
     var acts = el('div', 'omSgRow omSgActs');
-    acts.appendChild(btn('omSgMain', '🎁 ' + tt('songGift'), function(){ patch(c.id, { giftOpen: !(find(c.id) || {}).giftOpen }); refresh(c.id); }));
+    if(!c.own) acts.appendChild(btn('omSgMain', '🎁 ' + tt('songGift'), function(){ patch(c.id, { giftOpen: !(find(c.id) || {}).giftOpen }); refresh(c.id); }));
     if(window.__omranSong.video) acts.appendChild(btn('omSgMain', '🎬 ' + tt('svidBtn'), function(){ window.__omranSong.video.open(c.id); })); // v-song-video
     acts.appendChild(btn('', '⬇️ ' + tt('officeDownload'), withBlob(function(b){ msgSaveExport(b, fileName(c)); })));
     acts.appendChild(btn('', tt('shareNextBtn'), withBlob(function(b){ window.omranShareMedia({ src: b, name: fileName(c), kind: 'file', download: function(){ msgSaveExport(b, fileName(c)); } }); })));
@@ -16371,6 +16521,7 @@ async function mahaAppTool(name, args){
       acts.appendChild(ag);
     }
     box.appendChild(acts);
+    if(c.own && window.__omranSong.clip) window.__omranSong.clip.extra(box, c, acts, w); // v-music-upload: مقطعه هو
     if(c.giftOpen || c.giftUrl) gift(box, c, ui);
     box.appendChild(ui.note);
     if(playing === c.id) setTimeout(tick, 0);
@@ -16440,7 +16591,7 @@ async function mahaAppTool(name, args){
     live[id] = true;
     try{
       var c = find(id), b = await blobOf(c), p = pics[id];
-      if(!b) return 'songGone';
+      if(!b) return lost(id);
       var r = await post('publish', { token: token(), title: c.title, to: String(c.to || '').trim(), type: c.type, lines: c.lines, photo: p ? p.data : '', pw: p ? p.w : 0, ph: p ? p.h : 0 }, 120000, b), d = await json(r);
       if(r.status === 413) return 'songEShareBig';
       if(!r.ok || !d.url) return r.status >= 500 && !d.error ? 'songEShare' : (d.error ? errKey(d.error, r.status).replace('songEFail', 'songEShare') : 'songEShare');
@@ -16495,7 +16646,7 @@ async function mahaAppTool(name, args){
           var p = $('#prompt'); if(!p || p.value) return;
           p.value = tt('songSeed') + ' ';
           p.dispatchEvent(new Event('input', { bubbles: true }));
-          p.focus();
+          var a = document.activeElement; if(!a || a === document.body) p.focus(); /* v-late-retry: قد يصل الجزء متأخّرًا وهو يكتب في خانة أخرى */
         }catch(e){ __swallow(e, 'song:seed'); }
       };
       var ready = (typeof loadLangFile === 'function' && typeof lang === 'string') ? loadLangFile(lang) : null;
@@ -16503,7 +16654,7 @@ async function mahaAppTool(name, args){
     }
   }catch(e){ __swallow(e, 'song:open'); }
   window.__omranSong = { starts: starts, flat: flat, cleanWords: cleanWords, errKey: errKey, /* للاختبار، وkit لبطاقة الفيديو (app-46) */
-    kit: { el: el, btn: btn, tt: tt, fill: fill, chips: chips, find: find, patch: patch, set: set, eachMsg: eachMsg, projOf: projOf, touch: touch, persist: persist, refresh: refresh, blobOf: blobOf, blobs: blobs, mounted: mounted,
+    kit: { el: el, btn: btn, tt: tt, fill: fill, chips: chips, find: find, patch: patch, set: set, eachMsg: eachMsg, projOf: projOf, touch: touch, persist: persist, refresh: refresh, blobOf: blobOf, lost: lost, say: say, stash: stash, here: here, toggle: toggle, expected: expected, blobs: blobs, mounted: mounted,
       token: token, isOwner: isOwner, wallet: wallet, newJob: newJob, sleep: sleep, mark: mark, marked: marked, json: json, clearPrompt: clearPrompt, rawFrom: rawFrom, rawTo: rawTo, POLITE: POLITE, isDesc: isDesc } };
 })();
 /* ───────── v-song-video: «فيديو للأغنية» (المالك ٢٦ ديسمبر ٢٠٢٦: «في الأغاني أو الشيلة تضيف لي ميزة فيديو، يطلب شو في الفيديو») ─────────
@@ -16520,7 +16671,7 @@ async function mahaAppTool(name, args){
   var S = window.__omranSong; if(!S || !S.kit) return;
   var K = S.kit, el = K.el, btn = K.btn, tt = K.tt, fill = K.fill, find = K.find, set = K.set, patch = K.patch;
   var MAX_CLIPS = 4, MAX_DESC = 600, CLIP_SEC = 10, FPS = 24, FADE = 0.75, STALL_MS = 4 * 60000, MIX_MS = 25 * 60000, POLL_MS = 8000, LIFE_MS = 15 * 60000, OLD_MS = 35 * 60000;
-  var live = {}, clips = {}, urls = {}, bars = {};
+  var live = {}, clips = {}, urls = {}, bars = {}, why = {};
   var LOOK = '\nSilent visual footage for a music video, cinematic light, smooth steady camera, rich natural detail. Keep the picture free of captions, letters, logos and watermarks.';
   var GULF = ' Unless the description says otherwise, set it in the United Arab Emirates.';
 
@@ -16677,7 +16828,7 @@ async function mahaAppTool(name, args){
     live[id] = 'gen'; set(id, { state: 'vgen', task: '', got: 0, t0: Date.now(), err: '' });
     try{
       /* قبل أيّ خصم: الأغنية والمشاهد السابقة على هذا الجهاز، والجهاز يشغّل التركيب */
-      if(!(await K.blobOf(songRef(c)))){ back(id, tt('songGone')); return; }
+      if(!(await K.blobOf(songRef(c)))){ back(id, tt(K.lost(c.from))); return; }
       if(!(await clipsOf(c))){ back(id, tt('svidGone')); return; }
       try{ kill(await S.video.engine()); }catch(e){ __swallow(e, 'svid:engine'); back(id, tt('svidEEngine')); return; }
       K.mark(id, true);
@@ -16744,10 +16895,11 @@ async function mahaAppTool(name, args){
   }
   async function mix(id){
     var c = find(id); if(!c || live[id] === 'mix') return;
-    var was = live[id]; live[id] = 'mix'; bars[id] = 0; set(id, { state: 'vmix', err: '' });
+    var was = live[id], ready = c.state === 'vdone'; live[id] = 'mix'; bars[id] = 0; delete why[id]; set(id, { state: 'vmix', err: '' });
     try{
       var parts = await clipsOf(c), song = await K.blobOf(songRef(c));
-      if(!parts || !parts.length || !song){ set(id, { err: tt(song ? 'svidGone' : 'songGone') }); return; }
+      if(ready && (!parts || !parts.length || !song)){ why[id] = tt(song ? 'svidGone' : K.lost(c.from)); set(id, { state: 'vdone', err: '' }); return; } // فيديو جاهز على جهاز آخر لا يصير خطأ أحمر هنا
+      if(!parts || !parts.length || !song){ set(id, { err: tt(song ? 'svidGone' : K.lost(c.from)) }); return; }
       var out = await S.video.assemble(c, parts, song, function(p){ bars[id] = p; paint(id); });
       if(urls[id]){ try{ URL.revokeObjectURL(urls[id]); }catch(e){ __swallow(e, 'svid:revoke'); } delete urls[id]; }
       K.blobs[id] = out;
@@ -16767,7 +16919,8 @@ async function mahaAppTool(name, args){
     }catch(e){ __swallow(e, 'svid:render'); }
   }
   /* صوت واحد في اللحظة: ما يوقف الأغنية (صوت الردود، مها، المكالمات، الأغنية نفسها) يوقف الفيديو */
-  var playing = null, hush = window.omranSongPause;
+  var playing = null, hush = window.omranSongPause, sings = window.omranSongPlaying;
+  window.omranSongPlaying = function(){ return !!(sings && sings()) || !!(playing && !playing.paused && !playing.ended); };
   window.omranSongPause = function(){ if(hush) hush(); try{ if(playing && !playing.paused) playing.pause(); }catch(e){ __swallow(e, 'svid:pause'); } };
   function paint(id){ var w = K.mounted[id], i = w && w.__svBar; if(i){ i.style.width = Math.max(3, bars[id] || 0) + '%'; w.__svPct.textContent = (bars[id] || 0) + '%'; } }
 
@@ -16783,7 +16936,7 @@ async function mahaAppTool(name, args){
     ta.addEventListener('keydown', function(ev){ ev.stopPropagation(); });
     box.appendChild(el('div', 'omSgS', tt(more ? 'svidAskMore' : 'svidAsk'))); box.appendChild(ta);
     if(!more) K.chips(box, c, 'shape', [['tall', '📱 ' + tt('svidTall')], ['wide', '🖥️ ' + tt('svidWide')]], tt('svidShape'));
-    K.chips(box, c, 'words', [[true, tt('svidWordsOn')], [false, tt('svidWordsOff')]], tt('svidWords'));
+    if((c.lines || []).length) K.chips(box, c, 'words', [[true, tt('svidWordsOn')], [false, tt('svidWordsOff')]], tt('svidWords'));
     if(!more) box.appendChild(el('div', 'omSgS', tt('svidNote')));
     err(box, c);
     var r = row(box), b = btn('omSgMain', '🎬 ' + priced(more ? 'svidMore' : 'svidMake'), function(){ make(c.id); }); r.appendChild(b);
@@ -16799,7 +16952,7 @@ async function mahaAppTool(name, args){
     var r = el('div', 'omSgRow omSgActs');
     /* الملفّ ليس هنا (لم يُحفظ، أو جهاز آخر): المشهد يُستعاد من مهمّته ويُركَّب بلا دفع */
     var gone = function(){
-      note.textContent = tt('svidGone'); v.style.display = 'none';
+      note.textContent = why[c.id] || tt('svidGone'); v.style.display = 'none';
       if(!c.task && (c.tasks || []).length && !r.__re){ r.__re = 1; r.appendChild(btn('omSgMain', '🔁 ' + tt('svidRemix'), function(){ mix(c.id); })); }
     };
     K.blobOf({ id: c.id }).then(function(b){ if(!b){ gone(); return; } v.src = urls[c.id] || (urls[c.id] = URL.createObjectURL(b)); }, function(e){ __swallow(e, 'svid:load'); gone(); });
@@ -16871,7 +17024,7 @@ async function mahaAppTool(name, args){
   function show(id){ setTimeout(function(){ var m = K.mounted[id]; if(m && m.isConnected && m.scrollIntoView) m.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); }
 
   /* ───── «سوّ لها فيديو خيل تركض» في المحادثة ───── */
-  var VID = '(?:ال)?(?:مقطع\\s+)?(?:[فڤ]يديو كليب|[فڤ]يديو|كليب)', END = '(?=$|[\\s:،,.!؟?])', PRON = '(?:لها|له|عليها|عليه|معها)';
+  var VID = '(?:ال)?(?:مقطع\\s+)?(?:[فڤ]ي?ديو كليب|[فڤ]ي?ديو|كليب)', END = '(?=$|[\\s:،,.!؟?])', PRON = '(?:لها|له|عليها|عليه|معها)';
   var WANT = '(?:ابي|ابا|ابيك|اباك|ابغي|ابغا|ابغاك|اريد|اريدك|ودي|بغيت|نبي|نبغي|بدي|عايز|عاوز|احتاج|عطني|اعطني|ممكن|تقدر|تقدرين)';
   var VERB = '(?:سو|سوي|سوو|سولي|سويلي|تسوي|تسويلي|اسوي|نسوي|اعمل|اعملي|تعمل|تعملي|اصنع|تصنع|انشي|انشئ|ولد|جهز|جهزلي|تجهز|طلع|طلعلي|تطلع|ركب|ركبلي|تركب|حط|حطي|تحط|ضيف|ضيفلي|تضيف|اضف|اضيف|صمم|تصمم)';
   var DO = '(?:(?:والحين|والان)\\s+)?(?:(?:' + WANT + '\\s+)?' + VERB + '|' + WANT + ')(?:\\s+(?:لي|لنا))?';
@@ -16887,7 +17040,7 @@ async function mahaAppTool(name, args){
   var BARE = new RegExp('^' + VID + '\\s+' + OF_SONG + END); // «ممكن فيديو للأغنية؟»
   var LEAD = /^[\s:،,.!]*(?:(?:و?(?:يطلع|يكون|تطلع|يظهر) فيه|و?فيه|عن|في|من|showing|with|where|about|of)(?=\s)\s*)?/;
   var OTHERS = /^\s*(?:الوطني|القديمه|المشهوره|حق\s|(?:الجديده|الاخيره) حق\s|لل?فنان|من (?:ال)?يوتيوب|(?:اللي|الي|التي) (?:نزلت|سمعتها|غناها|غنتها)|of\s)/; // أغنية موجودة لغيره
-  var FILL = '(?:هذي|هذه|هاي|نفسها|(?:اللي|الي|التي) (?:سويتها|سويناها|فوق|قبل)|لو سمحتي?|من فضلك|تكفي|تكفون|الحين|الان|بسرعه|و?شكرا|مشكور|تسلم|الله (?:يعافيك|يخليك|يعطيك العافيه)|يا بطل|please|now|thanks|thank you(?: so much)?)';
+  var FILL = '(?:هذا|هذي|هذه|هاي|نفسها|(?:اللي|الي|التي) (?:سويتها|سويناها|فوق|قبل)|لو سمحتي?|من فضلك|تكفي|تكفون|الحين|الان|بسرعه|و?شكرا|مشكور|تسلم|الله (?:يعافيك|يخليك|يعطيك العافيه)|يا بطل|please|now|thanks|thank you(?: so much)?)';
   var FILL_A = new RegExp('^[\\s:،,.!]*' + FILL + END), FILL_Z = new RegExp('(?:^|[\\s،,.!]+)' + FILL + '$'), TAIL = /[\s،,.!؟?]+$/;
   /** يرجع {named, desc} أو null */
   function askVideo(text){
@@ -16898,24 +17051,58 @@ async function mahaAppTool(name, args){
     if(!m && polite && (m = BARE.exec(h))) named = true;
     if(!m) P_IT.forEach(function(x){ if(!m) m = x.exec(h); });
     if(!m) return null;
-    var rest = h.slice(m[0].length), x, n;
+    var rest = h.slice(m[0].length);
     if(named && OTHERS.test(rest)) return null;
+    return { named: named, desc: scene(raw, rest) };
+  }
+  function scene(raw, rest){
+    var x, n;
     /* المجاملة والإشارة («هذي»، «لو سمحت»، «الحين») ليست وصفًا يُدفع عليه */
     while((x = FILL_A.exec(rest)) && x[0]) rest = rest.slice(x[0].length);
     rest = rest.slice(LEAD.exec(rest)[0].length);
     var own = K.rawFrom(raw, rest.length);
     do{ n = rest.length; rest = rest.replace(TAIL, '').replace(FILL_Z, ''); }while(rest.length < n);
-    return { named: named, desc: rest.trim().length >= 3 ? K.rawTo(own, rest.length).trim().slice(0, MAX_DESC) : '' };
+    return rest.trim().length >= 3 ? K.rawTo(own, rest.length).trim().slice(0, MAX_DESC) : '';
+  }
+  /* v-music-upload: مع مقطعه المرفق يكفي «سوّ فيديو خيل تركض» أو «حوّله لفيديو» — المقصود هو المقطع. يرجع الوصف أو null */
+  var CLIP = '(?:(?:ل|لل|من|علي|مع|حق|ب)\\s*)?(?:(?:هذا|هذي|هذه|هال)\\s*)?(?:ال)?(?:مقطع|صوت|تسجيل|موسيقي|ملف|اغنيه|شيله|نشيد|انشوده|لحن)(?:\\s+(?:الموسيقي|الصوتي))?(?:\\s+(?:هذا|هذي|هذه)(?=$|[\\s:،,.!؟?]))?';
+  var EN_CLIP = '(?:(?:the|this|my) (?:song|clip|audio|music|track|file|recording|nasheed)(?: (?:file|clip))?|it|this|that)', Q_BARE = /(?:^|\s)(?:وين|وش|شو|ايش|ليش|متي|منو|لمنو|لمن|مين|بس|لكن|لا|مو|(?:ال)?كلمات\S*|but|what|who|where|why|is|was)(?=$|[\s،,.!؟?])/;
+  var P_CLIP = [new RegExp('^' + DO + '\\s+(?:' + CLIP + '\\s+)?' + VID + END), new RegExp('^(?:(?:' + WANT + '\\s+)?[اتن]?(?:حول|حولي|سو|سوي|خل|خلي|حط|حطي|ركب)(?:ه|ها|ي?لي|ي?له|ي?لها|يه|يها)?|(?:ابي|ابغا|ابا|اريد)(?:ه|ها))(?:\\s+(?:' + PRON + '|منها|منه))?(?:\\s+' + CLIP + ')?\\s+(?:الي\\s+|في\\s+|علي\\s+|ل|ك)?' + VID + END),
+    new RegExp('^(?:(?:i want|i need|i\'d like)(?: to)? )?(?:(?:please )?(?:make|create|add|do|generate|produce|turn|convert|change)(?: me| us| ' + EN_CLIP + ')?(?: into| to)? )(?:an? |the )?(?:music )?video(?: clip)?(?=$|[\\s:,.!?])'), /^(?:i want|i need|i'd like) (?:an? |the )?(?:music )?video(?: clip)?(?=$|[\s:,.!?])/],
+    P_BARE = [new RegExp('^' + VID + END), /^(?:an? |the )?(?:music )?video(?: clip)?(?=$|[\s:,.!?])/];
+  var OF_CLIP = new RegExp('^\\s*(?:' + CLIP + '|(?:لها|له|عليها|عليه|معها|معه)|(?:for|from|of|with|to|using) ' + EN_CLIP + ')' + END), ON_IT = /^\s*و?(?:اكتب|حط|مع)\s+(?:ال)?كلمات(?:ه|ها)?(?:\s+(?:عليه|عليها|فوقه|فيه))?(?=\s*(?:$|[،,.!؟?]))/;
+  var HAS_VID = new RegExp('(?:^|\\s)' + VID + END + '|\\bvideo\\b');
+  /** strict: جملة بعد البطاقة لا معها — الفيديو المذكور قد يكون غير فيديو المقطع */
+  function askClip(text, strict){
+    var raw = String(text || '').trim(), q = askVideo(raw); if(q) return q.desc;
+    if(!raw || raw.length > 700) return null;
+    var h0 = S.flat(raw), h = h0.replace(K.POLITE, ''), m = null;
+    P_CLIP.forEach(function(x){ if(!m) m = x.exec(h); });
+    if(!m && !(/[؟?]\s*$/.test(raw) && h === h0) && !Q_BARE.test(h)) P_BARE.forEach(function(x){ if(!m) m = x.exec(h); });
+    if(m) return scene(raw, h.slice(m[0].length).replace(OF_CLIP, '').replace(ON_IT, ''));
+    /* ذكر الفيديو بصيغة أخرى («يا عمران سو فيديو»، «use this in a video»): البطاقة المجّانيّة تسأله، لا سماع مدفوع */
+    return !strict && h.length <= 120 && !/[؟?]\s*$/.test(raw) && !Q_BARE.test(h) && HAS_VID.test(h) ? '' : null;
+  }
+  var ALL_VID = new RegExp('(^|\\s)' + VID + END + '|\\b(?:music )?video(?: clip)?\\b', 'g');
+  /** هل يقصد المقطع؟ «سو مقطع فيديو عن دبي» و«فيديو فيه صوت البحر» لا؛ «سو فيديو للمقطع» و«حوله لفيديو» نعم */
+  function ofClip(text){
+    var h = S.flat(text).trim(), x = h.replace(ALL_VID, ' ');
+    if(/يوتيوب|youtube|الوطني|المشهور|القديم|الاصلي/.test(h)) return false; // أغنية أخرى
+    return /(?:^|\s)(?:ل|ب|ع)?(?:ال|هال|لل)(?:مقطع|ملف|صوت|تسجيل|لحن|اغنيه|شيله|نشيد|انشوده|موسيقي)(?=[\s،,.!؟?]|$)/.test(x) || /(?:^|\s)(?:هذا|هذي|هذه) (?:ال)?(?:مقطع|ملف|صوت|تسجيل|لحن|اغنيه|شيله|نشيد)/.test(x)
+      || /(?:^|\s)(?:[اتن]?(?:حول|حولي|سو|سوي|سوي?ل|خل|خلي|ابي|ابغا|ابا|اريد)(?:ه|ها)|منه|منها)(?=\s)/.test(h) || /(?:^|\s)[اتن]?(?:سو|سوي|حط|حطي|ركب|ضيف|اعمل|صمم)\s+(?:له|لها|عليه|عليها)(?=\s)/.test(h) || /\s(?:له|لها)[\s،,.!؟?]*$/.test(h)
+      || /\b(?:for|from|of|with|to|using|turn|convert|make) (?:it|this|(?:the|this|my) (?:song|clip|audio|track|music|recording|file))(?=\s*(?:$|[,.!?]|into|to|a\b|with))/.test(x);
   }
   function send(text){
-    var q = askVideo(text); if(!q) return false;
+    var q = askVideo(text), last = !q && (((getCurrent() || {}).messages || []).slice(-1)[0]), lc = last && ((last.cards && last.cards.kind === 'song' && last.cards.song) || (last._clip && find(last._clip)));
+    if(!q && lc && lc.own && ofClip(text)){ var cd = askClip(text, true); if(cd !== null) q = { named: true, desc: cd }; }
+    if(!q) return false;
     var mode = String(window.__omMode || '');
     if(mode === 'cc' || mode.indexOf('image') === 0 || window.__agentModeOn === true) return false; // وضع اختاره بنفسه (كالأغنية)
     if((typeof pendingAttachments !== 'undefined' && pendingAttachments && pendingAttachments.length) || window.__chatEditRequest) return false;
     var cur = getCurrent(), ms = (cur && cur.messages) || [], sid = '', soon = null, first = true;
     for(var i = ms.length - 1; i >= 0 && i >= ms.length - 12 && !sid && !soon; i--){
       var m = ms[i]; if(!m || m.role !== 'assistant') continue;
-      var c = m.cards && m.cards.kind === 'song' && m.cards.song;
+      var c = (m.cards && m.cards.kind === 'song' && m.cards.song) || (m._clip && find(m._clip)); // v-music-upload: جواب عن مقطعه = المقطع نفسه
       if(!c && first && !q.named) return false; // «سوّ لها فيديو» بعد شيء غير الأغنية = لذلك الشيء
       if(c && c.v){ if(find(c.from)) sid = c.from; }
       else if(c && c.state === 'done') sid = c.id;
@@ -16942,7 +17129,7 @@ async function mahaAppTool(name, args){
     return { song: before + (scene && !both ? '' : after) + (nl < 0 ? '' : raw.slice(nl)), desc: scene ? K.rawFrom(head, scene.length).trim().slice(0, MAX_DESC) : '' };
   }
 
-  S.video = { draw: drawLine, engine: engine, fill: draw, resume: resume, open: open, send: send, split: split, ask: askVideo, loopArgs: loopArgs, finalArgs: finalArgs, cues: cues, durOf: durOf, assemble: assemble };
+  S.video = { draw: drawLine, engine: engine, fill: draw, resume: resume, open: open, send: send, split: split, ask: askVideo, askClip: askClip, redraw: redraw, loopArgs: loopArgs, finalArgs: finalArgs, cues: cues, durOf: durOf, assemble: assemble };
 })();
 /* ───────── v-tool-dock (أمر المالك ٢٦ ديسمبر ٢٠٢٦: «الأشياء الموجودة في الأدوات أريدها كلّها… في الدردشة نفسها بالضبط…
  * المستخدم عنده مكانين: من الدردشة أو الأدوات… كلّ شيء بدون استثناء») ─────────
@@ -17423,5 +17610,428 @@ async function mahaAppTool(name, args){
   }catch(e){ __swallow(e, 'tool-dock:caps'); }
 
   window.__omranToolDock = { ask: ask, parse: parse, norm: norm, tools: TOOLS, avail: avail, live: live, go: go, card: card }; // للاختبار
+})();
+/* ───────── v-music-upload: مقطع موسيقيّ من جهاز المستخدم (المالك ٢٦ ديسمبر ٢٠٢٦: «إذا أرسلت مقطع موسيقي… لا أستطيع تحميل المقطع الموسيقي») ─────────
+ * كان المرفق الصوتيّ يُرفض بـ«صيغة هذا الملفّ لا تُقرأ نصًّا — أرسله PDF أو DOCX…». الآن شريحة 🎵 (app-32 يصنعها)، وعند الإرسال:
+ *   بطاقة أغنية (app-45، own:1) يسمعها منها، ينزّلها، ويسوّي لها فيديو (app-46). الملفّ يبقى على جهازه ولا يُخصم شيء.
+ *   «سوّ فيديو خيل تركض» معها ← بطاقة الفيديو تُفتح بوصفه. وأيّ كلام آخر («وش يقول؟»، «اكتب الكلمات») ← يُسمع المقطع بمحرّك «شاهد الفيديو»
+ *   وبسعره القائم (نقطة + نقطتان لكلّ دقيقة)، والجواب رسالة تحت البطاقة. بلا كلام = البطاقة وحدها، وعليها زرّ «اكتب كلماته» بسعره.
+ * لا رابط إهداء لمقطع مرفوع: قد لا يملك حقّه. ١٤ لغة بمفاتيح au*. */
+(function(){
+  'use strict';
+  var S = window.__omranSong; if(!S || !S.kit) return;
+  var K = S.kit, el = K.el, btn = K.btn, tt = K.tt, find = K.find, said = {}, gone = {}, line = Promise.resolve(); // said: ما يُسمع الآن وحالته · line: طابور السماع · gone: ملفّه ليس على هذا الجهاز
+  function cost(sec){ var c = window.__omranCosts || {}, a = Number(c.video_watch_base), b = Number(c.video_watch_min); return a >= 0 && b > 0 ? a + b * Math.max(1, Math.ceil((sec || 0) / 60)) : 0; }
+  function priced(c){ var n = K.isOwner() ? 0 : cost(c.dur); if(n && !c.dur) n += '+'; /* مدّة لم يعرفها المتصفّح: السعر من هنا فأعلى */ return (c.q ? '🔁 ' + (c.q.length > 40 ? c.q.slice(0, 39) + '…' : c.q) : '📝 ' + tt('auListen')) + (n ? ' — ' + K.fill(tt('songPts'), { n: n }) : ''); }
+  function send(text){
+    var at = (typeof pendingAttachments !== 'undefined' && pendingAttachments) || [], a = at.filter(function(x){ return x && x.isAudioClip; })[0];
+    if(!a) return redo(text) || ask(text);
+    var asked = String(text || '').trim(); text = asked;
+    /* كلام لوضع آخر (صورة، كود) أو لملفّ آخر مرفق: المقطع بطاقة، والكلام يكمل طريقه — لا سماع مدفوع لسؤال ليس له */
+    var scene = text && S.video ? S.video.askClip(text) : null;
+    var away = !!text && scene === null && !HEAR.test(norm(text)) && (modeOn() || at.some(function(x){ return x && !x.isAudioClip && !x.error; }));
+    if(away) text = '';
+    var cur = getCurrent(), name = String(a.name || '').replace(/\.[a-z0-9]{2,4}$/i, '').trim().slice(0, 80);
+    if(!cur){ cur = { id: 'p_' + Date.now(), title: '', messages: [], code: '', codeType: 'html' }; state.projects.push(cur); state.currentId = cur.id; }
+    if(cur.messages.length === 0) cur.title = (text || name || '').slice(0, 30);
+    var id = 'sd' + K.newJob(), ext = (/\.([a-z0-9]{2,4})$/i.exec(a.name || '') || [])[1];
+    var um = { role: 'user', content: text || name || tt('songReady'), attachments: [{ name: a.name, isImage: false, isAudioClip: true, label: a.label, durationSec: Math.round(a.durationSec || 0) }] };
+    var ed = window.__chatEditRequest;
+    if(ed && ed.projectId === cur.id && ed.index >= 0 && ed.index < cur.messages.length) cur.messages.splice(ed.index, cur.messages.length - ed.index, um); else cur.messages.push(um);
+    cur.messages.push({ role: 'assistant', _sys: 'song', content: tt('auReady'), cards: { kind: 'song', song: { id: id, own: 1, state: 'done', title: name, lines: [], ext: String(ext || ((/webm|ogg|opus|wav|flac|aac|mp4|m4a/i.exec(a.mime || '') || ['mp3'])[0]).replace(/mp4/i, 'm4a')).toLowerCase(), mime: a.mime || '', dur: a.durationSec || 0, bytes: a.size } } });
+    K.blobs[id] = a.blob;
+    idbSet('song-' + id, a.blob).catch(function(e){ __swallow(e, 'clip:keep'); K.patch(id, { unsaved: 1 }); K.refresh(id); });
+    cur.updatedAt = Date.now(); cur.lastMsgWasImageEdit = false; window.__chatEditRequest = null;
+    try{ if(typeof setChatEditNotice === 'function') setChatEditNotice(false); }catch(e){ __swallow(e, 'clip:edit'); }
+    if(!away) K.clearPrompt();
+    pendingAttachments = at.filter(function(x){ return x !== a; }); renderAttachStrip();
+    document.body.classList.remove('omranWelcome');
+    renderAll(); K.persist();
+    if(scene !== null) S.video.open(id, scene);
+    else if(text) listen(id, text);
+    if(away) return send(asked); // بقيّة المقاطع بطاقات، ثمّ يكمل الكلام في طريقه العاديّ
+    if(pendingAttachments.some(function(x){ return x && x.isAudioClip; })) return send('');
+    return true;
+  }
+  function modeOn(){ var m = String(window.__omMode || ''); return m === 'cc' || m.indexOf('image') === 0 || window.__agentModeOn === true; }
+  function norm(x){ return S.flat(x).trim().replace(K.POLITE, ''); }
+  function clipOf(m){ return (m && ((m.cards && m.cards.kind === 'song' && m.cards.song) || (m._clip && find(m._clip)))) || null; }
+  /** «إعادة الرد» وتحرير السؤال: البطاقة تبقى ويُعاد السماع لها. كان الطريق العاديّ يقصّ البطاقة والجواب المدفوع */
+  function redo(text){
+    var ed = window.__chatEditRequest, cur = getCurrent(); text = String(text || '').trim();
+    if(!ed || !cur || ed.projectId !== cur.id || !text || pendingAttachments.length) return false;
+    var u = cur.messages[ed.index], n = cur.messages[ed.index + 1], c = clipOf(n), mine = !!u && (u.attachments || []).some(function(x){ return x && x.isAudioClip; });
+    if(!c || !c.own || (!mine && (modeOn() || !HEAR.test(norm(text))))) return false;
+    if(said[c.id]) return true;
+    var same = mine && text === String(u.content || '').trim() && text === c.title, at = ed.index + (n._clip ? 1 : 2); // أُرسل بلا كلام: نصّه اسم الملفّ لا سؤال
+    window.__chatEditRequest = null;
+    try{ if(typeof setChatEditNotice === 'function') setChatEditNotice(false); }catch(e){ __swallow(e, 'clip:redo'); }
+    K.clearPrompt();
+    var scene = same || !S.video ? null : S.video.askClip(text);
+    if(scene !== null){ u.content = text; cur.messages.splice(at); }
+    cur.updatedAt = Date.now(); K.touch(cur); renderAll(); K.persist();
+    if(scene !== null) S.video.open(c.id, scene);
+    else if(!same) listen(c.id, text, { u: u, tail: cur.messages.slice(at) });
+    return true;
+  }
+  /* المحرّك يوثّق MP3 وWAV وAAC وFLAC. غيرها (m4a من مسجّل الجوّال، ogg/opus من واتساب، webm) يُحوَّل هنا إلى WAV أحاديّ ١٦ ك.هرتز،
+     وهو كلّ ما يسمعه المحرّك أصلًا؛ وما تعذّر فكّه يُرسل كما هو ويحكم الخادم. */
+  async function plain(b, name, mime){
+    if(/\.(mp3|wav|aac|flac)$/i.test(name) || /^audio\/(mpeg|mp3|wav|x-wav|aac|flac)$/i.test(mime)) return null;
+    try{
+      var AC = window.OfflineAudioContext || window.webkitOfflineAudioContext, rate = 16000, d = await new AC(1, 1, rate).decodeAudioData(await b.arrayBuffer());
+      var n = d.length, ch = d.numberOfChannels, v = new DataView(new ArrayBuffer(44 + n * 2)), chans = [], i, k;
+      var str = function(at, x){ for(var q = 0; q < x.length; q++) v.setUint8(at + q, x.charCodeAt(q)); };
+      str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, d.sampleRate, true); v.setUint32(28, d.sampleRate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+      for(k = 0; k < ch; k++) chans.push(d.getChannelData(k));
+      for(i = 0; i < n; i++){ var x = 0; for(k = 0; k < ch; k++) x += chans[k][i]; x = Math.max(-1, Math.min(1, x / ch)); v.setInt16(44 + i * 2, x * 32767, true); }
+      return { blob: new Blob([v.buffer], { type: 'audio/wav' }), dur: d.duration };
+    }catch(e){ __swallow(e, 'clip:decode'); return null; }
+  }
+  /** يسمع المقطع ويكتب الجواب رسالةً (‎_clip يربطها بمقطعها: «سوّ لها فيديو» بعدها يعرف المقصود). واحد بعد واحد: للحساب رفع واحد مفتوح */
+  function listen(id, text, swap){
+    var c = find(id); if(!c || said[id]) return;
+    K.patch(id, { q: text }); K.persist(); // السؤال على البطاقة قبل كلّ شيء: يبقى لو طُلب الدخول أو أُغلقت الصفحة
+    if(!K.token()){ K.refresh(id); if(typeof window.requireLogin === 'function') window.requireLogin('guestLimit'); return; }
+    said[id] = tt('auUploading') + ' 0%'; K.refresh(id);
+    return (line = line.then(function(){ return hear(id, text, swap); }).catch(function(e){ __swallow(e, 'clip:line'); }));
+  }
+  /* رقم المهمّة لا يُمحى إلّا بالنجاح: انقطع الخطّ أو الدالّة بعد الخصم، فالإعادة تسأل الخادم عنها أوّلًا (بلا رفع ولا خصم ثانٍ، ولا حاجة
+     للملفّ نفسه). وما محاه الخادم يردّ not_found فيُرفع من جديد. swap: «إعادة الرد» — الجواب القديم يبقى حتّى ينجح الجديد */
+  async function hear(id, text, swap){
+    var out = '', c = find(id), cur = K.projOf(id), b = null;
+    if(!c || !cur){ delete said[id]; return; } // حُذفت المحادثة وهو ينتظر دوره: لا رفع ولا خصم
+    try{
+      b = await K.blobOf(c);
+      var job = c.jobQ === text ? c.job || '' : '', name = (c.title || 'audio') + '.' + (c.ext || 'mp3'), mime = c.mime || (b && b.type) || '', f = b, w = b && await plain(b, name, mime);
+      if(w){ f = w.blob; mime = 'audio/wav'; name = 'audio.wav'; }
+      if(!b && !job) out = '⚠️ ' + tt(K.lost(id));
+      else out = await window.omranWatchAnswer(cur, text, { isAudioClip: true, blob: f, size: f ? f.size : 0, mime: mime, name: name, durationSec: (w && w.dur) || c.dur || 0,
+        job: job, onJob: function(j){ K.patch(id, { job: j, jobQ: text }); K.persist(); } }, function(m){ said[id] = m; paint(id); });
+    }catch(e){ __swallow(e, 'clip:listen'); out = '⚠️ ' + tt('auFailed'); }
+    delete said[id];
+    var ok = !!out && out.indexOf('⚠️') !== 0, p = K.projOf(id);
+    if(!ok && !b && K.lost(id) === 'songGone') gone[id] = 1;
+    K.patch(id, ok ? { q: '', job: '', jobQ: '' } : { q: text });
+    if(p){
+      var m = { role: 'assistant', content: out, _clip: id }, ms = p.messages, ed = window.__chatEditRequest, k; if(ok) m._lv = level(text); else m._sys = 'song';
+      if(ok && swap && ms.indexOf(swap.u) !== -1){ swap.u.content = text; k = ms.indexOf(swap.tail[0]); ms = p.messages = ms.filter(function(x){ return swap.tail.indexOf(x) === -1; }); }
+      if(!(k >= 0)){
+        k = ms.length;
+        /* ردّ آخر يُكتب الآن في المحادثة: الجواب قبل سؤاله، فزرّ الإيقاف يحفظ ما كُتب حين يكون السؤال آخر رسالة */
+        if(typeof __omranRuns !== 'undefined' && __omranRuns[String(p.id)]){ while(k > 0 && ms[k - 1].role !== 'user') k--; k = k > 0 ? k - 1 : ms.length; }
+      }
+      ms.splice(k, 0, m); if(ed && ed.projectId === p.id && ed.index >= k) ed.index++;
+      p.updatedAt = Date.now(); K.touch(p);
+    }
+    K.persist(); K.refresh(id); K.wallet();
+    if(S.video) S.video.redraw(); else renderAll(true);
+  }
+  function paint(id){ var w = K.mounted[id]; if(w && w.__say) w.__say.textContent = said[id] || ''; }
+  /* «وش يقول؟» بعد بطاقة المقطع مباشرة: المزوّد لا يسمع الملفّ، فالسؤال يذهب للمقطع. السماع يُخصم، فالجملة كلّها تُطابَق من أوّلها
+     لآخرها: «اكتب لي كلمات تهنئة» و«وش يقول القانون…» و«اسمع، أنا زعلان» كلام عاديّ لا علاقة له بالمقطع */
+  var LYR, SAYS, HEAR = (function(){
+    var C = '(?:(?:هذا|هذي|هذه)\\s+(?:ال)?|هال|لل|ال)(?:مقطع|اغنيه|شيله|نشيد|انشوده|تسجيل|ملف|صوت|لحن|كليب|موسيقي)(?:\\s+(?:الصوتي|الموسيقي))?(?:\\s+(?:هذا|هذي|هذه))?', Q = '(?:وش|شو|ايش|شنو|ماذا|ايه)';
+    var W = '(?:(?:كلمات|كلام)(?:ه|ها)|(?:ال|هال)(?:كلمات|كلام)|(?:كلمات|كلام)\\s+' + C + '|(?:اللي\\s+)?(?:يقوله|تقوله|يقولها|يقولونه|يغنيه|تغنيه)|' + Q + '\\s+يقول)';
+    var L = '(?:الي\\s+|بال|لل|ل|ب)(?:ال)?(?:لغه\\s+)?(?:ال)?(?:عربي|انجليزي|انقليزي|انكليزي|فرنسي|هندي|اردو|اوردو|تركي|اسباني|فصحي)\\S*';
+    var Z = '(?:\\s+(?:(?:في|من|حق|ب)?\\s*' + C + '|' + L + '|كامله?|كلها|كله|بالضبط|لو سمحتي?|من فضلك|تكفي|هنا|فيه|فيها|مكتوبه|شكرا|الحين|لي|بسرعه))*[\\s؟?!.،]*$';
+    var V = '(?:(?:ابي|ابا|ابغي|ابغا|اريد|ودي)ك?\\s+)?(?:[ات]?(?:كتب|فرغ|طلع|ستخرج)|ت?ترجم)(?:لي|ي)?', GET = '(?:ابي|ابا|ابغي|ابغا|اريد|احتاج|هات|هاتي|عطني|اعطني)';
+    var EN = '(?: (?:please|of (?:it|this|the) ?(?:song|clip)?|in \\w+))*[\\s.!?]*$';
+    LYR = new RegExp('^(?:' + ['(?:(?:' + V.replace('|ت?ترجم', '') + '|' + GET + '|(?:' + Q + '|ما)(?:\\s+هي)?)(?:\\s+لي)?\\s+)?' + W + Z, '[ت]?فرغ(?:لي)?(?:ه|ها|\\s+(?:لي\\s+)?' + C + ')' + Z, '[ت]?حول(?:ه|ها|\\s+' + C + ')\\s+(?:الي\\s+|ل)(?:نص|كتابه|كلام)' + Z,
+      '(?:(?:what are|write|give me|get|show me)(?: down)?(?: me)? )?(?:the|its|his|her) (?:words|lyrics)' + EN, '(?:lyrics|transcribe(?: (?:it|this|the (?:song|clip|audio)))?)' + EN].join('|') + ')');
+    SAYS = new RegExp('^(?:' + Q + '\\s+(?:(?:اللي|قاعد|جالس|هو)\\s+)?[يت](?:قول|غني)|what(?: does| do|\'s| is| are)? \\w+(?: \\w+)? (?:say|sing))');
+    return new RegExp('^(?:' + [
+      Q + '\\s+(?:(?:اللي|قاعد|جالس|هو)\\s+)?(?:(?:يقول|يغني)(?:ون|ه)?(?:\\s+(?:المغني|المطرب|الفنان))?|(?:تقول|تغني)\\s+' + C + ')' + Z,
+      '(?:' + Q + '|ما)\\s+(?:هي\\s+)?(?:' + W + '|معني\\s+(?:' + C + '|' + W + '))' + Z, '(?:(?:' + V + '|' + GET + ')(?:\\s+لي)?\\s+)?' + W + Z,
+      '(?:ت?ترجم|[ت]?فرغ|[ت]?لخص)(?:لي)?(?:ه|ها|\\s+(?:لي\\s+)?' + C + ')' + Z, '[ت]?حول(?:ه|ها|\\s+' + C + ')\\s+(?:الي\\s+|ل)(?:نص|كتابه|كلام)' + Z,
+      'اسمع(?:ه|ها|\\s+' + C + ')\\s+و(?:قول|عطني|اكتب).{0,40}$', '(?:من|منو|مين)\\s+(?:هو\\s+)?(?:(?:اللي\\s+)?يغني(?:ها|ه)?|المغني|المطرب|الفنان|صاحب\\s+' + C + ')' + Z,
+      Q + '\\s+(?:اسم|نوع)\\s+' + C + Z, 'عن\\s+' + Q + '\\s+(?:تتكلم|يتكلم|تحكي|يحكي)(?:\\s+' + C + ')?' + Z,
+      "(?:what(?: does| do|'s| is| are)? (?:he|she|it|they|the singer|the song|the clip)(?: say(?:ing)?| sing(?:ing)?|(?= about))(?: about)?|what are the (?:words|lyrics)|(?:give me|get|show me) (?:the|its|his|her) (?:words|lyrics)|(?:write|translate|transcribe|summarize)(?: down)?(?: me)? (?:it|this|(?:the|its|his|her|this) (?:words|lyrics|song|clip|audio|track))|(?:the )?lyrics|transcribe|who is (?:singing|the singer)|who sings (?:it|this)|listen to (?:it|this|the (?:song|clip|audio|track)) and .{1,60})(?: (?:please|of (?:it|this|the) ?(?:song|clip)?|(?:in)?to \\w+|in \\w+))*[\\s.!?]*$"
+    ].join('|') + ')');
+  })();
+  var SINGER = /مغني|مطرب|فنان|صاحب|يغني|who (?:is|sings)/, FROM_TEXT = /ترجم|لخص|معني|هالكلام|translat|summar/;
+  /** ما كتبه الجواب: ٢ = الكلمات كاملة، ١ = ما يقوله المقطع. على رسالة الجواب نفسها، فحذفها أو تحريرها يعيد الزرّ */
+  function level(text){ var h = norm(text); return text === tt('auDefaultQ') || lyr(h) ? 2 : SAYS.test(h) && HEAR.test(h) ? 1 : 0; }
+  function lyr(h){ return LYR.test(h) && !SAYS.test(h); }
+  function known(id){ var p = K.projOf(id), n = 0; ((p && p.messages) || []).forEach(function(m){ if(m && m._clip === id && !m._sys) n = Math.max(n, m._lv || 0); }); return n; }
+  function ask(text){
+    var cur = getCurrent(), ms = (cur && cur.messages) || [], last = ms[ms.length - 1], c = clipOf(last), h = norm(text);
+    if(!c || !c.own || said[c.id] || h.length > 300 || !HEAR.test(h) || /^\s*أسمع/.test(text) || modeOn() || window.__chatEditRequest || pendingAttachments.length) return false;
+    /* الجواب فوق في المحادثة: «ترجمها» و«لخّصه» يجيبها المزوّد منه بلا سماع ولا خصم ثانٍ. والملفّ الغائب عن هذا الجهاز لا يُسمع أصلًا */
+    var n = known(c.id), after = last._clip && !last._sys;
+    if(gone[c.id] || (after && !SINGER.test(h) && (FROM_TEXT.test(h) || n === 2 || (n === 1 && !lyr(h))))) return false;
+    ms.push({ role: 'user', content: text }); cur.updatedAt = Date.now(); K.clearPrompt(); renderAll(); K.persist();
+    listen(c.id, text);
+    return true;
+  }
+  /** حُذفت المحادثة: ملفّات مقاطعه المرفوعة تُحذف من الجهاز معها، إلّا ما بقي في محادثة أخرى */
+  function forget(pid){
+    try{
+      var ids = {};
+      state.projects.forEach(function(p){ if(p.id === pid) (p.messages || []).forEach(function(m){ var c = clipOf(m); if(c && c.own) ids[c.id] = 1; }); });
+      state.projects.forEach(function(p){ if(p.id !== pid) (p.messages || []).forEach(function(m){ var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; if(c) delete ids[c.id]; }); });
+      Object.keys(ids).forEach(function(id){ delete K.blobs[id]; idbDel('song-' + id).catch(function(e){ __swallow(e, 'clip:del'); }); });
+    }catch(e){ __swallow(e, 'clip:forget'); }
+  }
+  function extra(box, c, acts, w){
+    if(said[c.id]){ var s = el('div', 'omSgS', said[c.id]); s.setAttribute('role', 'status'); w.__say = s; box.appendChild(s); }
+    else if(c.q || known(c.id) !== 2){
+      var b = btn('', priced(c), function(){ listen(c.id, c.q || tt('auDefaultQ')); }); acts.appendChild(b);
+      if(!cost() && typeof window.omranLoadCosts === 'function') window.omranLoadCosts().then(function(){ b.textContent = priced(c); }, function(e){ __swallow(e, 'clip:cost'); });
+    }
+    if(c.unsaved) box.appendChild(el('div', 'omSgS', tt('auUnsaved')));
+  }
+  S.clip = { extra: extra, listen: listen, cost: cost };
+  window.omranClipSend = send;
+  window.omranClipForget = forget;
+})();
+/* ───────── v-song-cloud: الأغنية على كلّ أجهزته (المالك ٢٦ ديسمبر ٢٠٢٦: «أبيها تشتغل على كل أجهزتي»، «الي اريده مجاني») ─────────
+ * بطاقة أغنية ملفّها على هذا الجهاز (ملحّنة أو مقطع مرفوع) تُرفع نسختها إلى حسابه في الخلفيّة، واحدة بعد واحدة، قطعًا (api/_lib/song-cloud.js).
+ * والجهاز الآخر لا يحتاج علامة في المحادثة: المعرّف نفسه يُسأل عنه عند التشغيل، ثمّ تبقى نسخته على الجهاز فلا تُنزَّل ثانية.
+ * الخادم بلا مفاتيح مخزن (pass، v-song-pass: «اشغله في الهاتف بدون مفتاح») = نسخة عابرة أسبوعًا: الجديدة تُرفع وحدها، والقديمة حين يطلبها جهاز. الحذف مع المحادثة، وما فات (بلا شبكة، من جهاز آخر، بطاقة سقطت
+ * بتعديل) يحذفه tidy مرّة في اليوم من محادثات الخادم — غياب البطاقة هنا ليس دليل حذف: الخروج من الحساب يفرّغها. ١٤ لغة بمفاتيح songCloud*. */
+(function(){
+  'use strict';
+  var S = window.__omranSong; if(!S || !S.kit) return;
+  var K = S.kit, API = '/api/media?action=song&op=', KEPT = 'aiapp_song_cloud', DAY = 'aiapp_song_cloud_at', WAIT = 'aiapp_song_wait', NEED = 'aiapp_song_need', STOP = 'aiapp_song_stop', MAX = 40 * 1024 * 1024, PART = 4 * 1024 * 1024; // = الخادم
+  var off = false, pass = 0, known = false, looked = 0, late = {}, have = {}, took = {}, more = false, full = 0, waitFor = -1, turn = 0, who = '', filling = null, busy = null, q = {}, silent = [], pump = null, fly = {}, todo = {}, since = 0, polling = false, at = {}, tried = {}, half = {}, line = Promise.resolve(), oldForget = window.omranClipForget; // at: go · done · full · big · pass
+  function list(k){ try{ var a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a.filter(function(x){ return typeof x === 'string'; }) : []; }catch(e){ __swallow(e, 'cloud:list'); return []; } }
+  function put(k, a){ try{ localStorage.setItem(k, JSON.stringify(a.slice(-800))); }catch(e){ __swallow(e, 'cloud:put'); } }
+  function post(op, body, raw, ms){
+    body.token = K.token();
+    return fetch(API + op, { method: 'POST', headers: { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' }, signal: AbortSignal.timeout(ms || 30000), body: raw ? new Blob([JSON.stringify(body) + '\n', raw]) : JSON.stringify(body) });
+  }
+  function kept(id){ return at[id] === 'done' || list(KEPT).indexOf(id) !== -1; }
+  function mark(id){ var a = list(KEPT); if(a.indexOf(id) === -1){ a.push(id); put(KEPT, a); } }
+  function say(id, st){ at[id] = st; var w = K.mounted[id]; if(w && w.__cloud) w.__cloud.textContent = text(id); }
+  function text(id){ var st = kept(id) ? 'done' : at[id]; return st ? '☁️ ' + K.tt({ go: 'songCloudGo', done: 'songCloudOk', full: 'songCloudFull', big: 'songCloudBig', pass: 'songPassOk', later: 'songPassLater' }[st]) : ''; }
+  async function local(id){ if(K.blobs[id]) return K.blobs[id]; try{ return (await K.here(id)) || null; }catch(e){ __swallow(e, 'cloud:idb'); return null; } }
+  /** how: ١ ضُغطت ▶ عليها في جهاز آخر · ٢ تعبر وحدها · لا شيء: جديدة هنا */
+  async function send(id, how){
+    var own = how === 2;
+    if(off || kept(id) || (!own && at[id] === 'pass') || !K.token() || !K.find(id)) return;
+    if(own && waitFor === looked) return; // انتهت حصّة اليوم أو سبقه غيره إلى المكان
+    var b = await local(id); if(!b || !b.size) return;
+    if(b.size > MAX && !pass){ say(id, 'big'); return; }
+    var net = typeof navigator !== 'undefined' && navigator.connection; // بيانات الجوّال: الأغنية نعم، والملفّ الكبير ينتظر الواي فاي
+    if(!how && b.size > 8 * 1024 * 1024 && net && (net.saveData || net.type === 'cellular')) return;
+    try{
+      var r = await post('keep', { auto: own ? 1 : 0, id: id, bytes: b.size, chat: String((K.projOf(id) || {}).id || ''), mime: String(b.type || '').split(';')[0] }), d = await K.json(r);
+      if(!r.ok) throw new Error('keep ' + r.status);
+      if(d.state === 'off'){ off = true; return; }
+      pass = d.pass || 0; known = true; rest();
+      if(d.state === 'go' && !own) say(id, 'go');
+      for(var bad = 0; d.state === 'go';){
+        if(!K.find(id)) return; // حُذفت المحادثة أو خرج من حسابه أثناء الرفع
+        var i = d.from, q = null;
+        try{ r = await post('part', { auto: own ? 1 : 0, id: id, i: i, bytes: b.size, mime: String(b.type || '').split(';')[0] }, b.slice(i * PART, (i + 1) * PART), 180000); q = r.ok ? await K.json(r) : null; if(!q && r.status < 500) throw Object.assign(new Error('part ' + r.status), { stop: 1 }); }
+        catch(e){ if(e.stop) throw e; __swallow(e, 'cloud:part'); }
+        if(q && q.state) d = q; else if(++bad > 3) throw new Error('part'); else await K.sleep(2000 * bad);
+      }
+      if(own){ // القديمة تعبر بصمت: لا وعد على بطاقتها بنسخة تبقى أسبوعًا
+        if(d.state === 'later'){ waitFor = looked; full++; }else full = 0;
+        return;
+      }
+      if(d.state !== 'later') delete late[id];
+      if(d.state === 'done' && d.pass) say(id, 'pass'); // عابرة أسبوعًا: لا علامة «محفوظة»
+      else if(d.state === 'done'){
+        mark(id); say(id, 'done');
+        if((K.find(id) || {}).unsaved){ K.patch(id, { unsaved: 0 }); K.persist(); K.refresh(id); }
+      }else say(id, d.state === 'full' || d.state === 'big' ? d.state : how === 1 && (late[id] = (late[id] || 0) + 1) > 1 ? 'later' : ''); // مرّة قد تكون جهازًا آخر يرفعها الآن
+    }catch(e){ __swallow(e, 'cloud:send'); if(!own) say(id, ''); }
+  }
+  /** بمفاتيح المخزن: بطاقات رُسمت قبل أن يُعرف نوع الحفظ تُرفع الآن؛ وبلا مفاتيح تنتظر أن تُطلب */
+  function rest(){ var ids = Object.keys(todo); todo = {}; if(!pass) ids.forEach(function(id){ line = line.then(function(){ return send(id); }); }); }
+  /** الملفّ · null ليس في حسابه · false تعذّر الآن · 'day' سقف تنزيل اليوم · 'ask' طُلبت من جهازه الآخر · 'big' لا تعبر. القطع التي وصلت تبقى: المحاولة التالية تكمل ولا تبدأ من جديد */
+  function get(c, auto){
+    var f = fly[c.id]; if(f) return auto || !f.auto ? f : f.then(function(b){ return b === 'day' || b === 'ask' ? get(c) : b; }); // حصّة النقل الصامت ليست حصّة ▶
+    f = fly[c.id] = fetchAll(c, auto).finally(function(){ delete fly[c.id]; }); f.auto = auto; return f;
+  } // ▶ والسؤال الدوريّ معًا كانا يضعان القطعة نفسها مرّتين
+  async function fetchAll(c, auto){
+    if(off || !K.token()) return null;
+    var h = half[c.id] || (half[c.id] = { parts: [], n: 1, type: '' }), bad = 0;
+    while(h.parts.length < h.n){
+      try{
+        var r = await post('pull', { auto: auto ? 1 : 0, id: c.id, i: h.parts.length }, null, 120000);
+        if(r.status === 429) return 'day';
+        if(r.status === 413){ delete half[c.id]; return 'big'; }
+        if(!r.ok && r.status < 500){ delete half[c.id]; if(r.status !== 404) return false; if((await K.json(r)).error !== 'asked') return null; return 'ask'; }
+        if(!r.ok) throw new Error('pull ' + r.status);
+        var p = await r.arrayBuffer(); h.n = Number(r.headers.get('X-Song-Parts')) || 1; h.type = r.headers.get('X-Song-Type') || ''; h.pass = Number(r.headers.get('X-Song-Pass')) || 0; h.parts.push(p);
+      }catch(e){ __swallow(e, 'cloud:get'); if(++bad > 2) return false; await K.sleep(1000 * bad); }
+    }
+    delete half[c.id]; if(!K.token() || !K.find(c.id)) return false; // خرج من حسابه أو حذفها أثناء التنزيل: لا تُكتب على الجهاز
+    if(h.pass){ pass = h.pass; var o = needs(); if(!(o[c.id] < 0)) o[c.id] = Date.now(); keepNeeds(o); } else { mark(c.id); say(c.id, 'done'); }
+    return new Blob(h.parts, { type: h.type });
+  }
+  /* ── v-song-pass: بلا مفتاح تعبر الأغنية القديمة بالطلب. ▶ هنا يسجّل الطلب ثمّ يسأل حتّى تصل؛ والجهاز الذي فيه الملفّ يرى الطلب حين
+     يُفتح أو يُرجع إليه أو يُلمس (وكلّ ثلاث دقائق وهو ظاهر) فيرفعها ── */
+  function waits(){ var o = {}; try{ o = JSON.parse(localStorage.getItem(WAIT) || '{}') || {}; }catch(e){ __swallow(e, 'cloud:waits'); } return o; }
+  function keepWaits(o){ try{ localStorage.setItem(WAIT, JSON.stringify(o)); }catch(e){ __swallow(e, 'cloud:keepwaits'); } }
+  /** ما تناديه البطاقة: كلّ ضغطة تجدّد الانتظار وتعيد السؤال السريع */
+  async function want(c){ var b = await get(c); if(b === 'ask'){ var o = waits(); o[c.id] = Date.now(); keepWaits(o); o = needs(); o[c.id] = -Date.now(); keepNeeds(o); back(); } return b; }
+  /** الانتظار يُحفظ: يكمل بعد قفل الهاتف وإعادة فتح الصفحة. كلّ ٦ ثوانٍ ثلاث دقائق، ثمّ كلّ دقيقة ما دام التطبيق ظاهرًا، حتّى يومين */
+  function back(){ since = Date.now(); if(!polling){ polling = true; poll().catch(function(e){ __swallow(e, 'cloud:poll'); }).then(function(){ polling = false; }); } }
+  async function poll(){
+    for(var n = 1, turn = 0;; n++){
+      var o = waits(), old = Object.keys(o).filter(function(id){ return Date.now() - o[id] > 172800000; });
+      if(old.length){ old.forEach(function(id){ delete o[id]; }); keepWaits(o); }
+      var ids = Object.keys(o).filter(K.find);
+      if(!ids.length || !K.token() || document.hidden) return;
+      await K.sleep(6000);
+      if(Date.now() - since > 180000 && n % 10) continue;
+      for(var i = 0; i < Math.min(5, ids.length); i++){ var c = K.find(ids[turn++ % ids.length]); if(c && !document.hidden) await arrive(c); } // خمس في الجولة، والتالية تكمل بعدها
+    }
+  }
+  async function arrive(c){
+    var id = c.id, had = !!(await local(id)), b = had || await get(c), w;
+    if(b === false || b === 'ask') return;
+    var o = waits(); delete o[id]; keepWaits(o);
+    if(had || K.blobs[id]) return; // وصلت بضغطة ▶
+    if(!b || typeof b === 'string'){ K.say(id, b === 'big' ? 'songPassBig' : b ? 'songCloudDay' : 'songGone'); return; }
+    K.blobs[id] = b; w = K.mounted[id]; if(w && w.__ui) w.__ui.note.textContent = '';
+    K.say(id, await Promise.race([K.stash(id, b), K.sleep(4000)]) ? 'songPassCame' : ''); // لا «انحفظت» إلّا بعد أن تُحفظ، ومخزن لا يردّ لا يحبسها
+    if(K.expected(id)) K.toggle(id).catch(function(e){ __swallow(e, 'cloud:play'); });
+  }
+  /* ── v-song-all: «اخر واحد يفتح والبقيه مايفتحون» — كانت كلّ أغنية قديمة تحتاج ▶ وحدها ثمّ رجوعًا للجهاز الآخر. الآن كلّ جهاز يذكر في سؤاله
+     المعتاد ما ينقصه من أغاني محادثاته (الأحدث أوّلًا، حتّى ٣٠)، فتُرفع له ثلاثًا في الجولة وتُحفظ عليه بلا ضغطة ── */
+  /** هاتف لا يقول نوع شبكته (iPhone) يُعامل كبيانات الجوّال: لا تُصرف باقته وهو لا يدري، و▶ تعمل عليه كما كانت */
+  function metered(){
+    var v = typeof navigator !== 'undefined' ? navigator : {}, n = v.connection || {}, ua = String(v.userAgent || '');
+    return !!n.saveData || n.type === 'cellular' || (!n.type && (/Android|iPhone|iPad|Mobile/i.test(ua) || (/Macintosh/.test(ua) && v.maxTouchPoints > 1)));
+  }
+  function keepNeeds(o){ try{ localStorage.setItem(NEED, JSON.stringify(o)); }catch(e){ __swallow(e, 'cloud:keepneeds'); } }
+  function needs(){ try{ return JSON.parse(localStorage.getItem(NEED) || '{}') || {}; }catch(e){ __swallow(e, 'cloud:needs'); return {}; } }
+  /** need: ما ينقص هذا الجهاز · got: ما وصله وحُفظ، فتتنحّى نسخته على الخادم للتالية · mine: ومنه ما ضُغطت ▶ عليه هنا (وقته سالب في السجلّ) */
+  async function lacks(){
+    var cs = [], seen = {}, miss = [], got = [], mine = [], was = needs(), add = {}, now = Date.now();
+    state.projects.slice().sort(function(a, b){ return (b.updatedAt || 0) - (a.updatedAt || 0); }).forEach(function(p){ (p.messages || []).slice().reverse().forEach(function(m){
+      var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; if(c && c.id && !c.v && c.state === 'done' && !seen[c.id]){ seen[c.id] = 1; cs.push(c.id); }
+    }); });
+    for(var i = 0; i < cs.length && i < 200 && miss.length < 120; i++){
+      var id = cs[i]; if(have[id] || was[id] === 0 || (K.blobs[id] && !was[id])) continue; // 0: كبيرة لا تعبر
+      var b = await Promise.race([idbGet('song-' + id).catch(function(e){ __swallow(e, 'cloud:bad'); return 'bad'; }), K.sleep(4000).then(function(){ return 'slow'; })]);
+      if(b === 'slow') return { need: [], got: [], mine: [] };
+      if(b === 'bad') continue; // سجلّ تالف: لا يُسكت الجهاز عن بقيّة أغانيه
+      if(b){ if(was[id]) (was[id] < 0 ? mine : got).push(id); else have[id] = 1; continue; }
+      if(K.blobs[id] || (was[id] && now - Math.abs(was[id]) > 1209600000)) continue; // سُئل عنها أسبوعين ولا جهاز فيه ملفّها
+      if(!was[id]) add[id] = now;
+      miss.push(id);
+    }
+    if(metered() || now < paused()) miss = [];
+    else{
+      var o = needs(); Object.keys(o).forEach(function(k){ if(!seen[k]) delete o[k]; }); for(var k in add) if(o[k] == null) o[k] = add[k]; keepNeeds(o);
+      if(miss.length > 30){ turn %= miss.length; miss = miss.slice(turn).concat(miss.slice(0, turn)); turn += 30; } // الخادم يسجّل أوّل ٣٠: أغانٍ ضاع ملفّها لا تحبس ما بعدها
+    }
+    return { need: miss, got: got.slice(0, 60), mine: mine.slice(0, 60) };
+  }
+  /** التوقّف ٦ ساعات يبقى بعد إعادة فتح الصفحة: هاتف بلا مساحة كان ينزّل أغنية ويرميها مع كلّ فتحة */
+  function paused(){ try{ return Number(localStorage.getItem(STOP)) || 0; }catch(e){ return 0; } }
+  function pause(ms){ try{ if(ms) localStorage.setItem(STOP, String(Date.now() + ms)); else localStorage.removeItem(STOP); }catch(e){ __swallow(e, 'cloud:pause'); } }
+  /** وصلت نسخة أغنية ناقصة: تُحفظ بصمت */
+  async function fill(ids){
+    for(var i = 0, n = 0; i < ids.length && Date.now() > paused(); i++){
+      var c = K.find(ids[i]); if(!c || document.hidden || !K.token()) break;
+      if(waits()[c.id]){ await arrive(c); if(await local(c.id)) n++; continue; } // ضغط ▶ عليها: برسالتها
+      if(metered() || took[c.id] || await local(c.id)) continue;
+      var b = await get(c, true); if(b === 'day'){ pause(21600000); break; }
+      if(!b || typeof b === 'string') continue;
+      if(!(await Promise.race([K.stash(c.id, b, true), K.sleep(4000)]))) pause(21600000); // هاتف بلا مساحة: لا تنزيل يتكرّر
+      else if(!K.token() || !K.find(c.id)) idbDel('song-' + c.id).catch(function(e){ __swallow(e, 'cloud:left'); }); // خرج من حسابه أثناء الحفظ
+      else{ took[c.id] = 1; n++; }
+    }
+    return n;
+  }
+  function hasSong(){ return state.projects.some(function(p){ return (p.messages || []).some(function(m){ var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; return c && !c.v && c.state === 'done'; }); }); }
+  /** مرّة واحدة في الطابور لكلّ أغنية: جولة ثانية قبل أن تنتهي الأولى كانت تعيد الصامتة بصفة جديدة فتمسح غيرها. وضغطة ▶ ترفع صفتها.
+      والصامتة في طابورها: لا تبدأ إلّا وطابور الجديدة والمضغوطة فارغ، فلا تنتظران على شبكة بطيئة إلّا أغنية واحدة */
+  function push(id, how){
+    if(how === 1 && at[id] === 'pass') delete at[id];
+    if(how === 2){ if(!q[id]){ q[id] = 2; silent.push(id); drain(); } return; }
+    var i = silent.indexOf(id), was = q[id]; q[id] = 1;
+    if(i !== -1) silent.splice(i, 1); else if(was) return; // تُرفع الآن: تُعاد بصفتها بعد أن تنتهي
+    line = line.then(function(){ return go(id); });
+  }
+  async function go(id){ try{ for(var h = 0; h !== q[id];){ h = q[id]; await send(id, h); } }catch(e){ __swallow(e, 'cloud:want'); } delete q[id]; }
+  function drain(){
+    if(!pump) pump = (async function(){
+      await null;
+      while(silent.length){
+        for(var l = null; l !== line;){ l = line; await l; }
+        var id = silent.shift(); if(!id) break;
+        await (line = go(id));
+      }
+    })().catch(function(e){ __swallow(e, 'cloud:drain'); }).then(function(){ pump = null; });
+  }
+  function look(gap){ return busy || (busy = seek(gap).finally(function(){ busy = null; })); }
+  async function seek(gap){
+    if(off || !K.token() || document.hidden || Date.now() - looked < gap || (known && !pass) || !hasSong()) return;
+    looked = Date.now();
+    try{
+      if(who !== K.token()){ if(who) pause(0); who = K.token(); have = {}; took = {}; } // حساب آخر، أو دخول بعد خروج مسح الجهاز
+      var L = await lacks(), r = await post('wants', L), d = await K.json(r); if(!r.ok) return;
+      pass = d.pass || 0; known = true;
+      rest();
+      var ids = Array.isArray(d.ids) ? d.ids : [], auto = d.auto || [], ready = d.ready || [], n = 0, o = needs();
+      if(pass && (L.got.length || L.mine.length || (d.big || []).length)){ L.got.concat(L.mine).forEach(function(id){ delete o[id]; have[id] = 1; }); (d.big || []).forEach(function(id){ o[id] = 0; }); keepNeeds(o); }
+      more = ready.length > 0;
+      if(ready.length && !filling) filling = fill(ready).catch(function(e){ __swallow(e, 'cloud:fill'); }).then(function(k){ filling = null; if(k) look(0); }); // يخبر الخادم بما استلم
+      ids.forEach(function(id){ if(K.find(id) && L.need.indexOf(id) === -1) push(id, 1); });
+      var room = Number(d.room) || 0, left = false;
+      if(pump) more = true; // دفعة سابقة لم تنتهِ: لا تتراكم
+      else if(!metered()) for(var i = 0; i < auto.length; i++){
+        var id = auto[i]; if(!K.find(id) || L.need.indexOf(id) !== -1 || q[id]) continue;
+        if(n >= 3 || room < 100000){ left = true; break; } // ثلاث في الجولة
+        var b = await local(id); if(!b || !b.size) continue;
+        if(b.size > room){ left = true; continue; } // كبيرة لا يسعها المكان الآن: لا تحبس ما بعدها
+        room -= b.size + 20000; n++; push(id, 2);
+      }
+      if(left && !n) full++;
+      more = more || (left && full < 5); // الجهاز الآخر المغلق لا يُسأل عنه كلّ دقيقة
+    }catch(e){ __swallow(e, 'cloud:look'); }
+  }
+  /* ── الحذف ── */
+  function drop(ids){
+    put(KEPT, list(KEPT).filter(function(x){ return ids.indexOf(x) === -1; })); ids.forEach(function(id){ delete at[id]; delete have[id]; });
+    line = line.then(async function(){ if(K.token()) for(var i = 0; i < ids.length; i += 40) await post('forget', { ids: ids.slice(i, i + 40) }, null, 120000); }).catch(function(e){ __swallow(e, 'cloud:drop'); });
+  }
+  async function tidy(){
+    try{
+      if(off || !K.token() || Date.now() - (Number(localStorage.getItem(DAY)) || 0) < 72000000) return;
+      var r = await post('tidy', {}, null, 120000), d = await K.json(r); if(!r.ok) return;
+      if(d.state === 'off'){ off = true; return; }
+      if(d.pass){ pass = d.pass; return; }
+      localStorage.setItem(DAY, String(Date.now()));
+      if(Array.isArray(d.ids)) put(KEPT, d.ids); // ما لم يعد في حسابه يُرفع ثانية حين تُرسم بطاقته
+    }catch(e){ __swallow(e, 'cloud:tidy'); }
+  }
+  window.omranClipForget = function(pid){
+    try{
+      var ids = {}, each = function(p, f){ (p.messages || []).forEach(function(m){ var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; if(c && !c.v && c.state === 'done') f(c.id); }); };
+      state.projects.forEach(function(p){ if(p.id === pid) each(p, function(id){ ids[id] = 1; }); });
+      state.projects.forEach(function(p){ if(p.id !== pid) each(p, function(id){ delete ids[id]; }); });
+      if(!off && Object.keys(ids).length) drop(Object.keys(ids));
+    }catch(e){ __swallow(e, 'cloud:gone'); }
+    if(typeof oldForget === 'function') oldForget(pid);
+  };
+  /* ── سطر البطاقة: رسمُها هو ما يضع ملفّها في طابور الرفع، مرّة لكلّ فتحة ── */
+  function add(box, c, w){
+    w.__cloud = K.el('div', 'omSgS omSgHint', text(c.id)); w.__cloud.setAttribute('role', 'status'); box.appendChild(w.__cloud);
+    if(waits()[c.id] && !K.blobs[c.id]) local(c.id).then(function(b){ if(!b && w.__ui && !w.__ui.hint.textContent) K.say(c.id, 'songPassAsk'); }); // ما زالت في الطريق بعد إعادة فتح الصفحة
+    if(off || kept(c.id) || tried[c.id] || !K.token()) return;
+    tried[c.id] = 1;
+    var fresh = !!K.blobs[c.id]; // سُوّيت أو أُرفقت الآن؛ والقديمة بلا مفتاح تنتظر أن يطلبها جهاز
+    // الجديدة لا تنتظر السؤال: قد تكتمل والصفحة مخفيّة فلا يُسأل. والقديمة تنتظر أوّل سؤال ينجح
+    line = line.then(function(){ return fresh || look(9000); }).then(function(){ if(!fresh && !known) todo[c.id] = 1; else if(!pass || fresh) return send(c.id); }).then(function(){ if(known && !pass) return tidy(); }).catch(function(e){ __swallow(e, 'cloud:line'); });
+  }
+  S.cloud = { line: add, get: want, wake: back, look: look, idle: function(){ return Promise.resolve(pump).then(function(){ return line; }); } };
+  if(list(KEPT).length) line = line.then(tidy);
+  if(typeof window.addEventListener === 'function'){
+    var used = Date.now(), here = function(){ if(!document.hidden){ look(9000); back(); } }, touch = function(){ used = Date.now(); look(50000); };
+    window.addEventListener('focus', here); document.addEventListener('visibilitychange', here);
+    ['pointerdown', 'keydown'].forEach(function(ev){ window.addEventListener(ev, touch, { passive: true, capture: true }); });
+    setTimeout(here, 6000); setInterval(function(){ look(more || Date.now() - used < 600000 ? 50000 : 170000); }, 60000);
+  }
 })();
 window.__omLatePartsOk = true;

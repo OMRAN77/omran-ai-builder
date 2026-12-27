@@ -1844,7 +1844,7 @@ $('#btnDeleteAll').onclick = () => {
   if(!confirm(t('confirmDeleteAll'))) return;
   // v381: حذف كل المحادثات عبر chats_delete (tombstone) — ما يمسح السيرفر بالكامل.
   const __allIds = state.projects.map(p => p.id).filter(Boolean);
-  try{ __allIds.forEach(id => { if(window.chatsMarkDeleted) chatsMarkDeleted(id); }); }catch(err){ __swallow(err, "misc:app-05-ui#5"); }
+  try{ __allIds.forEach(id => { if(window.chatsMarkDeleted) chatsMarkDeleted(id); if(typeof window.omranClipForget === 'function') window.omranClipForget(id); }); }catch(err){ __swallow(err, "misc:app-05-ui#5"); }
   state.projects = [];
   const id = 'p_' + Date.now();
   state.projects.push({id, title: t('defaultProjectTitle'), messages: [], code: ''});
@@ -2130,6 +2130,7 @@ $('#btnDeleteAll').onclick = () => {
     if(!confirm(t('confirmDeleteChat'))) return;
     const __delId = state.currentId;
     try{ if(window.chatsMarkDeleted) chatsMarkDeleted(__delId); }catch(err){ __swallow(err, "misc:app-05-ui#12"); }
+    if(typeof window.omranClipForget === 'function') window.omranClipForget(__delId); // v-music-upload
     state.projects = state.projects.filter(p => p.id !== __delId);
     if(!state.projects.length){
       state.projects.push({id: 'p_' + Date.now(), title: t('defaultProjectTitle'), messages: [], code: ''});
