@@ -20,44 +20,7 @@ function dict(lang) {
 }
 const AR = dict('ar');
 
-class El {
-  constructor(tag) { this.tagName = tag.toUpperCase(); this.children = []; this.parentNode = null; this.style = {}; this.attrs = {}; this.on = {}; this.className = ''; this._t = ''; this.value = ''; this.disabled = false; const s = this; this.classList = { add: (c) => { if (!s.className.split(' ').includes(c)) s.className += ' ' + c; }, remove: (c) => { s.className = s.className.split(' ').filter((x) => x !== c).join(' '); } }; }
-  get textContent() { return this._t + this.children.map((c) => c.textContent).join(''); }
-  set textContent(v) { this._t = String(v); this.children = []; }
-  get isConnected() { return true; }
-  appendChild(c) { c.parentNode = this; this.children.push(c); return c; }
-  setAttribute(k, v) { this.attrs[k] = String(v); } getAttribute(k) { return this.attrs[k]; }
-  addEventListener(k, f) { (this.on[k] = this.on[k] || []).push(f); }
-  fire(k, e) { (this.on[k] || []).forEach((f) => f(Object.assign({ stopPropagation() {}, preventDefault() {} }, e))); }
-  contains(x) { return x === this || this.children.some((c) => c.contains(x)); }
-  all(fn, out) { out = out || []; if (fn(this)) out.push(this); this.children.forEach((c) => c.all(fn, out)); return out; }
-  btn(part) { return this.all((e) => e.tagName === 'BUTTON' && e.textContent.includes(part))[0]; }
-  scrollIntoView() {} dispatchEvent() {} focus() {}
-}
-function app(o) {
-  o = Object.assign({ token: 'T' }, o);
-  const calls = [], idb = {}, ls = {}, prompt = new El('textarea'), head = new El('head'), body = new El('body');
-  const state = { projects: o.projects || [], currentId: o.projects ? o.projects[0].id : null };
-  const log = { login: 0, renders: 0, saves: 0, share: [], saved: [] };
-  const win = { __omranCosts: { song: 20 }, requireLogin: () => { log.login++; }, omranLoadCosts: async () => ({ song: 20 }), refreshPointsWallet() {}, omranShareSheet: (x) => log.share.push(x), omranShareMedia: (x) => log.share.push(x), crypto: globalThis.crypto };
-  const ctx = {
-    window: win, state, pendingAttachments: o.atts || [], calls, console, URL: Object.assign(function (u) { return new URL(u); }, { createObjectURL: () => 'blob:x', revokeObjectURL() {} }), Blob, TextDecoder, Uint8Array, AbortSignal,
-    location: { href: 'https://x/' }, history: { state: null, replaceState() {} }, setTimeout: (f, ms) => setTimeout(f, ms > 50 ? 1 : ms), clearTimeout, requestAnimationFrame: () => 1, cancelAnimationFrame() {},
-    document: { createElement: (t) => new El(t), getElementById: () => null, head, body, activeElement: null },
-    localStorage: { getItem: (k) => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = v; }, removeItem: (k) => { delete ls[k]; } },
-    t: (k) => AR[k] || k, authGet: () => o.token, omranOwnerUi: () => !!o.owner, $: () => prompt,
-    getCurrent: () => state.projects.find((p) => p.id === state.currentId) || null, renderAttachStrip() {}, renderAll: () => { log.renders++; }, saveState: () => { log.saves++; }, setChatEditNotice() {},
-    idbSet: async (k, v) => { if (o.idbDown) throw new Error('idb'); idb[k] = v; }, idbGet: async (k) => idb[k], msgSaveExport: (b, n) => log.saved.push(n), stopAllSpeaking() {}, __projJsonCache: new Map(),
-    __swallow: () => {}, Audio: class { constructor() { this.paused = true; this.currentTime = 0; this.duration = 60; } addEventListener() {} async play() { this.paused = false; } pause() { this.paused = true; } },
-    fetch: async (url, init) => { const op = /op=(\w+)/.exec(url)[1]; const c = { op, url, body: init && typeof init.body === 'string' ? JSON.parse(init.body) : (init && init.body) }; calls.push(c); const r = await (o.server || (() => null))(c, calls); if (r instanceof Error) throw r; return r || new Response('{}', { status: 500 }); },
-  };
-  vm.createContext(ctx); vm.runInContext(SRC, ctx);
-  const song = (st) => { const all = []; state.projects.forEach((p) => p.messages.forEach((m) => { if (m.cards && m.cards.kind === 'song') all.push(m.cards.song); })); return all.filter((s) => !st || s.state === st).pop(); };
-  return { win, ctx, state, calls, idb, ls, prompt, log, song, ask: win.omranSongAsk, card: (s) => win.omranSongCard(s) };
-}
-const J = (o, status) => new Response(JSON.stringify(o), { status: status || 200 });
-const framed = (meta) => new Response(Buffer.concat([Buffer.from(JSON.stringify(meta) + '\n'), Buffer.alloc(4000, 9)]), { status: 200, headers: { 'X-Song': '1' } });
-const until = async (f, m) => { for (let i = 0; i < 400; i++) { if (f()) return; await new Promise((r) => setTimeout(r, 3)); } assert.fail('لم يحدث: ' + m); };
+const { app, J, framed, until } = require('./_song-app.cjs');
 
 const YES = [
   ['لحّن هذي الكلمات:\nاحبها وتعلم\nان القلب لها', 'lyrics'], ['لحن لي هالقصيدة\nسطر واحد\nسطر ثاني', 'lyrics'], ['سوّ أغنية بهالكلمات:\nيا هلا\nيا مرحبا', 'lyrics'], ['اريد تلحن لي هذي الكلمات: يا دار زايد', 'lyrics'],
@@ -262,4 +225,36 @@ test('١٢ ١٤ لغة: كلّ مفتاح تستعمله البطاقة موجو
     assert.ok(!/gemini|google|lyria|openai|claude|groq/i.test(JSON.stringify(d))); const r = ask(d.songSeed + ' موزة'); assert.ok(r && r.topic, l + ': ' + d.songSeed);
   }
   assert.ok(!/gemini|google|lyria|innerHTML/i.test(SRC.replace(/\/\*[\s\S]*?\*\//g, '')));
+});
+
+test('١٩ زرّ التشغيل لا يسكت (المالك: «الزر التشغيل في الهاتف لا يعمل»): ⏳ أثناء التنزيل، وكلّ توقّف له سطر، ونسخة تالفة تُستبدل', async () => {
+  const mk = (over) => { const o = Object.assign({ plays: 0, projects: [{ id: 'p1', messages: [{ role: 'assistant', content: '🎵', cards: { kind: 'song', song: { id: 's1', state: 'done', title: 'أ', lines: [], sid: 'srv1' } } }, { role: 'assistant', content: '🎵', cards: { kind: 'song', song: { id: 's2', state: 'done', title: 'ب', lines: [] } } }] }] }, over);
+    o.Audio = class { constructor() { this.paused = true; this.currentTime = 0; this.duration = 60; this.on = {}; o.player = this; } addEventListener(k, f) { this.on[k] = f; } async play() { o.plays++; this.paused = false; const e = o.fail && o.fail(o.plays); if (e) { const x = new Error(e); x.name = e; throw x; } } pause() { this.paused = true; } };
+    const a = app(o); a.o = o; a.c = [0, 1].map((i) => a.card(o.projects[0].messages[i].cards.song)); a.play = (i) => a.c[i || 0].all((e) => /omSgPlay/.test(e.className))[0]; a.tap = (i) => a.play(i).fire('click'); a.has = (k, i) => a.c[i || 0].textContent.includes(AR[k]); return a; };
+  const mp3 = () => new Response(Buffer.alloc(4000, 7), { status: 200, headers: { 'Content-Type': 'audio/mpeg' } });
+  // أغنية من جهاز آخر على خطّ بطيء: علامة تحميل، وضغطات زائدة لا تنزّل مرّتين
+  let go; const a = mk({ server: () => new Promise((r) => { go = () => r(mp3()); }) }); a.tap(); await until(() => a.has('songLoading'), '⏳'); assert.equal(a.play().textContent, '⏳'); a.tap(); a.tap(); assert.equal(a.calls.length, 1);
+  go(); await until(() => a.o.plays === 1, 'بدأ'); await until(() => a.play().textContent === '❚❚', 'أيقونة'); assert.ok(!a.has('songLoading')); a.tap(); assert.equal(a.o.player.paused, true);
+  // الشبكة غير «الأغنية ليست هنا»
+  const b = mk({ server: async () => J({ error: 'unavailable' }, 503) }); b.tap(); await until(() => b.has('songNoNet'), 'شبكة'); assert.equal(b.play().textContent, '▶'); b.tap(1); await until(() => b.has('songGone', 1), 'ليست هنا');
+  const n = mk({ server: async () => J({ error: 'not_found' }, 404) }); n.tap(); await until(() => n.has('songGone'), '٤٠٤');
+  // مكالمة مفتوحة
+  const c = mk({ server: async () => mp3() }); c.ctx.mahaCallActive = true; c.tap(); assert.ok(c.has('songCallOn')); assert.equal(c.o.plays, 0); c.ctx.mahaCallActive = false; c.tap(); await until(() => c.o.plays === 1, 'بعد المكالمة'); await until(() => !c.has('songCallOn'), 'يُمسح');
+  // المتصفّح يطلب ضغطة جديدة
+  const d = mk({ server: async () => mp3(), fail: (k) => k === 1 && 'NotAllowedError' }); d.tap(); await until(() => d.has('songTap'), 'ضغطة'); d.tap(); await until(() => d.play().textContent === '❚❚', 'ثانية'); assert.ok(!d.has('songTap')); assert.equal(d.calls.length, 1);
+  // نسخة الجهاز تالفة: تُستبدل من الخادم وحدها؛ وإن بقي الرفض فسطر يقول ما العمل
+  const e = mk({ server: async () => mp3(), fail: (k) => k === 1 && 'NotSupportedError' }); e.idb['song-s1'] = new Blob(['x']); e.tap(); await until(() => e.play().textContent === '❚❚', 'بُدّلت'); assert.equal(e.calls.length, 1); assert.equal(e.idb['song-s1'].size, 4000);
+  const f = mk({ server: async () => mp3(), fail: () => 'NotSupportedError' }); f.idb['song-s2'] = new Blob(['x']); f.tap(1); await until(() => f.has('songNoPlay', 1), 'رفض'); assert.equal(f.o.plays, 2); await until(() => f.play(1).textContent === '▶', 'أيقونة'); f.tap(1); await until(() => f.o.plays === 4, 'الضغطة التالية محاولة لا إيقاف');
+  // ضغط أغنية ثانية والأولى تُنزَّل: الثانية وحدها تشتغل
+  let late; const g = mk({ server: () => new Promise((r) => { late = () => r(mp3()); }) }); g.idb['song-s2'] = new Blob(['x']); g.tap(); await until(() => late, 'طلب'); g.tap(1); await until(() => g.play(1).textContent === '❚❚', 'الثانية'); late(); await new Promise((r) => setTimeout(r, 30)); assert.equal(g.o.plays, 1); assert.equal(g.play(1).textContent, '❚❚'); assert.equal(g.play(0).textContent, '▶');
+  // السطر تحت زرّ التشغيل، لا آخر البطاقة وراء صندوق الكتابة
+  const kids = f.c[1].all((x) => /omSgHint/.test(x.className))[0].parentNode.children; assert.match(kids[kids.findIndex((x) => /omSgHint/.test(x.className)) - 1].className, /omSgRow/);
+  // أغنية لم تُحفظ على الجهاز تقولها، ومكالمة فشل مايكها تُنهى كاملة فلا يبقى شريطها فوق الزرّ
+  const full = { id: 'u1', state: 'done', title: 'أ', lines: [], unsaved: 1 }, h = app({ projects: [{ id: 'p1', messages: [{ role: 'assistant', content: '🎵', cards: { kind: 'song', song: full } }] }] }); assert.ok(h.card(full).textContent.includes(AR.songUnsaved)); assert.match(SRC, /unsaved: kept \? 0 : 1/);
+  assert.match(read('js/app-08-maha.js'), /mahaSetState\('error', __m\);\s+mahaEndCall\(\);[^\n]*\n\s+alert\(__m\);/);
+  // أغنيتان: فشل الأولى المتأخّر لا يوقف الثانية، وإيقاف الثانية لا يلغي الأولى وهي تُنزَّل، ومكالمة فُتحت أثناء الاستبدال لا يعلوها صوت
+  let c1; const slow = () => new Promise((r) => { c1 = () => r(mp3()); });
+  const x = mk({ server: slow, fail: (k) => k === 1 && 'NotSupportedError' }); x.idb['song-s1'] = new Blob(['x']); x.idb['song-s2'] = new Blob(['x']); x.tap(); await until(() => c1, 'استبدال'); x.tap(1); await until(() => x.play(1).textContent === '❚❚', 'الثانية'); c1(); await new Promise((r) => setTimeout(r, 30)); assert.equal(x.o.player.paused, false); assert.equal(x.play(1).textContent, '❚❚');
+  c1 = null; const y = mk({ server: slow }); y.idb['song-s2'] = new Blob(['x']); y.tap(1); await until(() => y.o.plays === 1, 'الثانية'); y.tap(); await until(() => c1, 'تنزيل'); y.tap(1); assert.equal(y.o.player.paused, true); c1(); await until(() => y.play().textContent === '❚❚', 'الأولى بعد تنزيلها');
+  c1 = null; const z = mk({ server: slow, fail: (k) => k === 1 && 'NotSupportedError' }); z.idb['song-s1'] = new Blob(['x']); z.tap(); await until(() => c1, 'استبدال'); z.ctx.mahaCallActive = true; c1(); await until(() => z.has('songCallOn'), 'مكالمة'); assert.equal(z.o.plays, 1);
 });

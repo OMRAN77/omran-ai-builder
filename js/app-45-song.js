@@ -37,6 +37,7 @@
     for(var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
     return s;
   }
+  if(typeof window.addEventListener === 'function'){ window.addEventListener('pagehide', function(){ if(window.omranSongPlaying()) keepSpot(); }); }
   function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
   function mark(job, on){ try{ if(on) localStorage.setItem('aiapp_song_' + job, '1'); else localStorage.removeItem('aiapp_song_' + job); }catch(e){ __swallow(e, 'song:mark'); } }
   function marked(job){ try{ return localStorage.getItem('aiapp_song_' + job) === '1'; }catch(e){ return false; } }
@@ -56,6 +57,7 @@
   function find(id){ var out = null; each(id, function(c){ if(!out) out = c; }); return out; }
   function projOf(id){ var out = null; each(id, function(c, p){ if(!out) out = p; }); return out; }
   function touch(p){ try{ if(typeof __projJsonCache !== 'undefined' && __projJsonCache && typeof __projJsonCache.delete === 'function') __projJsonCache.delete(p); }catch(e){ __swallow(e, 'song:cache'); } }
+  function eachMsg(id, fn){ each(id, function(c, p){ p.messages.forEach(function(m){ if(m && m.cards && m.cards.song === c) fn(m, c); }); }); }
   function patch(id, obj){ each(id, function(c, p){ Object.assign(c, obj); touch(p); }); }
   function persist(){ try{ if(typeof saveState === 'function') saveState(); }catch(e){ __swallow(e, 'song:save'); } }
   function refresh(id){ var w = mounted[id], c = find(id); if(w && c) fillCard(w, c); }
@@ -262,13 +264,18 @@
     return plain || '';
   }
   function send(text){
-    var want = ask(text);
+    var V = window.__omranSong.video, want = ask(text); // v-song-video
+    if(!want && V){
+      if(V.send(text)) return true;
+      var sp = V.split(text); want = sp && ask(sp.song);
+      if(want) want.video = sp.desc || '1';
+    }
     if(!want) return false;
     try{
       /* مرفق: ملفّ نصّ واحد و«لحّن هذي القصيدة» = الكلمات منه؛ وغير ذلك للمسار العاديّ الذي يقرأ المرفقات */
       var at = (typeof pendingAttachments !== 'undefined' && pendingAttachments) || [];
       if(at.length){
-        var a0 = at[0], tx = at.length === 1 && a0 && !a0.isImage && !a0.isVideoWatch && !a0.error && typeof a0.text === 'string' ? cleanWords(a0.text) : '';
+        var a0 = at[0], tx = at.length === 1 && a0 && !a0.isImage && !a0.isVideoWatch && !a0.isAudioClip && !a0.error && typeof a0.text === 'string' ? cleanWords(a0.text) : '';
         if(!want.ref || tx.length < 24 || tx.length > 6000 || tx.indexOf('⚠️') === 0) return false;
         want.lyrics = tx; want.ref = false; want.file = at.slice();
       }
@@ -285,18 +292,22 @@
     if(ed && ed.projectId === cur.id && ed.index >= 0 && ed.index < cur.messages.length) cur.messages.splice(ed.index, cur.messages.length - ed.index, um);
     else cur.messages.push(um);
     var song = { id: 'sg' + newJob(), state: want.topic && !want.lyrics ? 'writing' : 'form', lyrics: want.lyrics, topic: want.topic, type: want.type, voice: want.voice, mood: want.mood };
+    if(want.video) song.video = want.video;
     if(want.lyrics.length > MAX) song.err = 'songELong';
     cur.messages.push({ role: 'assistant', _sys: 'song', content: tt('songIntro'), cards: { kind: 'song', song: song } });
     cur.updatedAt = Date.now(); cur.lastMsgWasImageEdit = false;
     window.__chatEditRequest = null;
     try{ if(typeof setChatEditNotice === 'function') setChatEditNotice(false); }catch(e){ __swallow(e, 'song:edit'); }
-    var p = $('#prompt'); if(p) p.value = '';
-    try{ if(window.__promptAutoGrow) window.__promptAutoGrow(); }catch(e){ __swallow(e, 'song:grow'); }
+    clearPrompt();
     if(pendingAttachments.length){ pendingAttachments = []; renderAttachStrip(); }
     document.body.classList.remove('omranWelcome');
     if(song.state === 'writing') write(song.id, want.topic);
     renderAll(); saveState();
     return true;
+  }
+  function clearPrompt(){
+    var p = $('#prompt'); if(p) p.value = '';
+    try{ if(window.__promptAutoGrow) window.__promptAutoGrow(); }catch(e){ __swallow(e, 'song:grow'); }
   }
   window.omranSongSend = send;
 
@@ -388,31 +399,93 @@
     mark(job, false);
     if(p && !find(sid)){
       var lines = (Array.isArray(meta.lines) ? meta.lines : []).map(function(l){ return typeof l.s === 'number' ? { t: String(l.t || ''), s: l.s } : { t: String((l && l.t) || '') }; });
-      p.messages.push({ role: 'assistant', content: '🎵 ' + (meta.title || tt('songReady')), cards: { kind: 'song', song: { id: sid, state: 'done', from: id, title: meta.title || '', to: meta.to || '', type: meta.type, voice: meta.voice, mood: meta.mood, lines: lines, sid: meta.id || '', bytes: blob.size } } });
+      p.messages.push({ role: 'assistant', content: '🎵 ' + (meta.title || tt('songReady')), cards: { kind: 'song', song: { id: sid, state: 'done', from: id, title: meta.title || '', to: meta.to || '', type: meta.type, voice: meta.voice, mood: meta.mood, lines: lines, sid: meta.id || '', bytes: blob.size, unsaved: kept ? 0 : 1 } } });
       p.updatedAt = Date.now(); p.lastMsgWasImageEdit = false; touch(p);
     }
-    patch(id, { state: 'form', job: '', err: '', made: 1 });
+    var vd = (find(id) || {}).video; // «شيلة … مع فيديو»: بطاقة الفيديو تلي الأغنية الأولى، بلا خصم
+    patch(id, { state: 'form', job: '', err: '', made: 1, video: '' });
     persist(); refresh(id);
     try{ if(typeof renderAll === 'function') renderAll(true); }catch(e){ __swallow(e, 'song:render'); }
+    if(vd && p && window.__omranSong.video) window.__omranSong.video.open(sid, vd === '1' ? '' : vd);
   }
 
   /* ───── الصوت ───── */
-  var player = null, playing = '', url = '', raf = 0;
-  async function blobOf(c){
-    if(blobs[c.id]) return blobs[c.id];
-    var b = null;
-    try{ b = await idbGet('song-' + c.id); }catch(e){ __swallow(e, 'song:idb'); }
+  /* v-song-play-phone: المالك «الزر التشغيل في الهاتف لا يعمل» — كان يسكت: أغنية سُوّيت على جهاز آخر تُنزَّل حتّى دقيقة بلا علامة،
+     ورفض الجهاز ومكالمة مفتوحة وانقطاع الشبكة تُبتلع. الآن ⏳ أثناء التحميل، وكلّ توقّف له سطر على البطاقة. */
+  var player = null, playing = '', url = '', raf = 0, want = '', wait = {}, miss = {}, fly = {}; // miss: ١ شبكة، أو سبب من app-48
+  /* v-song-phone-keep: «اول شي اشتغل في الهاتف وبند» — نسخة لم يسعها الهاتف كانت تشتغل مرّة ثمّ تختفي بلا كلمة. loose: لم تُحفظ هنا (لهذا الجهاز، فلا تُكتب في المحادثة) */
+  var loose = {}, stopped = '', pend = '', pendAt = 0, mine = 0, spot = 0, SPOT = 'aiapp_song_spot';
+  function stash(id, b, quiet){
+    return idbSet('song-' + id, b).then(function(){
+      delete loose[id];
+      try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(e){ __swallow(e, 'song:persist'); }); }catch(e){ __swallow(e, 'song:persist'); }
+      return true;
+    }, function(e){ __swallow(e, 'song:rekeep'); if(!quiet){ loose[id] = 1; refresh(id); } return false; });
+  }
+  /** قراءة الجهاز لا تعلّق الزرّ: مخزن لا يردّ خلال ٤ ثوانٍ = تُطلب من الخادم */
+  function here(id){ return Promise.race([idbGet('song-' + id), sleep(4000)]); }
+  /** مكان الوقوف يبقى بعد إغلاق الهاتف للصفحة */
+  function keepSpot(){ try{ spot = Date.now(); if(player && playing && player.currentTime > 3 && !player.ended) localStorage.setItem(SPOT, JSON.stringify({ id: playing, at: Math.floor(player.currentTime) })); }catch(e){ __swallow(e, 'song:spot'); } }
+  function dropSpot(){ try{ localStorage.removeItem(SPOT); }catch(e){ __swallow(e, 'song:spot'); } }
+  function spotOf(id){ try{ var o = JSON.parse(localStorage.getItem(SPOT) || 'null'); return o && o.id === id && o.at > 3 ? o.at : null; }catch(e){ __swallow(e, 'song:spot'); return null; } }
+  /** أزرار شاشة القفل وشريط الإشعارات، واسم الأغنية فيهما */
+  function lockScreen(){
+    try{
+      var ms = navigator.mediaSession, c = find(playing); if(!ms || !c) return;
+      if(typeof MediaMetadata === 'function') ms.metadata = new MediaMetadata({ title: c.title || tt('songReady'), artist: 'om ai', artwork: [{ src: '/icons/icon-512-v2.png?icon=black-20261022', sizes: '512x512', type: 'image/png' }] });
+      ms.setActionHandler('play', function(){ if(playing && player && player.paused) toggle(playing).catch(function(e){ __swallow(e, 'song:lock'); }); });
+      ms.setActionHandler('pause', pause);
+    }catch(e){ __swallow(e, 'song:session'); }
+  }
+  /** صوت آخر بدأ (فيديو الأغنية، قراءة ردّ، مكالمة) أو انتهت: شاشة القفل تتبعه هو لا الأغنية */
+  function release(){
+    try{ var ms = navigator.mediaSession; if(ms && ms.metadata){ ms.setActionHandler('play', null); ms.setActionHandler('pause', null); ms.metadata = null; } }catch(e){ __swallow(e, 'song:session'); }
+  }
+  async function pull(c, again){
+    var S = window.__omranSong, k = !again && S && S.cloud ? await S.cloud.get(c) : null; // v-song-cloud: نسخته الدائمة أوّلًا
+    if(k === false) miss[c.id] = 1; else if(typeof k === 'string'){ miss[c.id] = k; k = null; } // day · ask · big
+    if(k){ stash(c.id, k); return k; }
     var from = c.gift || c.sid;
-    if(!b && from){ try{ var r = await fetch(API + 'audio&id=' + encodeURIComponent(from), { signal: AbortSignal.timeout(60000) }); if(r.ok){ b = await r.blob(); idbSet('song-' + c.id, b).catch(function(e){ __swallow(e, 'song:rekeep'); }); } }catch(e){ __swallow(e, 'song:refetch'); } }
+    if(!from) return null;
+    try{
+      var r = await fetch(API + 'audio&id=' + encodeURIComponent(from), { signal: AbortSignal.timeout(60000) });
+      if(r.ok){ var b = await r.blob(); stash(c.id, b); return b; }
+      if(r.status !== 404 && !miss[c.id]) miss[c.id] = 1;
+    }catch(e){ __swallow(e, 'song:refetch'); miss[c.id] = miss[c.id] || 1; }
+    return null;
+  }
+  /** طلب واحد لكلّ أغنية: ضغطات «تحميل» و▶ أثناء التنزيل تنتظره ولا تنزّل ثانية */
+  function blobOf(c){
+    if(blobs[c.id]) return Promise.resolve(blobs[c.id]);
+    return fly[c.id] || (fly[c.id] = seek(c).finally(function(){ delete fly[c.id]; }));
+  }
+  async function seek(c){
+    var b = null;
+    delete miss[c.id];
+    try{ b = await here(c.id); }catch(e){ __swallow(e, 'song:idb'); }
+    if(!b) b = await pull(c);
     if(b) blobs[c.id] = b;
     return b || null;
   }
+  /** تحت زرّ التشغيل لا آخر البطاقة: هناك يغطّيه صندوق الكتابة على الجوّال */
+  function say(id, k){ var w = mounted[id], u = w && w.__ui; if(u) u.hint.textContent = k ? tt(k) : ''; }
+  function lost(id){ return { day: 'songCloudDay', ask: 'songPassAsk', big: 'songPassBig' }[miss[id]] || (miss[id] ? 'songNoNet' : 'songGone'); }
   function busyVoice(){
     try{ return (typeof mahaCallActive !== 'undefined' && !!mahaCallActive) || (typeof mahaCallStarting !== 'undefined' && !!mahaCallStarting) || (typeof callAgentBusy === 'function' && !!callAgentBusy()); }
     catch(e){ return false; }
   }
-  function pause(){ try{ if(player && !player.paused) player.pause(); }catch(e){ __swallow(e, 'song:pause'); } }
-  window.omranSongPause = pause; // stopAllSpeaking (app-02): صوت الردود ومها والمكالمات يوقف الأغنية
+  /** أغنية ضغط ▶ عليها ووصلت من جهازه الآخر: تبدأ وحدها إن كانت آخر ما ضغط، خلال دقيقتين، ولا صوت ولا تسجيل الآن */
+  function expected(id){
+    if(pend !== id || Date.now() - pendAt > 120000 || document.hidden || busyVoice() || window.omranSongPlaying()) return false;
+    try{
+      if((typeof isListening !== 'undefined' && isListening) || (typeof micStarting !== 'undefined' && micStarting)) return false;
+      if((typeof currentCloudAudio !== 'undefined' && currentCloudAudio) || (typeof currentCloudToken !== 'undefined' && currentCloudToken)) return false;
+      return !(window.speechSynthesis && window.speechSynthesis.speaking);
+    }catch(e){ return false; }
+  }
+  function pause(){ try{ if(player && !player.paused){ mine = 1; player.pause(); } }catch(e){ __swallow(e, 'song:pause'); } }
+  window.omranSongPlaying = function(){ return !!(player && !player.paused); }; // selfdiag: لا إعادة تحميل تحت أغنية تشتغل
+  window.omranSongPause = function(){ pause(); release(); }; // stopAllSpeaking (app-02): صوت الردود ومها والمكالمات يوقف الأغنية
   /* بلا أزمنة من الخادم: تُوزَّع الأسطر على المدّة بطول نصّها بعد مقدّمة قصيرة */
   function starts(c, dur){
     var ls = c.lines || [];
@@ -426,7 +499,7 @@
   function tick(){
     if(raf){ cancelAnimationFrame(raf); raf = 0; }
     var w = mounted[playing], u = w && w.__ui, c = find(playing);
-    if(!player || !u || !c) return;
+    if(!player || !u || !c || wait[playing] === 2) return;
     var dur = isFinite(player.duration) ? player.duration : 0, now = player.currentTime;
     u.play.textContent = player.paused ? '▶' : '❚❚';
     u.play.setAttribute('aria-label', tt(player.paused ? 'songPlay' : 'songPause'));
@@ -442,26 +515,76 @@
     }
     if(!player.paused) raf = requestAnimationFrame(tick);
   }
+  function src(id, b){
+    if(url){ try{ URL.revokeObjectURL(url); }catch(e){ __swallow(e, 'song:revoke'); } }
+    url = URL.createObjectURL(b); playing = id;
+    if(!player){
+      player = new Audio(); ['play', 'pause', 'ended', 'loadedmetadata', 'seeked', 'timeupdate'].forEach(function(ev){ player.addEventListener(ev, tick); });
+      player.addEventListener('pause', function(){
+        var own = mine; mine = 0; keepSpot();
+        if(!own && !player.ended && playing && !wait[playing]){ stopped = playing; say(playing, 'songStopped'); } // أوقفها الهاتف (قفل الشاشة، تطبيق آخر) لا هو
+      });
+      player.addEventListener('play', function(){ if(stopped){ if(stopped === playing) say(playing, ''); stopped = ''; } });
+      player.addEventListener('timeupdate', function(){ if(!player.paused && Date.now() - spot > 5000) keepSpot(); });
+      player.addEventListener('ended', function(){ dropSpot(); release(); });
+      player.addEventListener('seeked', function(){ if(!player.paused || wait[playing]) return; if(player.currentTime > 3) keepSpot(); else if(spotOf(playing) != null) dropSpot(); }); // حرّكها وهي واقفة
+      player.addEventListener('error', function(){ if(!wait[playing]){ pause(); tick(); say(playing, 'songNoPlay'); } });
+    }
+    player.src = url; mine = 0; // المصدر الجديد يلغي حدث الإيقاف المنتظر، فلا يُحسب على الأغنية التالية
+  }
   async function load(id){
     var c = find(id), b = c && await blobOf(c);
-    if(!b){ var w = mounted[id]; if(w && w.__ui) w.__ui.note.textContent = tt('songGone'); return false; }
+    if(want !== id) return false; // ضغط أغنية أخرى وهذه تُحمَّل
+    if(!b){ say(id, lost(id)); return false; }
     if(playing === id && player) return true;
     pause();
-    if(url){ try{ URL.revokeObjectURL(url); }catch(e){ __swallow(e, 'song:revoke'); } }
     var old = playing;
-    url = URL.createObjectURL(b); playing = id;
-    if(!player){ player = new Audio(); ['play', 'pause', 'ended', 'loadedmetadata', 'seeked', 'timeupdate'].forEach(function(ev){ player.addEventListener(ev, tick); }); }
-    player.src = url;
+    src(id, b);
     if(old && old !== id) refresh(old);
     return true;
   }
+  /** null = بدأ الصوت، وإلّا الخطأ. جهاز لا يردّ لا يعلّق الزرّ. والرفض يترك paused=false في المتصفّح، فالمنادي يوقفه وإلّا ضاعت الضغطة التالية */
+  function start(){
+    return new Promise(function(ok){
+      var t = setTimeout(function(){ ok({ name: 'TimeoutError' }); }, 10000), end = function(e){ clearTimeout(t); ok(e); };
+      try{ Promise.resolve(player.play()).then(function(){ end(null); }, function(e){ end(e || { name: 'Error' }); }); }catch(e){ end(e); }
+    });
+  }
+  /** رفض الجهاز النسخة المحفوظة: نسخة من الخادم، وإلّا البايتات نفسها من جديد */
+  async function renew(id){
+    var c = find(id), old = blobs[id], b = c && await pull(c, true); // نسخة حسابه رُفعت من هذا الملفّ نفسه: لا تُصلحه، وتنزيلها كلّ ضغطة هدر
+    try{ if(!b && old && !(c.bytes && old.size !== c.bytes)) b = new Blob([await old.arrayBuffer()], { type: old.type }); }catch(e){ __swallow(e, 'song:renew'); }
+    if(!b && c) b = await pull(c); // ملفّ الجهاز لم يعد يُقرأ
+    if(!b || want !== id) return false;
+    blobs[id] = b; src(id, b);
+    return true;
+  }
   async function toggle(id, at){
-    if(playing === id && player && !player.paused && at == null){ pause(); return; }
-    if(busyVoice()) return;
-    if(!(await load(id))) return;
-    try{ if(typeof stopAllSpeaking === 'function') stopAllSpeaking(); }catch(e){ __swallow(e, 'song:hush'); }
-    if(at != null) player.currentTime = at;
-    try{ await player.play(); }catch(e){ __swallow(e, 'song:play'); }
+    if(playing === id && player && !player.paused && at == null){ if(want === id) want = ''; pause(); return; } // أغنية أخرى تُحمَّل تبقى مطلوبة
+    if(busyVoice()){ say(id, 'songCallOn'); return; }
+    if(wait[id] && want === id) return; // تُحمَّل
+    want = pend = id; pendAt = Date.now(); wait[id] = 1; say(id, '');
+    var slow = setTimeout(function(){ wait[id] = 2; var w = mounted[id]; if(w && w.__ui) w.__ui.play.textContent = '⏳'; say(id, 'songLoading'); }, 300), end = '';
+    try{
+      var first = playing !== id;
+      if(!(await load(id))){ end = want === id ? lost(id) : ''; return; }
+      if(busyVoice()){ end = 'songCallOn'; return; }
+      try{ if(typeof stopAllSpeaking === 'function') stopAllSpeaking(); }catch(e){ __swallow(e, 'song:hush'); }
+      if(at == null && first) at = spotOf(id);
+      if(at != null) player.currentTime = at;
+      var e = await start();
+      if(e && at == null && player.currentTime > 0) at = player.currentTime; // النسخة البديلة تكمل من المكان نفسه
+      if(e && want === id && e.name !== 'NotAllowedError' && e.name !== 'AbortError' && await renew(id)){
+        if(busyVoice()){ end = 'songCallOn'; return; }
+        if(at != null) player.currentTime = at;
+        e = await start();
+      }
+      if(e){ if(want === id && playing === id) pause(); __swallow(e, 'song:play'); if(want === id && e.name !== 'AbortError') end = e.name === 'NotAllowedError' ? 'songTap' : 'songNoPlay'; }
+    }finally{
+      clearTimeout(slow); delete wait[id]; say(id, end);
+      var w = mounted[id]; if(w && w.__ui && !(playing === id && player && !player.paused)) w.__ui.play.textContent = '▶';
+      if(playing === id){ tick(); if(player && !player.paused) lockScreen(); }
+    }
   }
 
   /* ───── البطاقة ───── */
@@ -471,6 +594,7 @@
     st.textContent = '.omSgWrap{margin:6px 0 10px;max-width:560px;white-space:normal;}'
       + '.msg .omSg{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--border,rgba(255,255,255,.14));border-radius:var(--r-3,14px);background:rgba(127,127,127,.10);color:var(--text,#eee) !important;}'
       + '.msg .omSgT{font-size:15px;font-weight:800;line-height:1.4;color:var(--text,#eee) !important;overflow-wrap:anywhere;}'
+      + '.omSgHint:empty{display:none;}'
       + '.msg .omSgS{font-size:12.5px;line-height:1.55;color:var(--muted,#9aa3b2) !important;}'
       + '.msg .omSgErr{font-size:13px;line-height:1.55;font-weight:700;color:#f87171 !important;}'
       + '.omSgArea{box-sizing:border-box;width:100%;min-height:150px;resize:vertical;padding:10px 12px;border-radius:12px;border:1px solid var(--border,rgba(255,255,255,.18));background:rgba(127,127,127,.10);color:var(--text,#eee);font:inherit;font-size:15px;line-height:1.8;}'
@@ -490,6 +614,7 @@
       + '.msg .omSgLine.on{color:var(--text,#fff) !important;font-weight:800;background:rgba(16,185,129,.16) !important;}'
       + '.omSgBar{height:6px;border-radius:99px;overflow:hidden;background:rgba(127,127,127,.22);} .omSgBar i{display:block;height:100%;width:35%;border-radius:99px;background:#10b981;animation:omSgGo 1.6s ease-in-out infinite;}'
       + '@keyframes omSgGo{0%{transform:translateX(-110%)}100%{transform:translateX(300%)}} @media (prefers-reduced-motion:reduce){.omSgBar i{animation:none;width:100%;opacity:.6}}'
+      + '.omSgVideo{display:block;width:100%;max-height:70vh;margin:0 auto;border-radius:12px;background:#000;object-fit:contain;}'
       + '.omSgPic{width:52px;height:52px;border-radius:12px;object-fit:cover;}'
       + 'html.mobile-ui .omSgWrap{max-width:100%;} html.mobile-ui .omSgActs .omSgBtn{flex:1 1 auto;}'
       + 'html[data-mode="light"] .msg .omSg{background:#fff;border-color:rgba(0,0,0,.12);} html[data-mode="light"] .msg .omSgErr{color:#b91c1c !important;}';
@@ -523,6 +648,7 @@
     chips(box, c, 'type', TYPES.map(function(x){ return [x[0], x[1] + ' ' + tt('songT' + cap(x[0]))]; }), tt('songType'));
     chips(box, c, 'voice', VOICES.map(function(v){ return [v, tt('songV' + cap(v))]; }), tt('songVoice'));
     chips(box, c, 'mood', MOODS.map(function(v){ return [v, tt('songM' + cap(v))]; }), tt('songMood'));
+    if(c.video) box.appendChild(el('div', 'omSgS', '🎬 ' + tt('svidAfter')));
     if(c.err) { var er = el('div', 'omSgErr', fill(tt(c.err), { n: MAX })); er.setAttribute('role', 'alert'); box.appendChild(er); }
     var go = el('div', 'omSgRow omSgActs'), b = btn('omSgMain', priced(c.made ? 'songAgain' : 'songMake'), function(){ make(c.id); });
     go.appendChild(b); box.appendChild(go);
@@ -533,18 +659,21 @@
     var bar = el('div', 'omSgBar'); bar.appendChild(el('i')); box.appendChild(bar);
     if(sub) box.appendChild(el('div', 'omSgS', sub));
   }
-  function fileName(c){ return (String(c.title || 'om ai').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 60) || 'om ai') + '.mp3'; }
+  function fileName(c){ return (String(c.title || 'om ai').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 60) || 'om ai') + '.' + (c.ext || 'mp3'); }
   function doneCard(box, c, w){
     var ui = w.__ui = { rows: [], on: -1, drag: false };
     box.appendChild(el('div', 'omSgT', '🎵 ' + (c.title || tt('songReady')))).dir = 'auto';
     if(c.to) box.appendChild(el('div', 'omSgS', '🎁 ' + c.to));
     var row = el('div', 'omSgRow');
-    ui.play = btn('omSgMain omSgPlay', '▶', function(){ toggle(c.id); }); ui.play.setAttribute('aria-label', tt('songPlay'));
+    ui.play = btn('omSgMain omSgPlay', wait[c.id] === 2 ? '⏳' : '▶', function(){ toggle(c.id); }); ui.play.setAttribute('aria-label', tt('songPlay'));
     ui.seek = el('input', 'omSgSeek'); ui.seek.type = 'range'; ui.seek.min = '0'; ui.seek.max = '1000'; ui.seek.value = '0'; ui.seek.setAttribute('aria-label', tt('songSeek'));
     ui.seek.addEventListener('input', function(){ ui.drag = true; });
     ui.seek.addEventListener('change', function(){ ui.drag = false; if(playing === c.id && player && isFinite(player.duration)) player.currentTime = player.duration * Number(ui.seek.value) / 1000; });
     ui.time = el('span', 'omSgTime', '0:00');
     row.appendChild(ui.play); row.appendChild(ui.seek); row.appendChild(ui.time); box.appendChild(row);
+    ui.hint = el('div', 'omSgS omSgHint', wait[c.id] === 2 ? tt('songLoading') : stopped === c.id ? tt('songStopped') : ''); ui.hint.setAttribute('role', 'status'); box.appendChild(ui.hint);
+    if((c.unsaved && !c.own) || loose[c.id]) box.appendChild(el('div', 'omSgS', tt('songUnsaved')));
+    if(window.__omranSong.cloud) window.__omranSong.cloud.line(box, c, w); // v-song-cloud
     ui.box = el('div', 'omSgLines');
     (c.lines || []).forEach(function(l, i){
       var b = el('button', 'omSgLine', l.t); b.type = 'button'; b.dir = 'auto';
@@ -553,9 +682,10 @@
     });
     box.appendChild(ui.box);
     ui.note = el('div', 'omSgS', ''); ui.note.setAttribute('role', 'status');
-    var withBlob = function(fn){ return function(){ blobOf(c).then(function(b){ if(b) fn(b); else ui.note.textContent = tt('songGone'); }).catch(function(e){ __swallow(e, 'song:blob'); }); }; };
+    var withBlob = function(fn){ return function(){ if(!blobs[c.id]) ui.note.textContent = tt('songLoading'); blobOf(c).then(function(b){ ui.note.textContent = ''; if(b) fn(b); else ui.note.textContent = tt(lost(c.id)); }).catch(function(e){ __swallow(e, 'song:blob'); }); }; };
     var acts = el('div', 'omSgRow omSgActs');
-    acts.appendChild(btn('omSgMain', '🎁 ' + tt('songGift'), function(){ patch(c.id, { giftOpen: !(find(c.id) || {}).giftOpen }); refresh(c.id); }));
+    if(!c.own) acts.appendChild(btn('omSgMain', '🎁 ' + tt('songGift'), function(){ patch(c.id, { giftOpen: !(find(c.id) || {}).giftOpen }); refresh(c.id); }));
+    if(window.__omranSong.video) acts.appendChild(btn('omSgMain', '🎬 ' + tt('svidBtn'), function(){ window.__omranSong.video.open(c.id); })); // v-song-video
     acts.appendChild(btn('', '⬇️ ' + tt('officeDownload'), withBlob(function(b){ msgSaveExport(b, fileName(c)); })));
     acts.appendChild(btn('', tt('shareNextBtn'), withBlob(function(b){ window.omranShareMedia({ src: b, name: fileName(c), kind: 'file', download: function(){ msgSaveExport(b, fileName(c)); } }); })));
     var from = find(c.from);
@@ -568,6 +698,7 @@
       acts.appendChild(ag);
     }
     box.appendChild(acts);
+    if(c.own && window.__omranSong.clip) window.__omranSong.clip.extra(box, c, acts, w); // v-music-upload: مقطعه هو
     if(c.giftOpen || c.giftUrl) gift(box, c, ui);
     box.appendChild(ui.note);
     if(playing === c.id) setTimeout(tick, 0);
@@ -637,7 +768,7 @@
     live[id] = true;
     try{
       var c = find(id), b = await blobOf(c), p = pics[id];
-      if(!b) return 'songGone';
+      if(!b) return lost(id);
       var r = await post('publish', { token: token(), title: c.title, to: String(c.to || '').trim(), type: c.type, lines: c.lines, photo: p ? p.data : '', pw: p ? p.w : 0, ph: p ? p.h : 0 }, 120000, b), d = await json(r);
       if(r.status === 413) return 'songEShareBig';
       if(!r.ok || !d.url) return r.status >= 500 && !d.error ? 'songEShare' : (d.error ? errKey(d.error, r.status).replace('songEFail', 'songEShare') : 'songEShare');
@@ -650,16 +781,17 @@
 
   function fillCard(w, c){
     var a = document.activeElement, typing = a && w.contains(a) && /^(TEXTAREA|INPUT)$/.test(a.tagName) && a.type !== 'range';
-    if(typing && w.__state === c.state && !c.err && c.state === 'form') return; // لا تُسحب الخانة من تحت أصابعه
+    if(typing && w.__state === c.state && !c.err && (c.state === 'form' || c.state === 'vform')) return; // لا تُسحب الخانة من تحت أصابعه
     w.textContent = ''; w.__ui = null; w.__state = c.state;
     var box = el('div', 'omSg'); w.appendChild(box);
-    if(c.state === 'done') doneCard(box, c, w);
-    else if(c.state === 'writing') waitCard(box, '✍️ ' + tt('songWriting'));
+    if(c.v){ if(window.__omranSong.video) window.__omranSong.video.fill(box, c, w); }
+    else if(c.state === 'done') doneCard(box, c, w);
+    else if(c.state === 'writing') waitCard(box, '✍️ ' + tt('songWriting'), c.video ? '🎬 ' + tt('svidAfter') : '');
     else if(c.state === 'working' && c.err){
       box.appendChild(el('div', 'omSgT', '🎵 ' + tt('songTitle'))); box.appendChild(el('div', 'omSgErr', tt(c.err)));
       var again = el('div', 'omSgRow'); again.appendChild(btn('omSgMain', tt('songCheck'), function(){ recheck(c.id); })); box.appendChild(again);
     }
-    else if(c.state === 'working') waitCard(box, '🎶 ' + tt('songWorking'), tt('songWorkingSub'));
+    else if(c.state === 'working') waitCard(box, '🎶 ' + tt('songWorking'), tt('songWorkingSub') + (c.video ? ' 🎬 ' + tt('svidAfter') : ''));
     else formCard(box, c);
   }
   window.omranSongCard = function(song){
@@ -668,7 +800,8 @@
     if(w && w.__song === c && w.__state === c.state && w.__lang === tt('songTitle')) return w; // العقدة نفسها: الصوت والكتابة لا ينقطعان
     w = mounted[c.id] = el('div', 'omSgWrap'); w.setAttribute('data-keep-emoji', '1'); w.__song = c; w.__lang = tt('songTitle');
     /* حالة علقت من جلسة سابقة: كتابة الكلمات تُعاد بضغطة، والتلحين يُسأل عنه بمعرّفه على الجهاز الذي طلبه */
-    if(!live[c.id]){
+    if(c.v){ if(window.__omranSong.video) window.__omranSong.video.resume(c); }
+    else if(!live[c.id]){
       if(c.state === 'writing') patch(c.id, { state: 'form' });
       else if(c.state === 'working'){
         if(c.job && marked(c.job))setTimeout(function(){ recheck(c.id); }, 0);
@@ -697,5 +830,7 @@
       if(ready && typeof ready.then === 'function') ready.then(seed, seed); else setTimeout(seed, 0);
     }
   }catch(e){ __swallow(e, 'song:open'); }
-  window.__omranSong = { starts: starts, flat: flat, cleanWords: cleanWords, errKey: errKey }; // للاختبار
+  window.__omranSong = { starts: starts, flat: flat, cleanWords: cleanWords, errKey: errKey, /* للاختبار، وkit لبطاقة الفيديو (app-46) */
+    kit: { el: el, btn: btn, tt: tt, fill: fill, chips: chips, find: find, patch: patch, set: set, eachMsg: eachMsg, projOf: projOf, touch: touch, persist: persist, refresh: refresh, blobOf: blobOf, lost: lost, say: say, stash: stash, here: here, toggle: toggle, expected: expected, blobs: blobs, mounted: mounted,
+      token: token, isOwner: isOwner, wallet: wallet, newJob: newJob, sleep: sleep, mark: mark, marked: marked, json: json, clearPrompt: clearPrompt, rawFrom: rawFrom, rawTo: rawTo, POLITE: POLITE, isDesc: isDesc } };
 })();
