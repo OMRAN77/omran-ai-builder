@@ -2233,7 +2233,7 @@
     Object.keys(MORE.options).forEach((k) => { STUDIO_OPTIONS[k] = MORE.options[k]; });
     injectMoreTabs();
   }
-  window.addEventListener('om:late-ready', adoptMore, { once: true });
+  window.addEventListener('om:late-ready', adoptMore); // بلا once: قد يصل الجزء بعد إعادة المحاولة (v-late-retry)
   /* v-style-match (تدقيق ٢٥ أكتوبر، «الصور ما تطابق الشي اللي اخترته»): البطاقات المصحَّحة لها رقم مراجعة — نفس
      REV في api/_lib/studio-card-fix.js (tests/studio-card-fix يقارنهما). الرقم في الرابط (&r=) لأنّ الصورة القديمة
      مخزّنة «immutable» سنة كاملة في المتصفّح وكاش الشبكة؛ و__tab يأخذ مراجعة أوّل خيار (الخادم يرسمه هو). */

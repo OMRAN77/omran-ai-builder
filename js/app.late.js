@@ -4,8 +4,9 @@
  * لا تكرار لموضوع قائم؛ عربيّ/إنجليزيّ وباقي الـ١٢ لغة كاملة (لا سقوط لـT() الاحتياطيّ) كبقيّة الملفّ.
  * v-trends-nov-4 (المالك ٢١ نوفمبر «ضيفهم في الترندات»): +٤ — الأعزب الوحيد، رقصة لفّ اليدين، البيبي الراقص، من الغرفة للشارع (٧١ ← ٧٥).
  * v-babysway-asis (المالك ٢١ نوفمبر «الترندات تغير ملامح الوجه»): «رقصة البيبي» بصاحب الصورة كما هو، لا نسخته طفلًا.
- * v-trend-one-confirm: ui.partial — «اكتمل {k} من {n} مشاهد» حين يتوقّف المشهد التالي (١٤ لغة). */
-window.__VIDEO_TRENDS = {"trends":[{"key":"pixarstory","em":"🎬","photo":"opt","engine":"veo","ratio":"1280:720","kind":"name","title":{"ar":"قصة بيكسار من ٣ مشاهد","en":"Pixar story in 3 scenes","fr":"Histoire Pixar en 3 scènes","es":"Historia Pixar en 3 escenas","tr":"3 sahnelik Pixar hikâyesi","ru":"История Pixar в 3 сценах","hi":"3 दृश्यों की पिक्सार कहानी","ur":"3 مناظر کی پکسار کہانی","bn":"৩ দৃশ্যের পিক্সার গল্প","ne":"३ दृश्यको पिक्सार कथा","fil":"Pixar story sa 3 eksena","id":"Cerita Pixar 3 adegan","zh":"3幕皮克斯故事","ml":"3 രംഗ പിക്സാർ കഥ"},"sub":{"ar":"صباح، مدرسة، مساء مع العائلة","en":"Morning, school, evening with family","fr":"Matin, école, soirée en famille","es":"Mañana, escuela, tarde en familia","tr":"Sabah, okul, aile akşamı","ru":"Утро, школа, вечер с семьёй","hi":"सुबह, स्कूल, परिवार के साथ शाम","ur":"صبح، اسکول، خاندان کے ساتھ شام","bn":"সকাল, স্কুল, পরিবারের সাথে সন্ধ্যা","ne":"बिहान, स्कुल, परिवारसँग साँझ","fil":"Umaga, paaralan, gabi kasama ang pamilya","id":"Pagi, sekolah, malam bersama keluarga","zh":"早晨、学校、家庭之夜","ml":"രാവിലെ, സ്കൂൾ, കുടുംബത്തോടൊപ്പം സായാഹ്നം"},"scenes":3,"sceneText":[{"ar":"يصحو مبتسمًا على صوت المنبّه، يلبس بسرعة ويفطر مع العائلة في مطبخ مشمس","en":"Wakes up smiling to the alarm clock, gets dressed quickly and eats breakfast with the family in a sunny kitchen","fr":"Se réveille en souriant au son du réveil, s'habille vite et prend le petit-déjeuner en famille dans une cuisine ensoleillée","es":"Se despierta sonriendo con el despertador, se viste rápido y desayuna con la familia en una cocina soleada","tr":"Çalar saatle gülümseyerek uyanır, hızla giyinir ve güneşli mutfakta ailesiyle kahvaltı eder","ru":"Просыпается с улыбкой под будильник, быстро одевается и завтракает с семьёй на солнечной кухне","hi":"अलार्म की आवाज़ पर मुस्कुराते हुए उठता है, जल्दी से तैयार होता है और धूप भरी रसोई में परिवार के साथ नाश्ता करता है","ur":"الارم کی آواز پر مسکراتے ہوئے جاگتا ہے، جلدی سے کپڑے پہنتا ہے اور دھوپ والے کچن میں گھر والوں کے ساتھ ناشتہ کرتا ہے","bn":"অ্যালার্মের শব্দে হাসিমুখে ঘুম থেকে ওঠে, তাড়াতাড়ি জামা পরে আর রোদেলা রান্নাঘরে পরিবারের সাথে নাশতা করে","ne":"अलार्मको आवाजमा मुस्कुराउँदै उठ्छ, छिटो लुगा लगाउँछ र घामिलो भान्सामा परिवारसँग बिहानको खाजा खान्छ","fil":"Nagigising nang nakangiti sa tunog ng alarm, mabilis na nagbibihis at nag-aalmusal kasama ang pamilya sa maaraw na kusina","id":"Bangun sambil tersenyum saat alarm berbunyi, cepat berpakaian lalu sarapan bersama keluarga di dapur yang cerah","zh":"伴着闹钟笑着醒来，快速穿好衣服，在洒满阳光的厨房里和家人一起吃早餐","ml":"അലാറം കേട്ട് ചിരിച്ചുകൊണ്ട് ഉണരുന്നു, വേഗം വസ്ത്രം ധരിച്ച് വെയിലുള്ള അടുക്കളയിൽ കുടുംബത്തോടൊപ്പം പ്രഭാതഭക്ഷണം കഴിക്കുന്നു"},{"ar":"يصل إلى المدرسة، يسلّم على أصدقائه في فصل مشرق، يرفع يده بفرح ويلعب في الفسحة","en":"Arrives at school, greets friends in a bright classroom, raises a hand happily and plays at recess","fr":"Arrive à l'école, salue ses amis dans une classe lumineuse, lève joyeusement la main et joue à la récréation","es":"Llega a la escuela, saluda a sus amigos en un aula luminosa, levanta la mano feliz y juega en el recreo","tr":"Okula varır, aydınlık sınıfta arkadaşlarını selamlar, mutlulukla parmak kaldırır ve teneffüste oynar","ru":"Приходит в школу, здоровается с друзьями в светлом классе, радостно поднимает руку и играет на перемене","hi":"स्कूल पहुँचता है, उजली कक्षा में दोस्तों से मिलता है, खुशी से हाथ उठाता है और छुट्टी में खेलता है","ur":"اسکول پہنچتا ہے، روشن کلاس میں دوستوں کو سلام کرتا ہے، خوشی سے ہاتھ اٹھاتا ہے اور وقفے میں کھیلتا ہے","bn":"স্কুলে পৌঁছে উজ্জ্বল ক্লাসরুমে বন্ধুদের শুভেচ্ছা জানায়, খুশিতে হাত তোলে আর টিফিনের সময় খেলে","ne":"विद्यालय पुग्छ, उज्यालो कक्षामा साथीहरूलाई अभिवादन गर्छ, खुसीले हात उठाउँछ र विश्रामको समयमा खेल्छ","fil":"Dumarating sa paaralan, binabati ang mga kaibigan sa maliwanag na silid-aralan, masayang nagtataas ng kamay at naglalaro sa recess","id":"Tiba di sekolah, menyapa teman-teman di kelas yang terang, mengangkat tangan dengan gembira dan bermain saat istirahat","zh":"到了学校，在明亮的教室里和朋友们打招呼，开心地举手，课间一起玩耍","ml":"സ്കൂളിൽ എത്തുന്നു, പ്രകാശമുള്ള ക്ലാസ്മുറിയിൽ കൂട്ടുകാരെ അഭിവാദ്യം ചെയ്യുന്നു, സന്തോഷത്തോടെ കൈ ഉയർത്തുന്നു, ഇടവേളയിൽ കളിക്കുന്നു"},{"ar":"يعود إلى البيت في المساء ويجلس مع العائلة في الصالة، يضحكون ويتحدّثون عن يومه تحت ضوء مصباح دافئ","en":"Returns home in the evening and sits with the family in the living room, laughing and sharing the day, warm lamp light","fr":"Rentre à la maison le soir et s'assoit avec la famille au salon, on rit et on raconte la journée sous une lumière douce","es":"Vuelve a casa por la tarde y se sienta con la familia en la sala, ríen y comparten el día bajo una luz cálida","tr":"Akşam eve döner ve oturma odasında ailesiyle oturur, gülüşüp günü paylaşırlar, sıcak lamba ışığı","ru":"Вечером возвращается домой и сидит с семьёй в гостиной, они смеются и делятся впечатлениями дня, тёплый свет лампы","hi":"शाम को घर लौटता है और बैठक में परिवार के साथ बैठता है, सब हँसते हैं और दिन की बातें करते हैं, गर्म रोशनी में","ur":"شام کو گھر لوٹتا ہے اور بیٹھک میں گھر والوں کے ساتھ بیٹھتا ہے، سب ہنستے ہیں اور دن کی باتیں کرتے ہیں، گرم روشنی میں","bn":"সন্ধ্যায় বাড়ি ফিরে বসার ঘরে পরিবারের সাথে বসে, সবাই হাসে আর দিনের গল্প করে, উষ্ণ বাতির আলোয়","ne":"साँझ घर फर्किन्छ र बैठक कोठामा परिवारसँग बस्छ, सबै हाँस्छन् र दिनका कुरा गर्छन्, न्यानो बत्तीको उज्यालोमा","fil":"Umuuwi sa gabi at umuupo kasama ang pamilya sa sala, nagtatawanan at nagkukuwentuhan tungkol sa araw, sa mainit na ilaw ng lampara","id":"Pulang ke rumah di sore hari dan duduk bersama keluarga di ruang tamu, tertawa dan bercerita tentang hari itu, di bawah cahaya lampu yang hangat","zh":"傍晚回到家，和家人坐在客厅里，在温暖的灯光下说笑，分享这一天","ml":"വൈകുന്നേരം വീട്ടിൽ തിരിച്ചെത്തി സ്വീകരണമുറിയിൽ കുടുംബത്തോടൊപ്പം ഇരിക്കുന്നു, ചിരിച്ചും ദിവസത്തെ വിശേഷങ്ങൾ പങ്കുവെച്ചും, ചൂടുള്ള വിളക്കുവെളിച്ചത്തിൽ"}]},{"key":"pixarsketch","em":"😂","photo":"none","engine":"veo","ratio":"720:1280","kind":"scene","title":{"ar":"اسكتش بيكسار عربي","en":"Arabic Pixar sketch","fr":"Sketch Pixar arabe","es":"Sketch Pixar árabe","tr":"Arapça Pixar skeci","ru":"Арабский скетч Pixar","hi":"अरबी पिक्सार स्केच","ur":"عربی پکسار اسکیچ","bn":"আরবি পিক্সার স্কেচ","ne":"अरबी पिक्सार स्केच","fil":"Arabic Pixar sketch","id":"Sketsa Pixar Arab","zh":"阿拉伯皮克斯短剧","ml":"അറബിക് പിക്സാർ സ്കെച്ച്"},"sub":{"ar":"اكتب الموقف وهم يمثّلونه بحوار","en":"Write the situation, they act it out","fr":"Écrivez la situation, ils la jouent","es":"Escribe la situación y la actúan","tr":"Durumu yaz, canlandırsınlar","ru":"Опишите ситуацию — они сыграют","hi":"स्थिति लिखें, वे अभिनय करेंगे","ur":"صورتحال لکھیں، وہ ادا کریں گے","bn":"পরিস্থিতি লিখুন, তারা অভিনয় করবে","ne":"अवस्था लेख्नुहोस्, उनीहरू अभिनय गर्छन्","fil":"Isulat ang sitwasyon, aaktohan nila","id":"Tulis situasinya, mereka perankan","zh":"写下情境，角色演出","ml":"സാഹചര്യം എഴുതൂ, അവർ അഭിനയിക്കും"},"scenes":1},{"key":"heritagesing","em":"🎤","photo":"req","engine":"veo","ratio":"720:1280","kind":"sentence","title":{"ar":"شخصيتي تغني في مشهد تراثي","en":"Sing in a heritage scene","fr":"Chanter dans un décor patrimonial","es":"Cantar en un escenario tradicional","tr":"Geleneksel sahnede şarkı","ru":"Пою в старинном квартале","hi":"विरासत दृश्य में गाना","ur":"ورثے کے منظر میں گانا","bn":"ঐতিহ্যবাহী দৃশ্যে গান","ne":"सम्पदा दृश्यमा गीत","fil":"Kumanta sa heritage scene","id":"Bernyanyi di latar warisan","zh":"在传统场景中歌唱","ml":"പൈതൃക രംഗത്തിൽ പാട്ട്"},"sub":{"ar":"صورة واحدة وكلمات، والباقي علينا","en":"One photo and lyrics, we do the rest","fr":"Une photo et des paroles","es":"Una foto y letra","tr":"Bir fotoğraf ve sözler","ru":"Одно фото и слова","hi":"एक फोटो और बोल","ur":"ایک تصویر اور بول","bn":"একটি ছবি ও কথা","ne":"एक फोटो र बोल","fil":"Isang larawan at lyrics","id":"Satu foto dan lirik","zh":"一张照片和歌词","ml":"ഒരു ഫോട്ടോയും വരികളും"},"scenes":1},{"key":"hugyounger","em":"🤗","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"عناق النفس الصغيرة","en":"Hug your younger self","fr":"Étreindre son enfant intérieur","es":"Abrazar a tu yo niño","tr":"Küçük halini kucakla","ru":"Обнять себя в детстве","hi":"अपने बचपन को गले लगाएँ","ur":"اپنے بچپن کو گلے لگائیں","bn":"ছোটবেলার নিজেকে জড়িয়ে ধরুন","ne":"सानो आफूलाई अँगालो","fil":"Yakapin ang batang ikaw","id":"Peluk dirimu yang kecil","zh":"拥抱童年的自己","ml":"കുട്ടിക്കാലത്തെ നിങ്ങളെ ആലിംഗനം"},"sub":{"ar":"لحظة مؤثرة من صورتك","en":"An emotional moment from your photo","fr":"Un moment émouvant","es":"Un momento emotivo","tr":"Duygusal bir an","ru":"Трогательный момент","hi":"एक भावुक पल","ur":"ایک جذباتی لمحہ","bn":"একটি আবেগময় মুহূর্ত","ne":"भावुक क्षण","fil":"Isang emosyonal na sandali","id":"Momen mengharukan","zh":"感人的瞬间","ml":"വികാരഭരിതമായ നിമിഷം"},"scenes":1},{"key":"oldphoto","em":"🖼️","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"الصورة القديمة تتحرك","en":"Old photo comes alive","fr":"La vieille photo s'anime","es":"La foto antigua cobra vida","tr":"Eski fotoğraf canlanıyor","ru":"Старое фото оживает","hi":"पुरानी फोटो जीवंत","ur":"پرانی تصویر زندہ","bn":"পুরনো ছবি জীবন্ত","ne":"पुरानो फोटो जीवन्त","fil":"Nabubuhay ang lumang larawan","id":"Foto lama jadi hidup","zh":"老照片动起来","ml":"പഴയ ഫോട്ടോ ജീവൻ വയ്ക്കുന്നു"},"sub":{"ar":"ابتسامة وحركة وكلمة","en":"A smile, a move, a word","fr":"Un sourire, un geste, un mot","es":"Una sonrisa, un gesto, una palabra","tr":"Bir gülüş, bir hareket, bir söz","ru":"Улыбка, движение, слово","hi":"मुस्कान, हरकत, शब्द","ur":"مسکراہٹ، حرکت، لفظ","bn":"হাসি, নড়াচড়া, কথা","ne":"मुस्कान, चाल, शब्द","fil":"Ngiti, galaw, salita","id":"Senyum, gerak, kata","zh":"微笑、动作、话语","ml":"പുഞ്ചിരി, ചലനം, വാക്ക്"},"scenes":1},{"key":"tencountries","em":"🌍","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"أنا في ١٠ دول","en":"Me in 10 countries","fr":"Moi dans 10 pays","es":"Yo en 10 países","tr":"10 ülkede ben","ru":"Я в 10 странах","hi":"10 देशों में मैं","ur":"10 ممالک میں میں","bn":"১০ দেশে আমি","ne":"१० देशमा म","fil":"Ako sa 10 bansa","id":"Aku di 10 negara","zh":"我在10个国家","ml":"10 രാജ്യങ്ങളിൽ ഞാൻ"},"sub":{"ar":"انتقالات سريعة بين المدن الشهيرة","en":"Quick cuts across famous cities","fr":"Enchaînement de villes célèbres","es":"Cortes rápidos por ciudades famosas","tr":"Ünlü şehirler arasında hızlı geçiş","ru":"Быстрые кадры известных городов","hi":"मशहूर शहरों के तेज़ कट","ur":"مشہور شہروں کے تیز کٹ","bn":"বিখ্যাত শহরের দ্রুত কাট","ne":"प्रसिद्ध सहरका द्रुत कट","fil":"Mabilis na cuts sa sikat na lungsod","id":"Potongan cepat kota terkenal","zh":"名城快速切换","ml":"പ്രശസ്ത നഗരങ്ങളിലൂടെ"},"scenes":1},{"key":"babyversion","em":"👶","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"بيبي ستايل","en":"Baby version","fr":"Version bébé","es":"Versión bebé","tr":"Bebek hali","ru":"Версия малыша","hi":"बेबी वर्ज़न","ur":"بے بی ورژن","bn":"বেবি ভার্সন","ne":"बेबी संस्करण","fil":"Baby version","id":"Versi bayi","zh":"宝宝版","ml":"ബേബി പതിപ്പ്"},"sub":{"ar":"نسخة طفل بملابس مبالغ فيها","en":"A toddler you in oversized clothes","fr":"Version bambin","es":"Versión bebé con ropa grande","tr":"Kocaman kıyafetli bebek hali","ru":"Малыш в огромной одежде","hi":"बड़े कपड़ों में बच्चा","ur":"بڑے کپڑوں میں بچہ","bn":"বড় পোশাকে শিশু","ne":"ठूला लुगामा बच्चा","fil":"Sanggol na bersyon","id":"Versi balita baju besar","zh":"穿大衣服的宝宝","ml":"വലിയ വസ്ത്രത്തിൽ കുഞ്ഞ്"},"scenes":1},{"key":"outfitswap","em":"👗","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"الإطلالات تتبدل","en":"Outfit swap","fr":"Changement de tenues","es":"Cambio de outfits","tr":"Kıyafet değişimi","ru":"Смена нарядов","hi":"आउटफिट बदलाव","ur":"لباس کی تبدیلی","bn":"পোশাক বদল","ne":"पोशाक परिवर्तन","fil":"Palit-outfit","id":"Ganti outfit","zh":"换装秀","ml":"വേഷം മാറ്റം"},"sub":{"ar":"٥ إطلالات في لقطة واحدة","en":"5 looks in one shot","fr":"5 tenues en un plan","es":"5 looks en una toma","tr":"Tek planda 5 stil","ru":"5 образов в одном кадре","hi":"एक शॉट में 5 लुक","ur":"ایک شاٹ میں 5 لک","bn":"এক শটে ৫ লুক","ne":"एक शटमा ५ लुक","fil":"5 looks sa isang shot","id":"5 gaya dalam satu shot","zh":"一镜五套造型","ml":"ഒറ്റ ഷോട്ടിൽ 5 ലുക്ക്"},"scenes":1},{"key":"productad","em":"📦","photo":"req","engine":"veo","ratio":"1280:720","kind":"product","title":{"ar":"إعلان منتج ٥ ثوانٍ","en":"5-second product ad","fr":"Pub produit 5 s","es":"Anuncio de producto 5 s","tr":"5 saniyelik ürün reklamı","ru":"5-секундная реклама","hi":"5 सेकंड का विज्ञापन","ur":"5 سیکنڈ کا اشتہار","bn":"৫ সেকেন্ডের বিজ্ঞাপন","ne":"५ सेकेन्डको विज्ञापन","fil":"5-segundong ad","id":"Iklan produk 5 detik","zh":"5秒产品广告","ml":"5 സെക്കൻഡ് പരസ്യം"},"sub":{"ar":"صورة المنتج تصير إعلانًا سينمائيًا","en":"Your product photo becomes a cinematic ad","fr":"Votre photo devient une pub","es":"Tu foto se vuelve un anuncio","tr":"Ürün fotoğrafı sinematik reklam olur","ru":"Фото товара становится рекламой","hi":"फोटो बनता है सिनेमाई विज्ञापन","ur":"تصویر سنیما اشتہار بن جاتی ہے","bn":"ছবি হয় সিনেমাটিক বিজ্ঞাপন","ne":"फोटो सिनेमाटिक विज्ञापन बन्छ","fil":"Nagiging cinematic ad","id":"Foto jadi iklan sinematik","zh":"照片变电影级广告","ml":"ഫോട്ടോ സിനിമാറ്റിക് പരസ്യമാകും"},"scenes":1},{"key":"beforeafter","em":"✨","photo":"req","engine":"veo","ratio":"720:1280","kind":"change","title":{"ar":"قبل وبعد","en":"Before & after","fr":"Avant-après","es":"Antes y después","tr":"Önce ve sonra","ru":"До и после","hi":"पहले और बाद","ur":"پہلے اور بعد","bn":"আগে ও পরে","ne":"अघि र पछि","fil":"Bago at pagkatapos","id":"Sebelum & sesudah","zh":"前后对比","ml":"മുമ്പും ശേഷവും"},"sub":{"ar":"تحوّل سلس لأي شيء","en":"A smooth transformation of anything","fr":"Transformation fluide","es":"Transformación suave","tr":"Yumuşak dönüşüm","ru":"Плавное преображение","hi":"किसी भी चीज़ का बदलाव","ur":"کسی بھی چیز کی تبدیلی","bn":"যেকোনো কিছুর রূপান্তর","ne":"जुनसुकैको रूपान्तरण","fil":"Makinis na transpormasyon","id":"Transformasi mulus","zh":"任何事物的平滑转变","ml":"എന്തിന്റെയും പരിവർത്തനം"},"scenes":1},{"key":"talkingpet","em":"🐱","photo":"req","engine":"veo","ratio":"720:1280","kind":"sentence","title":{"ar":"الحيوان يتكلم","en":"Talking pet","fr":"Animal qui parle","es":"Mascota que habla","tr":"Konuşan evcil hayvan","ru":"Говорящий питомец","hi":"बोलता पालतू","ur":"بولتا پالتو","bn":"কথা বলা পোষা","ne":"बोल्ने पाल्तु","fil":"Nagsasalitang alaga","id":"Hewan bicara","zh":"会说话的宠物","ml":"സംസാരിക്കുന്ന വളർത്തുമൃഗം"},"sub":{"ar":"قطتك تقول جملة تكتبها","en":"Your cat says what you write","fr":"Votre chat parle","es":"Tu gato dice lo que escribes","tr":"Kedin yazdığını söyler","ru":"Кот скажет ваши слова","hi":"बिल्ली आपकी बात कहे","ur":"بلی آپ کے الفاظ کہے","bn":"বিড়াল বলবে আপনার কথা","ne":"बिरालोले तपाईंको कुरा भन्छ","fil":"Sasabihin ng pusa","id":"Kucingmu bicara","zh":"猫咪说出你的话","ml":"പൂച്ച നിങ്ങളുടെ വാക്ക് പറയും"},"scenes":1},{"key":"ghibli","em":"🌸","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"ستايل جيبلي","en":"Ghibli style","fr":"Style Ghibli","es":"Estilo Ghibli","tr":"Ghibli tarzı","ru":"Стиль Гибли","hi":"घिबली शैली","ur":"گبلی اسٹائل","bn":"ঘিবলি স্টাইল","ne":"घिबली शैली","fil":"Ghibli style","id":"Gaya Ghibli","zh":"吉卜力风格","ml":"ഗിബ്ലി ശൈലി"},"sub":{"ar":"صورتك تصير مشهد أنمي متحرك","en":"Your photo becomes an anime scene","fr":"Votre photo en scène anime","es":"Tu foto en escena anime","tr":"Fotoğrafın anime sahnesi olur","ru":"Фото становится аниме","hi":"फोटो बनता है एनीमे दृश्य","ur":"تصویر اینیمے منظر بن جاتی ہے","bn":"ছবি হয় অ্যানিমে দৃশ্য","ne":"फोटो एनिमे दृश्य बन्छ","fil":"Nagiging anime scene","id":"Foto jadi adegan anime","zh":"照片变动画场景","ml":"ഫോട്ടോ ആനിമേ രംഗമാകും"},"scenes":1},{"key":"dance","em":"💃","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"الرقص والحركة","en":"Dance move","fr":"Danse","es":"Baile","tr":"Dans","ru":"Танец","hi":"डांस","ur":"ڈانس","bn":"নাচ","ne":"नाच","fil":"Sayaw","id":"Tarian","zh":"舞蹈","ml":"നൃത്തം"},"sub":{"ar":"صورتك ترقص على مقطع رائج","en":"Your photo dances to a trend","fr":"Votre photo danse","es":"Tu foto baila","tr":"Fotoğrafın dans eder","ru":"Фото танцует","hi":"फोटो नाचता है","ur":"تصویر ناچتی ہے","bn":"ছবি নাচে","ne":"फोटो नाच्छ","fil":"Sumasayaw ang larawan","id":"Fotomu menari","zh":"照片跳舞","ml":"ഫോട്ടോ നൃത്തം ചെയ്യും"},"scenes":1},{"key":"productfly","em":"🪄","photo":"req","engine":"veo","ratio":"1280:720","kind":"none","title":{"ar":"المنتج يطير","en":"Floating product","fr":"Produit en lévitation","es":"Producto flotante","tr":"Uçan ürün","ru":"Парящий товар","hi":"तैरता उत्पाद","ur":"تیرتا پروڈکٹ","bn":"ভাসমান পণ্য","ne":"उड्ने उत्पादन","fil":"Lumulutang na produkto","id":"Produk melayang","zh":"悬浮产品","ml":"പറക്കുന്ന ഉൽപ്പന്നം"},"sub":{"ar":"حلقة إعلانية سريعة للعطر أو الساعة","en":"Quick ad loop for perfume or watch","fr":"Boucle pub parfum-montre","es":"Loop de anuncio de perfume o reloj","tr":"Parfüm-saat için reklam döngüsü","ru":"Рекламная петля для духов или часов","hi":"परफ्यूम-घड़ी का विज्ञापन लूप","ur":"پرفیوم-گھڑی اشتہار لوپ","bn":"পারফিউম-ঘড়ির বিজ্ঞাপন লুপ","ne":"अत्तर-घडी विज्ञापन लुप","fil":"Ad loop para sa pabango","id":"Loop iklan parfum","zh":"香水手表广告循环","ml":"പെർഫ്യൂം-വാച്ച് പരസ്യ ലൂപ്പ്"},"scenes":1},{"key":"agejourney","em":"⏳","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"مسيرة العمر","en":"Age journey","fr":"Voyage des âges","es":"Viaje de la edad","tr":"Yaş yolculuğu","ru":"Путь возраста","hi":"उम्र का सफ़र","ur":"عمر کا سفر","bn":"বয়সের যাত্রা","ne":"उमेरको यात्रा","fil":"Paglalakbay ng edad","id":"Perjalanan usia","zh":"岁月旅程","ml":"പ്രായയാത്ര"},"sub":{"ar":"من طفل إلى كهل في ٨ ثوانٍ","en":"Child to elder in 8 seconds","fr":"D'enfant à aîné en 8 s","es":"De niño a anciano en 8 s","tr":"8 saniyede çocuktan yaşlıya","ru":"От ребёнка до старика за 8 с","hi":"8 सेकंड में बच्चे से बुज़ुर्ग","ur":"8 سیکنڈ میں بچے سے بزرگ","bn":"৮ সেকেন্ডে শিশু থেকে বৃদ্ধ","ne":"८ सेकेन्डमा बालकदेखि वृद्ध","fil":"Bata hanggang matanda sa 8 s","id":"Anak ke lansia 8 detik","zh":"8秒从童年到老年","ml":"8 സെക്കൻഡിൽ കുട്ടി മുതൽ വൃദ്ധൻ വരെ"},"scenes":1},{"key":"celebselfie","em":"🤳","photo":"req","engine":"veo","ratio":"720:1280","kind":"setting","title":{"ar":"سيلفي في حدث فخم","en":"Selfie at a glam event","fr":"Selfie à un gala","es":"Selfie en un evento glamuroso","tr":"Şık etkinlikte selfie","ru":"Селфи на гала","hi":"ग्लैम इवेंट में सेल्फी","ur":"گلیم ایونٹ میں سیلفی","bn":"গ্ল্যাম ইভেন্টে সেলফি","ne":"ग्ल्याम इभेन्टमा सेल्फी","fil":"Selfie sa glam event","id":"Selfie di acara glamor","zh":"盛典自拍","ml":"ഗ്ലാം ഇവന്റിൽ സെൽഫി"},"sub":{"ar":"سجادة حمراء وفلاشات","en":"Red carpet and flashes","fr":"Tapis rouge et flashs","es":"Alfombra roja y flashes","tr":"Kırmızı halı ve flaşlar","ru":"Красная дорожка и вспышки","hi":"रेड कार्पेट और फ़्लैश","ur":"ریڈ کارپٹ اور فلیش","bn":"রেড কার্পেট ও ফ্ল্যাশ","ne":"रेड कार्पेट र फ्ल्यास","fil":"Red carpet at flashes","id":"Karpet merah dan lampu kilat","zh":"红毯与闪光灯","ml":"റെഡ് കാർപെറ്റും ഫ്ലാഷുകളും"},"scenes":1},{"key":"asmr","em":"🎧","photo":"req","engine":"veo","ratio":"1280:720","kind":"none","title":{"ar":"ASMR منتج","en":"Product ASMR","fr":"ASMR produit","es":"ASMR de producto","tr":"Ürün ASMR","ru":"ASMR товара","hi":"प्रोडक्ट ASMR","ur":"پروڈکٹ ASMR","bn":"পণ্য ASMR","ne":"उत्पादन ASMR","fil":"Product ASMR","id":"ASMR produk","zh":"产品ASMR","ml":"ഉൽപ്പന്ന ASMR"},"sub":{"ar":"لقطات قريبة ناعمة بأصوات هادئة","en":"Soft close-ups with gentle sounds","fr":"Gros plans doux","es":"Primeros planos suaves","tr":"Yumuşak yakın çekimler","ru":"Мягкие крупные планы","hi":"नरम क्लोज़-अप","ur":"نرم کلوز اپ","bn":"নরম ক্লোজ-আপ","ne":"नरम क्लोज-अप","fil":"Malambot na close-ups","id":"Close-up lembut","zh":"柔和特写","ml":"മൃദുവായ ക്ലോസപ്പുകൾ"},"scenes":1},{"key":"eidgreeting","em":"🌙","photo":"opt","engine":"veo","ratio":"720:1280","kind":"name","title":{"ar":"تهنئة العيد المتحركة","en":"Animated Eid greeting","fr":"Vœux de l'Aïd animés","es":"Felicitación de Eid animada","tr":"Hareketli bayram tebriği","ru":"Анимированное поздравление с Идом","hi":"एनिमेटेड ईद बधाई","ur":"متحرک عید مبارک","bn":"অ্যানিমেটেড ঈদ শুভেচ্ছা","ne":"एनिमेटेड ईद शुभकामना","fil":"Animated Eid greeting","id":"Ucapan Lebaran animasi","zh":"开斋节动态祝福","ml":"ആനിമേറ്റഡ് പെരുന്നാൾ ആശംസ"},"sub":{"ar":"بزيّ العيد وبطاقة تتحرك","en":"In Eid attire with a moving card","fr":"En tenue de fête avec carte animée","es":"Con ropa de Eid y tarjeta animada","tr":"Bayramlık ve hareketli kart","ru":"В праздничном наряде с открыткой","hi":"ईद के कपड़ों में एनिमेटेड कार्ड","ur":"عید کے لباس میں متحرک کارڈ","bn":"ঈদের পোশাকে চলমান কার্ড","ne":"ईदको लुगामा चल्ने कार्ड","fil":"Eid attire na may card","id":"Baju Lebaran & kartu bergerak","zh":"节日盛装与动态贺卡","ml":"പെരുന്നാൾ വേഷവും കാർഡും"},"scenes":1},{"key":"drone","em":"🚁","photo":"req","engine":"veo","ratio":"1280:720","kind":"none","title":{"ar":"تصوير درون","en":"Drone shot","fr":"Vue par drone","es":"Toma con dron","tr":"Drone çekimi","ru":"Съёмка с дрона","hi":"ड्रोन शॉट","ur":"ڈرون شاٹ","bn":"ড্রোন শট","ne":"ड्रोन शट","fil":"Drone shot","id":"Rekaman drone","zh":"无人机航拍","ml":"ഡ്രോൺ ഷോട്ട്"},"sub":{"ar":"صورتك تصير لقطة طيران سينمائية","en":"Your photo becomes a cinematic flyover","fr":"Votre photo en survol cinématique","es":"Tu foto en sobrevuelo cinematográfico","tr":"Fotoğrafın sinematik uçuş olur","ru":"Фото становится кинематографичным облётом","hi":"फोटो बनता है सिनेमाई फ्लाईओवर","ur":"تصویر سنیما فلائی اوور بن جاتی ہے","bn":"ছবি হয় সিনেমাটিক ফ্লাইওভার","ne":"फोटो सिनेमाटिक उडान बन्छ","fil":"Nagiging cinematic flyover","id":"Foto jadi terbang sinematik","zh":"照片变电影级航拍","ml":"ഫോട്ടോ സിനിമാറ്റിക് ഫ്ലൈഓവർ ആകും"},"scenes":1},{"key":"orbit360","em":"🔄","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"دوران ٣٦٠","en":"360° orbit","fr":"Orbite 360°","es":"Órbita 360°","tr":"360° dönüş","ru":"Облёт 360°","hi":"360° ऑर्बिट","ur":"360° آربٹ","bn":"৩৬০° অরবিট","ne":"३६०° घुमाइ","fil":"360° orbit","id":"Orbit 360°","zh":"360° 环绕","ml":"360° ഓർബിറ്റ്"},"sub":{"ar":"الكاميرا تدور حول الشخص أو المنتج","en":"The camera circles the person or product","fr":"La caméra tourne autour","es":"La cámara gira alrededor","tr":"Kamera etrafında döner","ru":"Камера облетает объект","hi":"कैमरा चारों ओर घूमता है","ur":"کیمرہ گرد گھومتا ہے","bn":"ক্যামেরা চারদিকে ঘোরে","ne":"क्यामेरा वरिपरि घुम्छ","fil":"Umiikot ang camera","id":"Kamera mengelilingi","zh":"摄像机环绕拍摄","ml":"ക്യാമറ ചുറ്റും കറങ്ങുന്നു"},"scenes":1},{"key":"timecapsule","em":"⏳","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"انعكاس العصر ٢٠٥٠","en":"Time Capsule 2050","fr":"Capsule temporelle 2050","es":"Cápsula del tiempo 2050","tr":"Zaman Kapsülü 2050","ru":"Капсула времени 2050","hi":"टाइम कैप्सूल 2050","ur":"ٹائم کیپسول 2050","bn":"টাইম ক্যাপসুল ২০৫০","ne":"टाइम क्याप्सुल २०५०","fil":"Time Capsule 2050","id":"Kapsul Waktu 2050","zh":"时光胶囊2050","ml":"ടൈം ക്യാപ്‌സ്യൂൾ 2050"},"sub":{"ar":"أنت اليوم بجانب نفسك في ٢٠٥٠","en":"You today beside your 2050 self","fr":"Vous aujourd'hui à côté de votre moi de 2050","es":"Tú hoy junto a tu yo de 2050","tr":"Bugünkü sen, 2050'deki hâlinin yanında","ru":"Вы сегодня рядом с собой из 2050","hi":"आज के आप, 2050 के आपके साथ","ur":"آج کے آپ، 2050 کے اپنے ساتھ","bn":"আজকের আপনি, ২০৫০-এর নিজের পাশে","ne":"आजको तपाईं, २०५० को आफूसँगै","fil":"Ikaw ngayon katabi ng 2050 mong sarili","id":"Kamu hari ini di samping dirimu di 2050","zh":"今天的你与2050年的你同框","ml":"ഇന്നത്തെ നിങ്ങൾ 2050-ലെ നിങ്ങളോടൊപ്പം"}},{"key":"bullettime","em":"🌀","photo":"req","engine":"veo","ratio":"1280:720","kind":"none","title":{"ar":"تجميد الزمن","en":"Bullet Time","fr":"Bullet Time","es":"Tiempo congelado","tr":"Zaman Donması","ru":"Заморозка времени","hi":"बुलेट टाइम","ur":"بلٹ ٹائم","bn":"বুলেট টাইম","ne":"बुलेट टाइम","fil":"Bullet Time","id":"Bullet Time","zh":"子弹时间","ml":"ബുള്ളറ്റ് ടൈം"},"sub":{"ar":"المشهد متجمد والكاميرا تدور ٣٦٠ حولك","en":"Frozen scene, camera orbits you 360","fr":"Scène figée, caméra à 360° autour de vous","es":"Escena congelada, cámara 360 a tu alrededor","tr":"Donmuş sahne, kamera 360 döner","ru":"Застывшая сцена, камера кружит 360","hi":"जमा हुआ दृश्य, कैमरा 360 घूमता है","ur":"منجمد منظر، کیمرہ 360 گھومتا ہے","bn":"জমাট দৃশ্য, ক্যামেরা ৩৬০ ঘোরে","ne":"जमेको दृश्य, क्यामेरा ३६० घुम्छ","fil":"Nakapirming eksena, kamera umiikot 360","id":"Adegan beku, kamera berputar 360","zh":"画面定格，镜头360度环绕","ml":"മരവിച്ച രംഗം, ക്യാമറ 360 കറങ്ങുന്നു"}},{"key":"movieposter","em":"🎥","photo":"req","engine":"veo","ratio":"720:1280","kind":"name","title":{"ar":"البوستر السينمائي","en":"Movie Star Poster","fr":"Affiche de cinéma","es":"Póster de cine","tr":"Film Afişi","ru":"Кинопостер","hi":"मूवी पोस्टर","ur":"مووی پوسٹر","bn":"মুভি পোস্টার","ne":"मुभी पोस्टर","fil":"Movie Poster","id":"Poster Film","zh":"电影海报","ml":"മൂവി പോസ്റ്റർ"},"sub":{"ar":"صورتك بوستر فيلم — اكتب عنوان فيلمك","en":"Your photo as a film poster — type your title","fr":"Votre photo en affiche — écrivez le titre","es":"Tu foto como póster — escribe el título","tr":"Fotoğrafın film afişi olur — başlığı yaz","ru":"Ваше фото как постер — введите название","hi":"आपकी फोटो पोस्टर बनेगी — शीर्षक लिखें","ur":"آپ کی تصویر پوسٹر بنے گی — عنوان لکھیں","bn":"আপনার ছবি পোস্টার হবে — শিরোনাম লিখুন","ne":"तपाईंको फोटो पोस्टर बन्छ — शीर्षक लेख्नुहोस्","fil":"Ang photo mo ay poster — isulat ang title","id":"Fotomu jadi poster — tulis judulnya","zh":"照片变电影海报——写下片名","ml":"നിങ്ങളുടെ ഫോട്ടോ പോസ്റ്ററാകും — ടൈറ്റിൽ എഴുതൂ"}},{"key":"materialize","em":"✨","photo":"req","engine":"veo","ratio":"1280:720","kind":"product","title":{"ar":"تحول المواد","en":"Materialize","fr":"Matérialisation","es":"Materialización","tr":"Maddeleşme","ru":"Материализация","hi":"मैटीरियलाइज़","ur":"میٹریلائز","bn":"ম্যাটেরিয়ালাইজ","ne":"म्याटरियलाइज","fil":"Materialize","id":"Materialisasi","zh":"物质化成型","ml":"മെറ്റീരിയലൈസ്"},"sub":{"ar":"منتجك يتكوّن من جزيئات ذهبية","en":"Your product forms from golden particles","fr":"Votre produit naît de particules dorées","es":"Tu producto se forma de partículas doradas","tr":"Ürünün altın parçacıklardan oluşur","ru":"Ваш товар собирается из золотых частиц","hi":"आपका उत्पाद सुनहरे कणों से बनता है","ur":"آپ کی پروڈکٹ سنہری ذرات سے بنتی ہے","bn":"সোনালি কণা থেকে আপনার পণ্য তৈরি হয়","ne":"सुनौला कणहरूबाट उत्पादन बन्छ","fil":"Nabubuo ang produkto mula sa gintong particles","id":"Produkmu terbentuk dari partikel emas","zh":"产品由金色粒子汇聚成型","ml":"സ്വർണ്ണ കണികകളിൽ നിന്ന് ഉൽപ്പന്നം രൂപപ്പെടുന്നു"}},{"key":"parallaxpop","em":"🪄","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"انفجار الأبعاد","en":"3D Parallax Pop","fr":"Parallaxe 3D","es":"Parallax 3D","tr":"3D Paralaks","ru":"3D-параллакс","hi":"3D पैरालैक्स","ur":"3D پیرالیکس","bn":"3D প্যারালাক্স","ne":"3D प्यारालाक्स","fil":"3D Parallax","id":"Parallax 3D","zh":"3D视差动画","ml":"3D പാരലാക്സ്"},"sub":{"ar":"صورتك تنفصل طبقات ثلاثية الأبعاد","en":"Your photo splits into 3D depth layers","fr":"Votre photo se sépare en couches 3D","es":"Tu foto se separa en capas 3D","tr":"Fotoğrafın 3D katmanlara ayrılır","ru":"Фото распадается на 3D-слои","hi":"फोटो 3D परतों में बंटती है","ur":"تصویر 3D تہوں میں بٹتی ہے","bn":"ছবি 3D স্তরে ভাগ হয়","ne":"फोटो 3D तहहरूमा छुट्टिन्छ","fil":"Nahahati ang photo sa 3D layers","id":"Fotomu terbelah jadi lapisan 3D","zh":"照片分离成3D景深图层","ml":"ഫോട്ടോ 3D പാളികളായി വേർതിരിയുന്നു"}},{"key":"realtour","em":"🏠","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"جولة داخل العقار","en":"Walkthrough of the property","fr":"Visite du bien","hi":"प्रॉपर्टी का वॉकथ्रू","ur":"پراپرٹی کا دورہ","bn":"প্রপার্টি ওয়াকথ্রু","ml":"പ്രോപ്പർട്ടി വാക്ക്ത്രൂ","ne":"सम्पत्तिको भ्रमण","fil":"Paglilibot sa property","id":"Tur properti","zh":"房产漫游","ru":"Обход объекта","tr":"Mülk turu","es":"Recorrido por la propiedad"},"sub":{"ar":"صورة الشقّة أو الفيلا تتحوّل جولة سينمائيّة","en":"Your flat or villa photo becomes a cinematic tour","fr":"Votre photo devient une visite cinématographique","hi":"आपकी तस्वीर सिनेमाई टूर बन जाती है","ur":"آپ کی تصویر سینمائی دورہ بن جاتی ہے","bn":"আপনার ছবি সিনেমাটিক ট্যুরে পরিণত হয়","ml":"നിങ്ങളുടെ ചിത്രം സിനിമാറ്റിക് ടൂർ ആകുന്നു","ne":"तपाईंको फोटो सिनेमेटिक भ्रमण बन्छ","fil":"Ang larawan mo ay nagiging cinematic tour","id":"Foto Anda menjadi tur sinematik","zh":"照片变成电影级看房漫游","ru":"Фото превращается в кинотур","tr":"Fotoğrafınız sinematik tura dönüşür","es":"Tu foto se vuelve un recorrido de cine"},"scenes":1},{"key":"carreveal","em":"🚗","photo":"req","engine":"veo","ratio":"1280:720","kind":"none","title":{"ar":"كشف السيّارة","en":"Car reveal","fr":"Révélation de la voiture","hi":"कार रिवील","ur":"کار ریویل","bn":"কার রিভিল","ml":"കാർ റിവീൽ","ne":"कार रिभिल","fil":"Car reveal","id":"Pengungkapan mobil","zh":"新车揭幕","ru":"Презентация авто","tr":"Araç tanıtımı","es":"Revelación del coche"},"sub":{"ar":"أضواء تنكشف ودوران بطيء حول سيّارتك","en":"Lights sweep and a slow orbit around your car","fr":"Lumières et rotation lente autour de votre voiture","hi":"रोशनी और आपकी कार के चारों ओर धीमा घुमाव","ur":"روشنیاں اور آپ کی کار کے گرد سست گردش","bn":"আলো ও আপনার গাড়ির চারপাশে ধীর ঘূর্ণন","ml":"വെളിച്ചവും നിങ്ങളുടെ കാറിന് ചുറ്റും പതിഞ്ഞ ഭ്രമണവും","ne":"बत्ती र तपाईंको कारको वरिपरि बिस्तारै घुम्ने","fil":"Ilaw at mabagal na pag-ikot sa iyong sasakyan","id":"Cahaya menyapu dan orbit pelan mengelilingi mobil","zh":"灯光扫过，缓慢环绕你的车","ru":"Свет и медленный облёт вокруг машины","tr":"Işıklar ve aracınızın etrafında yavaş dönüş","es":"Luces y giro lento alrededor de tu coche"},"scenes":1},{"key":"agentpitch","em":"🎙️","photo":"req","engine":"veo","ratio":"720:1280","kind":"sentence","title":{"ar":"الوسيط يعرض العقار","en":"Agent pitches the property","fr":"L’agent présente le bien","hi":"एजेंट प्रॉपर्टी पेश करता है","ur":"ایجنٹ پراپرٹی پیش کرتا ہے","bn":"এজেন্ট প্রপার্টি উপস্থাপন করে","ml":"ഏജന്റ് പ്രോപ്പർട്ടി അവതരിപ്പിക്കുന്നു","ne":"एजेन्टले सम्पत्ति प्रस्तुत गर्छ","fil":"Inihaharap ng ahente ang property","id":"Agen memaparkan properti","zh":"经纪人介绍房产","ru":"Агент представляет объект","tr":"Danışman mülkü sunar","es":"El agente presenta la propiedad"},"sub":{"ar":"صورتك + جملة فيلقيها أمام العقار","en":"Your photo + one line, spoken in front of the property","fr":"Votre photo + une phrase devant le bien","hi":"आपकी तस्वीर + एक पंक्ति, प्रॉपर्टी के सामने","ur":"آپ کی تصویر + ایک جملہ، پراپرٹی کے سامنے","bn":"আপনার ছবি + এক লাইন, প্রপার্টির সামনে","ml":"നിങ്ങളുടെ ചിത്രവും ഒരു വരിയും, പ്രോപ്പർട്ടിക്ക് മുന്നിൽ","ne":"तपाईंको फोटो + एक वाक्य, सम्पत्ति अगाडि","fil":"Larawan mo + isang linya, sa harap ng property","id":"Foto Anda + satu kalimat di depan properti","zh":"你的照片＋一句话，在房前说出","ru":"Ваше фото и фраза перед объектом","tr":"Fotoğrafınız + bir cümle, mülkün önünde","es":"Tu foto + una frase frente a la propiedad"},"scenes":1},{"key":"foodsizzle","em":"🍽️","photo":"req","engine":"veo","ratio":"720:1280","kind":"product","title":{"ar":"الطبق يشتهيك","en":"The dish sizzles","fr":"Le plat grésille","hi":"व्यंजन लुभाता है","ur":"ڈش لذت بھری","bn":"খাবার লোভনীয় হয়ে ওঠে","ml":"വിഭവം കൊതിപ്പിക്കുന്നു","ne":"परिकार लोभलाग्दो","fil":"Nakakagutom na putahe","id":"Hidangan menggoda","zh":"菜品诱人特写","ru":"Блюдо аппетитно дымится","tr":"Yemek iştah açar","es":"El plato apetece"},"sub":{"ar":"بخار وقطرات ولقطة قريبة بطيئة","en":"Steam, droplets and a slow macro shot","fr":"Vapeur, gouttes et macro au ralenti","hi":"भाप, बूँदें और धीमा मैक्रो शॉट","ur":"بھاپ، قطرے اور سست میکرو شاٹ","bn":"বাষ্প, ফোঁটা ও ধীর ম্যাক্রো শট","ml":"ആവി, തുള്ളികൾ, പതിഞ്ഞ മാക്രോ ഷോട്ട്","ne":"वाफ, थोपा र बिस्तारै म्याक्रो सट","fil":"Singaw, patak at mabagal na macro shot","id":"Uap, tetesan dan bidikan makro pelan","zh":"蒸汽、油滴与慢速微距","ru":"Пар, капли и медленный макроплан","tr":"Buhar, damlalar ve ağır makro çekim","es":"Vapor, gotas y macro lento"},"scenes":1},{"key":"buildprogress","em":"🏗️","photo":"req","engine":"veo","ratio":"1280:720","kind":"none","title":{"ar":"من الهيكل إلى التسليم","en":"From shell to handover","fr":"Du gros œuvre à la livraison","hi":"ढांचे से हैंडओवर तक","ur":"ڈھانچے سے حوالگی تک","bn":"কাঠামো থেকে হস্তান্তর","ml":"ഘടനയിൽ നിന്ന് കൈമാറ്റത്തിലേക്ക്","ne":"संरचनादेखि हस्तान्तरणसम्म","fil":"Mula istruktura hanggang turnover","id":"Dari struktur ke serah terima","zh":"从主体到交付","ru":"От каркаса до сдачи","tr":"Kabadan teslime","es":"De la estructura a la entrega"},"sub":{"ar":"تحوّل سلس من مبنى تحت الإنشاء إلى مكتمل","en":"A smooth morph from construction to finished building","fr":"Transition fluide du chantier au bâtiment fini","hi":"निर्माण से पूर्ण भवन तक सहज बदलाव","ur":"تعمیر سے مکمل عمارت تک ہموار تبدیلی","bn":"নির্মাণ থেকে সম্পূর্ণ ভবনে মসৃণ রূপান্তর","ml":"നിർമാണത്തിൽ നിന്ന് പൂർത്തിയായ കെട്ടിടത്തിലേക്ക്","ne":"निर्माणदेखि पूरा भवनसम्म सहज परिवर्तन","fil":"Maayos na paglipat mula konstruksyon hanggang tapos","id":"Transisi mulus dari konstruksi ke bangunan jadi","zh":"从在建到竣工的平滑过渡","ru":"Плавный переход от стройки к готовому зданию","tr":"İnşaattan bitmiş binaya akıcı geçiş","es":"Transición suave de obra a edificio terminado"},"scenes":1},{"key":"testimonial","em":"⭐","photo":"req","engine":"veo","ratio":"720:1280","kind":"sentence","title":{"ar":"شهادة عميل","en":"Customer testimonial","fr":"Témoignage client","hi":"ग्राहक प्रशंसापत्र","ur":"کسٹمر تعریف","bn":"গ্রাহকের প্রশংসা","ml":"ഉപഭോക്തൃ സാക്ഷ്യം","ne":"ग्राहक प्रशंसा","fil":"Testimonya ng kliyente","id":"Testimoni pelanggan","zh":"客户好评","ru":"Отзыв клиента","tr":"Müşteri yorumu","es":"Testimonio de cliente"},"sub":{"ar":"صورة + جملة شكر تُقال بمزامنة شفاه","en":"A photo + a thank-you line, lip-synced","fr":"Photo + phrase de remerciement synchronisée","hi":"तस्वीर + धन्यवाद की पंक्ति, लिप-सिंक","ur":"تصویر + شکریہ کا جملہ، لپ سنک","bn":"ছবি + ধন্যবাদ বাক্য, লিপ-সিঙ্ক","ml":"ചിത്രവും നന്ദി വാക്യവും, ലിപ്-സിങ്ക്","ne":"फोटो + धन्यवाद वाक्य, लिप-सिंक","fil":"Larawan + pasasalamat, lip-synced","id":"Foto + kalimat terima kasih, lip-sync","zh":"照片＋一句感谢，口型同步","ru":"Фото и слова благодарности с синхронизацией губ","tr":"Fotoğraf + teşekkür cümlesi, dudak senkronu","es":"Foto + frase de agradecimiento sincronizada"},"scenes":1},{"key":"offercountdown","em":"⏰","photo":"req","engine":"veo","ratio":"720:1280","kind":"product","title":{"ar":"العرض ينتهي","en":"Offer ends soon","fr":"L’offre se termine","hi":"ऑफ़र जल्द खत्म","ur":"آفر جلد ختم","bn":"অফার শেষ হচ্ছে","ml":"ഓഫർ ഉടൻ അവസാനിക്കും","ne":"अफर सकिँदै","fil":"Malapit nang matapos","id":"Penawaran segera berakhir","zh":"限时优惠倒计时","ru":"Предложение заканчивается","tr":"Teklif bitiyor","es":"La oferta termina"},"sub":{"ar":"عدّاد تنازليّ وشارة خصم على منتجك","en":"A countdown and a discount badge on your product","fr":"Compte à rebours et badge de remise","hi":"उलटी गिनती और डिस्काउंट बैज","ur":"الٹی گنتی اور ڈسکاؤنٹ بیج","bn":"কাউন্টডাউন ও ডিসকাউন্ট ব্যাজ","ml":"കൗണ്ട്ഡൗണും ഡിസ്കൗണ്ട് ബാഡ്ജും","ne":"उल्टो गणना र छुट ब्याज","fil":"Countdown at discount badge","id":"Hitung mundur dan lencana diskon","zh":"倒计时与折扣标签","ru":"Обратный отсчёт и бейдж скидки","tr":"Geri sayım ve indirim rozeti","es":"Cuenta atrás y sello de descuento"},"scenes":1},{"key":"graduation","em":"🎓","photo":"req","engine":"veo","ratio":"720:1280","kind":"name","title":{"ar":"مبروك التخرّج","en":"Congratulations, graduate","fr":"Félicitations au diplômé","hi":"स्नातक को बधाई","ur":"گریجویشن مبارک","bn":"স্নাতক অভিনন্দন","ml":"ബിരുദ ആശംസകൾ","ne":"स्नातक बधाई","fil":"Binabati ka, graduate","id":"Selamat wisuda","zh":"毕业快乐","ru":"Поздравляем с выпуском","tr":"Mezuniyet tebrikleri","es":"Felicidades, graduado"},"sub":{"ar":"قبّعة تخرّج وقصاصات وتهنئة باسمه","en":"Cap toss, confetti and a greeting with the name","fr":"Chapeau, confettis et un mot avec le prénom","hi":"कैप, कॉन्फ़ेटी और नाम के साथ बधाई","ur":"ٹوپی، کنفیٹی اور نام کے ساتھ مبارکباد","bn":"ক্যাপ, কনফেটি ও নামসহ শুভেচ্ছা","ml":"ക്യാപ്, കൺഫെറ്റി, പേരോടെ ആശംസ","ne":"क्याप, कन्फेटी र नामसहित शुभकामना","fil":"Cap toss, confetti at pagbati","id":"Topi, konfeti dan ucapan dengan nama","zh":"抛帽、彩带与署名祝福","ru":"Шапочка, конфетти и поздравление с именем","tr":"Kep, konfeti ve isimle tebrik","es":"Birrete, confeti y felicitación con el nombre"},"scenes":1},{"key":"newborn","em":"🍼","photo":"req","engine":"veo","ratio":"720:1280","kind":"name","title":{"ar":"مولود جديد","en":"New baby","fr":"Nouveau-né","hi":"नया मेहमान","ur":"نیا مہمان","bn":"নতুন অতিথি","ml":"പുതിയ കുഞ്ഞ്","ne":"नयाँ शिशु","fil":"Bagong sanggol","id":"Bayi baru","zh":"新生宝宝","ru":"Новорождённый","tr":"Yeni bebek","es":"Recién nacido"},"sub":{"ar":"مشهد هادئ وبطاقة تهنئة باسم المولود","en":"A calm scene and a card with the baby’s name","fr":"Scène douce et carte au prénom du bébé","hi":"शांत दृश्य और शिशु के नाम का कार्ड","ur":"پرسکون منظر اور بچے کے نام کا کارڈ","bn":"শান্ত দৃশ্য ও শিশুর নামের কার্ড","ml":"ശാന്തമായ രംഗവും കുഞ്ഞിന്റെ പേരുള്ള കാർഡും","ne":"शान्त दृश्य र शिशुको नामको कार्ड","fil":"Tahimik na eksena at card na may pangalan","id":"Suasana tenang dan kartu bernama bayi","zh":"温馨画面与宝宝名字贺卡","ru":"Спокойная сцена и открытка с именем","tr":"Sakin bir sahne ve bebeğin adıyla kart","es":"Escena serena y tarjeta con el nombre"},"scenes":1},{"key":"wedding","em":"💍","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"زفاف سينمائيّ","en":"Cinematic wedding","fr":"Mariage cinématographique","hi":"सिनेमाई शादी","ur":"سینمائی شادی","bn":"সিনেমাটিক বিয়ে","ml":"സിനിമാറ്റിക് വിവാഹം","ne":"सिनेमेटिक विवाह","fil":"Cinematic na kasal","id":"Pernikahan sinematik","zh":"电影感婚礼","ru":"Кинематографичная свадьба","tr":"Sinematik düğün","es":"Boda cinematográfica"},"sub":{"ar":"حركة بطيئة وورود وأضواء دافئة","en":"Slow motion, petals and warm light","fr":"Ralenti, pétales et lumière chaude","hi":"स्लो मोशन, पंखुड़ियाँ और गर्म रोशनी","ur":"سلو موشن، پنکھڑیاں اور گرم روشنی","bn":"স্লো মোশন, পাপড়ি ও উষ্ণ আলো","ml":"സ്ലോ മോഷൻ, ഇതളുകൾ, ഊഷ്മള വെളിച്ചം","ne":"स्लो मोसन, पंखुडी र न्यानो उज्यालो","fil":"Slow motion, talulot at mainit na liwanag","id":"Gerak lambat, kelopak dan cahaya hangat","zh":"慢动作、花瓣与暖光","ru":"Слоу-мо, лепестки и тёплый свет","tr":"Ağır çekim, taç yaprakları ve sıcak ışık","es":"Cámara lenta, pétalos y luz cálida"},"scenes":1},{"key":"ramadan","em":"🌙","photo":"opt","engine":"veo","ratio":"720:1280","kind":"name","title":{"ar":"رمضان كريم","en":"Ramadan greeting","fr":"Vœux de Ramadan","hi":"रमज़ान मुबारक","ur":"رمضان مبارک","bn":"রমজান শুভেচ্ছা","ml":"റമദാൻ ആശംസ","ne":"रमजान शुभकामना","fil":"Pagbati sa Ramadan","id":"Ucapan Ramadan","zh":"斋月祝福","ru":"Поздравление с Рамаданом","tr":"Ramazan tebriği","es":"Saludo de Ramadán"},"sub":{"ar":"فانوس وهلال ومائدة مع التهنئة","en":"Lantern, crescent and a table, with your greeting","fr":"Lanterne, croissant et table avec vos vœux","hi":"लालटेन, अर्धचंद्र और दस्तरख़्वान","ur":"لالٹین، ہلال اور دسترخوان","bn":"লণ্ঠন, চাঁদ ও দস্তরখান","ml":"വിളക്ക്, ചന്ദ്രക്കല, മേശ","ne":"लालटेन, चन्द्रमा र टेबल","fil":"Parol, gasuklay at hapag","id":"Lentera, bulan sabit dan hidangan","zh":"灯笼、新月与餐桌祝福","ru":"Фонарь, полумесяц и стол","tr":"Fener, hilal ve sofra","es":"Farol, luna creciente y mesa"},"scenes":1},{"key":"nationalday","em":"🇦🇪","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"اليوم الوطنيّ","en":"National Day","fr":"Fête nationale","hi":"राष्ट्रीय दिवस","ur":"قومی دن","bn":"জাতীয় দিবস","ml":"ദേശീയ ദിനം","ne":"राष्ट्रिय दिवस","fil":"Araw ng Bansa","id":"Hari Nasional","zh":"国庆日","ru":"Национальный день","tr":"Milli Gün","es":"Día Nacional"},"sub":{"ar":"أعلام وألعاب ناريّة ومشهد احتفاليّ","en":"Flags, fireworks and a festive scene","fr":"Drapeaux, feux d’artifice et ambiance festive","hi":"झंडे, आतिशबाज़ी और उत्सव","ur":"جھنڈے، آتش بازی اور جشن","bn":"পতাকা, আতশবাজি ও উৎসব","ml":"പതാകകൾ, കരിമരുന്ന്, ആഘോഷം","ne":"झन्डा, आतिशबाजी र उत्सव","fil":"Mga watawat, paputok at pagdiriwang","id":"Bendera, kembang api dan perayaan","zh":"旗帜、烟花与庆典","ru":"Флаги, фейерверк и праздник","tr":"Bayraklar, havai fişek ve kutlama","es":"Banderas, fuegos y fiesta"},"scenes":1},{"key":"familywave","em":"👨‍👩‍👧","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"صورة العائلة تتحرّك","en":"The family photo comes alive","fr":"La photo de famille s’anime","hi":"परिवार की तस्वीर जीवंत","ur":"خاندانی تصویر زندہ","bn":"পরিবারের ছবি জীবন্ত","ml":"കുടുംബ ചിത്രം ജീവൻ വയ്ക്കുന്നു","ne":"परिवारको फोटो जीवन्त","fil":"Nabubuhay ang larawan ng pamilya","id":"Foto keluarga jadi hidup","zh":"全家福动起来","ru":"Семейное фото оживает","tr":"Aile fotoğrafı canlanır","es":"La foto familiar cobra vida"},"sub":{"ar":"الجميع يبتسم ويلوّح للكاميرا","en":"Everyone smiles and waves at the camera","fr":"Tout le monde sourit et fait signe","hi":"सब मुस्कुराते और हाथ हिलाते हैं","ur":"سب مسکراتے اور ہاتھ ہلاتے ہیں","bn":"সবাই হাসে ও হাত নাড়ে","ml":"എല്ലാവരും പുഞ്ചിരിച്ച് കൈവീശുന്നു","ne":"सबै मुस्कुराउँछन् र हात हल्लाउँछन्","fil":"Lahat ngumingiti at kumakaway","id":"Semua tersenyum dan melambai","zh":"大家微笑挥手","ru":"Все улыбаются и машут","tr":"Herkes gülümseyip el sallar","es":"Todos sonríen y saludan"},"scenes":1},{"key":"actionhero","em":"💥","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"بطل أكشن","en":"Action hero","fr":"Héros d’action","hi":"एक्शन हीरो","ur":"ایکشن ہیرو","bn":"অ্যাকশন হিরো","ml":"ആക്ഷൻ ഹീറോ","ne":"एक्सन हिरो","fil":"Action hero","id":"Pahlawan aksi","zh":"动作英雄","ru":"Герой боевика","tr":"Aksiyon kahramanı","es":"Héroe de acción"},"sub":{"ar":"مشي بطيء وانفجار خلفيّ ولقطة ملحميّة","en":"Slow walk, blast behind and an epic shot","fr":"Marche lente, explosion derrière, plan épique","hi":"धीमी चाल, पीछे धमाका, एपिक शॉट","ur":"سست چال، پیچھے دھماکہ، شاندار شاٹ","bn":"ধীর হাঁটা, পেছনে বিস্ফোরণ, এপিক শট","ml":"പതിഞ്ഞ നടത്തം, പിന്നിൽ സ്ഫോടനം, എപ്പിക് ഷോട്ട്","ne":"बिस्तारै हिँडाइ, पछाडि विस्फोट, महाकाव्य सट","fil":"Mabagal na lakad, pagsabog sa likod","id":"Jalan pelan, ledakan di belakang","zh":"慢走、身后爆炸的史诗镜头","ru":"Медленный шаг, взрыв позади","tr":"Ağır yürüyüş, arkada patlama","es":"Caminar lento, explosión detrás"},"scenes":1},{"key":"paintingalive","em":"🖌️","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"لوحة زيتيّة تتحرّك","en":"Oil painting comes alive","fr":"La peinture s’anime","hi":"तैलचित्र जीवंत","ur":"آئل پینٹنگ زندہ","bn":"তৈলচিত্র জীবন্ত","ml":"എണ്ണച്ചായ ചിത്രം ജീവിക്കുന്നു","ne":"तैलचित्र जीवन्त","fil":"Nabubuhay ang oil painting","id":"Lukisan minyak hidup","zh":"油画动起来","ru":"Картина оживает","tr":"Yağlı boya canlanır","es":"El óleo cobra vida"},"sub":{"ar":"ضربات فرشاة تتحرّك والصورة تنبض","en":"Brush strokes move and the image breathes","fr":"Les coups de pinceau bougent","hi":"ब्रश स्ट्रोक हिलते हैं","ur":"برش اسٹروک حرکت کرتے ہیں","bn":"ব্রাশের আঁচড় নড়ে","ml":"ബ്രഷ് സ്ട്രോക്കുകൾ ചലിക്കുന്നു","ne":"ब्रस स्ट्रोक चल्छन्","fil":"Gumagalaw ang mga brush stroke","id":"Sapuan kuas bergerak","zh":"笔触流动，画面呼吸","ru":"Мазки движутся, картина дышит","tr":"Fırça darbeleri hareket eder","es":"Las pinceladas se mueven"},"scenes":1},{"key":"miniature","em":"🔍","photo":"req","engine":"veo","ratio":"1280:720","kind":"none","title":{"ar":"عالم مصغّر","en":"Miniature world","fr":"Monde miniature","hi":"लघु दुनिया","ur":"چھوٹی دنیا","bn":"ক্ষুদ্র জগৎ","ml":"ചെറുലോകം","ne":"सानो संसार","fil":"Miniature world","id":"Dunia mini","zh":"微缩世界","ru":"Мир в миниатюре","tr":"Minyatür dünya","es":"Mundo en miniatura"},"sub":{"ar":"تأثير الميل والتحويل يجعل المشهد لعبة","en":"Tilt-shift turns the scene into a toy world","fr":"Effet tilt-shift : la scène devient un jouet","hi":"टिल्ट-शिफ्ट से दृश्य खिलौना","ur":"ٹلٹ شفٹ سے منظر کھلونا","bn":"টিল্ট-শিফটে দৃশ্য খেলনা","ml":"ടിൽട്ട്-ഷിഫ്റ്റ് രംഗം കളിപ്പാട്ടമാക്കുന്നു","ne":"टिल्ट-सिफ्टले दृश्य खेलौना बनाउँछ","fil":"Ginagawang laruan ang eksena","id":"Tilt-shift jadikan adegan mainan","zh":"移轴效果把场景变成模型","ru":"Тилт-шифт превращает сцену в игрушку","tr":"Tilt-shift sahneyi oyuncağa çevirir","es":"El tilt-shift lo vuelve juguete"},"scenes":1},{"key":"underwater","em":"🐠","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"تحت الماء","en":"Underwater","fr":"Sous l’eau","hi":"पानी के नीचे","ur":"پانی کے نیچے","bn":"পানির নিচে","ml":"വെള്ളത്തിനടിയിൽ","ne":"पानीमुनि","fil":"Sa ilalim ng tubig","id":"Bawah air","zh":"水下世界","ru":"Под водой","tr":"Su altında","es":"Bajo el agua"},"sub":{"ar":"أشعة شمس وفقاعات وأسماك ملوّنة","en":"Sun rays, bubbles and colourful fish","fr":"Rayons, bulles et poissons colorés","hi":"सूरज की किरणें, बुलबुले और मछलियाँ","ur":"سورج کی کرنیں، بلبلے اور مچھلیاں","bn":"সূর্যরশ্মি, বুদবুদ ও রঙিন মাছ","ml":"സൂര്യരശ്മി, കുമിളകൾ, മീനുകൾ","ne":"सूर्यको किरण, बुलबुले र माछा","fil":"Sinag, bula at makukulay na isda","id":"Sinar, gelembung dan ikan warna-warni","zh":"阳光、气泡与彩色鱼群","ru":"Лучи, пузыри и рыбки","tr":"Işınlar, kabarcıklar ve balıklar","es":"Rayos, burbujas y peces"},"scenes":1},{"key":"weathershift","em":"🌦️","photo":"req","engine":"veo","ratio":"1280:720","kind":"none","title":{"ar":"الطقس يتبدّل","en":"The weather shifts","fr":"Le temps change","hi":"मौसम बदलता है","ur":"موسم بدلتا ہے","bn":"আবহাওয়া বদলায়","ml":"കാലാവസ്ഥ മാറുന്നു","ne":"मौसम बदलिन्छ","fil":"Nagbabago ang panahon","id":"Cuaca berubah","zh":"四季变换","ru":"Погода меняется","tr":"Hava değişir","es":"El clima cambia"},"sub":{"ar":"من شمس إلى مطر إلى ثلج في لقطة واحدة","en":"Sun to rain to snow in one shot","fr":"Du soleil à la pluie puis la neige","hi":"धूप से बारिश फिर बर्फ","ur":"دھوپ سے بارش پھر برف","bn":"রোদ থেকে বৃষ্টি তারপর তুষার","ml":"വെയിൽ, മഴ, മഞ്ഞ് ഒറ്റ ഷോട്ടിൽ","ne":"घामदेखि वर्षा र हिउँसम्म","fil":"Araw, ulan at niyebe sa isang shot","id":"Panas, hujan, salju dalam satu bidikan","zh":"一镜之内晴雨雪变换","ru":"Солнце, дождь и снег в одном кадре","tr":"Güneş, yağmur ve kar tek çekimde","es":"Sol, lluvia y nieve en una toma"},"scenes":1},{"key":"neonnight","em":"🌃","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"ليل النيون","en":"Neon night","fr":"Nuit néon","hi":"नियॉन रात","ur":"نیون رات","bn":"নিয়ন রাত","ml":"നിയോൺ രാത്രി","ne":"निअन रात","fil":"Gabing neon","id":"Malam neon","zh":"霓虹之夜","ru":"Неоновая ночь","tr":"Neon gece","es":"Noche de neón"},"sub":{"ar":"شارع ممطر وأضواء ملوّنة وانعكاسات","en":"Rainy street, coloured lights and reflections","fr":"Rue mouillée, lumières et reflets","hi":"बारिश वाली सड़क, रंगीन रोशनी","ur":"بارش والی سڑک، رنگین روشنیاں","bn":"ভেজা রাস্তা, রঙিন আলো","ml":"മഴ നനഞ്ഞ തെരുവ്, വർണ വെളിച്ചം","ne":"वर्षाको सडक, रङ्गीन बत्ती","fil":"Basang kalye at makukulay na ilaw","id":"Jalan basah dan lampu warna","zh":"雨夜街头与霓虹倒影","ru":"Мокрая улица и неон","tr":"Yağmurlu sokak ve neon","es":"Calle mojada y luces de neón"},"scenes":1},{"key":"calligraphy","em":"✒️","photo":"none","engine":"veo","ratio":"720:1280","kind":"sentence","title":{"ar":"الخطّ العربيّ يتشكّل","en":"Arabic calligraphy forms","fr":"La calligraphie arabe se forme","hi":"अरबी सुलेख बनता है","ur":"عربی خطاطی بنتی ہے","bn":"আরবি ক্যালিগ্রাফি গড়ে ওঠে","ml":"അറബിക് കാലിഗ്രഫി രൂപപ്പെടുന്നു","ne":"अरबी सुलेख बन्छ","fil":"Nabubuo ang Arabic calligraphy","id":"Kaligrafi Arab terbentuk","zh":"阿拉伯书法成形","ru":"Арабская каллиграфия","tr":"Arap hattı oluşur","es":"La caligrafía árabe se forma"},"sub":{"ar":"الحبر يجري ويكتب جملتك ثمّ يتحوّل مشهدًا","en":"Ink flows into your sentence, then a scene","fr":"L’encre écrit votre phrase puis une scène","hi":"स्याही आपका वाक्य लिखती है","ur":"سیاہی آپ کا جملہ لکھتی ہے","bn":"কালি আপনার বাক্য লেখে","ml":"മഷി നിങ്ങളുടെ വാക്യം എഴുതുന്നു","ne":"मसीले तपाईंको वाक्य लेख्छ","fil":"Dumadaloy ang tinta sa iyong pangungusap","id":"Tinta menulis kalimat Anda","zh":"墨迹写出你的句子","ru":"Чернила выводят вашу фразу","tr":"Mürekkep cümlenizi yazar","es":"La tinta escribe tu frase"},"scenes":1},{"key":"actionfigure","em":"🧸","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"فيغر أكشن","en":"Action figure","fr":"Figurine d’action","es":"Figura de acción","tr":"Aksiyon figürü","ru":"Фигурка-игрушка","hi":"एक्शन फिगर","ur":"ایکشن فگر","bn":"অ্যাকশন ফিগার","ne":"एक्सन फिगर","fil":"Action figure","id":"Action figure","zh":"动作人偶","ml":"ആക്ഷൻ ഫിഗർ"},"sub":{"ar":"تتحول إلى لعبة فيغر في علبتها","en":"You, packaged as a toy figure","fr":"Vous, en figurine sous blister","es":"Tú, como figura de juguete empacada","tr":"Ambalajlı oyuncak figür halin","ru":"Ты в виде игрушки в упаковке","hi":"पैक की गई खिलौना फिगर","ur":"پیک شدہ کھلونا فگر","bn":"প্যাকেটে মোড়া খেলনা ফিগার","ne":"प्याकेजमा खेलौना फिगर","fil":"Naka-package na toy figure","id":"Kamu jadi action figure dalam kemasan","zh":"化身为盒装玩具人偶","ml":"പാക്ക് ചെയ്ത കളിപ്പാട്ട ഫിഗർ"},"scenes":1},{"key":"superhero","em":"🦸","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"بطل خارق","en":"Superhero","fr":"Super-héros","es":"Superhéroe","tr":"Süper kahraman","ru":"Супергерой","hi":"सुपरहीरो","ur":"سپر ہیرو","bn":"সুপারহিরো","ne":"सुपरहिरो","fil":"Superhero","id":"Pahlawan super","zh":"超级英雄","ml":"സൂപ്പർഹീറോ"},"sub":{"ar":"ملابسك تتحول لزيّ بطل خارق","en":"Your outfit becomes a superhero suit","fr":"Votre tenue devient un costume de héros","es":"Tu ropa se vuelve traje de héroe","tr":"Kıyafetin süper kahraman kostümüne dönüşür","ru":"Твоя одежда — костюм супергероя","hi":"तुम्हारी पोशाक सुपरहीरो सूट बनती है","ur":"تمہارا لباس سپر ہیرو سوٹ بنتا ہے","bn":"তোমার পোশাক সুপারহিরো স্যুট হয়ে যায়","ne":"तिम्रो पोशाक सुपरहिरो सुटमा बदलिन्छ","fil":"Nagiging superhero suit ang damit mo","id":"Pakaianmu berubah jadi kostum superhero","zh":"衣服变身超级英雄战袍","ml":"വസ്ത്രം സൂപ്പർഹീറോ സ്യൂട്ടായി മാറുന്നു"},"scenes":1},{"key":"catwalk","em":"👠","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"عرض أزياء","en":"Runway walk","fr":"Défilé de mode","es":"Pasarela de moda","tr":"Podyum yürüyüşü","ru":"Подиум","hi":"रनवे वॉक","ur":"رن وے واک","bn":"র্যাম্প ওয়াক","ne":"र्याम्प वाक","fil":"Runway walk","id":"Jalan catwalk","zh":"走秀","ml":"റാംപ് വാക്ക്"},"sub":{"ar":"تمشي على المنصّة وسط الفلاشات","en":"You strut the runway under flashes","fr":"Vous défilez sous les flashs","es":"Caminas la pasarela entre flashes","tr":"Flaşlar altında podyumda yürürsün","ru":"Идёшь по подиуму под вспышками","hi":"फ्लैश के बीच रैंप पर चलना","ur":"فلیش کے درمیان ریمپ پر چلنا","bn":"ফ্ল্যাশের মধ্যে র্যাম্পে হাঁটা","ne":"फ्ल्यासहरूको बीच र्याम्पमा हिँड्नु","fil":"Lumalakad sa runway sa gitna ng flash","id":"Melenggang di catwalk di antara kilatan kamera","zh":"在镁光灯下走秀","ml":"ഫ്ലാഷുകൾക്കിടയിൽ റാംപിൽ നടക്കുന്നു"},"scenes":1},{"key":"animeaction","em":"⚔️","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"أنمي أكشن","en":"Anime action","fr":"Anime action","es":"Anime de acción","tr":"Aksiyon anime","ru":"Аниме-экшн","hi":"एनीमे एक्शन","ur":"اینیمی ایکشن","bn":"অ্যানিমে অ্যাকশন","ne":"एनिमे एक्सन","fil":"Anime action","id":"Anime aksi","zh":"热血动漫","ml":"ആനിമേ ആക്ഷൻ"},"sub":{"ar":"بوقفة بطوليّة وخطوط سرعة","en":"Heroic pose with dramatic speed lines","fr":"Pose héroïque et lignes de vitesse","es":"Pose heroica con líneas de velocidad","tr":"Kahramanca poz ve hız çizgileri","ru":"Героическая поза и линии скорости","hi":"वीर मुद्रा और गति रेखाएँ","ur":"بہادر انداز اور رفتار کی لکیریں","bn":"বীরত্বপূর্ণ ভঙ্গি ও গতিরেখা","ne":"वीर मुद्रा र गति रेखाहरू","fil":"Makabayaning pose na may speed lines","id":"Gaya heroik dengan garis kecepatan","zh":"热血姿态搭配动感速度线","ml":"വീരഭാവവും സ്പീഡ് ലൈനുകളും"},"scenes":1},{"key":"claymation","em":"🏺","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"صلصال متحرّك","en":"Claymation","fr":"Pâte à modeler animée","es":"Animación en plastilina","tr":"Kilden canlandırma","ru":"Пластилиновая анимация","hi":"क्ले एनिमेशन","ur":"کلے اینیمیشن","bn":"ক্লে অ্যানিমেশন","ne":"क्ले एनिमेसन","fil":"Claymation","id":"Animasi tanah liat","zh":"黏土定格动画","ml":"ക്ലേമേഷൻ"},"sub":{"ar":"شخصيّة من الصلصال بحركة توقّف","en":"A clay character, stop-motion style","fr":"Un personnage en pâte à modeler","es":"Un personaje de plastilina animado","tr":"Kilden, stop-motion bir karakter","ru":"Персонаж из пластилина в стиле стоп-моушен","hi":"क्ले से बना स्टॉप-मोशन किरदार","ur":"کلے سے بنا اسٹاپ موشن کردار","bn":"ক্লে দিয়ে তৈরি স্টপ-মোশন চরিত্র","ne":"क्लेबाट बनेको स्टप-मोसन पात्र","fil":"Karakter na clay, stop-motion na istilo","id":"Karakter tanah liat gaya stop-motion","zh":"定格动画风格的黏土角色","ml":"ക്ലേയിൽ തീർത്ത സ്റ്റോപ്പ്-മോഷൻ കഥാപാത്രം"},"scenes":1},{"key":"legofy","em":"🧱","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"نسخة ليغو","en":"LEGO version","fr":"Version LEGO","es":"Versión LEGO","tr":"LEGO hali","ru":"Версия LEGO","hi":"लेगो वर्ज़न","ur":"لیگو ورژن","bn":"লেগো ভার্সন","ne":"लेगो संस्करण","fil":"LEGO version","id":"Versi LEGO","zh":"乐高版","ml":"ലെഗോ പതിപ്പ്"},"sub":{"ar":"تتحول إلى شخصيّة ليغو صغيرة","en":"You, as a tiny LEGO minifigure","fr":"Vous, en petite figurine LEGO","es":"Tú, como una figura LEGO","tr":"Küçük bir LEGO figürüsün","ru":"Ты — маленькая фигурка LEGO","hi":"छोटा लेगो फिगर बन जाना","ur":"چھوٹا لیگو فگر بن جانا","bn":"ছোট্ট লেগো ফিগার হয়ে ওঠা","ne":"सानो लेगो फिगर बन्नु","fil":"Naging maliit na LEGO figure","id":"Kamu jadi mini figur LEGO","zh":"化身迷你乐高人仔","ml":"ചെറിയ ലെഗോ ഫിഗറായി മാറുന്നു"},"scenes":1},{"key":"vhsflashback","em":"📼","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"شريط VHS قديم","en":"Old VHS tape","fr":"Vieille cassette VHS","es":"Cinta VHS antigua","tr":"Eski VHS kaseti","ru":"Старая VHS-кассета","hi":"पुरानी वीएचएस टेप","ur":"پرانی وی ایچ ایس ٹیپ","bn":"পুরনো ভিএইচএস টেপ","ne":"पुरानो भिएचएस टेप","fil":"Lumang VHS tape","id":"Kaset VHS lawas","zh":"复古VHS录像带","ml":"പഴയ വിഎച്ച്എസ് ടേപ്പ്"},"sub":{"ar":"بإحساس كاميرا التسعينات المنزليّة","en":"That warm 90s camcorder feel","fr":"L’ambiance caméscope des années 90","es":"Ese aire de videocámara de los 90","tr":"90’ların kamera dokusuyla","ru":"С теплом домашней камеры 90-х","hi":"नब्बे के दशक के कैमरे का एहसास","ur":"نوے کی دہائی کے کیمرے کا احساس","bn":"নব্বইয়ের ক্যামেরার সেই অনুভূতি","ne":"नब्बेको दशकको क्यामेराको अनुभूति","fil":"Yung pakiramdam ng camcorder noong ’90s","id":"Nuansa handycam era 90-an","zh":"重现九十年代摄像机的温暖质感","ml":"തൊണ്ണൂറുകളിലെ ക്യാമറ അനുഭവം"},"scenes":1},{"key":"podcastclip","em":"🗣️","photo":"req","engine":"veo","ratio":"720:1280","kind":"sentence","title":{"ar":"لقطة بودكاست","en":"Podcast clip","fr":"Extrait de podcast","es":"Clip de podcast","tr":"Podcast klibi","ru":"Клип подкаста","hi":"पॉडकास्ट क्लिप","ur":"پوڈ کاسٹ کلپ","bn":"পডকাস্ট ক্লিপ","ne":"पोडकास्ट क्लिप","fil":"Podcast clip","id":"Klip podcast","zh":"播客片段","ml":"പോഡ്കാസ്റ്റ് ക്ലിപ്പ്"},"sub":{"ar":"تتكلم أمام مايك الاستوديو","en":"You speak into a studio mic","fr":"Vous parlez au micro du studio","es":"Hablas frente al micrófono de estudio","tr":"Stüdyo mikrofonuna konuşursun","ru":"Ты говоришь в студийный микрофон","hi":"स्टूडियो माइक पर बोलना","ur":"اسٹوڈیو مائیک پر بات کرنا","bn":"স্টুডিও মাইকে কথা বলা","ne":"स्टुडियो माइकमा बोल्नु","fil":"Nagsasalita ka sa studio mic","id":"Kamu bicara di depan mic studio","zh":"对着录音室话筒讲话","ml":"സ്റ്റുഡിയോ മൈക്കിൽ സംസാരിക്കുന്നു"},"scenes":1},{"key":"dayinlife","em":"🌅","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"يوم في حياتي","en":"A day in my life","fr":"Une journée dans ma vie","es":"Un día en mi vida","tr":"Hayatımdan bir gün","ru":"День из моей жизни","hi":"मेरी ज़िंदगी का एक दिन","ur":"میری زندگی کا ایک دن","bn":"আমার জীবনের একটি দিন","ne":"मेरो जीवनको एक दिन","fil":"Isang araw sa buhay ko","id":"Satu hari dalam hidupku","zh":"我的一天","ml":"എന്റെ ജീവിതത്തിലെ ഒരു ദിവസം"},"sub":{"ar":"من الصباح للخروج بقصّات سريعة","en":"Morning to out-the-door, quick cuts","fr":"Du matin à la sortie, montage rapide","es":"De la mañana a salir, cortes rápidos","tr":"Sabahtan çıkışa, hızlı kesmelerle","ru":"От утра до выхода — быстрый монтаж","hi":"सुबह से बाहर तक, तेज़ कट्स","ur":"صبح سے باہر تک، تیز کٹس","bn":"সকাল থেকে বেরোনো পর্যন্ত, দ্রুত কাট","ne":"बिहानदेखि बाहिर निस्कनेसम्म, छिटो कट","fil":"Umaga hanggang labasan, mabilisang cuts","id":"Dari pagi sampai keluar rumah, potongan cepat","zh":"从清晨到出门,快节奏剪辑","ml":"രാവിലെ മുതൽ പുറത്തിറങ്ങുന്നത് വരെ, വേഗത്തിലുള്ള കട്ടുകൾ"},"scenes":1},{"key":"birthdaybash","em":"🎂","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"حفلة عيد ميلاد","en":"Birthday celebration","fr":"Fête d’anniversaire","es":"Fiesta de cumpleaños","tr":"Doğum günü kutlaması","ru":"День рождения","hi":"जन्मदिन का जश्न","ur":"سالگرہ کی تقریب","bn":"জন্মদিনের উদযাপন","ne":"जन्मदिन उत्सव","fil":"Kaarawan celebration","id":"Perayaan ulang tahun","zh":"生日派对","ml":"ജന്മദിന ആഘോഷം"},"sub":{"ar":"تنفخ الشموع وسط البالونات","en":"You blow out candles among balloons","fr":"Vous soufflez les bougies parmi les ballons","es":"Soplas las velas entre globos","tr":"Balonlar arasında mumları üflersin","ru":"Задуваешь свечи среди шаров","hi":"गुब्बारों के बीच मोमबत्तियाँ बुझाना","ur":"غباروں کے درمیان موم بتیاں بجھانا","bn":"বেলুনের মাঝে মোমবাতি নেভানো","ne":"बेलुनहरूको बीच मैनबत्ती फुक्नु","fil":"Sinisindihan ang kandila sa gitna ng lobo","id":"Meniup lilin di antara balon","zh":"在气球环绕中吹灭蜡烛","ml":"ബലൂണുകൾക്കിടയിൽ മെഴുകുതിരി ഊതുന്നു"},"scenes":1},{"key":"tears","em":"😢","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"ترند الدموع","en":"AI tears","fr":"Larmes IA","es":"Lágrimas IA","tr":"Yapay zekâ gözyaşı","ru":"ИИ-слёзы","hi":"एआई आँसू","ur":"اے آئی آنسو","bn":"এআই কান্না","ne":"एआई आँसु","fil":"AI na luha","id":"Air mata AI","zh":"AI落泪","ml":"എഐ കണ്ണീർ"},"sub":{"ar":"وجهك يبتسم ثمّ تدمع عيونك","en":"Your smile slowly turns to tears","fr":"Votre sourire se change en larmes","es":"Tu sonrisa se convierte en lágrimas","tr":"Gülümsemen yavaşça gözyaşına dönüşür","ru":"Улыбка медленно сменяется слезами","hi":"मुस्कान का धीरे-धीरे आँसुओं में बदलना","ur":"مسکراہٹ کا آہستہ آہستہ آنسوؤں میں بدلنا","bn":"হাসি ধীরে ধীরে কান্নায় বদলে যাওয়া","ne":"मुस्कान बिस्तारै आँसुमा बदलिनु","fil":"Ang ngiti mo ay unti-unting nagiging luha","id":"Senyummu perlahan berubah jadi air mata","zh":"微笑慢慢变成泪水","ml":"പുഞ്ചിരി പതുക്കെ കണ്ണീരായി മാറുന്നു"},"scenes":1},{"key":"saveyourself","em":"🧗","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"من ينقذك؟","en":"Who saves you?","fr":"Qui vous sauve ?","es":"¿Quién te salva?","tr":"Seni kim kurtarır?","ru":"Кто тебя спасёт?","hi":"आपको कौन बचाएगा?","ur":"آپ کو کون بچائے گا؟","bn":"কে আপনাকে বাঁচাবে?","ne":"तपाईंलाई कसले बचाउँछ?","fil":"Sino ang sasagip sa'yo?","id":"Siapa yang menyelamatkanmu?","zh":"谁来救你？","ml":"നിങ്ങളെ ആര് രക്ഷിക്കും?"},"sub":{"ar":"تتعلّق بحافّة جرف وتنقذك نسختك الأقوى","en":"Your stronger self pulls you up from a cliff","fr":"Votre double plus fort vous hisse du précipice","es":"Tu yo más fuerte te rescata del acantilado","tr":"Daha güçlü halin seni uçurumdan çeker","ru":"Сильная версия тебя вытаскивает с обрыва","hi":"आपका मज़बूत रूप आपको चट्टान से ऊपर खींच लेता है","ur":"آپ کا مضبوط روپ آپ کو چٹان سے اوپر کھینچ لیتا ہے","bn":"আপনার শক্তিশালী রূপ আপনাকে খাদ থেকে টেনে তোলে","ne":"तपाईंको बलियो रूपले तपाईंलाई भीरबाट माथि तान्छ","fil":"Hinila ka paakyat ng mas malakas na ikaw","id":"Dirimu yang lebih kuat menarikmu dari tebing","zh":"更强大的自己把你从悬崖拉上来","ml":"കരുത്തുള്ള നിങ്ങൾ തന്നെ നിങ്ങളെ പാറക്കെട്ടിൽ നിന്ന് വലിച്ചുകയറ്റുന്നു"},"scenes":1,"maxPeople":1},{"key":"flyingcar","em":"🚀","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"سيارتي تطير","en":"My car flies","fr":"Ma voiture vole","es":"Mi coche vuela","tr":"Arabam uçuyor","ru":"Моя машина летит","hi":"मेरी कार उड़ती है","ur":"میری گاڑی اُڑتی ہے","bn":"আমার গাড়ি উড়ছে","ne":"मेरो कार उड्छ","fil":"Lumilipad ang kotse ko","id":"Mobilku terbang","zh":"我的车飞起来了","ml":"എന്റെ കാർ പറക്കുന്നു"},"sub":{"ar":"سيارتك ترتفع بنفّاثات، تلفّ في الهوا فوق السيارات وتنزل على كفراتها","en":"Your car lifts on thrusters, rolls over the traffic and lands","fr":"Votre voiture décolle, fait un tonneau au-dessus du trafic et atterrit","es":"Tu coche despega con propulsores, gira sobre el tráfico y aterriza","tr":"Araban iticilerle yükselir, trafiğin üstünde döner ve yere iner","ru":"Машина взлетает на двигателях, крутит бочку над пробкой и приземляется","hi":"आपकी कार थ्रस्टर से उठती है और ट्रैफ़िक के ऊपर पलटी खाकर उतरती है","ur":"آپ کی گاڑی تھرسٹر سے اٹھتی ہے اور ٹریفک کے اوپر پلٹی کھا کر اترتی ہے","bn":"আপনার গাড়ি থ্রাস্টারে উঠে যানজটের ওপর পাক খেয়ে নামে","ne":"तपाईंको कार थ्रस्टरले उठ्छ र जामको माथि घुमेर अवतरण गर्छ","fil":"Umaangat ang kotse mo, umiikot sa ibabaw ng trapik at lumalapag","id":"Mobilmu naik dengan pendorong, berputar di atas macet lalu mendarat","zh":"你的车靠推进器升空，在车流上空翻滚后稳稳落地","ml":"നിങ്ങളുടെ കാർ ത്രസ്റ്ററിൽ ഉയർന്ന് ട്രാഫിക്കിന് മുകളിൽ കറങ്ങി ഇറങ്ങുന്നു"},"scenes":1},{"key":"jetflyover","em":"✈️","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"الطيارة فوق السيارة","en":"Jet over my car","fr":"Avion au-dessus de ma voiture","es":"Avión sobre mi coche","tr":"Arabamın üstünde jet","ru":"Истребитель над машиной","hi":"कार के ऊपर जेट","ur":"گاڑی کے اوپر جیٹ","bn":"গাড়ির ওপর যুদ্ধবিমান","ne":"कारमाथि जेट","fil":"Jet sa ibabaw ng kotse","id":"Jet di atas mobilku","zh":"战机飞过我的车","ml":"കാറിന് മുകളിൽ ജെറ്റ്"},"sub":{"ar":"سيلفي من سقف سيارتك وطيارة حربيّة تعبر فوقك","en":"Sunroof selfie as a fighter jet roars overhead","fr":"Selfie par le toit ouvrant, un avion de chasse passe","es":"Selfie desde el techo solar mientras pasa un caza","tr":"Sunroof selfisi, üstünden savaş uçağı geçer","ru":"Селфи через люк, над тобой проносится истребитель","hi":"सनरूफ़ सेल्फ़ी और ऊपर से गुज़रता लड़ाकू विमान","ur":"سن روف سیلفی اور اوپر سے گزرتا لڑاکا طیارہ","bn":"সানরুফ সেলফি, মাথার ওপর দিয়ে যুদ্ধবিমান উড়ে যায়","ne":"सनरुफ सेल्फी, माथिबाट लडाकु विमान गुज्रन्छ","fil":"Sunroof selfie habang dumadaan ang fighter jet","id":"Selfie dari sunroof saat jet tempur melintas","zh":"天窗自拍，战斗机从头顶呼啸而过","ml":"സൺറൂഫ് സെൽഫി, മുകളിലൂടെ യുദ്ധവിമാനം പായുന്നു"},"scenes":1},{"key":"lostfilm80s","em":"🎞️","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"فيلم ضائع من الثمانينات","en":"Lost 80s film","fr":"Film perdu des années 80","es":"Película perdida de los 80","tr":"Kayıp 80'ler filmi","ru":"Потерянный фильм 80-х","hi":"80 के दशक की खोई फ़िल्म","ur":"80 کی دہائی کی گمشدہ فلم","bn":"আশির দশকের হারানো ছবি","ne":"८० दशकको हराएको फिल्म","fil":"Nawawalang pelikula ng 80s","id":"Film 80-an yang hilang","zh":"失落的80年代电影","ml":"80കളിലെ നഷ്ടപ്പെട്ട സിനിമ"},"sub":{"ar":"ترقص على أطراف أصابعك في حظيرة قدّام أميرة خايفة","en":"You tiptoe-dance in a barn before a frightened princess","fr":"Vous dansez sur la pointe des pieds devant une princesse effrayée","es":"Bailas de puntillas en un granero ante una princesa asustada","tr":"Korkmuş bir prensesin önünde ahırda parmak uçlarında dans edersin","ru":"Ты танцуешь на цыпочках в амбаре перед испуганной принцессой","hi":"आप डरी हुई राजकुमारी के सामने खलिहान में पंजों के बल नाचते हैं","ur":"آپ خوفزدہ شہزادی کے سامنے گودام میں پنجوں کے بل ناچتے ہیں","bn":"আপনি ভীত রাজকন্যার সামনে খামারঘরে পায়ের আঙুলে ভর দিয়ে নাচেন","ne":"तपाईं डराएकी राजकुमारीको अगाडि गोठमा औंलाको टुप्पोमा नाच्नुहुन्छ","fil":"Sumasayaw ka nang patiyad sa kamalig sa harap ng takot na prinsesa","id":"Kamu menari berjinjit di lumbung di depan putri yang ketakutan","zh":"你在谷仓里踮着脚尖跳舞，公主吓得直往后退","ml":"ഭയന്ന രാജകുമാരിക്ക് മുന്നിൽ കളപ്പുരയിൽ നിങ്ങൾ വിരൽത്തുമ്പിൽ നൃത്തം ചെയ്യുന്നു"},"scenes":1},{"key":"zombielove","em":"🧟","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"قصّة حبّ الزومبي","en":"Zombie love story","fr":"Amour zombie","es":"Amor zombi","tr":"Zombi aşkı","ru":"Любовь и зомби","hi":"ज़ॉम्बी प्रेम कहानी","ur":"زومبی محبت کی کہانی","bn":"জম্বি প্রেমের গল্প","ne":"जोम्बी प्रेमकथा","fil":"Zombie love story","id":"Kisah cinta zombi","zh":"僵尸爱情故事","ml":"സോംബി പ്രണയകഥ"},"sub":{"ar":"حبيبك صار زومبي وتحضنه رغم كل شي","en":"Your love turned zombie — you hug anyway","fr":"Votre moitié devient zombie, vous l'enlacez quand même","es":"Tu amor se volvió zombi y aun así lo abrazas","tr":"Sevdiğin zombiye dönüştü, yine de sarılırsın","ru":"Любимый стал зомби, но ты всё равно обнимаешь","hi":"प्रियजन ज़ॉम्बी बन गया, फिर भी आप उसे गले लगाते हैं","ur":"پیارا زومبی بن گیا، پھر بھی آپ اسے گلے لگاتے ہیں","bn":"প্রিয়জন জম্বি হয়ে গেছে, তবু আপনি জড়িয়ে ধরেন","ne":"प्रियजन जोम्बी बने पनि तपाईं अँगालो हाल्नुहुन्छ","fil":"Naging zombie ang mahal mo, yakap pa rin","id":"Kekasihmu jadi zombi, tetap kamu peluk","zh":"爱人变成僵尸，你仍然拥抱","ml":"പ്രിയപ്പെട്ടയാൾ സോംബിയായി, എന്നിട്ടും നിങ്ങൾ ആലിംഗനം ചെയ്യുന്നു"},"scenes":1},{"key":"standstill","em":"🕴️","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"أنا ثابت والكل يرقص","en":"I stand, they dance","fr":"Je reste immobile, ils dansent","es":"Quieto mientras bailan","tr":"Ben duruyorum, herkes dans ediyor","ru":"Я стою, все танцуют","hi":"मैं स्थिर, सब नाचते हैं","ur":"میں ساکت، سب ناچتے ہیں","bn":"আমি স্থির, সবাই নাচে","ne":"म स्थिर, सबै नाच्छन्","fil":"Nakatigil ako, sumasayaw sila","id":"Aku diam, semua menari","zh":"我不动，全场在跳","ml":"ഞാൻ നിശ്ചലം, എല്ലാവരും നൃത്തം"},"sub":{"ar":"واقف بثبات ووراك مئات يرقصون بنفس الحركة","en":"You stay still as hundreds dance in sync behind you","fr":"Vous restez immobile, des centaines dansent derrière","es":"Tú quieto, cientos bailan sincronizados detrás","tr":"Sen kıpırdamazken arkanda yüzlerce kişi dans eder","ru":"Ты неподвижен, а сотни танцуют синхронно позади","hi":"आप स्थिर, पीछे सैकड़ों लोग एक साथ नाचते हैं","ur":"آپ ساکت، پیچھے سیکڑوں لوگ ایک ساتھ ناچتے ہیں","bn":"আপনি স্থির, পেছনে শত শত মানুষ একসাথে নাচে","ne":"तपाईं स्थिर, पछाडि सयौं जना एकसाथ नाच्छन्","fil":"Nakatayo ka habang daan-daan ang sabay na sumasayaw","id":"Kamu diam, ratusan orang menari serempak di belakang","zh":"你一动不动，身后数百人整齐起舞","ml":"നിങ്ങൾ നിശ്ചലം, പിന്നിൽ നൂറുകണക്കിന് പേർ ഒരുമിച്ച് നൃത്തം ചെയ്യുന്നു"},"scenes":1},{"key":"sorryreveal","em":"😅","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"سامحوني.. هذي الحقيقة","en":"I'm so sorry","fr":"Désolé…","es":"Lo siento mucho","tr":"Çok özür dilerim","ru":"Простите меня","hi":"माफ़ करना","ur":"معاف کرنا","bn":"দুঃখিত","ne":"माफ गर्नुहोस्","fil":"Pasensya na","id":"Maaf banget","zh":"对不起啦","ml":"ക്ഷമിക്കണം"},"sub":{"ar":"نسخة أسطوريّة منك ثمّ صورتك الحقيقيّة","en":"An epic you, then the real photo","fr":"Une version épique de vous, puis la vraie photo","es":"Una versión épica de ti y luego la foto real","tr":"Destansı bir sen, sonra gerçek fotoğraf","ru":"Эпичная версия тебя, а потом настоящее фото","hi":"आपका शानदार रूप, फिर असली फ़ोटो","ur":"آپ کا شاندار روپ، پھر اصل تصویر","bn":"আপনার মহাকাব্যিক রূপ, তারপর আসল ছবি","ne":"तपाईंको महाकाव्यिक रूप, त्यसपछि असली फोटो","fil":"Isang epic na ikaw, saka ang totoong litrato","id":"Versi epik dirimu, lalu foto aslinya","zh":"先是史诗版的你，再是真实照片","ml":"ഇതിഹാസ രൂപത്തിൽ നിങ്ങൾ, പിന്നെ യഥാർത്ഥ ഫോട്ടോ"},"scenes":1,"maxPeople":1},{"key":"spanishrap","em":"🔊","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"الراب الإسباني","en":"Spanish rap","fr":"Rap espagnol","es":"Rap en español","tr":"İspanyolca rap","ru":"Испанский рэп","hi":"स्पेनिश रैप","ur":"ہسپانوی ریپ","bn":"স্প্যানিশ র্যাপ","ne":"स्पेनिस र्याप","fil":"Spanish rap","id":"Rap Spanyol","zh":"西班牙说唱","ml":"സ്പാനിഷ് റാപ്പ്"},"sub":{"ar":"تردّ بالراب على مغنّي الشارع وتهزّ كتوفك والناس تصوّر","en":"You answer a street rapper with a shoulder-bounce freestyle","fr":"Vous répondez à un rappeur de rue en freestyle, les épaules en rythme","es":"Respondes a un rapero callejero con un freestyle y los hombros","tr":"Sokak rapçisine omuz oynatarak freestyle ile cevap verirsin","ru":"Отвечаешь уличному рэперу фристайлом, качая плечами","hi":"आप कंधे उछालते हुए स्ट्रीट रैपर को फ़्रीस्टाइल से जवाब देते हैं","ur":"آپ کندھے ہلاتے ہوئے اسٹریٹ ریپر کو فری اسٹائل سے جواب دیتے ہیں","bn":"আপনি কাঁধ নাচিয়ে রাস্তার র্যাপারকে ফ্রিস্টাইলে জবাব দেন","ne":"तपाईं काँध हल्लाउँदै सडकका र्यापरलाई फ्रिस्टाइलमा जवाफ दिनुहुन्छ","fil":"Sinasagot mo ang street rapper ng freestyle habang umiindayog ang balikat","id":"Kamu membalas rapper jalanan dengan freestyle sambil goyang bahu","zh":"你抖着肩，用即兴说唱回应街头说唱歌手","ml":"തോളിളക്കി നിങ്ങൾ തെരുവ് റാപ്പർക്ക് ഫ്രീസ്റ്റൈലിൽ മറുപടി നൽകുന്നു"},"scenes":1,"maxPeople":1},{"key":"orangebooth","em":"🎙️","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"استوديو برتقالي","en":"Orange booth duo","fr":"Duo en cabine orange","es":"Dúo en cabina naranja","tr":"Turuncu kabin ikilisi","ru":"Дуэт в оранжевой будке","hi":"ऑरेंज बूथ जोड़ी","ur":"اورنج بوتھ جوڑی","bn":"কমলা বুথ জুটি","ne":"सुन्तला बुथ जोडी","fil":"Duo sa orange booth","id":"Duo bilik oranye","zh":"橙色录音棚二人组","ml":"ഓറഞ്ച് ബൂത്ത് ജോഡി"},"sub":{"ar":"أنت وربعك تتبادلون الراب قدّام مايك واحد في استوديو برتقالي","en":"You and a friend trade rap verses at one mic","fr":"Vous et un ami enchaînez les couplets au même micro","es":"Tú y un amigo se turnan rapeando en un solo micrófono","tr":"Sen ve arkadaşın tek mikrofonda sırayla rap yaparsınız","ru":"Ты и друг по очереди читаете рэп у одного микрофона","hi":"आप और दोस्त एक माइक पर बारी-बारी से रैप करते हैं","ur":"آپ اور دوست ایک مائیک پر باری باری ریپ کرتے ہیں","bn":"আপনি আর বন্ধু এক মাইকে পালা করে র্যাপ করেন","ne":"तपाईं र साथी एउटै माइकमा पालैपालो र्याप गर्नुहुन्छ","fil":"Ikaw at kaibigan, nagpapalitan ng rap sa iisang mic","id":"Kamu dan teman bergantian nge-rap di satu mikrofon","zh":"你和朋友轮流对着同一支麦克风说唱","ml":"നിങ്ങളും സുഹൃത്തും ഒരു മൈക്കിൽ മാറിമാറി റാപ്പ് ചെയ്യുന്നു"},"scenes":1},{"key":"petclap","em":"👏","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"حيواني يصفّق","en":"Clapping pet","fr":"Animal qui applaudit","es":"Mascota que aplaude","tr":"Alkışlayan evcil hayvan","ru":"Питомец хлопает","hi":"ताली बजाता पालतू","ur":"تالی بجاتا پالتو","bn":"হাততালি দেওয়া পোষা প্রাণী","ne":"ताली बजाउने पाल्तु","fil":"Pumapalakpak na alaga","id":"Hewan bertepuk tangan","zh":"会鼓掌的宠物","ml":"കൈയടിക്കുന്ന വളർത്തുമൃഗം"},"sub":{"ar":"قطّتك أو كلبك يوقف ويصفّق بيدين","en":"Your pet stands up and claps with tiny hands","fr":"Votre animal se lève et applaudit","es":"Tu mascota se levanta y aplaude","tr":"Evcil hayvanın ayağa kalkıp alkışlar","ru":"Питомец встаёт и хлопает в ладоши","hi":"आपका पालतू खड़ा होकर ताली बजाता है","ur":"آپ کا پالتو کھڑا ہو کر تالی بجاتا ہے","bn":"আপনার পোষা প্রাণী দাঁড়িয়ে হাততালি দেয়","ne":"तपाईंको पाल्तु उभिएर ताली बजाउँछ","fil":"Tumatayo at pumapalakpak ang alaga mo","id":"Hewanmu berdiri dan bertepuk tangan","zh":"你的宠物站起来拍手","ml":"നിങ്ങളുടെ വളർത്തുമൃഗം എഴുന്നേറ്റ് കൈയടിക്കുന്നു"},"scenes":1},{"key":"gamechar","em":"🎮","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"أنا شخصيّة لعبة","en":"Me as a game hero","fr":"Moi, héros de jeu","es":"Yo, héroe de videojuego","tr":"Oyun kahramanı benim","ru":"Я — герой игры","hi":"मैं गेम का हीरो","ur":"میں گیم کا ہیرو","bn":"আমি গেমের নায়ক","ne":"म गेमको नायक","fil":"Ako bilang bida ng laro","id":"Aku jadi pahlawan game","zh":"我是游戏主角","ml":"ഞാൻ ഗെയിം നായകൻ"},"sub":{"ar":"أنت بطل لعبة في شاشة تحميل مرسومة","en":"You on a painted game loading screen","fr":"Vous sur un écran de chargement peint","es":"Tú en una pantalla de carga pintada","tr":"Çizim tarzı bir oyun yükleme ekranında sen","ru":"Ты на нарисованном экране загрузки","hi":"पेंटेड गेम लोडिंग स्क्रीन पर आप","ur":"پینٹڈ گیم لوڈنگ اسکرین پر آپ","bn":"আঁকা গেম লোডিং স্ক্রিনে আপনি","ne":"चित्रित गेम लोडिङ स्क्रिनमा तपाईं","fil":"Ikaw sa isang painted game loading screen","id":"Kamu di layar loading game bergaya lukisan","zh":"你登上手绘风游戏加载画面","ml":"വരച്ച ഗെയിം ലോഡിങ് സ്ക്രീനിൽ നിങ്ങൾ"},"scenes":1},{"key":"bbywow","em":"🕺","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"رقصة بيبي واو","en":"BBY WOW dance","fr":"Danse BBY WOW","es":"Baile BBY WOW","tr":"BBY WOW dansı","ru":"Танец BBY WOW","hi":"BBY WOW डांस","ur":"BBY WOW ڈانس","bn":"BBY WOW নাচ","ne":"BBY WOW नाच","fil":"BBY WOW dance","id":"Tarian BBY WOW","zh":"BBY WOW 舞","ml":"BBY WOW ഡാൻസ്"},"sub":{"ar":"ترقص لين الجوّال، تعضّ الخبزة وتطالع ببرود، وترجع ترقص","en":"Dance up to the phone, bite the bun, deadpan stare, dance away","fr":"Vous dansez vers le téléphone, croquez la brioche, regard impassible","es":"Bailas hacia el móvil, muerdes el pan y miras serio a cámara","tr":"Telefona dans ederek gelir, çöreği ısırır, ifadesizce bakarsın","ru":"Танцуешь к камере, кусаешь булочку и смотришь с каменным лицом","hi":"आप नाचते हुए फ़ोन तक आते हैं, बन काटते हैं और सपाट चेहरे से देखते हैं","ur":"آپ ناچتے ہوئے فون تک آتے ہیں، بن کاٹتے ہیں اور سپاٹ چہرے سے دیکھتے ہیں","bn":"আপনি নাচতে নাচতে ফোনের কাছে এসে বানে কামড় দেন, ভাবলেশহীন তাকান","ne":"तपाईं नाच्दै फोनसम्म आउनुहुन्छ, बन टोक्नुहुन्छ र भावहीन हेर्नुहुन्छ","fil":"Sumasayaw ka papunta sa phone, kakagat sa tinapay, seryosong titig","id":"Kamu menari ke arah kamera, menggigit roti, lalu menatap datar","zh":"你跳到镜头前，咬一口面包，面无表情地盯着镜头","ml":"നിങ്ങൾ നൃത്തം ചെയ്ത് ഫോണിനടുത്തെത്തി ബൺ കടിച്ച് നിർവികാരമായി നോക്കുന്നു"},"scenes":1,"maxPeople":1},{"key":"invisiblebike","em":"🏍️","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"الدرّاجة الخفيّة","en":"Invisible bike chase","fr":"Poursuite à moto invisible","es":"Persecución en moto invisible","tr":"Görünmez motor kovalamacası","ru":"Погоня на невидимом байке","hi":"अदृश्य बाइक का पीछा","ur":"نظر نہ آنے والی بائیک کا پیچھا","bn":"অদৃশ্য বাইকের ধাওয়া","ne":"अदृश्य बाइकको पिछा","fil":"Habulan sa di-nakikitang motor","id":"Kejar-kejaran motor tak terlihat","zh":"隐形摩托追逐","ml":"അദൃശ്യ ബൈക്ക് ചേസ്"},"sub":{"ar":"تسوق درّاجة ما تنشاف ووراك مطارد بدرّاجة طايرة، تشقلب وتهرب","en":"Ride an invisible bike, flip and outrun a hover-bike chaser","fr":"Vous filez sur une moto invisible, faites un salto et semez votre poursuivant","es":"Montas una moto invisible, das un salto y escapas del perseguidor","tr":"Görünmez motoru sürer, takla atıp takipçiden kaçarsın","ru":"Мчишь на невидимом байке, делаешь сальто и уходишь от погони","hi":"आप अदृश्य बाइक चलाते हैं और कलाबाज़ी लगाकर पीछा करने वाले से बच निकलते हैं","ur":"آپ نظر نہ آنے والی بائیک چلاتے ہیں اور قلابازی لگا کر پیچھا کرنے والے سے بچ نکلتے ہیں","bn":"আপনি অদৃশ্য বাইক চালিয়ে ডিগবাজি দিয়ে ধাওয়াকারীকে এড়িয়ে যান","ne":"तपाईं अदृश्य बाइक चलाउनुहुन्छ र कलाबाजी गरेर पिछा गर्नेलाई छल्नुहुन्छ","fil":"Nagmamaneho ka ng di-nakikitang motor, nag-flip at tinakasan ang humahabol","id":"Kamu naik motor tak terlihat, salto, lalu kabur dari pengejar","zh":"你骑着隐形摩托，空翻甩掉悬浮摩托追兵","ml":"നിങ്ങൾ അദൃശ്യ ബൈക്കോടിച്ച് മലക്കം മറിഞ്ഞ് പിന്തുടരുന്നയാളിൽ നിന്ന് രക്ഷപ്പെടുന്നു"},"scenes":1,"maxPeople":1},{"key":"ceilingfan","em":"🌀","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"مروحة السقف","en":"Ceiling fan switch","fr":"Le ventilateur de plafond","es":"El ventilador de techo","tr":"Tavan vantilatörü","ru":"Потолочный вентилятор","hi":"छत का पंखा","ur":"چھت کا پنکھا","bn":"সিলিং ফ্যান","ne":"सिलिङ फ्यान","fil":"Ceiling fan switch","id":"Kipas langit-langit","zh":"吊扇换装","ml":"സീലിംഗ് ഫാൻ"},"sub":{"ar":"تصوير من فوق، وكل ما مرّت شفرة المروحة تغيّر لبسك","en":"Shot from above, every fan blade pass swaps your outfit","fr":"Vu d'en haut, chaque pale qui passe change votre tenue","es":"Desde arriba, cada aspa que pasa cambia tu ropa","tr":"Yukarıdan çekim, her pervane geçişinde kıyafetin değişir","ru":"Съёмка сверху: каждая лопасть меняет твой наряд","hi":"ऊपर से शूट, पंखे का हर ब्लेड गुज़रते ही आपके कपड़े बदल जाते हैं","ur":"اوپر سے عکس بندی، پنکھے کا ہر بلیڈ گزرتے ہی آپ کا لباس بدل جاتا ہے","bn":"ওপর থেকে তোলা, ফ্যানের প্রতিটি ব্লেড পেরোলেই আপনার পোশাক বদলায়","ne":"माथिबाट खिचिएको, पंखाको हरेक ब्लेड पार हुँदा तपाईंको पहिरन फेरिन्छ","fil":"Kuha mula sa itaas, bawat daan ng elisi ay nagpapalit ng damit mo","id":"Diambil dari atas, setiap baling-baling lewat bajumu berganti","zh":"从上方拍摄，扇叶每扫过一次你就换一套衣服","ml":"മുകളിൽ നിന്നുള്ള ദൃശ്യം, ഫാൻ ബ്ലേഡ് ഓരോ തവണ കടന്നുപോകുമ്പോഴും നിങ്ങളുടെ വസ്ത്രം മാറുന്നു"},"scenes":1,"maxPeople":1},{"key":"slowmoentry","em":"🎬","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"الدخلة البطيئة","en":"Slow-mo entrance","fr":"Entrée au ralenti","es":"Entrada en cámara lenta","tr":"Ağır çekim giriş","ru":"Вход в замедленной съёмке","hi":"स्लो-मो एंट्री","ur":"سلو موشن انٹری","bn":"স্লো-মো এন্ট্রি","ne":"स्लो-मो इन्ट्री","fil":"Slow-mo na pagpasok","id":"Masuk gerak lambat","zh":"慢动作登场","ml":"സ്ലോ-മോ എൻട്രി"},"sub":{"ar":"تدخل الكادر بتصوير بطيء كأنها افتتاحيّة فيلم","en":"A cinematic slow-motion entrance, like a movie opener","fr":"Une entrée cinématographique au ralenti, comme un début de film","es":"Una entrada cinematográfica en cámara lenta, como inicio de película","tr":"Film açılışı gibi sinematik bir ağır çekim giriş","ru":"Кинематографичный вход в замедленной съёмке, как начало фильма","hi":"फ़िल्म की शुरुआत जैसी सिनेमाई स्लो-मोशन एंट्री","ur":"فلم کے آغاز جیسی سنیمائی سلو موشن انٹری","bn":"সিনেমার শুরুর মতো সিনেমাটিক স্লো-মোশন এন্ট্রি","ne":"फिल्मको सुरुवातजस्तै सिनेमाटिक स्लो-मोसन इन्ट्री","fil":"Sinematikong slow-motion na pagpasok, parang simula ng pelikula","id":"Masuk gerak lambat sinematik, seperti pembuka film","zh":"电影感十足的慢动作登场，像电影开场","ml":"സിനിമയുടെ തുടക്കം പോലെ സിനിമാറ്റിക് സ്ലോ-മോഷൻ എൻട്രി"},"scenes":1,"maxPeople":1},{"key":"lonelywalk","em":"🚶","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"الأعزب الوحيد","en":"The lonely single","fr":"Le célibataire solitaire","es":"El soltero solitario","tr":"Yalnız bekâr","ru":"Одинокий холостяк","hi":"अकेला सिंगल","ur":"اکیلا سنگل","bn":"একা সিঙ্গেল","ne":"एक्लो सिंगल","fil":"Ang nag-iisang single","id":"Si jomblo kesepian","zh":"孤单的单身者","ml":"ഒറ്റയ്ക്കായ സിംഗിൾ"},"sub":{"ar":"تمشي وحدك في البرد بين الأزواج، ونظرة يأس للكاميرا","en":"Walking alone in the cold past cosy couples, with a resigned look at the camera","fr":"Seul dans le froid parmi les couples, avec un regard résigné vers la caméra","es":"Caminando solo en el frío entre parejas, con una mirada resignada a la cámara","tr":"Soğukta çiftlerin arasından tek başına yürüyüş ve kameraya çaresiz bir bakış","ru":"Одинокая прогулка на холоде мимо парочек и обречённый взгляд в камеру","hi":"ठंड में जोड़ों के बीच अकेली चहलक़दमी और कैमरे की ओर बेबस नज़र","ur":"سردی میں جوڑوں کے بیچ اکیلی چہل قدمی اور کیمرے کی طرف بے بس نظر","bn":"ঠান্ডায় যুগলদের মাঝ দিয়ে একা হাঁটা আর ক্যামেরার দিকে অসহায় চাহনি","ne":"चिसोमा जोडीहरूको बीचबाट एक्लै हिँडाइ र क्यामेरातिर निरीह हेराइ","fil":"Mag-isang naglalakad sa lamig sa gitna ng mga magkasintahan, may sukong tingin sa kamera","id":"Berjalan sendirian di tengah dingin melewati para pasangan, dengan tatapan pasrah ke kamera","zh":"寒风中独自走过一对对情侣，无奈地看向镜头","ml":"തണുപ്പിൽ ദമ്പതികൾക്കിടയിലൂടെ ഒറ്റയ്ക്കുള്ള നടത്തവും ക്യാമറയിലേക്ക് നിസ്സഹായമായ നോട്ടവും"},"scenes":1,"maxPeople":1},{"key":"chestroll","em":"🙌","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"رقصة لفّ اليدين","en":"Hand-roll dance","fr":"Danse des mains qui roulent","es":"Baile de manos giratorias","tr":"El çevirme dansı","ru":"Танец с вращением рук","hi":"हाथ घुमाने वाला डांस","ur":"ہاتھ گھمانے والا ڈانس","bn":"হাত ঘোরানোর নাচ","ne":"हात घुमाउने नाच","fil":"Sayaw na paikot ang kamay","id":"Tarian putar tangan","zh":"转手舞","ml":"കൈ ചുഴറ്റൽ ഡാൻസ്"},"sub":{"ar":"لفّ اليدين على الصدر، رفعهم عند الراس، وتمايل على الإيقاع","en":"Hands rolling at the chest, hands up by the head, and a sway on the beat","fr":"Mains qui roulent devant la poitrine, mains levées près de la tête et balancement en rythme","es":"Manos girando frente al pecho, manos arriba junto a la cabeza y balanceo al ritmo","tr":"Göğüs önünde el çevirme, eller başın yanında ve ritimle salınma","ru":"Вращение рук у груди, руки у головы и покачивание в такт","hi":"सीने के सामने हाथ घुमाना, सिर के पास हाथ उठाना और ताल पर झूमना","ur":"سینے کے سامنے ہاتھ گھمانا، سر کے پاس ہاتھ اٹھانا اور تال پر جھومنا","bn":"বুকের সামনে হাত ঘোরানো, মাথার পাশে হাত তোলা আর তালে তালে দোলা","ne":"छातीअगाडि हात घुमाउने, टाउकोछेउ हात उठाउने र तालमा झुम्ने","fil":"Paikot na kamay sa tapat ng dibdib, kamay sa tabi ng ulo, at indayog sa kumpas","id":"Tangan berputar di depan dada, tangan di samping kepala, dan bergoyang mengikuti irama","zh":"胸前转手、双手举到头旁、随节拍摇摆","ml":"നെഞ്ചിനു മുന്നിൽ കൈ ചുഴറ്റൽ, തലയ്ക്കരികിൽ കൈ ഉയർത്തൽ, താളത്തിനൊത്ത് ആടൽ"},"scenes":1,"maxPeople":1},{"key":"babysway","em":"🍼","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"رقصة البيبي","en":"Baby sway dance","fr":"Danse du bébé","es":"Baile del bebé","tr":"Bebek dansı","ru":"Танец малыша","hi":"बेबी डांस","ur":"بے بی ڈانس","bn":"বেবি ডান্স","ne":"बेबी डान्स","fil":"Sayaw ni baby","id":"Tarian bayi","zh":"宝宝摇摆舞","ml":"ബേബി ഡാൻസ്"},"sub":{"ar":"صورتك كما هي، بوجهها ولبسها، ترقص رقصة التمايل","en":"The person in the photo, same face and clothes, doing the sway dance","fr":"La personne de la photo, même visage et mêmes vêtements, danse en se balançant","es":"La persona de la foto, con su misma cara y ropa, baila con balanceo","tr":"Fotoğraftaki kişi aynı yüz ve kıyafetle salınarak dans ediyor","ru":"Человек с фото с тем же лицом и в той же одежде танцует, покачиваясь","hi":"फ़ोटो वाला व्यक्ति उसी चेहरे और कपड़ों में झूमते हुए नाचता है","ur":"تصویر والا شخص اسی چہرے اور لباس میں جھومتے ہوئے ناچتا ہے","bn":"ছবির মানুষটি একই মুখ আর পোশাকে দুলে দুলে নাচেন","ne":"फोटोको व्यक्ति उही अनुहार र लुगामा झुम्दै नाच्छ","fil":"Ang tao sa larawan, parehong mukha at damit, sumasayaw nang paindayog","id":"Orang di foto, dengan wajah dan pakaian yang sama, menari bergoyang","zh":"照片中的人，同样的脸和衣服，跳摇摆舞","ml":"ഫോട്ടോയിലെ ആൾ അതേ മുഖത്തോടും വസ്ത്രത്തോടും കൂടി ആടിക്കൊണ്ട് നൃത്തം ചെയ്യുന്നു"},"scenes":1,"maxPeople":1},{"key":"panelcut","em":"🧥","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"من الغرفة للشارع","en":"Room to street cut","fr":"De la chambre à la rue","es":"Del cuarto a la calle","tr":"Odadan sokağa","ru":"Из комнаты на улицу","hi":"कमरे से सड़क तक","ur":"کمرے سے سڑک تک","bn":"ঘর থেকে রাস্তায়","ne":"कोठादेखि सडकसम्म","fil":"Mula kuwarto hanggang kalye","id":"Dari kamar ke jalan","zh":"从房间到街头","ml":"മുറിയിൽ നിന്ന് തെരുവിലേക്ക്"},"sub":{"ar":"سيلفي في البيت، يتسكّر الكادر، وتطلع بجاكيت جلد أسود في شارع الليل","en":"A selfie at home, the panels shut, then a black leather jacket on a night street","fr":"Selfie à la maison, les panneaux se ferment, puis veste en cuir noir dans une rue de nuit","es":"Selfi en casa, se cierran los paneles y aparece con chaqueta de cuero negra en una calle de noche","tr":"Evde selfie, paneller kapanır, sonra gece sokağında siyah deri ceket","ru":"Селфи дома, панели закрываются — и чёрная кожаная куртка на ночной улице","hi":"घर पर सेल्फ़ी, पैनल बंद होते हैं, फिर रात की सड़क पर काली लेदर जैकेट","ur":"گھر پر سیلفی، پینل بند ہوتے ہیں، پھر رات کی سڑک پر سیاہ چمڑے کی جیکٹ","bn":"ঘরে সেলফি, প্যানেল বন্ধ হয়, তারপর রাতের রাস্তায় কালো চামড়ার জ্যাকেট","ne":"घरमा सेल्फी, प्यानल बन्द हुन्छ, अनि रातको सडकमा कालो छालाको ज्याकेट","fil":"Selfie sa bahay, sasara ang mga panel, tapos itim na leather jacket sa kalye sa gabi","id":"Swafoto di rumah, panel menutup, lalu jaket kulit hitam di jalan malam","zh":"在家自拍，白板合上，下一秒穿黑色皮夹克出现在夜晚街头","ml":"വീട്ടിലെ സെൽഫി, പാനലുകൾ അടയുന്നു, പിന്നെ രാത്രി തെരുവിൽ കറുത്ത ലെതർ ജാക്കറ്റ്"},"scenes":1,"maxPeople":1}],"ui":{"title":{"ar":"🔥 ترندات — فيديو بلمسة واحدة","en":"🔥 Trends — one-tap video","fr":"🔥 Tendances — vidéo en un geste","es":"🔥 Tendencias — video con un toque","tr":"🔥 Trendler — tek dokunuşla video","ru":"🔥 Тренды — видео в одно касание","hi":"🔥 ट्रेंड्स — एक टैप में वीडियो","ur":"🔥 ٹرینڈز — ایک ٹیپ میں ویڈیو","bn":"🔥 ট্রেন্ড — এক ট্যাপে ভিডিও","ne":"🔥 ट्रेन्ड — एक ट्यापमा भिडियो","fil":"🔥 Trends — one-tap video","id":"🔥 Tren — video sekali ketuk","zh":"🔥 热门 — 一键生成视频","ml":"🔥 ട്രെൻഡുകൾ — ഒറ്റ ടാപ്പിൽ വീഡിയോ"},"sub":{"ar":"اختر بطاقة، أضف صورة إن لزم، واضغط اصنع","en":"Pick a card, add a photo if needed, tap make","fr":"Choisissez, ajoutez une photo, créez","es":"Elige, añade foto si hace falta, crea","tr":"Kart seç, gerekirse fotoğraf ekle, oluştur","ru":"Выберите карточку, добавьте фото, создайте","hi":"कार्ड चुनें, फोटो जोड़ें, बनाएँ","ur":"کارڈ چنیں، تصویر لگائیں، بنائیں","bn":"কার্ড বাছুন, ছবি দিন, বানান","ne":"कार्ड छान्नुहोस्, फोटो थप्नुहोस्, बनाउनुहोस्","fil":"Pumili, magdagdag ng larawan, gawin","id":"Pilih kartu, tambah foto, buat","zh":"选卡片、加照片、点生成","ml":"കാർഡ് തിരഞ്ഞെടുത്ത് ഫോട്ടോ ചേർത്ത് നിർമ്മിക്കൂ"},"photo":{"ar":"📷 اختر صورة","en":"📷 Choose a photo","fr":"📷 Choisir une photo","es":"📷 Elegir foto","tr":"📷 Fotoğraf seç","ru":"📷 Выбрать фото","hi":"📷 फोटो चुनें","ur":"📷 تصویر چنیں","bn":"📷 ছবি বাছুন","ne":"📷 फोटो छान्नुहोस्","fil":"📷 Pumili ng larawan","id":"📷 Pilih foto","zh":"📷 选择照片","ml":"📷 ഫോട്ടോ തിരഞ്ഞെടുക്കുക"},"people":{"ar":"👥 الأشخاص في الفيديو — حتى 3، صورة لكل واحد","en":"👥 People in the video — up to 3, one photo each","fr":"👥 Personnes dans la vidéo — jusqu'à 3, une photo chacune","es":"👥 Personas en el video — hasta 3, una foto cada una","tr":"👥 Videodaki kişiler — en fazla 3, her biri için bir fotoğraf","ru":"👥 Люди в видео — до 3, по одному фото на каждого","hi":"👥 वीडियो में लोग — 3 तक, हर एक की एक फ़ोटो","ur":"👥 ویڈیو میں لوگ — زیادہ سے زیادہ 3، ہر ایک کی ایک تصویر","bn":"👥 ভিডিওতে যারা থাকবে — সর্বোচ্চ ৩ জন, প্রত্যেকের একটি ছবি","ne":"👥 भिडियोमा हुने मानिस — ३ सम्म, प्रत्येकको एउटा फोटो","fil":"👥 Mga tao sa video — hanggang 3, isang larawan bawat isa","id":"👥 Orang dalam video — maksimal 3, satu foto tiap orang","zh":"👥 视频中的人物 — 最多 3 位，每位一张照片","ml":"👥 വീഡിയോയിലെ ആളുകൾ — 3 വരെ, ഓരോരുത്തർക്കും ഒരു ഫോട്ടോ"},"person":{"ar":"شخصية {n}","en":"Person {n}","fr":"Personne {n}","es":"Persona {n}","tr":"Kişi {n}","ru":"Человек {n}","hi":"व्यक्ति {n}","ur":"شخص {n}","bn":"ব্যক্তি {n}","ne":"व्यक्ति {n}","fil":"Tao {n}","id":"Orang {n}","zh":"人物 {n}","ml":"ആൾ {n}"},"photoReq":{"ar":"هذا الترند يحتاج صورة","en":"This trend needs a photo","fr":"Ce trend nécessite une photo","es":"Esta tendencia necesita una foto","tr":"Bu trend fotoğraf ister","ru":"Нужно фото","hi":"इस ट्रेंड को फोटो चाहिए","ur":"اس ٹرینڈ کو تصویر چاہیے","bn":"এই ট্রেন্ডে ছবি লাগবে","ne":"यसलाई फोटो चाहिन्छ","fil":"Kailangan ng larawan","id":"Tren ini butuh foto","zh":"此项需要照片","ml":"ഇതിന് ഫോട്ടോ വേണം"},"make":{"ar":"✨ اصنع الفيديو","en":"✨ Make the video","fr":"✨ Créer la vidéo","es":"✨ Crear el video","tr":"✨ Videoyu oluştur","ru":"✨ Создать видео","hi":"✨ वीडियो बनाएँ","ur":"✨ ویڈیو بنائیں","bn":"✨ ভিডিও বানান","ne":"✨ भिडियो बनाउनुहोस्","fil":"✨ Gawin ang video","id":"✨ Buat video","zh":"✨ 生成视频","ml":"✨ വീഡിയോ നിർമ്മിക്കൂ"},"retry":{"ar":"🔁 أعد المحاولة","en":"🔁 Try again","fr":"🔁 Réessayer","es":"🔁 Reintentar","tr":"🔁 Tekrar dene","ru":"🔁 Ещё раз","hi":"🔁 फिर कोशिश","ur":"🔁 دوبارہ کوشش","bn":"🔁 আবার চেষ্টা","ne":"🔁 फेरि प्रयास","fil":"🔁 Subukan muli","id":"🔁 Coba lagi","zh":"🔁 再试一次","ml":"🔁 വീണ്ടും ശ്രമിക്കൂ"},"back":{"ar":"‹ كل الترندات","en":"‹ All trends","fr":"‹ Toutes les tendances","es":"‹ Todas las tendencias","tr":"‹ Tüm trendler","ru":"‹ Все тренды","hi":"‹ सभी ट्रेंड","ur":"‹ تمام ٹرینڈز","bn":"‹ সব ট্রেন্ড","ne":"‹ सबै ट्रेन्ड","fil":"‹ Lahat ng trends","id":"‹ Semua tren","zh":"‹ 全部热门","ml":"‹ എല്ലാ ട്രെൻഡുകളും"},"working":{"ar":"⏳ يصنع الفيديو… نحو دقيقتين","en":"⏳ Making the video… about two minutes","fr":"⏳ Création… environ deux minutes","es":"⏳ Creando… unos dos minutos","tr":"⏳ Oluşturuluyor… yaklaşık iki dakika","ru":"⏳ Создаю… около двух минут","hi":"⏳ बना रहे हैं… लगभग दो मिनट","ur":"⏳ بنا رہے ہیں… تقریباً دو منٹ","bn":"⏳ বানানো হচ্ছে… প্রায় দুই মিনিট","ne":"⏳ बनाउँदै… करिब दुई मिनेट","fil":"⏳ Ginagawa… mga dalawang minuto","id":"⏳ Membuat… sekitar dua menit","zh":"⏳ 生成中… 约两分钟","ml":"⏳ നിർമ്മിക്കുന്നു… ഏകദേശം രണ്ട് മിനിറ്റ്"},"scene":{"ar":"المشهد {i} من {n}…","en":"Scene {i} of {n}…","fr":"Scène {i} sur {n}…","es":"Escena {i} de {n}…","tr":"Sahne {i}-{n}…","ru":"Сцена {i} из {n}…","hi":"दृश्य {i}-{n}…","ur":"منظر {i}-{n}…","bn":"দৃশ্য {i}-{n}…","ne":"दृश्य {i}-{n}…","fil":"Eksena {i}-{n}…","id":"Adegan {i}-{n}…","zh":"第{i}/{n}幕…","ml":"രംഗം {i}-{n}…"},"done":{"ar":"✅ جاهز","en":"✅ Ready","fr":"✅ Prêt","es":"✅ Listo","tr":"✅ Hazır","ru":"✅ Готово","hi":"✅ तैयार","ur":"✅ تیار","bn":"✅ প্রস্তুত","ne":"✅ तयार","fil":"✅ Handa na","id":"✅ Siap","zh":"✅ 完成","ml":"✅ തയ്യാർ"},"fail":{"ar":"❌ تعذّر","en":"❌ Failed","fr":"❌ Échec","es":"❌ Falló","tr":"❌ Başarısız","ru":"❌ Ошибка","hi":"❌ विफल","ur":"❌ ناکام","bn":"❌ ব্যর্থ","ne":"❌ असफल","fil":"❌ Nabigo","id":"❌ Gagal","zh":"❌ 失败","ml":"❌ പരാജയപ്പെട്ടു"},"waitNext":{"ar":"⏳ المشهد {i} من {n}: مهلة بين الفيديوهات — يبدأ تلقائيًا بعد {s} ثانية","en":"⏳ Scene {i} of {n}: cooldown between videos — starting automatically in {s}s","fr":"⏳ Scène {i} sur {n} : pause entre les vidéos — reprise automatique dans {s} s","es":"⏳ Escena {i} de {n}: pausa entre videos — continúa automáticamente en {s} s","tr":"⏳ Sahne {i}/{n}: videolar arası bekleme — {s} sn sonra otomatik başlar","ru":"⏳ Сцена {i} из {n}: пауза между видео — продолжится автоматически через {s} с","hi":"⏳ दृश्य {i}/{n}: वीडियो के बीच प्रतीक्षा — {s} सेकंड में अपने आप शुरू होगा","ur":"⏳ منظر {i}/{n}: ویڈیوز کے درمیان وقفہ — {s} سیکنڈ بعد خود بخود شروع ہوگا","bn":"⏳ দৃশ্য {i}/{n}: ভিডিওর মাঝে বিরতি — {s} সেকেন্ড পরে নিজে থেকেই শুরু হবে","ne":"⏳ दृश्य {i}/{n}: भिडियोबीच पर्खाइ — {s} सेकेन्डमा आफैँ सुरु हुन्छ","fil":"⏳ Eksena {i}/{n}: paghihintay sa pagitan ng mga video — awtomatikong magsisimula sa {s} s","id":"⏳ Adegan {i}/{n}: jeda antar video — mulai otomatis dalam {s} detik","zh":"⏳ 第{i}/{n}幕：视频之间需等待 — {s} 秒后自动继续","ml":"⏳ രംഗം {i}/{n}: വീഡിയോകൾക്കിടയിലെ ഇടവേള — {s} സെക്കൻഡിൽ സ്വയം തുടങ്ങും"},"cooldown":{"ar":"⏳ فيديو واحد كل بضع دقائق. جرّب بعد {m} دقيقة تقريبًا.","en":"⏳ One video every few minutes. Try again in about {m} min.","fr":"⏳ Une vidéo toutes les quelques minutes. Réessayez dans environ {m} min.","es":"⏳ Un video cada pocos minutos. Inténtalo en unos {m} min.","tr":"⏳ Birkaç dakikada bir video. Yaklaşık {m} dk sonra tekrar deneyin.","ru":"⏳ Одно видео раз в несколько минут. Повторите примерно через {m} мин.","hi":"⏳ हर कुछ मिनट में एक वीडियो। लगभग {m} मिनट बाद फिर कोशिश करें।","ur":"⏳ ہر چند منٹ میں ایک ویڈیو۔ تقریباً {m} منٹ بعد دوبارہ کوشش کریں۔","bn":"⏳ কয়েক মিনিট পরপর একটি ভিডিও। প্রায় {m} মিনিট পরে আবার চেষ্টা করুন।","ne":"⏳ केही मिनेटमा एउटा भिडियो। करिब {m} मिनेटपछि फेरि प्रयास गर्नुहोस्।","fil":"⏳ Isang video kada ilang minuto. Subukan ulit pagkatapos ng mga {m} min.","id":"⏳ Satu video setiap beberapa menit. Coba lagi sekitar {m} menit.","zh":"⏳ 每隔几分钟只能生成一个视频。请约 {m} 分钟后再试。","ml":"⏳ കുറച്ച് മിനിറ്റിൽ ഒരു വീഡിയോ. ഏകദേശം {m} മിനിറ്റിനു ശേഷം വീണ്ടും ശ്രമിക്കൂ."},"download":{"ar":"⬇️ تحميل","en":"⬇️ Download","fr":"⬇️ Télécharger","es":"⬇️ Descargar","tr":"⬇️ İndir","ru":"⬇️ Скачать","hi":"⬇️ डाउनलोड","ur":"⬇️ ڈاؤن لوڈ","bn":"⬇️ ডাউনলোড","ne":"⬇️ डाउनलोड","fil":"⬇️ I-download","id":"⬇️ Unduh","zh":"⬇️ 下载","ml":"⬇️ ഡൗൺലോഡ്"},"login":{"ar":"سجّل دخولك أولًا","en":"Sign in first","fr":"Connectez-vous d'abord","es":"Inicia sesión primero","tr":"Önce giriş yap","ru":"Сначала войдите","hi":"पहले साइन इन करें","ur":"پہلے لاگ ان کریں","bn":"আগে সাইন ইন করুন","ne":"पहिले लगइन गर्नुहोस्","fil":"Mag-sign in muna","id":"Masuk dulu","zh":"请先登录","ml":"ആദ്യം സൈൻ ഇൻ ചെയ്യൂ"},"k_name":{"ar":"اسم الطفل أو الشخص","en":"Child or person name","fr":"Prénom","es":"Nombre","tr":"İsim","ru":"Имя","hi":"नाम","ur":"نام","bn":"নাম","ne":"नाम","fil":"Pangalan","id":"Nama","zh":"姓名","ml":"പേര്"},"k_sentence":{"ar":"الجملة أو كلمات الأغنية","en":"The sentence or lyrics","fr":"La phrase ou les paroles","es":"La frase o la letra","tr":"Cümle veya sözler","ru":"Фраза или слова","hi":"वाक्य या बोल","ur":"جملہ یا بول","bn":"বাক্য বা কথা","ne":"वाक्य वा बोल","fil":"Pangungusap o lyrics","id":"Kalimat atau lirik","zh":"句子或歌词","ml":"വാക്യം അല്ലെങ്കിൽ വരികൾ"},"k_scene":{"ar":"الموقف بسطر واحد","en":"The situation in one line","fr":"La situation en une ligne","es":"La situación en una línea","tr":"Durum tek satırda","ru":"Ситуация в одну строку","hi":"स्थिति एक पंक्ति में","ur":"صورتحال ایک سطر میں","bn":"এক লাইনে পরিস্থিতি","ne":"एक लाइनमा अवस्था","fil":"Sitwasyon sa isang linya","id":"Situasi dalam satu baris","zh":"一句话描述情境","ml":"ഒരു വരിയിൽ സാഹചര്യം"},"k_product":{"ar":"اسم المنتج","en":"Product name","fr":"Nom du produit","es":"Nombre del producto","tr":"Ürün adı","ru":"Название товара","hi":"उत्पाद का नाम","ur":"پروڈکٹ کا نام","bn":"পণ্যের নাম","ne":"उत्पादनको नाम","fil":"Pangalan ng produkto","id":"Nama produk","zh":"产品名称","ml":"ഉൽപ്പന്നത്തിന്റെ പേര്"},"k_change":{"ar":"ماذا يتغيّر؟","en":"What changes?","fr":"Que change-t-on ?","es":"¿Qué cambia?","tr":"Ne değişiyor?","ru":"Что меняется?","hi":"क्या बदलता है?","ur":"کیا بدلتا ہے؟","bn":"কী বদলাবে?","ne":"के परिवर्तन हुन्छ?","fil":"Ano ang magbabago?","id":"Apa yang berubah?","zh":"改变什么？","ml":"എന്ത് മാറുന്നു?"},"k_setting":{"ar":"المكان أو الحدث","en":"The place or event","fr":"Le lieu ou l'événement","es":"El lugar o evento","tr":"Yer veya etkinlik","ru":"Место или событие","hi":"जगह या इवेंट","ur":"جگہ یا ایونٹ","bn":"স্থান বা ইভেন্ট","ne":"ठाउँ वा घटना","fil":"Lugar o event","id":"Tempat atau acara","zh":"地点或活动","ml":"സ്ഥലം അല്ലെങ്കിൽ ഇവന്റ്"},"tooBig":{"ar":"❌ الصور ثقيلة على الإرسال — جرّب صورًا أقلّ أو أصغر.","en":"❌ The photos are too large to send — try fewer or smaller ones.","fr":"❌ Photos trop lourdes à envoyer — essayez-en moins ou plus petites.","es":"❌ Las fotos pesan demasiado — prueba con menos o más pequeñas.","tr":"❌ Fotoğraflar gönderilemeyecek kadar büyük — daha az veya daha küçük deneyin.","ru":"❌ Фото слишком большие для отправки — попробуйте меньше или мельче.","hi":"❌ तस्वीरें भेजने के लिए बहुत बड़ी हैं — कम या छोटी आज़माएँ।","ur":"❌ تصاویر بھیجنے کے لیے بہت بڑی ہیں — کم یا چھوٹی آزمائیں۔","bn":"❌ ছবিগুলো পাঠানোর জন্য অনেক বড় — কম বা ছোট ছবি চেষ্টা করুন।","ne":"❌ तस्बिरहरू पठाउन धेरै ठूला छन् — कम वा साना प्रयास गर्नुहोस्।","fil":"❌ Masyadong malalaki ang mga larawan — subukan ang mas kaunti o mas maliit.","id":"❌ Foto terlalu besar untuk dikirim — coba lebih sedikit atau lebih kecil.","zh":"❌ 照片太大，无法发送 — 请减少数量或使用更小的图片。","ml":"❌ ചിത്രങ്ങൾ അയയ്ക്കാൻ വളരെ വലുതാണ് — എണ്ണം കുറയ്ക്കുകയോ ചെറുത് ഉപയോഗിക്കുകയോ ചെയ്യുക."},"extra":{"ar":"✍️ اكتب اللي تبيه (اختياري) — زيّ، إضافات، مكان، أي تفاصيل","en":"✍️ Write what you want (optional) — outfit, extras, place, any details","fr":"✍️ Écrivez ce que vous voulez (facultatif) — tenue, ajouts, lieu, détails","es":"✍️ Escribe lo que quieras (opcional) — ropa, extras, lugar, detalles","tr":"✍️ İstediğini yaz (isteğe bağlı) — kıyafet, ekler, mekân, detaylar","ru":"✍️ Напишите, что хотите (необязательно) — одежда, детали, место","hi":"✍️ जो चाहें लिखें (वैकल्पिक) — पोशाक, जोड़, जगह, विवरण","ur":"✍️ جو چاہیں لکھیں (اختیاری) — لباس، اضافے، جگہ، تفصیل","bn":"✍️ যা চান লিখুন (ঐচ্ছিক) — পোশাক, সংযোজন, স্থান, বিবরণ","ne":"✍️ जे चाहनुहुन्छ लेख्नुहोस् (ऐच्छिक) — पोशाक, थप, ठाउँ, विवरण","fil":"✍️ Isulat ang gusto mo (opsyonal) — suot, dagdag, lugar, detalye","id":"✍️ Tulis yang kamu mau (opsional) — pakaian, tambahan, tempat, detail","zh":"✍️ 写下你想要的（可选）— 服装、附加、地点、细节","ml":"✍️ നിങ്ങൾക്ക് വേണ്ടത് എഴുതുക (ഐച്ഛികം) — വേഷം, അധികം, സ്ഥലം, വിവരങ്ങൾ"},"extraPh":{"ar":"مثال: يلبس بشت ذهبي، معه صقر، والجوّ ليل","en":"e.g. wearing a gold bisht, holding a falcon, at night","fr":"ex. : bisht doré, un faucon, de nuit","es":"ej.: bisht dorado, con un halcón, de noche","tr":"örn. altın bişt, elinde şahin, gece","ru":"напр.: золотой бишт, с соколом, ночью","hi":"जैसे: सुनहरा बिश्त, बाज़ के साथ, रात में","ur":"مثلاً: سنہری بشت، ساتھ باز، رات کا وقت","bn":"যেমন: সোনালি বিশত, হাতে বাজপাখি, রাতে","ne":"जस्तै: सुनौलो बिश्त, बाजसहित, रातमा","fil":"hal. gintong bisht, may falcon, gabi","id":"mis. bisht emas, membawa elang, malam hari","zh":"例如：金色长袍，手持猎鹰，夜晚","ml":"ഉദാ: സ്വർണ്ണ ബിഷ്ത്, പരുന്തുമായി, രാത്രി"},"sceneN":{"ar":"المشهد {i}","en":"Scene {i}","fr":"Scène {i}","es":"Escena {i}","tr":"Sahne {i}","ru":"Сцена {i}","hi":"दृश्य {i}","ur":"منظر {i}","bn":"দৃশ্য {i}","ne":"दृश्य {i}","fil":"Eksena {i}","id":"Adegan {i}","zh":"第{i}幕","ml":"രംഗം {i}"},"scenesHint":{"ar":"اكتب مشهدك مكان أيّ مشهد، والخانة الفاضية تنشال. وتقدر تكتب في الخانة اللي تحت: المشهد الأول: … المشهد الثاني: …","en":"Write your own scene in place of any scene; an empty box is skipped. You can also write in the box below: Scene 1: … Scene 2: …","fr":"Remplacez n'importe quelle scène par la vôtre ; une case vide est ignorée. Vous pouvez aussi écrire dans la case ci-dessous : Scène 1 : … Scène 2 : …","es":"Escribe tu escena en lugar de cualquiera; una casilla vacía se omite. También puedes escribir en la casilla de abajo: Escena 1: … Escena 2: …","tr":"Herhangi bir sahnenin yerine kendi sahneni yaz; boş kutu atlanır. Aşağıdaki kutuya da yazabilirsin: Sahne 1: … Sahne 2: …","ru":"Замените любую сцену своей; пустое поле пропускается. Можно также написать в поле ниже: Сцена 1: … Сцена 2: …","hi":"किसी भी दृश्य की जगह अपना दृश्य लिखें; खाली बॉक्स छोड़ दिया जाता है। नीचे वाले बॉक्स में भी लिख सकते हैं: दृश्य 1: … दृश्य 2: …","ur":"کسی بھی منظر کی جگہ اپنا منظر لکھیں؛ خالی خانہ چھوڑ دیا جاتا ہے۔ نیچے والے خانے میں بھی لکھ سکتے ہیں: منظر 1: … منظر 2: …","bn":"যেকোনো দৃশ্যের জায়গায় নিজের দৃশ্য লিখুন; খালি ঘর বাদ যায়। নিচের ঘরেও লিখতে পারেন: দৃশ্য 1: … দৃশ্য 2: …","ne":"कुनै पनि दृश्यको सट्टा आफ्नो दृश्य लेख्नुहोस्; खाली बाकस छोडिन्छ। तलको बाकसमा पनि लेख्न सक्नुहुन्छ: दृश्य 1: … दृश्य 2: …","fil":"Isulat ang sarili mong eksena kapalit ng alinmang eksena; nilalaktawan ang bakanteng kahon. Puwede ring isulat sa kahon sa ibaba: Eksena 1: … Eksena 2: …","id":"Tulis adeganmu sendiri sebagai ganti adegan mana pun; kotak kosong dilewati. Kamu juga bisa menulis di kotak bawah: Adegan 1: … Adegan 2: …","zh":"可以用自己的内容替换任意一幕；空白的框会被跳过。也可以在下方框中写：第1幕：… 第2幕：…","ml":"ഏത് രംഗത്തിന്റെയും സ്ഥാനത്ത് നിങ്ങളുടെ രംഗം എഴുതുക; ശൂന്യമായ ബോക്സ് ഒഴിവാക്കും. താഴെയുള്ള ബോക്സിലും എഴുതാം: രംഗം 1: … രംഗം 2: …"},"scenesNone":{"ar":"اكتب مشهد واحد على الأقل","en":"Write at least one scene","fr":"Écrivez au moins une scène","es":"Escribe al menos una escena","tr":"En az bir sahne yaz","ru":"Напишите хотя бы одну сцену","hi":"कम से कम एक दृश्य लिखें","ur":"کم از کم ایک منظر لکھیں","bn":"অন্তত একটি দৃশ্য লিখুন","ne":"कम्तीमा एउटा दृश्य लेख्नुहोस्","fil":"Sumulat ng kahit isang eksena","id":"Tulis minimal satu adegan","zh":"请至少写一幕","ml":"കുറഞ്ഞത് ഒരു രംഗമെങ്കിലും എഴുതുക"},"partial":{"ar":"اكتمل {k} من {n} مشاهد — الجاهز تحت.","en":"Finished {k} of {n} scenes — the ready part is below.","fr":"{k} scène(s) sur {n} terminée(s) — la partie prête est ci-dessous.","es":"Se terminaron {k} de {n} escenas — lo listo está abajo.","tr":"{n} sahneden {k} tanesi tamamlandı — hazır kısım aşağıda.","ru":"Готово сцен: {k} из {n} — готовая часть ниже.","hi":"{n} में से {k} दृश्य पूरे हुए — तैयार हिस्सा नीचे है।","ur":"{n} میں سے {k} مناظر مکمل ہوئے — تیار حصہ نیچے ہے۔","bn":"{n}টির মধ্যে {k}টি দৃশ্য শেষ — তৈরি অংশ নিচে আছে।","ne":"{n} मध्ये {k} दृश्य पूरा भयो — तयार भाग तल छ।","fil":"Natapos ang {k} sa {n} eksena — nasa ibaba ang handa na.","id":"{k} dari {n} adegan selesai — bagian yang siap ada di bawah.","zh":"已完成 {n} 个场景中的 {k} 个 — 已完成的部分在下方。","ml":"{n} രംഗങ്ങളിൽ {k} എണ്ണം പൂർത്തിയായി — തയ്യാറായ ഭാഗം താഴെ."}}};
+ * v-trend-one-confirm: ui.partial — «اكتمل {k} من {n} مشاهد» حين يتوقّف المشهد التالي (١٤ لغة).
+ * v-trend-shark (المالك ١٥ ديسمبر «قرش الحوت سوّه… نوعين او ثلاث… بدون ملابس، واذا طلب حجاب او غيره بيكتب في الترند»): +١ سيلفي مع ثلاثة أسماك قرش (٧٥ ← ٧٦). */
+window.__VIDEO_TRENDS = {"trends":[{"key":"pixarstory","em":"🎬","photo":"opt","engine":"veo","ratio":"1280:720","kind":"name","title":{"ar":"قصة بيكسار من ٣ مشاهد","en":"Pixar story in 3 scenes","fr":"Histoire Pixar en 3 scènes","es":"Historia Pixar en 3 escenas","tr":"3 sahnelik Pixar hikâyesi","ru":"История Pixar в 3 сценах","hi":"3 दृश्यों की पिक्सार कहानी","ur":"3 مناظر کی پکسار کہانی","bn":"৩ দৃশ্যের পিক্সার গল্প","ne":"३ दृश्यको पिक्सार कथा","fil":"Pixar story sa 3 eksena","id":"Cerita Pixar 3 adegan","zh":"3幕皮克斯故事","ml":"3 രംഗ പിക്സാർ കഥ"},"sub":{"ar":"صباح، مدرسة، مساء مع العائلة","en":"Morning, school, evening with family","fr":"Matin, école, soirée en famille","es":"Mañana, escuela, tarde en familia","tr":"Sabah, okul, aile akşamı","ru":"Утро, школа, вечер с семьёй","hi":"सुबह, स्कूल, परिवार के साथ शाम","ur":"صبح، اسکول، خاندان کے ساتھ شام","bn":"সকাল, স্কুল, পরিবারের সাথে সন্ধ্যা","ne":"बिहान, स्कुल, परिवारसँग साँझ","fil":"Umaga, paaralan, gabi kasama ang pamilya","id":"Pagi, sekolah, malam bersama keluarga","zh":"早晨、学校、家庭之夜","ml":"രാവിലെ, സ്കൂൾ, കുടുംബത്തോടൊപ്പം സായാഹ്നം"},"scenes":3,"sceneText":[{"ar":"يصحو مبتسمًا على صوت المنبّه، يلبس بسرعة ويفطر مع العائلة في مطبخ مشمس","en":"Wakes up smiling to the alarm clock, gets dressed quickly and eats breakfast with the family in a sunny kitchen","fr":"Se réveille en souriant au son du réveil, s'habille vite et prend le petit-déjeuner en famille dans une cuisine ensoleillée","es":"Se despierta sonriendo con el despertador, se viste rápido y desayuna con la familia en una cocina soleada","tr":"Çalar saatle gülümseyerek uyanır, hızla giyinir ve güneşli mutfakta ailesiyle kahvaltı eder","ru":"Просыпается с улыбкой под будильник, быстро одевается и завтракает с семьёй на солнечной кухне","hi":"अलार्म की आवाज़ पर मुस्कुराते हुए उठता है, जल्दी से तैयार होता है और धूप भरी रसोई में परिवार के साथ नाश्ता करता है","ur":"الارم کی آواز پر مسکراتے ہوئے جاگتا ہے، جلدی سے کپڑے پہنتا ہے اور دھوپ والے کچن میں گھر والوں کے ساتھ ناشتہ کرتا ہے","bn":"অ্যালার্মের শব্দে হাসিমুখে ঘুম থেকে ওঠে, তাড়াতাড়ি জামা পরে আর রোদেলা রান্নাঘরে পরিবারের সাথে নাশতা করে","ne":"अलार्मको आवाजमा मुस्कुराउँदै उठ्छ, छिटो लुगा लगाउँछ र घामिलो भान्सामा परिवारसँग बिहानको खाजा खान्छ","fil":"Nagigising nang nakangiti sa tunog ng alarm, mabilis na nagbibihis at nag-aalmusal kasama ang pamilya sa maaraw na kusina","id":"Bangun sambil tersenyum saat alarm berbunyi, cepat berpakaian lalu sarapan bersama keluarga di dapur yang cerah","zh":"伴着闹钟笑着醒来，快速穿好衣服，在洒满阳光的厨房里和家人一起吃早餐","ml":"അലാറം കേട്ട് ചിരിച്ചുകൊണ്ട് ഉണരുന്നു, വേഗം വസ്ത്രം ധരിച്ച് വെയിലുള്ള അടുക്കളയിൽ കുടുംബത്തോടൊപ്പം പ്രഭാതഭക്ഷണം കഴിക്കുന്നു"},{"ar":"يصل إلى المدرسة، يسلّم على أصدقائه في فصل مشرق، يرفع يده بفرح ويلعب في الفسحة","en":"Arrives at school, greets friends in a bright classroom, raises a hand happily and plays at recess","fr":"Arrive à l'école, salue ses amis dans une classe lumineuse, lève joyeusement la main et joue à la récréation","es":"Llega a la escuela, saluda a sus amigos en un aula luminosa, levanta la mano feliz y juega en el recreo","tr":"Okula varır, aydınlık sınıfta arkadaşlarını selamlar, mutlulukla parmak kaldırır ve teneffüste oynar","ru":"Приходит в школу, здоровается с друзьями в светлом классе, радостно поднимает руку и играет на перемене","hi":"स्कूल पहुँचता है, उजली कक्षा में दोस्तों से मिलता है, खुशी से हाथ उठाता है और छुट्टी में खेलता है","ur":"اسکول پہنچتا ہے، روشن کلاس میں دوستوں کو سلام کرتا ہے، خوشی سے ہاتھ اٹھاتا ہے اور وقفے میں کھیلتا ہے","bn":"স্কুলে পৌঁছে উজ্জ্বল ক্লাসরুমে বন্ধুদের শুভেচ্ছা জানায়, খুশিতে হাত তোলে আর টিফিনের সময় খেলে","ne":"विद्यालय पुग्छ, उज्यालो कक्षामा साथीहरूलाई अभिवादन गर्छ, खुसीले हात उठाउँछ र विश्रामको समयमा खेल्छ","fil":"Dumarating sa paaralan, binabati ang mga kaibigan sa maliwanag na silid-aralan, masayang nagtataas ng kamay at naglalaro sa recess","id":"Tiba di sekolah, menyapa teman-teman di kelas yang terang, mengangkat tangan dengan gembira dan bermain saat istirahat","zh":"到了学校，在明亮的教室里和朋友们打招呼，开心地举手，课间一起玩耍","ml":"സ്കൂളിൽ എത്തുന്നു, പ്രകാശമുള്ള ക്ലാസ്മുറിയിൽ കൂട്ടുകാരെ അഭിവാദ്യം ചെയ്യുന്നു, സന്തോഷത്തോടെ കൈ ഉയർത്തുന്നു, ഇടവേളയിൽ കളിക്കുന്നു"},{"ar":"يعود إلى البيت في المساء ويجلس مع العائلة في الصالة، يضحكون ويتحدّثون عن يومه تحت ضوء مصباح دافئ","en":"Returns home in the evening and sits with the family in the living room, laughing and sharing the day, warm lamp light","fr":"Rentre à la maison le soir et s'assoit avec la famille au salon, on rit et on raconte la journée sous une lumière douce","es":"Vuelve a casa por la tarde y se sienta con la familia en la sala, ríen y comparten el día bajo una luz cálida","tr":"Akşam eve döner ve oturma odasında ailesiyle oturur, gülüşüp günü paylaşırlar, sıcak lamba ışığı","ru":"Вечером возвращается домой и сидит с семьёй в гостиной, они смеются и делятся впечатлениями дня, тёплый свет лампы","hi":"शाम को घर लौटता है और बैठक में परिवार के साथ बैठता है, सब हँसते हैं और दिन की बातें करते हैं, गर्म रोशनी में","ur":"شام کو گھر لوٹتا ہے اور بیٹھک میں گھر والوں کے ساتھ بیٹھتا ہے، سب ہنستے ہیں اور دن کی باتیں کرتے ہیں، گرم روشنی میں","bn":"সন্ধ্যায় বাড়ি ফিরে বসার ঘরে পরিবারের সাথে বসে, সবাই হাসে আর দিনের গল্প করে, উষ্ণ বাতির আলোয়","ne":"साँझ घर फर्किन्छ र बैठक कोठामा परिवारसँग बस्छ, सबै हाँस्छन् र दिनका कुरा गर्छन्, न्यानो बत्तीको उज्यालोमा","fil":"Umuuwi sa gabi at umuupo kasama ang pamilya sa sala, nagtatawanan at nagkukuwentuhan tungkol sa araw, sa mainit na ilaw ng lampara","id":"Pulang ke rumah di sore hari dan duduk bersama keluarga di ruang tamu, tertawa dan bercerita tentang hari itu, di bawah cahaya lampu yang hangat","zh":"傍晚回到家，和家人坐在客厅里，在温暖的灯光下说笑，分享这一天","ml":"വൈകുന്നേരം വീട്ടിൽ തിരിച്ചെത്തി സ്വീകരണമുറിയിൽ കുടുംബത്തോടൊപ്പം ഇരിക്കുന്നു, ചിരിച്ചും ദിവസത്തെ വിശേഷങ്ങൾ പങ്കുവെച്ചും, ചൂടുള്ള വിളക്കുവെളിച്ചത്തിൽ"}]},{"key":"pixarsketch","em":"😂","photo":"none","engine":"veo","ratio":"720:1280","kind":"scene","title":{"ar":"اسكتش بيكسار عربي","en":"Arabic Pixar sketch","fr":"Sketch Pixar arabe","es":"Sketch Pixar árabe","tr":"Arapça Pixar skeci","ru":"Арабский скетч Pixar","hi":"अरबी पिक्सार स्केच","ur":"عربی پکسار اسکیچ","bn":"আরবি পিক্সার স্কেচ","ne":"अरबी पिक्सार स्केच","fil":"Arabic Pixar sketch","id":"Sketsa Pixar Arab","zh":"阿拉伯皮克斯短剧","ml":"അറബിക് പിക്സാർ സ്കെച്ച്"},"sub":{"ar":"اكتب الموقف وهم يمثّلونه بحوار","en":"Write the situation, they act it out","fr":"Écrivez la situation, ils la jouent","es":"Escribe la situación y la actúan","tr":"Durumu yaz, canlandırsınlar","ru":"Опишите ситуацию — они сыграют","hi":"स्थिति लिखें, वे अभिनय करेंगे","ur":"صورتحال لکھیں، وہ ادا کریں گے","bn":"পরিস্থিতি লিখুন, তারা অভিনয় করবে","ne":"अवस्था लेख्नुहोस्, उनीहरू अभिनय गर्छन्","fil":"Isulat ang sitwasyon, aaktohan nila","id":"Tulis situasinya, mereka perankan","zh":"写下情境，角色演出","ml":"സാഹചര്യം എഴുതൂ, അവർ അഭിനയിക്കും"},"scenes":1},{"key":"heritagesing","em":"🎤","photo":"req","engine":"veo","ratio":"720:1280","kind":"sentence","title":{"ar":"شخصيتي تغني في مشهد تراثي","en":"Sing in a heritage scene","fr":"Chanter dans un décor patrimonial","es":"Cantar en un escenario tradicional","tr":"Geleneksel sahnede şarkı","ru":"Пою в старинном квартале","hi":"विरासत दृश्य में गाना","ur":"ورثے کے منظر میں گانا","bn":"ঐতিহ্যবাহী দৃশ্যে গান","ne":"सम्पदा दृश्यमा गीत","fil":"Kumanta sa heritage scene","id":"Bernyanyi di latar warisan","zh":"在传统场景中歌唱","ml":"പൈതൃക രംഗത്തിൽ പാട്ട്"},"sub":{"ar":"صورة واحدة وكلمات، والباقي علينا","en":"One photo and lyrics, we do the rest","fr":"Une photo et des paroles","es":"Una foto y letra","tr":"Bir fotoğraf ve sözler","ru":"Одно фото и слова","hi":"एक फोटो और बोल","ur":"ایک تصویر اور بول","bn":"একটি ছবি ও কথা","ne":"एक फोटो र बोल","fil":"Isang larawan at lyrics","id":"Satu foto dan lirik","zh":"一张照片和歌词","ml":"ഒരു ഫോട്ടോയും വരികളും"},"scenes":1},{"key":"hugyounger","em":"🤗","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"عناق النفس الصغيرة","en":"Hug your younger self","fr":"Étreindre son enfant intérieur","es":"Abrazar a tu yo niño","tr":"Küçük halini kucakla","ru":"Обнять себя в детстве","hi":"अपने बचपन को गले लगाएँ","ur":"اپنے بچپن کو گلے لگائیں","bn":"ছোটবেলার নিজেকে জড়িয়ে ধরুন","ne":"सानो आफूलाई अँगालो","fil":"Yakapin ang batang ikaw","id":"Peluk dirimu yang kecil","zh":"拥抱童年的自己","ml":"കുട്ടിക്കാലത്തെ നിങ്ങളെ ആലിംഗനം"},"sub":{"ar":"لحظة مؤثرة من صورتك","en":"An emotional moment from your photo","fr":"Un moment émouvant","es":"Un momento emotivo","tr":"Duygusal bir an","ru":"Трогательный момент","hi":"एक भावुक पल","ur":"ایک جذباتی لمحہ","bn":"একটি আবেগময় মুহূর্ত","ne":"भावुक क्षण","fil":"Isang emosyonal na sandali","id":"Momen mengharukan","zh":"感人的瞬间","ml":"വികാരഭരിതമായ നിമിഷം"},"scenes":1},{"key":"oldphoto","em":"🖼️","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"الصورة القديمة تتحرك","en":"Old photo comes alive","fr":"La vieille photo s'anime","es":"La foto antigua cobra vida","tr":"Eski fotoğraf canlanıyor","ru":"Старое фото оживает","hi":"पुरानी फोटो जीवंत","ur":"پرانی تصویر زندہ","bn":"পুরনো ছবি জীবন্ত","ne":"पुरानो फोटो जीवन्त","fil":"Nabubuhay ang lumang larawan","id":"Foto lama jadi hidup","zh":"老照片动起来","ml":"പഴയ ഫോട്ടോ ജീവൻ വയ്ക്കുന്നു"},"sub":{"ar":"ابتسامة وحركة وكلمة","en":"A smile, a move, a word","fr":"Un sourire, un geste, un mot","es":"Una sonrisa, un gesto, una palabra","tr":"Bir gülüş, bir hareket, bir söz","ru":"Улыбка, движение, слово","hi":"मुस्कान, हरकत, शब्द","ur":"مسکراہٹ، حرکت، لفظ","bn":"হাসি, নড়াচড়া, কথা","ne":"मुस्कान, चाल, शब्द","fil":"Ngiti, galaw, salita","id":"Senyum, gerak, kata","zh":"微笑、动作、话语","ml":"പുഞ്ചിരി, ചലനം, വാക്ക്"},"scenes":1},{"key":"tencountries","em":"🌍","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"أنا في ١٠ دول","en":"Me in 10 countries","fr":"Moi dans 10 pays","es":"Yo en 10 países","tr":"10 ülkede ben","ru":"Я в 10 странах","hi":"10 देशों में मैं","ur":"10 ممالک میں میں","bn":"১০ দেশে আমি","ne":"१० देशमा म","fil":"Ako sa 10 bansa","id":"Aku di 10 negara","zh":"我在10个国家","ml":"10 രാജ്യങ്ങളിൽ ഞാൻ"},"sub":{"ar":"انتقالات سريعة بين المدن الشهيرة","en":"Quick cuts across famous cities","fr":"Enchaînement de villes célèbres","es":"Cortes rápidos por ciudades famosas","tr":"Ünlü şehirler arasında hızlı geçiş","ru":"Быстрые кадры известных городов","hi":"मशहूर शहरों के तेज़ कट","ur":"مشہور شہروں کے تیز کٹ","bn":"বিখ্যাত শহরের দ্রুত কাট","ne":"प्रसिद्ध सहरका द्रुत कट","fil":"Mabilis na cuts sa sikat na lungsod","id":"Potongan cepat kota terkenal","zh":"名城快速切换","ml":"പ്രശസ്ത നഗരങ്ങളിലൂടെ"},"scenes":1},{"key":"babyversion","em":"👶","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"بيبي ستايل","en":"Baby version","fr":"Version bébé","es":"Versión bebé","tr":"Bebek hali","ru":"Версия малыша","hi":"बेबी वर्ज़न","ur":"بے بی ورژن","bn":"বেবি ভার্সন","ne":"बेबी संस्करण","fil":"Baby version","id":"Versi bayi","zh":"宝宝版","ml":"ബേബി പതിപ്പ്"},"sub":{"ar":"نسخة طفل بملابس مبالغ فيها","en":"A toddler you in oversized clothes","fr":"Version bambin","es":"Versión bebé con ropa grande","tr":"Kocaman kıyafetli bebek hali","ru":"Малыш в огромной одежде","hi":"बड़े कपड़ों में बच्चा","ur":"بڑے کپڑوں میں بچہ","bn":"বড় পোশাকে শিশু","ne":"ठूला लुगामा बच्चा","fil":"Sanggol na bersyon","id":"Versi balita baju besar","zh":"穿大衣服的宝宝","ml":"വലിയ വസ്ത്രത്തിൽ കുഞ്ഞ്"},"scenes":1},{"key":"outfitswap","em":"👗","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"الإطلالات تتبدل","en":"Outfit swap","fr":"Changement de tenues","es":"Cambio de outfits","tr":"Kıyafet değişimi","ru":"Смена нарядов","hi":"आउटफिट बदलाव","ur":"لباس کی تبدیلی","bn":"পোশাক বদল","ne":"पोशाक परिवर्तन","fil":"Palit-outfit","id":"Ganti outfit","zh":"换装秀","ml":"വേഷം മാറ്റം"},"sub":{"ar":"٥ إطلالات في لقطة واحدة","en":"5 looks in one shot","fr":"5 tenues en un plan","es":"5 looks en una toma","tr":"Tek planda 5 stil","ru":"5 образов в одном кадре","hi":"एक शॉट में 5 लुक","ur":"ایک شاٹ میں 5 لک","bn":"এক শটে ৫ লুক","ne":"एक शटमा ५ लुक","fil":"5 looks sa isang shot","id":"5 gaya dalam satu shot","zh":"一镜五套造型","ml":"ഒറ്റ ഷോട്ടിൽ 5 ലുക്ക്"},"scenes":1},{"key":"productad","em":"📦","photo":"req","engine":"veo","ratio":"1280:720","kind":"product","title":{"ar":"إعلان منتج ٥ ثوانٍ","en":"5-second product ad","fr":"Pub produit 5 s","es":"Anuncio de producto 5 s","tr":"5 saniyelik ürün reklamı","ru":"5-секундная реклама","hi":"5 सेकंड का विज्ञापन","ur":"5 سیکنڈ کا اشتہار","bn":"৫ সেকেন্ডের বিজ্ঞাপন","ne":"५ सेकेन्डको विज्ञापन","fil":"5-segundong ad","id":"Iklan produk 5 detik","zh":"5秒产品广告","ml":"5 സെക്കൻഡ് പരസ്യം"},"sub":{"ar":"صورة المنتج تصير إعلانًا سينمائيًا","en":"Your product photo becomes a cinematic ad","fr":"Votre photo devient une pub","es":"Tu foto se vuelve un anuncio","tr":"Ürün fotoğrafı sinematik reklam olur","ru":"Фото товара становится рекламой","hi":"फोटो बनता है सिनेमाई विज्ञापन","ur":"تصویر سنیما اشتہار بن جاتی ہے","bn":"ছবি হয় সিনেমাটিক বিজ্ঞাপন","ne":"फोटो सिनेमाटिक विज्ञापन बन्छ","fil":"Nagiging cinematic ad","id":"Foto jadi iklan sinematik","zh":"照片变电影级广告","ml":"ഫോട്ടോ സിനിമാറ്റിക് പരസ്യമാകും"},"scenes":1},{"key":"beforeafter","em":"✨","photo":"req","engine":"veo","ratio":"720:1280","kind":"change","title":{"ar":"قبل وبعد","en":"Before & after","fr":"Avant-après","es":"Antes y después","tr":"Önce ve sonra","ru":"До и после","hi":"पहले और बाद","ur":"پہلے اور بعد","bn":"আগে ও পরে","ne":"अघि र पछि","fil":"Bago at pagkatapos","id":"Sebelum & sesudah","zh":"前后对比","ml":"മുമ്പും ശേഷവും"},"sub":{"ar":"تحوّل سلس لأي شيء","en":"A smooth transformation of anything","fr":"Transformation fluide","es":"Transformación suave","tr":"Yumuşak dönüşüm","ru":"Плавное преображение","hi":"किसी भी चीज़ का बदलाव","ur":"کسی بھی چیز کی تبدیلی","bn":"যেকোনো কিছুর রূপান্তর","ne":"जुनसुकैको रूपान्तरण","fil":"Makinis na transpormasyon","id":"Transformasi mulus","zh":"任何事物的平滑转变","ml":"എന്തിന്റെയും പരിവർത്തനം"},"scenes":1},{"key":"talkingpet","em":"🐱","photo":"req","engine":"veo","ratio":"720:1280","kind":"sentence","title":{"ar":"الحيوان يتكلم","en":"Talking pet","fr":"Animal qui parle","es":"Mascota que habla","tr":"Konuşan evcil hayvan","ru":"Говорящий питомец","hi":"बोलता पालतू","ur":"بولتا پالتو","bn":"কথা বলা পোষা","ne":"बोल्ने पाल्तु","fil":"Nagsasalitang alaga","id":"Hewan bicara","zh":"会说话的宠物","ml":"സംസാരിക്കുന്ന വളർത്തുമൃഗം"},"sub":{"ar":"قطتك تقول جملة تكتبها","en":"Your cat says what you write","fr":"Votre chat parle","es":"Tu gato dice lo que escribes","tr":"Kedin yazdığını söyler","ru":"Кот скажет ваши слова","hi":"बिल्ली आपकी बात कहे","ur":"بلی آپ کے الفاظ کہے","bn":"বিড়াল বলবে আপনার কথা","ne":"बिरालोले तपाईंको कुरा भन्छ","fil":"Sasabihin ng pusa","id":"Kucingmu bicara","zh":"猫咪说出你的话","ml":"പൂച്ച നിങ്ങളുടെ വാക്ക് പറയും"},"scenes":1},{"key":"ghibli","em":"🌸","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"ستايل جيبلي","en":"Ghibli style","fr":"Style Ghibli","es":"Estilo Ghibli","tr":"Ghibli tarzı","ru":"Стиль Гибли","hi":"घिबली शैली","ur":"گبلی اسٹائل","bn":"ঘিবলি স্টাইল","ne":"घिबली शैली","fil":"Ghibli style","id":"Gaya Ghibli","zh":"吉卜力风格","ml":"ഗിബ്ലി ശൈലി"},"sub":{"ar":"صورتك تصير مشهد أنمي متحرك","en":"Your photo becomes an anime scene","fr":"Votre photo en scène anime","es":"Tu foto en escena anime","tr":"Fotoğrafın anime sahnesi olur","ru":"Фото становится аниме","hi":"फोटो बनता है एनीमे दृश्य","ur":"تصویر اینیمے منظر بن جاتی ہے","bn":"ছবি হয় অ্যানিমে দৃশ্য","ne":"फोटो एनिमे दृश्य बन्छ","fil":"Nagiging anime scene","id":"Foto jadi adegan anime","zh":"照片变动画场景","ml":"ഫോട്ടോ ആനിമേ രംഗമാകും"},"scenes":1},{"key":"dance","em":"💃","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"الرقص والحركة","en":"Dance move","fr":"Danse","es":"Baile","tr":"Dans","ru":"Танец","hi":"डांस","ur":"ڈانس","bn":"নাচ","ne":"नाच","fil":"Sayaw","id":"Tarian","zh":"舞蹈","ml":"നൃത്തം"},"sub":{"ar":"صورتك ترقص على مقطع رائج","en":"Your photo dances to a trend","fr":"Votre photo danse","es":"Tu foto baila","tr":"Fotoğrafın dans eder","ru":"Фото танцует","hi":"फोटो नाचता है","ur":"تصویر ناچتی ہے","bn":"ছবি নাচে","ne":"फोटो नाच्छ","fil":"Sumasayaw ang larawan","id":"Fotomu menari","zh":"照片跳舞","ml":"ഫോട്ടോ നൃത്തം ചെയ്യും"},"scenes":1},{"key":"productfly","em":"🪄","photo":"req","engine":"veo","ratio":"1280:720","kind":"none","title":{"ar":"المنتج يطير","en":"Floating product","fr":"Produit en lévitation","es":"Producto flotante","tr":"Uçan ürün","ru":"Парящий товар","hi":"तैरता उत्पाद","ur":"تیرتا پروڈکٹ","bn":"ভাসমান পণ্য","ne":"उड्ने उत्पादन","fil":"Lumulutang na produkto","id":"Produk melayang","zh":"悬浮产品","ml":"പറക്കുന്ന ഉൽപ്പന്നം"},"sub":{"ar":"حلقة إعلانية سريعة للعطر أو الساعة","en":"Quick ad loop for perfume or watch","fr":"Boucle pub parfum-montre","es":"Loop de anuncio de perfume o reloj","tr":"Parfüm-saat için reklam döngüsü","ru":"Рекламная петля для духов или часов","hi":"परफ्यूम-घड़ी का विज्ञापन लूप","ur":"پرفیوم-گھڑی اشتہار لوپ","bn":"পারফিউম-ঘড়ির বিজ্ঞাপন লুপ","ne":"अत्तर-घडी विज्ञापन लुप","fil":"Ad loop para sa pabango","id":"Loop iklan parfum","zh":"香水手表广告循环","ml":"പെർഫ്യൂം-വാച്ച് പരസ്യ ലൂപ്പ്"},"scenes":1},{"key":"agejourney","em":"⏳","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"مسيرة العمر","en":"Age journey","fr":"Voyage des âges","es":"Viaje de la edad","tr":"Yaş yolculuğu","ru":"Путь возраста","hi":"उम्र का सफ़र","ur":"عمر کا سفر","bn":"বয়সের যাত্রা","ne":"उमेरको यात्रा","fil":"Paglalakbay ng edad","id":"Perjalanan usia","zh":"岁月旅程","ml":"പ്രായയാത്ര"},"sub":{"ar":"من طفل إلى كهل في ٨ ثوانٍ","en":"Child to elder in 8 seconds","fr":"D'enfant à aîné en 8 s","es":"De niño a anciano en 8 s","tr":"8 saniyede çocuktan yaşlıya","ru":"От ребёнка до старика за 8 с","hi":"8 सेकंड में बच्चे से बुज़ुर्ग","ur":"8 سیکنڈ میں بچے سے بزرگ","bn":"৮ সেকেন্ডে শিশু থেকে বৃদ্ধ","ne":"८ सेकेन्डमा बालकदेखि वृद्ध","fil":"Bata hanggang matanda sa 8 s","id":"Anak ke lansia 8 detik","zh":"8秒从童年到老年","ml":"8 സെക്കൻഡിൽ കുട്ടി മുതൽ വൃദ്ധൻ വരെ"},"scenes":1},{"key":"celebselfie","em":"🤳","photo":"req","engine":"veo","ratio":"720:1280","kind":"setting","title":{"ar":"سيلفي في حدث فخم","en":"Selfie at a glam event","fr":"Selfie à un gala","es":"Selfie en un evento glamuroso","tr":"Şık etkinlikte selfie","ru":"Селфи на гала","hi":"ग्लैम इवेंट में सेल्फी","ur":"گلیم ایونٹ میں سیلفی","bn":"গ্ল্যাম ইভেন্টে সেলফি","ne":"ग्ल्याम इभेन्टमा सेल्फी","fil":"Selfie sa glam event","id":"Selfie di acara glamor","zh":"盛典自拍","ml":"ഗ്ലാം ഇവന്റിൽ സെൽഫി"},"sub":{"ar":"سجادة حمراء وفلاشات","en":"Red carpet and flashes","fr":"Tapis rouge et flashs","es":"Alfombra roja y flashes","tr":"Kırmızı halı ve flaşlar","ru":"Красная дорожка и вспышки","hi":"रेड कार्पेट और फ़्लैश","ur":"ریڈ کارپٹ اور فلیش","bn":"রেড কার্পেট ও ফ্ল্যাশ","ne":"रेड कार्पेट र फ्ल्यास","fil":"Red carpet at flashes","id":"Karpet merah dan lampu kilat","zh":"红毯与闪光灯","ml":"റെഡ് കാർപെറ്റും ഫ്ലാഷുകളും"},"scenes":1},{"key":"asmr","em":"🎧","photo":"req","engine":"veo","ratio":"1280:720","kind":"none","title":{"ar":"ASMR منتج","en":"Product ASMR","fr":"ASMR produit","es":"ASMR de producto","tr":"Ürün ASMR","ru":"ASMR товара","hi":"प्रोडक्ट ASMR","ur":"پروڈکٹ ASMR","bn":"পণ্য ASMR","ne":"उत्पादन ASMR","fil":"Product ASMR","id":"ASMR produk","zh":"产品ASMR","ml":"ഉൽപ്പന്ന ASMR"},"sub":{"ar":"لقطات قريبة ناعمة بأصوات هادئة","en":"Soft close-ups with gentle sounds","fr":"Gros plans doux","es":"Primeros planos suaves","tr":"Yumuşak yakın çekimler","ru":"Мягкие крупные планы","hi":"नरम क्लोज़-अप","ur":"نرم کلوز اپ","bn":"নরম ক্লোজ-আপ","ne":"नरम क्लोज-अप","fil":"Malambot na close-ups","id":"Close-up lembut","zh":"柔和特写","ml":"മൃദുവായ ക്ലോസപ്പുകൾ"},"scenes":1},{"key":"eidgreeting","em":"🌙","photo":"opt","engine":"veo","ratio":"720:1280","kind":"name","title":{"ar":"تهنئة العيد المتحركة","en":"Animated Eid greeting","fr":"Vœux de l'Aïd animés","es":"Felicitación de Eid animada","tr":"Hareketli bayram tebriği","ru":"Анимированное поздравление с Идом","hi":"एनिमेटेड ईद बधाई","ur":"متحرک عید مبارک","bn":"অ্যানিমেটেড ঈদ শুভেচ্ছা","ne":"एनिमेटेड ईद शुभकामना","fil":"Animated Eid greeting","id":"Ucapan Lebaran animasi","zh":"开斋节动态祝福","ml":"ആനിമേറ്റഡ് പെരുന്നാൾ ആശംസ"},"sub":{"ar":"بزيّ العيد وبطاقة تتحرك","en":"In Eid attire with a moving card","fr":"En tenue de fête avec carte animée","es":"Con ropa de Eid y tarjeta animada","tr":"Bayramlık ve hareketli kart","ru":"В праздничном наряде с открыткой","hi":"ईद के कपड़ों में एनिमेटेड कार्ड","ur":"عید کے لباس میں متحرک کارڈ","bn":"ঈদের পোশাকে চলমান কার্ড","ne":"ईदको लुगामा चल्ने कार्ड","fil":"Eid attire na may card","id":"Baju Lebaran & kartu bergerak","zh":"节日盛装与动态贺卡","ml":"പെരുന്നാൾ വേഷവും കാർഡും"},"scenes":1},{"key":"drone","em":"🚁","photo":"req","engine":"veo","ratio":"1280:720","kind":"none","title":{"ar":"تصوير درون","en":"Drone shot","fr":"Vue par drone","es":"Toma con dron","tr":"Drone çekimi","ru":"Съёмка с дрона","hi":"ड्रोन शॉट","ur":"ڈرون شاٹ","bn":"ড্রোন শট","ne":"ड्रोन शट","fil":"Drone shot","id":"Rekaman drone","zh":"无人机航拍","ml":"ഡ്രോൺ ഷോട്ട്"},"sub":{"ar":"صورتك تصير لقطة طيران سينمائية","en":"Your photo becomes a cinematic flyover","fr":"Votre photo en survol cinématique","es":"Tu foto en sobrevuelo cinematográfico","tr":"Fotoğrafın sinematik uçuş olur","ru":"Фото становится кинематографичным облётом","hi":"फोटो बनता है सिनेमाई फ्लाईओवर","ur":"تصویر سنیما فلائی اوور بن جاتی ہے","bn":"ছবি হয় সিনেমাটিক ফ্লাইওভার","ne":"फोटो सिनेमाटिक उडान बन्छ","fil":"Nagiging cinematic flyover","id":"Foto jadi terbang sinematik","zh":"照片变电影级航拍","ml":"ഫോട്ടോ സിനിമാറ്റിക് ഫ്ലൈഓവർ ആകും"},"scenes":1},{"key":"orbit360","em":"🔄","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"دوران ٣٦٠","en":"360° orbit","fr":"Orbite 360°","es":"Órbita 360°","tr":"360° dönüş","ru":"Облёт 360°","hi":"360° ऑर्बिट","ur":"360° آربٹ","bn":"৩৬০° অরবিট","ne":"३६०° घुमाइ","fil":"360° orbit","id":"Orbit 360°","zh":"360° 环绕","ml":"360° ഓർബിറ്റ്"},"sub":{"ar":"الكاميرا تدور حول الشخص أو المنتج","en":"The camera circles the person or product","fr":"La caméra tourne autour","es":"La cámara gira alrededor","tr":"Kamera etrafında döner","ru":"Камера облетает объект","hi":"कैमरा चारों ओर घूमता है","ur":"کیمرہ گرد گھومتا ہے","bn":"ক্যামেরা চারদিকে ঘোরে","ne":"क्यामेरा वरिपरि घुम्छ","fil":"Umiikot ang camera","id":"Kamera mengelilingi","zh":"摄像机环绕拍摄","ml":"ക്യാമറ ചുറ്റും കറങ്ങുന്നു"},"scenes":1},{"key":"timecapsule","em":"⏳","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"انعكاس العصر ٢٠٥٠","en":"Time Capsule 2050","fr":"Capsule temporelle 2050","es":"Cápsula del tiempo 2050","tr":"Zaman Kapsülü 2050","ru":"Капсула времени 2050","hi":"टाइम कैप्सूल 2050","ur":"ٹائم کیپسول 2050","bn":"টাইম ক্যাপসুল ২০৫০","ne":"टाइम क्याप्सुल २०५०","fil":"Time Capsule 2050","id":"Kapsul Waktu 2050","zh":"时光胶囊2050","ml":"ടൈം ക്യാപ്‌സ്യൂൾ 2050"},"sub":{"ar":"أنت اليوم بجانب نفسك في ٢٠٥٠","en":"You today beside your 2050 self","fr":"Vous aujourd'hui à côté de votre moi de 2050","es":"Tú hoy junto a tu yo de 2050","tr":"Bugünkü sen, 2050'deki hâlinin yanında","ru":"Вы сегодня рядом с собой из 2050","hi":"आज के आप, 2050 के आपके साथ","ur":"آج کے آپ، 2050 کے اپنے ساتھ","bn":"আজকের আপনি, ২০৫০-এর নিজের পাশে","ne":"आजको तपाईं, २०५० को आफूसँगै","fil":"Ikaw ngayon katabi ng 2050 mong sarili","id":"Kamu hari ini di samping dirimu di 2050","zh":"今天的你与2050年的你同框","ml":"ഇന്നത്തെ നിങ്ങൾ 2050-ലെ നിങ്ങളോടൊപ്പം"}},{"key":"bullettime","em":"🌀","photo":"req","engine":"veo","ratio":"1280:720","kind":"none","title":{"ar":"تجميد الزمن","en":"Bullet Time","fr":"Bullet Time","es":"Tiempo congelado","tr":"Zaman Donması","ru":"Заморозка времени","hi":"बुलेट टाइम","ur":"بلٹ ٹائم","bn":"বুলেট টাইম","ne":"बुलेट टाइम","fil":"Bullet Time","id":"Bullet Time","zh":"子弹时间","ml":"ബുള്ളറ്റ് ടൈം"},"sub":{"ar":"المشهد متجمد والكاميرا تدور ٣٦٠ حولك","en":"Frozen scene, camera orbits you 360","fr":"Scène figée, caméra à 360° autour de vous","es":"Escena congelada, cámara 360 a tu alrededor","tr":"Donmuş sahne, kamera 360 döner","ru":"Застывшая сцена, камера кружит 360","hi":"जमा हुआ दृश्य, कैमरा 360 घूमता है","ur":"منجمد منظر، کیمرہ 360 گھومتا ہے","bn":"জমাট দৃশ্য, ক্যামেরা ৩৬০ ঘোরে","ne":"जमेको दृश्य, क्यामेरा ३६० घुम्छ","fil":"Nakapirming eksena, kamera umiikot 360","id":"Adegan beku, kamera berputar 360","zh":"画面定格，镜头360度环绕","ml":"മരവിച്ച രംഗം, ക്യാമറ 360 കറങ്ങുന്നു"}},{"key":"movieposter","em":"🎥","photo":"req","engine":"veo","ratio":"720:1280","kind":"name","title":{"ar":"البوستر السينمائي","en":"Movie Star Poster","fr":"Affiche de cinéma","es":"Póster de cine","tr":"Film Afişi","ru":"Кинопостер","hi":"मूवी पोस्टर","ur":"مووی پوسٹر","bn":"মুভি পোস্টার","ne":"मुभी पोस्टर","fil":"Movie Poster","id":"Poster Film","zh":"电影海报","ml":"മൂവി പോസ്റ്റർ"},"sub":{"ar":"صورتك بوستر فيلم — اكتب عنوان فيلمك","en":"Your photo as a film poster — type your title","fr":"Votre photo en affiche — écrivez le titre","es":"Tu foto como póster — escribe el título","tr":"Fotoğrafın film afişi olur — başlığı yaz","ru":"Ваше фото как постер — введите название","hi":"आपकी फोटो पोस्टर बनेगी — शीर्षक लिखें","ur":"آپ کی تصویر پوسٹر بنے گی — عنوان لکھیں","bn":"আপনার ছবি পোস্টার হবে — শিরোনাম লিখুন","ne":"तपाईंको फोटो पोस्टर बन्छ — शीर्षक लेख्नुहोस्","fil":"Ang photo mo ay poster — isulat ang title","id":"Fotomu jadi poster — tulis judulnya","zh":"照片变电影海报——写下片名","ml":"നിങ്ങളുടെ ഫോട്ടോ പോസ്റ്ററാകും — ടൈറ്റിൽ എഴുതൂ"}},{"key":"materialize","em":"✨","photo":"req","engine":"veo","ratio":"1280:720","kind":"product","title":{"ar":"تحول المواد","en":"Materialize","fr":"Matérialisation","es":"Materialización","tr":"Maddeleşme","ru":"Материализация","hi":"मैटीरियलाइज़","ur":"میٹریلائز","bn":"ম্যাটেরিয়ালাইজ","ne":"म्याटरियलाइज","fil":"Materialize","id":"Materialisasi","zh":"物质化成型","ml":"മെറ്റീരിയലൈസ്"},"sub":{"ar":"منتجك يتكوّن من جزيئات ذهبية","en":"Your product forms from golden particles","fr":"Votre produit naît de particules dorées","es":"Tu producto se forma de partículas doradas","tr":"Ürünün altın parçacıklardan oluşur","ru":"Ваш товар собирается из золотых частиц","hi":"आपका उत्पाद सुनहरे कणों से बनता है","ur":"آپ کی پروڈکٹ سنہری ذرات سے بنتی ہے","bn":"সোনালি কণা থেকে আপনার পণ্য তৈরি হয়","ne":"सुनौला कणहरूबाट उत्पादन बन्छ","fil":"Nabubuo ang produkto mula sa gintong particles","id":"Produkmu terbentuk dari partikel emas","zh":"产品由金色粒子汇聚成型","ml":"സ്വർണ്ണ കണികകളിൽ നിന്ന് ഉൽപ്പന്നം രൂപപ്പെടുന്നു"}},{"key":"parallaxpop","em":"🪄","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"انفجار الأبعاد","en":"3D Parallax Pop","fr":"Parallaxe 3D","es":"Parallax 3D","tr":"3D Paralaks","ru":"3D-параллакс","hi":"3D पैरालैक्स","ur":"3D پیرالیکس","bn":"3D প্যারালাক্স","ne":"3D प्यारालाक्स","fil":"3D Parallax","id":"Parallax 3D","zh":"3D视差动画","ml":"3D പാരലാക്സ്"},"sub":{"ar":"صورتك تنفصل طبقات ثلاثية الأبعاد","en":"Your photo splits into 3D depth layers","fr":"Votre photo se sépare en couches 3D","es":"Tu foto se separa en capas 3D","tr":"Fotoğrafın 3D katmanlara ayrılır","ru":"Фото распадается на 3D-слои","hi":"फोटो 3D परतों में बंटती है","ur":"تصویر 3D تہوں میں بٹتی ہے","bn":"ছবি 3D স্তরে ভাগ হয়","ne":"फोटो 3D तहहरूमा छुट्टिन्छ","fil":"Nahahati ang photo sa 3D layers","id":"Fotomu terbelah jadi lapisan 3D","zh":"照片分离成3D景深图层","ml":"ഫോട്ടോ 3D പാളികളായി വേർതിരിയുന്നു"}},{"key":"realtour","em":"🏠","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"جولة داخل العقار","en":"Walkthrough of the property","fr":"Visite du bien","hi":"प्रॉपर्टी का वॉकथ्रू","ur":"پراپرٹی کا دورہ","bn":"প্রপার্টি ওয়াকথ্রু","ml":"പ്രോപ്പർട്ടി വാക്ക്ത്രൂ","ne":"सम्पत्तिको भ्रमण","fil":"Paglilibot sa property","id":"Tur properti","zh":"房产漫游","ru":"Обход объекта","tr":"Mülk turu","es":"Recorrido por la propiedad"},"sub":{"ar":"صورة الشقّة أو الفيلا تتحوّل جولة سينمائيّة","en":"Your flat or villa photo becomes a cinematic tour","fr":"Votre photo devient une visite cinématographique","hi":"आपकी तस्वीर सिनेमाई टूर बन जाती है","ur":"آپ کی تصویر سینمائی دورہ بن جاتی ہے","bn":"আপনার ছবি সিনেমাটিক ট্যুরে পরিণত হয়","ml":"നിങ്ങളുടെ ചിത്രം സിനിമാറ്റിക് ടൂർ ആകുന്നു","ne":"तपाईंको फोटो सिनेमेटिक भ्रमण बन्छ","fil":"Ang larawan mo ay nagiging cinematic tour","id":"Foto Anda menjadi tur sinematik","zh":"照片变成电影级看房漫游","ru":"Фото превращается в кинотур","tr":"Fotoğrafınız sinematik tura dönüşür","es":"Tu foto se vuelve un recorrido de cine"},"scenes":1},{"key":"carreveal","em":"🚗","photo":"req","engine":"veo","ratio":"1280:720","kind":"none","title":{"ar":"كشف السيّارة","en":"Car reveal","fr":"Révélation de la voiture","hi":"कार रिवील","ur":"کار ریویل","bn":"কার রিভিল","ml":"കാർ റിവീൽ","ne":"कार रिभिल","fil":"Car reveal","id":"Pengungkapan mobil","zh":"新车揭幕","ru":"Презентация авто","tr":"Araç tanıtımı","es":"Revelación del coche"},"sub":{"ar":"أضواء تنكشف ودوران بطيء حول سيّارتك","en":"Lights sweep and a slow orbit around your car","fr":"Lumières et rotation lente autour de votre voiture","hi":"रोशनी और आपकी कार के चारों ओर धीमा घुमाव","ur":"روشنیاں اور آپ کی کار کے گرد سست گردش","bn":"আলো ও আপনার গাড়ির চারপাশে ধীর ঘূর্ণন","ml":"വെളിച്ചവും നിങ്ങളുടെ കാറിന് ചുറ്റും പതിഞ്ഞ ഭ്രമണവും","ne":"बत्ती र तपाईंको कारको वरिपरि बिस्तारै घुम्ने","fil":"Ilaw at mabagal na pag-ikot sa iyong sasakyan","id":"Cahaya menyapu dan orbit pelan mengelilingi mobil","zh":"灯光扫过，缓慢环绕你的车","ru":"Свет и медленный облёт вокруг машины","tr":"Işıklar ve aracınızın etrafında yavaş dönüş","es":"Luces y giro lento alrededor de tu coche"},"scenes":1},{"key":"agentpitch","em":"🎙️","photo":"req","engine":"veo","ratio":"720:1280","kind":"sentence","title":{"ar":"الوسيط يعرض العقار","en":"Agent pitches the property","fr":"L’agent présente le bien","hi":"एजेंट प्रॉपर्टी पेश करता है","ur":"ایجنٹ پراپرٹی پیش کرتا ہے","bn":"এজেন্ট প্রপার্টি উপস্থাপন করে","ml":"ഏജന്റ് പ്രോപ്പർട്ടി അവതരിപ്പിക്കുന്നു","ne":"एजेन्टले सम्पत्ति प्रस्तुत गर्छ","fil":"Inihaharap ng ahente ang property","id":"Agen memaparkan properti","zh":"经纪人介绍房产","ru":"Агент представляет объект","tr":"Danışman mülkü sunar","es":"El agente presenta la propiedad"},"sub":{"ar":"صورتك + جملة فيلقيها أمام العقار","en":"Your photo + one line, spoken in front of the property","fr":"Votre photo + une phrase devant le bien","hi":"आपकी तस्वीर + एक पंक्ति, प्रॉपर्टी के सामने","ur":"آپ کی تصویر + ایک جملہ، پراپرٹی کے سامنے","bn":"আপনার ছবি + এক লাইন, প্রপার্টির সামনে","ml":"നിങ്ങളുടെ ചിത്രവും ഒരു വരിയും, പ്രോപ്പർട്ടിക്ക് മുന്നിൽ","ne":"तपाईंको फोटो + एक वाक्य, सम्पत्ति अगाडि","fil":"Larawan mo + isang linya, sa harap ng property","id":"Foto Anda + satu kalimat di depan properti","zh":"你的照片＋一句话，在房前说出","ru":"Ваше фото и фраза перед объектом","tr":"Fotoğrafınız + bir cümle, mülkün önünde","es":"Tu foto + una frase frente a la propiedad"},"scenes":1},{"key":"foodsizzle","em":"🍽️","photo":"req","engine":"veo","ratio":"720:1280","kind":"product","title":{"ar":"الطبق يشتهيك","en":"The dish sizzles","fr":"Le plat grésille","hi":"व्यंजन लुभाता है","ur":"ڈش لذت بھری","bn":"খাবার লোভনীয় হয়ে ওঠে","ml":"വിഭവം കൊതിപ്പിക്കുന്നു","ne":"परिकार लोभलाग्दो","fil":"Nakakagutom na putahe","id":"Hidangan menggoda","zh":"菜品诱人特写","ru":"Блюдо аппетитно дымится","tr":"Yemek iştah açar","es":"El plato apetece"},"sub":{"ar":"بخار وقطرات ولقطة قريبة بطيئة","en":"Steam, droplets and a slow macro shot","fr":"Vapeur, gouttes et macro au ralenti","hi":"भाप, बूँदें और धीमा मैक्रो शॉट","ur":"بھاپ، قطرے اور سست میکرو شاٹ","bn":"বাষ্প, ফোঁটা ও ধীর ম্যাক্রো শট","ml":"ആവി, തുള്ളികൾ, പതിഞ്ഞ മാക്രോ ഷോട്ട്","ne":"वाफ, थोपा र बिस्तारै म्याक्रो सट","fil":"Singaw, patak at mabagal na macro shot","id":"Uap, tetesan dan bidikan makro pelan","zh":"蒸汽、油滴与慢速微距","ru":"Пар, капли и медленный макроплан","tr":"Buhar, damlalar ve ağır makro çekim","es":"Vapor, gotas y macro lento"},"scenes":1},{"key":"buildprogress","em":"🏗️","photo":"req","engine":"veo","ratio":"1280:720","kind":"none","title":{"ar":"من الهيكل إلى التسليم","en":"From shell to handover","fr":"Du gros œuvre à la livraison","hi":"ढांचे से हैंडओवर तक","ur":"ڈھانچے سے حوالگی تک","bn":"কাঠামো থেকে হস্তান্তর","ml":"ഘടനയിൽ നിന്ന് കൈമാറ്റത്തിലേക്ക്","ne":"संरचनादेखि हस्तान्तरणसम्म","fil":"Mula istruktura hanggang turnover","id":"Dari struktur ke serah terima","zh":"从主体到交付","ru":"От каркаса до сдачи","tr":"Kabadan teslime","es":"De la estructura a la entrega"},"sub":{"ar":"تحوّل سلس من مبنى تحت الإنشاء إلى مكتمل","en":"A smooth morph from construction to finished building","fr":"Transition fluide du chantier au bâtiment fini","hi":"निर्माण से पूर्ण भवन तक सहज बदलाव","ur":"تعمیر سے مکمل عمارت تک ہموار تبدیلی","bn":"নির্মাণ থেকে সম্পূর্ণ ভবনে মসৃণ রূপান্তর","ml":"നിർമാണത്തിൽ നിന്ന് പൂർത്തിയായ കെട്ടിടത്തിലേക്ക്","ne":"निर्माणदेखि पूरा भवनसम्म सहज परिवर्तन","fil":"Maayos na paglipat mula konstruksyon hanggang tapos","id":"Transisi mulus dari konstruksi ke bangunan jadi","zh":"从在建到竣工的平滑过渡","ru":"Плавный переход от стройки к готовому зданию","tr":"İnşaattan bitmiş binaya akıcı geçiş","es":"Transición suave de obra a edificio terminado"},"scenes":1},{"key":"testimonial","em":"⭐","photo":"req","engine":"veo","ratio":"720:1280","kind":"sentence","title":{"ar":"شهادة عميل","en":"Customer testimonial","fr":"Témoignage client","hi":"ग्राहक प्रशंसापत्र","ur":"کسٹمر تعریف","bn":"গ্রাহকের প্রশংসা","ml":"ഉപഭോക്തൃ സാക്ഷ്യം","ne":"ग्राहक प्रशंसा","fil":"Testimonya ng kliyente","id":"Testimoni pelanggan","zh":"客户好评","ru":"Отзыв клиента","tr":"Müşteri yorumu","es":"Testimonio de cliente"},"sub":{"ar":"صورة + جملة شكر تُقال بمزامنة شفاه","en":"A photo + a thank-you line, lip-synced","fr":"Photo + phrase de remerciement synchronisée","hi":"तस्वीर + धन्यवाद की पंक्ति, लिप-सिंक","ur":"تصویر + شکریہ کا جملہ، لپ سنک","bn":"ছবি + ধন্যবাদ বাক্য, লিপ-সিঙ্ক","ml":"ചിത്രവും നന്ദി വാക്യവും, ലിപ്-സിങ്ക്","ne":"फोटो + धन्यवाद वाक्य, लिप-सिंक","fil":"Larawan + pasasalamat, lip-synced","id":"Foto + kalimat terima kasih, lip-sync","zh":"照片＋一句感谢，口型同步","ru":"Фото и слова благодарности с синхронизацией губ","tr":"Fotoğraf + teşekkür cümlesi, dudak senkronu","es":"Foto + frase de agradecimiento sincronizada"},"scenes":1},{"key":"offercountdown","em":"⏰","photo":"req","engine":"veo","ratio":"720:1280","kind":"product","title":{"ar":"العرض ينتهي","en":"Offer ends soon","fr":"L’offre se termine","hi":"ऑफ़र जल्द खत्म","ur":"آفر جلد ختم","bn":"অফার শেষ হচ্ছে","ml":"ഓഫർ ഉടൻ അവസാനിക്കും","ne":"अफर सकिँदै","fil":"Malapit nang matapos","id":"Penawaran segera berakhir","zh":"限时优惠倒计时","ru":"Предложение заканчивается","tr":"Teklif bitiyor","es":"La oferta termina"},"sub":{"ar":"عدّاد تنازليّ وشارة خصم على منتجك","en":"A countdown and a discount badge on your product","fr":"Compte à rebours et badge de remise","hi":"उलटी गिनती और डिस्काउंट बैज","ur":"الٹی گنتی اور ڈسکاؤنٹ بیج","bn":"কাউন্টডাউন ও ডিসকাউন্ট ব্যাজ","ml":"കൗണ്ട്ഡൗണും ഡിസ്കൗണ്ട് ബാഡ്ജും","ne":"उल्टो गणना र छुट ब्याज","fil":"Countdown at discount badge","id":"Hitung mundur dan lencana diskon","zh":"倒计时与折扣标签","ru":"Обратный отсчёт и бейдж скидки","tr":"Geri sayım ve indirim rozeti","es":"Cuenta atrás y sello de descuento"},"scenes":1},{"key":"graduation","em":"🎓","photo":"req","engine":"veo","ratio":"720:1280","kind":"name","title":{"ar":"مبروك التخرّج","en":"Congratulations, graduate","fr":"Félicitations au diplômé","hi":"स्नातक को बधाई","ur":"گریجویشن مبارک","bn":"স্নাতক অভিনন্দন","ml":"ബിരുദ ആശംസകൾ","ne":"स्नातक बधाई","fil":"Binabati ka, graduate","id":"Selamat wisuda","zh":"毕业快乐","ru":"Поздравляем с выпуском","tr":"Mezuniyet tebrikleri","es":"Felicidades, graduado"},"sub":{"ar":"قبّعة تخرّج وقصاصات وتهنئة باسمه","en":"Cap toss, confetti and a greeting with the name","fr":"Chapeau, confettis et un mot avec le prénom","hi":"कैप, कॉन्फ़ेटी और नाम के साथ बधाई","ur":"ٹوپی، کنفیٹی اور نام کے ساتھ مبارکباد","bn":"ক্যাপ, কনফেটি ও নামসহ শুভেচ্ছা","ml":"ക്യാപ്, കൺഫെറ്റി, പേരോടെ ആശംസ","ne":"क्याप, कन्फेटी र नामसहित शुभकामना","fil":"Cap toss, confetti at pagbati","id":"Topi, konfeti dan ucapan dengan nama","zh":"抛帽、彩带与署名祝福","ru":"Шапочка, конфетти и поздравление с именем","tr":"Kep, konfeti ve isimle tebrik","es":"Birrete, confeti y felicitación con el nombre"},"scenes":1},{"key":"newborn","em":"🍼","photo":"req","engine":"veo","ratio":"720:1280","kind":"name","title":{"ar":"مولود جديد","en":"New baby","fr":"Nouveau-né","hi":"नया मेहमान","ur":"نیا مہمان","bn":"নতুন অতিথি","ml":"പുതിയ കുഞ്ഞ്","ne":"नयाँ शिशु","fil":"Bagong sanggol","id":"Bayi baru","zh":"新生宝宝","ru":"Новорождённый","tr":"Yeni bebek","es":"Recién nacido"},"sub":{"ar":"مشهد هادئ وبطاقة تهنئة باسم المولود","en":"A calm scene and a card with the baby’s name","fr":"Scène douce et carte au prénom du bébé","hi":"शांत दृश्य और शिशु के नाम का कार्ड","ur":"پرسکون منظر اور بچے کے نام کا کارڈ","bn":"শান্ত দৃশ্য ও শিশুর নামের কার্ড","ml":"ശാന്തമായ രംഗവും കുഞ്ഞിന്റെ പേരുള്ള കാർഡും","ne":"शान्त दृश्य र शिशुको नामको कार्ड","fil":"Tahimik na eksena at card na may pangalan","id":"Suasana tenang dan kartu bernama bayi","zh":"温馨画面与宝宝名字贺卡","ru":"Спокойная сцена и открытка с именем","tr":"Sakin bir sahne ve bebeğin adıyla kart","es":"Escena serena y tarjeta con el nombre"},"scenes":1},{"key":"wedding","em":"💍","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"زفاف سينمائيّ","en":"Cinematic wedding","fr":"Mariage cinématographique","hi":"सिनेमाई शादी","ur":"سینمائی شادی","bn":"সিনেমাটিক বিয়ে","ml":"സിനിമാറ്റിക് വിവാഹം","ne":"सिनेमेटिक विवाह","fil":"Cinematic na kasal","id":"Pernikahan sinematik","zh":"电影感婚礼","ru":"Кинематографичная свадьба","tr":"Sinematik düğün","es":"Boda cinematográfica"},"sub":{"ar":"حركة بطيئة وورود وأضواء دافئة","en":"Slow motion, petals and warm light","fr":"Ralenti, pétales et lumière chaude","hi":"स्लो मोशन, पंखुड़ियाँ और गर्म रोशनी","ur":"سلو موشن، پنکھڑیاں اور گرم روشنی","bn":"স্লো মোশন, পাপড়ি ও উষ্ণ আলো","ml":"സ്ലോ മോഷൻ, ഇതളുകൾ, ഊഷ്മള വെളിച്ചം","ne":"स्लो मोसन, पंखुडी र न्यानो उज्यालो","fil":"Slow motion, talulot at mainit na liwanag","id":"Gerak lambat, kelopak dan cahaya hangat","zh":"慢动作、花瓣与暖光","ru":"Слоу-мо, лепестки и тёплый свет","tr":"Ağır çekim, taç yaprakları ve sıcak ışık","es":"Cámara lenta, pétalos y luz cálida"},"scenes":1},{"key":"ramadan","em":"🌙","photo":"opt","engine":"veo","ratio":"720:1280","kind":"name","title":{"ar":"رمضان كريم","en":"Ramadan greeting","fr":"Vœux de Ramadan","hi":"रमज़ान मुबारक","ur":"رمضان مبارک","bn":"রমজান শুভেচ্ছা","ml":"റമദാൻ ആശംസ","ne":"रमजान शुभकामना","fil":"Pagbati sa Ramadan","id":"Ucapan Ramadan","zh":"斋月祝福","ru":"Поздравление с Рамаданом","tr":"Ramazan tebriği","es":"Saludo de Ramadán"},"sub":{"ar":"فانوس وهلال ومائدة مع التهنئة","en":"Lantern, crescent and a table, with your greeting","fr":"Lanterne, croissant et table avec vos vœux","hi":"लालटेन, अर्धचंद्र और दस्तरख़्वान","ur":"لالٹین، ہلال اور دسترخوان","bn":"লণ্ঠন, চাঁদ ও দস্তরখান","ml":"വിളക്ക്, ചന്ദ്രക്കല, മേശ","ne":"लालटेन, चन्द्रमा र टेबल","fil":"Parol, gasuklay at hapag","id":"Lentera, bulan sabit dan hidangan","zh":"灯笼、新月与餐桌祝福","ru":"Фонарь, полумесяц и стол","tr":"Fener, hilal ve sofra","es":"Farol, luna creciente y mesa"},"scenes":1},{"key":"nationalday","em":"🇦🇪","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"اليوم الوطنيّ","en":"National Day","fr":"Fête nationale","hi":"राष्ट्रीय दिवस","ur":"قومی دن","bn":"জাতীয় দিবস","ml":"ദേശീയ ദിനം","ne":"राष्ट्रिय दिवस","fil":"Araw ng Bansa","id":"Hari Nasional","zh":"国庆日","ru":"Национальный день","tr":"Milli Gün","es":"Día Nacional"},"sub":{"ar":"أعلام وألعاب ناريّة ومشهد احتفاليّ","en":"Flags, fireworks and a festive scene","fr":"Drapeaux, feux d’artifice et ambiance festive","hi":"झंडे, आतिशबाज़ी और उत्सव","ur":"جھنڈے، آتش بازی اور جشن","bn":"পতাকা, আতশবাজি ও উৎসব","ml":"പതാകകൾ, കരിമരുന്ന്, ആഘോഷം","ne":"झन्डा, आतिशबाजी र उत्सव","fil":"Mga watawat, paputok at pagdiriwang","id":"Bendera, kembang api dan perayaan","zh":"旗帜、烟花与庆典","ru":"Флаги, фейерверк и праздник","tr":"Bayraklar, havai fişek ve kutlama","es":"Banderas, fuegos y fiesta"},"scenes":1},{"key":"familywave","em":"👨‍👩‍👧","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"صورة العائلة تتحرّك","en":"The family photo comes alive","fr":"La photo de famille s’anime","hi":"परिवार की तस्वीर जीवंत","ur":"خاندانی تصویر زندہ","bn":"পরিবারের ছবি জীবন্ত","ml":"കുടുംബ ചിത്രം ജീവൻ വയ്ക്കുന്നു","ne":"परिवारको फोटो जीवन्त","fil":"Nabubuhay ang larawan ng pamilya","id":"Foto keluarga jadi hidup","zh":"全家福动起来","ru":"Семейное фото оживает","tr":"Aile fotoğrafı canlanır","es":"La foto familiar cobra vida"},"sub":{"ar":"الجميع يبتسم ويلوّح للكاميرا","en":"Everyone smiles and waves at the camera","fr":"Tout le monde sourit et fait signe","hi":"सब मुस्कुराते और हाथ हिलाते हैं","ur":"سب مسکراتے اور ہاتھ ہلاتے ہیں","bn":"সবাই হাসে ও হাত নাড়ে","ml":"എല്ലാവരും പുഞ്ചിരിച്ച് കൈവീശുന്നു","ne":"सबै मुस्कुराउँछन् र हात हल्लाउँछन्","fil":"Lahat ngumingiti at kumakaway","id":"Semua tersenyum dan melambai","zh":"大家微笑挥手","ru":"Все улыбаются и машут","tr":"Herkes gülümseyip el sallar","es":"Todos sonríen y saludan"},"scenes":1},{"key":"actionhero","em":"💥","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"بطل أكشن","en":"Action hero","fr":"Héros d’action","hi":"एक्शन हीरो","ur":"ایکشن ہیرو","bn":"অ্যাকশন হিরো","ml":"ആക്ഷൻ ഹീറോ","ne":"एक्सन हिरो","fil":"Action hero","id":"Pahlawan aksi","zh":"动作英雄","ru":"Герой боевика","tr":"Aksiyon kahramanı","es":"Héroe de acción"},"sub":{"ar":"مشي بطيء وانفجار خلفيّ ولقطة ملحميّة","en":"Slow walk, blast behind and an epic shot","fr":"Marche lente, explosion derrière, plan épique","hi":"धीमी चाल, पीछे धमाका, एपिक शॉट","ur":"سست چال، پیچھے دھماکہ، شاندار شاٹ","bn":"ধীর হাঁটা, পেছনে বিস্ফোরণ, এপিক শট","ml":"പതിഞ്ഞ നടത്തം, പിന്നിൽ സ്ഫോടനം, എപ്പിക് ഷോട്ട്","ne":"बिस्तारै हिँडाइ, पछाडि विस्फोट, महाकाव्य सट","fil":"Mabagal na lakad, pagsabog sa likod","id":"Jalan pelan, ledakan di belakang","zh":"慢走、身后爆炸的史诗镜头","ru":"Медленный шаг, взрыв позади","tr":"Ağır yürüyüş, arkada patlama","es":"Caminar lento, explosión detrás"},"scenes":1},{"key":"paintingalive","em":"🖌️","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"لوحة زيتيّة تتحرّك","en":"Oil painting comes alive","fr":"La peinture s’anime","hi":"तैलचित्र जीवंत","ur":"آئل پینٹنگ زندہ","bn":"তৈলচিত্র জীবন্ত","ml":"എണ്ണച്ചായ ചിത്രം ജീവിക്കുന്നു","ne":"तैलचित्र जीवन्त","fil":"Nabubuhay ang oil painting","id":"Lukisan minyak hidup","zh":"油画动起来","ru":"Картина оживает","tr":"Yağlı boya canlanır","es":"El óleo cobra vida"},"sub":{"ar":"ضربات فرشاة تتحرّك والصورة تنبض","en":"Brush strokes move and the image breathes","fr":"Les coups de pinceau bougent","hi":"ब्रश स्ट्रोक हिलते हैं","ur":"برش اسٹروک حرکت کرتے ہیں","bn":"ব্রাশের আঁচড় নড়ে","ml":"ബ്രഷ് സ്ട്രോക്കുകൾ ചലിക്കുന്നു","ne":"ब्रस स्ट्रोक चल्छन्","fil":"Gumagalaw ang mga brush stroke","id":"Sapuan kuas bergerak","zh":"笔触流动，画面呼吸","ru":"Мазки движутся, картина дышит","tr":"Fırça darbeleri hareket eder","es":"Las pinceladas se mueven"},"scenes":1},{"key":"miniature","em":"🔍","photo":"req","engine":"veo","ratio":"1280:720","kind":"none","title":{"ar":"عالم مصغّر","en":"Miniature world","fr":"Monde miniature","hi":"लघु दुनिया","ur":"چھوٹی دنیا","bn":"ক্ষুদ্র জগৎ","ml":"ചെറുലോകം","ne":"सानो संसार","fil":"Miniature world","id":"Dunia mini","zh":"微缩世界","ru":"Мир в миниатюре","tr":"Minyatür dünya","es":"Mundo en miniatura"},"sub":{"ar":"تأثير الميل والتحويل يجعل المشهد لعبة","en":"Tilt-shift turns the scene into a toy world","fr":"Effet tilt-shift : la scène devient un jouet","hi":"टिल्ट-शिफ्ट से दृश्य खिलौना","ur":"ٹلٹ شفٹ سے منظر کھلونا","bn":"টিল্ট-শিফটে দৃশ্য খেলনা","ml":"ടിൽട്ട്-ഷിഫ്റ്റ് രംഗം കളിപ്പാട്ടമാക്കുന്നു","ne":"टिल्ट-सिफ्टले दृश्य खेलौना बनाउँछ","fil":"Ginagawang laruan ang eksena","id":"Tilt-shift jadikan adegan mainan","zh":"移轴效果把场景变成模型","ru":"Тилт-шифт превращает сцену в игрушку","tr":"Tilt-shift sahneyi oyuncağa çevirir","es":"El tilt-shift lo vuelve juguete"},"scenes":1},{"key":"underwater","em":"🐠","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"تحت الماء","en":"Underwater","fr":"Sous l’eau","hi":"पानी के नीचे","ur":"پانی کے نیچے","bn":"পানির নিচে","ml":"വെള്ളത്തിനടിയിൽ","ne":"पानीमुनि","fil":"Sa ilalim ng tubig","id":"Bawah air","zh":"水下世界","ru":"Под водой","tr":"Su altında","es":"Bajo el agua"},"sub":{"ar":"أشعة شمس وفقاعات وأسماك ملوّنة","en":"Sun rays, bubbles and colourful fish","fr":"Rayons, bulles et poissons colorés","hi":"सूरज की किरणें, बुलबुले और मछलियाँ","ur":"سورج کی کرنیں، بلبلے اور مچھلیاں","bn":"সূর্যরশ্মি, বুদবুদ ও রঙিন মাছ","ml":"സൂര്യരശ്മി, കുമിളകൾ, മീനുകൾ","ne":"सूर्यको किरण, बुलबुले र माछा","fil":"Sinag, bula at makukulay na isda","id":"Sinar, gelembung dan ikan warna-warni","zh":"阳光、气泡与彩色鱼群","ru":"Лучи, пузыри и рыбки","tr":"Işınlar, kabarcıklar ve balıklar","es":"Rayos, burbujas y peces"},"scenes":1},{"key":"weathershift","em":"🌦️","photo":"req","engine":"veo","ratio":"1280:720","kind":"none","title":{"ar":"الطقس يتبدّل","en":"The weather shifts","fr":"Le temps change","hi":"मौसम बदलता है","ur":"موسم بدلتا ہے","bn":"আবহাওয়া বদলায়","ml":"കാലാവസ്ഥ മാറുന്നു","ne":"मौसम बदलिन्छ","fil":"Nagbabago ang panahon","id":"Cuaca berubah","zh":"四季变换","ru":"Погода меняется","tr":"Hava değişir","es":"El clima cambia"},"sub":{"ar":"من شمس إلى مطر إلى ثلج في لقطة واحدة","en":"Sun to rain to snow in one shot","fr":"Du soleil à la pluie puis la neige","hi":"धूप से बारिश फिर बर्फ","ur":"دھوپ سے بارش پھر برف","bn":"রোদ থেকে বৃষ্টি তারপর তুষার","ml":"വെയിൽ, മഴ, മഞ്ഞ് ഒറ്റ ഷോട്ടിൽ","ne":"घामदेखि वर्षा र हिउँसम्म","fil":"Araw, ulan at niyebe sa isang shot","id":"Panas, hujan, salju dalam satu bidikan","zh":"一镜之内晴雨雪变换","ru":"Солнце, дождь и снег в одном кадре","tr":"Güneş, yağmur ve kar tek çekimde","es":"Sol, lluvia y nieve en una toma"},"scenes":1},{"key":"neonnight","em":"🌃","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"ليل النيون","en":"Neon night","fr":"Nuit néon","hi":"नियॉन रात","ur":"نیون رات","bn":"নিয়ন রাত","ml":"നിയോൺ രാത്രി","ne":"निअन रात","fil":"Gabing neon","id":"Malam neon","zh":"霓虹之夜","ru":"Неоновая ночь","tr":"Neon gece","es":"Noche de neón"},"sub":{"ar":"شارع ممطر وأضواء ملوّنة وانعكاسات","en":"Rainy street, coloured lights and reflections","fr":"Rue mouillée, lumières et reflets","hi":"बारिश वाली सड़क, रंगीन रोशनी","ur":"بارش والی سڑک، رنگین روشنیاں","bn":"ভেজা রাস্তা, রঙিন আলো","ml":"മഴ നനഞ്ഞ തെരുവ്, വർണ വെളിച്ചം","ne":"वर्षाको सडक, रङ्गीन बत्ती","fil":"Basang kalye at makukulay na ilaw","id":"Jalan basah dan lampu warna","zh":"雨夜街头与霓虹倒影","ru":"Мокрая улица и неон","tr":"Yağmurlu sokak ve neon","es":"Calle mojada y luces de neón"},"scenes":1},{"key":"calligraphy","em":"✒️","photo":"none","engine":"veo","ratio":"720:1280","kind":"sentence","title":{"ar":"الخطّ العربيّ يتشكّل","en":"Arabic calligraphy forms","fr":"La calligraphie arabe se forme","hi":"अरबी सुलेख बनता है","ur":"عربی خطاطی بنتی ہے","bn":"আরবি ক্যালিগ্রাফি গড়ে ওঠে","ml":"അറബിക് കാലിഗ്രഫി രൂപപ്പെടുന്നു","ne":"अरबी सुलेख बन्छ","fil":"Nabubuo ang Arabic calligraphy","id":"Kaligrafi Arab terbentuk","zh":"阿拉伯书法成形","ru":"Арабская каллиграфия","tr":"Arap hattı oluşur","es":"La caligrafía árabe se forma"},"sub":{"ar":"الحبر يجري ويكتب جملتك ثمّ يتحوّل مشهدًا","en":"Ink flows into your sentence, then a scene","fr":"L’encre écrit votre phrase puis une scène","hi":"स्याही आपका वाक्य लिखती है","ur":"سیاہی آپ کا جملہ لکھتی ہے","bn":"কালি আপনার বাক্য লেখে","ml":"മഷി നിങ്ങളുടെ വാക്യം എഴുതുന്നു","ne":"मसीले तपाईंको वाक्य लेख्छ","fil":"Dumadaloy ang tinta sa iyong pangungusap","id":"Tinta menulis kalimat Anda","zh":"墨迹写出你的句子","ru":"Чернила выводят вашу фразу","tr":"Mürekkep cümlenizi yazar","es":"La tinta escribe tu frase"},"scenes":1},{"key":"actionfigure","em":"🧸","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"فيغر أكشن","en":"Action figure","fr":"Figurine d’action","es":"Figura de acción","tr":"Aksiyon figürü","ru":"Фигурка-игрушка","hi":"एक्शन फिगर","ur":"ایکشن فگر","bn":"অ্যাকশন ফিগার","ne":"एक्सन फिगर","fil":"Action figure","id":"Action figure","zh":"动作人偶","ml":"ആക്ഷൻ ഫിഗർ"},"sub":{"ar":"تتحول إلى لعبة فيغر في علبتها","en":"You, packaged as a toy figure","fr":"Vous, en figurine sous blister","es":"Tú, como figura de juguete empacada","tr":"Ambalajlı oyuncak figür halin","ru":"Ты в виде игрушки в упаковке","hi":"पैक की गई खिलौना फिगर","ur":"پیک شدہ کھلونا فگر","bn":"প্যাকেটে মোড়া খেলনা ফিগার","ne":"प्याकेजमा खेलौना फिगर","fil":"Naka-package na toy figure","id":"Kamu jadi action figure dalam kemasan","zh":"化身为盒装玩具人偶","ml":"പാക്ക് ചെയ്ത കളിപ്പാട്ട ഫിഗർ"},"scenes":1},{"key":"superhero","em":"🦸","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"بطل خارق","en":"Superhero","fr":"Super-héros","es":"Superhéroe","tr":"Süper kahraman","ru":"Супергерой","hi":"सुपरहीरो","ur":"سپر ہیرو","bn":"সুপারহিরো","ne":"सुपरहिरो","fil":"Superhero","id":"Pahlawan super","zh":"超级英雄","ml":"സൂപ്പർഹീറോ"},"sub":{"ar":"ملابسك تتحول لزيّ بطل خارق","en":"Your outfit becomes a superhero suit","fr":"Votre tenue devient un costume de héros","es":"Tu ropa se vuelve traje de héroe","tr":"Kıyafetin süper kahraman kostümüne dönüşür","ru":"Твоя одежда — костюм супергероя","hi":"तुम्हारी पोशाक सुपरहीरो सूट बनती है","ur":"تمہارا لباس سپر ہیرو سوٹ بنتا ہے","bn":"তোমার পোশাক সুপারহিরো স্যুট হয়ে যায়","ne":"तिम्रो पोशाक सुपरहिरो सुटमा बदलिन्छ","fil":"Nagiging superhero suit ang damit mo","id":"Pakaianmu berubah jadi kostum superhero","zh":"衣服变身超级英雄战袍","ml":"വസ്ത്രം സൂപ്പർഹീറോ സ്യൂട്ടായി മാറുന്നു"},"scenes":1},{"key":"catwalk","em":"👠","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"عرض أزياء","en":"Runway walk","fr":"Défilé de mode","es":"Pasarela de moda","tr":"Podyum yürüyüşü","ru":"Подиум","hi":"रनवे वॉक","ur":"رن وے واک","bn":"র্যাম্প ওয়াক","ne":"र्याम्प वाक","fil":"Runway walk","id":"Jalan catwalk","zh":"走秀","ml":"റാംപ് വാക്ക്"},"sub":{"ar":"تمشي على المنصّة وسط الفلاشات","en":"You strut the runway under flashes","fr":"Vous défilez sous les flashs","es":"Caminas la pasarela entre flashes","tr":"Flaşlar altında podyumda yürürsün","ru":"Идёшь по подиуму под вспышками","hi":"फ्लैश के बीच रैंप पर चलना","ur":"فلیش کے درمیان ریمپ پر چلنا","bn":"ফ্ল্যাশের মধ্যে র্যাম্পে হাঁটা","ne":"फ्ल्यासहरूको बीच र्याम्पमा हिँड्नु","fil":"Lumalakad sa runway sa gitna ng flash","id":"Melenggang di catwalk di antara kilatan kamera","zh":"在镁光灯下走秀","ml":"ഫ്ലാഷുകൾക്കിടയിൽ റാംപിൽ നടക്കുന്നു"},"scenes":1},{"key":"animeaction","em":"⚔️","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"أنمي أكشن","en":"Anime action","fr":"Anime action","es":"Anime de acción","tr":"Aksiyon anime","ru":"Аниме-экшн","hi":"एनीमे एक्शन","ur":"اینیمی ایکشن","bn":"অ্যানিমে অ্যাকশন","ne":"एनिमे एक्सन","fil":"Anime action","id":"Anime aksi","zh":"热血动漫","ml":"ആനിമേ ആക്ഷൻ"},"sub":{"ar":"بوقفة بطوليّة وخطوط سرعة","en":"Heroic pose with dramatic speed lines","fr":"Pose héroïque et lignes de vitesse","es":"Pose heroica con líneas de velocidad","tr":"Kahramanca poz ve hız çizgileri","ru":"Героическая поза и линии скорости","hi":"वीर मुद्रा और गति रेखाएँ","ur":"بہادر انداز اور رفتار کی لکیریں","bn":"বীরত্বপূর্ণ ভঙ্গি ও গতিরেখা","ne":"वीर मुद्रा र गति रेखाहरू","fil":"Makabayaning pose na may speed lines","id":"Gaya heroik dengan garis kecepatan","zh":"热血姿态搭配动感速度线","ml":"വീരഭാവവും സ്പീഡ് ലൈനുകളും"},"scenes":1},{"key":"claymation","em":"🏺","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"صلصال متحرّك","en":"Claymation","fr":"Pâte à modeler animée","es":"Animación en plastilina","tr":"Kilden canlandırma","ru":"Пластилиновая анимация","hi":"क्ले एनिमेशन","ur":"کلے اینیمیشن","bn":"ক্লে অ্যানিমেশন","ne":"क्ले एनिमेसन","fil":"Claymation","id":"Animasi tanah liat","zh":"黏土定格动画","ml":"ക്ലേമേഷൻ"},"sub":{"ar":"شخصيّة من الصلصال بحركة توقّف","en":"A clay character, stop-motion style","fr":"Un personnage en pâte à modeler","es":"Un personaje de plastilina animado","tr":"Kilden, stop-motion bir karakter","ru":"Персонаж из пластилина в стиле стоп-моушен","hi":"क्ले से बना स्टॉप-मोशन किरदार","ur":"کلے سے بنا اسٹاپ موشن کردار","bn":"ক্লে দিয়ে তৈরি স্টপ-মোশন চরিত্র","ne":"क्लेबाट बनेको स्टप-मोसन पात्र","fil":"Karakter na clay, stop-motion na istilo","id":"Karakter tanah liat gaya stop-motion","zh":"定格动画风格的黏土角色","ml":"ക്ലേയിൽ തീർത്ത സ്റ്റോപ്പ്-മോഷൻ കഥാപാത്രം"},"scenes":1},{"key":"legofy","em":"🧱","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"نسخة ليغو","en":"LEGO version","fr":"Version LEGO","es":"Versión LEGO","tr":"LEGO hali","ru":"Версия LEGO","hi":"लेगो वर्ज़न","ur":"لیگو ورژن","bn":"লেগো ভার্সন","ne":"लेगो संस्करण","fil":"LEGO version","id":"Versi LEGO","zh":"乐高版","ml":"ലെഗോ പതിപ്പ്"},"sub":{"ar":"تتحول إلى شخصيّة ليغو صغيرة","en":"You, as a tiny LEGO minifigure","fr":"Vous, en petite figurine LEGO","es":"Tú, como una figura LEGO","tr":"Küçük bir LEGO figürüsün","ru":"Ты — маленькая фигурка LEGO","hi":"छोटा लेगो फिगर बन जाना","ur":"چھوٹا لیگو فگر بن جانا","bn":"ছোট্ট লেগো ফিগার হয়ে ওঠা","ne":"सानो लेगो फिगर बन्नु","fil":"Naging maliit na LEGO figure","id":"Kamu jadi mini figur LEGO","zh":"化身迷你乐高人仔","ml":"ചെറിയ ലെഗോ ഫിഗറായി മാറുന്നു"},"scenes":1},{"key":"vhsflashback","em":"📼","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"شريط VHS قديم","en":"Old VHS tape","fr":"Vieille cassette VHS","es":"Cinta VHS antigua","tr":"Eski VHS kaseti","ru":"Старая VHS-кассета","hi":"पुरानी वीएचएस टेप","ur":"پرانی وی ایچ ایس ٹیپ","bn":"পুরনো ভিএইচএস টেপ","ne":"पुरानो भिएचएस टेप","fil":"Lumang VHS tape","id":"Kaset VHS lawas","zh":"复古VHS录像带","ml":"പഴയ വിഎച്ച്എസ് ടേപ്പ്"},"sub":{"ar":"بإحساس كاميرا التسعينات المنزليّة","en":"That warm 90s camcorder feel","fr":"L’ambiance caméscope des années 90","es":"Ese aire de videocámara de los 90","tr":"90’ların kamera dokusuyla","ru":"С теплом домашней камеры 90-х","hi":"नब्बे के दशक के कैमरे का एहसास","ur":"نوے کی دہائی کے کیمرے کا احساس","bn":"নব্বইয়ের ক্যামেরার সেই অনুভূতি","ne":"नब्बेको दशकको क्यामेराको अनुभूति","fil":"Yung pakiramdam ng camcorder noong ’90s","id":"Nuansa handycam era 90-an","zh":"重现九十年代摄像机的温暖质感","ml":"തൊണ്ണൂറുകളിലെ ക്യാമറ അനുഭവം"},"scenes":1},{"key":"podcastclip","em":"🗣️","photo":"req","engine":"veo","ratio":"720:1280","kind":"sentence","title":{"ar":"لقطة بودكاست","en":"Podcast clip","fr":"Extrait de podcast","es":"Clip de podcast","tr":"Podcast klibi","ru":"Клип подкаста","hi":"पॉडकास्ट क्लिप","ur":"پوڈ کاسٹ کلپ","bn":"পডকাস্ট ক্লিপ","ne":"पोडकास्ट क्लिप","fil":"Podcast clip","id":"Klip podcast","zh":"播客片段","ml":"പോഡ്കാസ്റ്റ് ക്ലിപ്പ്"},"sub":{"ar":"تتكلم أمام مايك الاستوديو","en":"You speak into a studio mic","fr":"Vous parlez au micro du studio","es":"Hablas frente al micrófono de estudio","tr":"Stüdyo mikrofonuna konuşursun","ru":"Ты говоришь в студийный микрофон","hi":"स्टूडियो माइक पर बोलना","ur":"اسٹوڈیو مائیک پر بات کرنا","bn":"স্টুডিও মাইকে কথা বলা","ne":"स्टुडियो माइकमा बोल्नु","fil":"Nagsasalita ka sa studio mic","id":"Kamu bicara di depan mic studio","zh":"对着录音室话筒讲话","ml":"സ്റ്റുഡിയോ മൈക്കിൽ സംസാരിക്കുന്നു"},"scenes":1},{"key":"dayinlife","em":"🌅","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"يوم في حياتي","en":"A day in my life","fr":"Une journée dans ma vie","es":"Un día en mi vida","tr":"Hayatımdan bir gün","ru":"День из моей жизни","hi":"मेरी ज़िंदगी का एक दिन","ur":"میری زندگی کا ایک دن","bn":"আমার জীবনের একটি দিন","ne":"मेरो जीवनको एक दिन","fil":"Isang araw sa buhay ko","id":"Satu hari dalam hidupku","zh":"我的一天","ml":"എന്റെ ജീവിതത്തിലെ ഒരു ദിവസം"},"sub":{"ar":"من الصباح للخروج بقصّات سريعة","en":"Morning to out-the-door, quick cuts","fr":"Du matin à la sortie, montage rapide","es":"De la mañana a salir, cortes rápidos","tr":"Sabahtan çıkışa, hızlı kesmelerle","ru":"От утра до выхода — быстрый монтаж","hi":"सुबह से बाहर तक, तेज़ कट्स","ur":"صبح سے باہر تک، تیز کٹس","bn":"সকাল থেকে বেরোনো পর্যন্ত, দ্রুত কাট","ne":"बिहानदेखि बाहिर निस्कनेसम्म, छिटो कट","fil":"Umaga hanggang labasan, mabilisang cuts","id":"Dari pagi sampai keluar rumah, potongan cepat","zh":"从清晨到出门,快节奏剪辑","ml":"രാവിലെ മുതൽ പുറത്തിറങ്ങുന്നത് വരെ, വേഗത്തിലുള്ള കട്ടുകൾ"},"scenes":1},{"key":"birthdaybash","em":"🎂","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"حفلة عيد ميلاد","en":"Birthday celebration","fr":"Fête d’anniversaire","es":"Fiesta de cumpleaños","tr":"Doğum günü kutlaması","ru":"День рождения","hi":"जन्मदिन का जश्न","ur":"سالگرہ کی تقریب","bn":"জন্মদিনের উদযাপন","ne":"जन्मदिन उत्सव","fil":"Kaarawan celebration","id":"Perayaan ulang tahun","zh":"生日派对","ml":"ജന്മദിന ആഘോഷം"},"sub":{"ar":"تنفخ الشموع وسط البالونات","en":"You blow out candles among balloons","fr":"Vous soufflez les bougies parmi les ballons","es":"Soplas las velas entre globos","tr":"Balonlar arasında mumları üflersin","ru":"Задуваешь свечи среди шаров","hi":"गुब्बारों के बीच मोमबत्तियाँ बुझाना","ur":"غباروں کے درمیان موم بتیاں بجھانا","bn":"বেলুনের মাঝে মোমবাতি নেভানো","ne":"बेलुनहरूको बीच मैनबत्ती फुक्नु","fil":"Sinisindihan ang kandila sa gitna ng lobo","id":"Meniup lilin di antara balon","zh":"在气球环绕中吹灭蜡烛","ml":"ബലൂണുകൾക്കിടയിൽ മെഴുകുതിരി ഊതുന്നു"},"scenes":1},{"key":"tears","em":"😢","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"ترند الدموع","en":"AI tears","fr":"Larmes IA","es":"Lágrimas IA","tr":"Yapay zekâ gözyaşı","ru":"ИИ-слёзы","hi":"एआई आँसू","ur":"اے آئی آنسو","bn":"এআই কান্না","ne":"एआई आँसु","fil":"AI na luha","id":"Air mata AI","zh":"AI落泪","ml":"എഐ കണ്ണീർ"},"sub":{"ar":"وجهك يبتسم ثمّ تدمع عيونك","en":"Your smile slowly turns to tears","fr":"Votre sourire se change en larmes","es":"Tu sonrisa se convierte en lágrimas","tr":"Gülümsemen yavaşça gözyaşına dönüşür","ru":"Улыбка медленно сменяется слезами","hi":"मुस्कान का धीरे-धीरे आँसुओं में बदलना","ur":"مسکراہٹ کا آہستہ آہستہ آنسوؤں میں بدلنا","bn":"হাসি ধীরে ধীরে কান্নায় বদলে যাওয়া","ne":"मुस्कान बिस्तारै आँसुमा बदलिनु","fil":"Ang ngiti mo ay unti-unting nagiging luha","id":"Senyummu perlahan berubah jadi air mata","zh":"微笑慢慢变成泪水","ml":"പുഞ്ചിരി പതുക്കെ കണ്ണീരായി മാറുന്നു"},"scenes":1},{"key":"saveyourself","em":"🧗","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"من ينقذك؟","en":"Who saves you?","fr":"Qui vous sauve ?","es":"¿Quién te salva?","tr":"Seni kim kurtarır?","ru":"Кто тебя спасёт?","hi":"आपको कौन बचाएगा?","ur":"آپ کو کون بچائے گا؟","bn":"কে আপনাকে বাঁচাবে?","ne":"तपाईंलाई कसले बचाउँछ?","fil":"Sino ang sasagip sa'yo?","id":"Siapa yang menyelamatkanmu?","zh":"谁来救你？","ml":"നിങ്ങളെ ആര് രക്ഷിക്കും?"},"sub":{"ar":"تتعلّق بحافّة جرف وتنقذك نسختك الأقوى","en":"Your stronger self pulls you up from a cliff","fr":"Votre double plus fort vous hisse du précipice","es":"Tu yo más fuerte te rescata del acantilado","tr":"Daha güçlü halin seni uçurumdan çeker","ru":"Сильная версия тебя вытаскивает с обрыва","hi":"आपका मज़बूत रूप आपको चट्टान से ऊपर खींच लेता है","ur":"آپ کا مضبوط روپ آپ کو چٹان سے اوپر کھینچ لیتا ہے","bn":"আপনার শক্তিশালী রূপ আপনাকে খাদ থেকে টেনে তোলে","ne":"तपाईंको बलियो रूपले तपाईंलाई भीरबाट माथि तान्छ","fil":"Hinila ka paakyat ng mas malakas na ikaw","id":"Dirimu yang lebih kuat menarikmu dari tebing","zh":"更强大的自己把你从悬崖拉上来","ml":"കരുത്തുള്ള നിങ്ങൾ തന്നെ നിങ്ങളെ പാറക്കെട്ടിൽ നിന്ന് വലിച്ചുകയറ്റുന്നു"},"scenes":1,"maxPeople":1},{"key":"flyingcar","em":"🚀","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"سيارتي تطير","en":"My car flies","fr":"Ma voiture vole","es":"Mi coche vuela","tr":"Arabam uçuyor","ru":"Моя машина летит","hi":"मेरी कार उड़ती है","ur":"میری گاڑی اُڑتی ہے","bn":"আমার গাড়ি উড়ছে","ne":"मेरो कार उड्छ","fil":"Lumilipad ang kotse ko","id":"Mobilku terbang","zh":"我的车飞起来了","ml":"എന്റെ കാർ പറക്കുന്നു"},"sub":{"ar":"سيارتك ترتفع بنفّاثات، تلفّ في الهوا فوق السيارات وتنزل على كفراتها","en":"Your car lifts on thrusters, rolls over the traffic and lands","fr":"Votre voiture décolle, fait un tonneau au-dessus du trafic et atterrit","es":"Tu coche despega con propulsores, gira sobre el tráfico y aterriza","tr":"Araban iticilerle yükselir, trafiğin üstünde döner ve yere iner","ru":"Машина взлетает на двигателях, крутит бочку над пробкой и приземляется","hi":"आपकी कार थ्रस्टर से उठती है और ट्रैफ़िक के ऊपर पलटी खाकर उतरती है","ur":"آپ کی گاڑی تھرسٹر سے اٹھتی ہے اور ٹریفک کے اوپر پلٹی کھا کر اترتی ہے","bn":"আপনার গাড়ি থ্রাস্টারে উঠে যানজটের ওপর পাক খেয়ে নামে","ne":"तपाईंको कार थ्रस्टरले उठ्छ र जामको माथि घुमेर अवतरण गर्छ","fil":"Umaangat ang kotse mo, umiikot sa ibabaw ng trapik at lumalapag","id":"Mobilmu naik dengan pendorong, berputar di atas macet lalu mendarat","zh":"你的车靠推进器升空，在车流上空翻滚后稳稳落地","ml":"നിങ്ങളുടെ കാർ ത്രസ്റ്ററിൽ ഉയർന്ന് ട്രാഫിക്കിന് മുകളിൽ കറങ്ങി ഇറങ്ങുന്നു"},"scenes":1},{"key":"jetflyover","em":"✈️","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"الطيارة فوق السيارة","en":"Jet over my car","fr":"Avion au-dessus de ma voiture","es":"Avión sobre mi coche","tr":"Arabamın üstünde jet","ru":"Истребитель над машиной","hi":"कार के ऊपर जेट","ur":"گاڑی کے اوپر جیٹ","bn":"গাড়ির ওপর যুদ্ধবিমান","ne":"कारमाथि जेट","fil":"Jet sa ibabaw ng kotse","id":"Jet di atas mobilku","zh":"战机飞过我的车","ml":"കാറിന് മുകളിൽ ജെറ്റ്"},"sub":{"ar":"سيلفي من سقف سيارتك وطيارة حربيّة تعبر فوقك","en":"Sunroof selfie as a fighter jet roars overhead","fr":"Selfie par le toit ouvrant, un avion de chasse passe","es":"Selfie desde el techo solar mientras pasa un caza","tr":"Sunroof selfisi, üstünden savaş uçağı geçer","ru":"Селфи через люк, над тобой проносится истребитель","hi":"सनरूफ़ सेल्फ़ी और ऊपर से गुज़रता लड़ाकू विमान","ur":"سن روف سیلفی اور اوپر سے گزرتا لڑاکا طیارہ","bn":"সানরুফ সেলফি, মাথার ওপর দিয়ে যুদ্ধবিমান উড়ে যায়","ne":"सनरुफ सेल्फी, माथिबाट लडाकु विमान गुज्रन्छ","fil":"Sunroof selfie habang dumadaan ang fighter jet","id":"Selfie dari sunroof saat jet tempur melintas","zh":"天窗自拍，战斗机从头顶呼啸而过","ml":"സൺറൂഫ് സെൽഫി, മുകളിലൂടെ യുദ്ധവിമാനം പായുന്നു"},"scenes":1},{"key":"lostfilm80s","em":"🎞️","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"فيلم ضائع من الثمانينات","en":"Lost 80s film","fr":"Film perdu des années 80","es":"Película perdida de los 80","tr":"Kayıp 80'ler filmi","ru":"Потерянный фильм 80-х","hi":"80 के दशक की खोई फ़िल्म","ur":"80 کی دہائی کی گمشدہ فلم","bn":"আশির দশকের হারানো ছবি","ne":"८० दशकको हराएको फिल्म","fil":"Nawawalang pelikula ng 80s","id":"Film 80-an yang hilang","zh":"失落的80年代电影","ml":"80കളിലെ നഷ്ടപ്പെട്ട സിനിമ"},"sub":{"ar":"ترقص على أطراف أصابعك في حظيرة قدّام أميرة خايفة","en":"You tiptoe-dance in a barn before a frightened princess","fr":"Vous dansez sur la pointe des pieds devant une princesse effrayée","es":"Bailas de puntillas en un granero ante una princesa asustada","tr":"Korkmuş bir prensesin önünde ahırda parmak uçlarında dans edersin","ru":"Ты танцуешь на цыпочках в амбаре перед испуганной принцессой","hi":"आप डरी हुई राजकुमारी के सामने खलिहान में पंजों के बल नाचते हैं","ur":"آپ خوفزدہ شہزادی کے سامنے گودام میں پنجوں کے بل ناچتے ہیں","bn":"আপনি ভীত রাজকন্যার সামনে খামারঘরে পায়ের আঙুলে ভর দিয়ে নাচেন","ne":"तपाईं डराएकी राजकुमारीको अगाडि गोठमा औंलाको टुप्पोमा नाच्नुहुन्छ","fil":"Sumasayaw ka nang patiyad sa kamalig sa harap ng takot na prinsesa","id":"Kamu menari berjinjit di lumbung di depan putri yang ketakutan","zh":"你在谷仓里踮着脚尖跳舞，公主吓得直往后退","ml":"ഭയന്ന രാജകുമാരിക്ക് മുന്നിൽ കളപ്പുരയിൽ നിങ്ങൾ വിരൽത്തുമ്പിൽ നൃത്തം ചെയ്യുന്നു"},"scenes":1},{"key":"zombielove","em":"🧟","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"قصّة حبّ الزومبي","en":"Zombie love story","fr":"Amour zombie","es":"Amor zombi","tr":"Zombi aşkı","ru":"Любовь и зомби","hi":"ज़ॉम्बी प्रेम कहानी","ur":"زومبی محبت کی کہانی","bn":"জম্বি প্রেমের গল্প","ne":"जोम्बी प्रेमकथा","fil":"Zombie love story","id":"Kisah cinta zombi","zh":"僵尸爱情故事","ml":"സോംബി പ്രണയകഥ"},"sub":{"ar":"حبيبك صار زومبي وتحضنه رغم كل شي","en":"Your love turned zombie — you hug anyway","fr":"Votre moitié devient zombie, vous l'enlacez quand même","es":"Tu amor se volvió zombi y aun así lo abrazas","tr":"Sevdiğin zombiye dönüştü, yine de sarılırsın","ru":"Любимый стал зомби, но ты всё равно обнимаешь","hi":"प्रियजन ज़ॉम्बी बन गया, फिर भी आप उसे गले लगाते हैं","ur":"پیارا زومبی بن گیا، پھر بھی آپ اسے گلے لگاتے ہیں","bn":"প্রিয়জন জম্বি হয়ে গেছে, তবু আপনি জড়িয়ে ধরেন","ne":"प्रियजन जोम्बी बने पनि तपाईं अँगालो हाल्नुहुन्छ","fil":"Naging zombie ang mahal mo, yakap pa rin","id":"Kekasihmu jadi zombi, tetap kamu peluk","zh":"爱人变成僵尸，你仍然拥抱","ml":"പ്രിയപ്പെട്ടയാൾ സോംബിയായി, എന്നിട്ടും നിങ്ങൾ ആലിംഗനം ചെയ്യുന്നു"},"scenes":1},{"key":"standstill","em":"🕴️","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"أنا ثابت والكل يرقص","en":"I stand, they dance","fr":"Je reste immobile, ils dansent","es":"Quieto mientras bailan","tr":"Ben duruyorum, herkes dans ediyor","ru":"Я стою, все танцуют","hi":"मैं स्थिर, सब नाचते हैं","ur":"میں ساکت، سب ناچتے ہیں","bn":"আমি স্থির, সবাই নাচে","ne":"म स्थिर, सबै नाच्छन्","fil":"Nakatigil ako, sumasayaw sila","id":"Aku diam, semua menari","zh":"我不动，全场在跳","ml":"ഞാൻ നിശ്ചലം, എല്ലാവരും നൃത്തം"},"sub":{"ar":"واقف بثبات ووراك مئات يرقصون بنفس الحركة","en":"You stay still as hundreds dance in sync behind you","fr":"Vous restez immobile, des centaines dansent derrière","es":"Tú quieto, cientos bailan sincronizados detrás","tr":"Sen kıpırdamazken arkanda yüzlerce kişi dans eder","ru":"Ты неподвижен, а сотни танцуют синхронно позади","hi":"आप स्थिर, पीछे सैकड़ों लोग एक साथ नाचते हैं","ur":"آپ ساکت، پیچھے سیکڑوں لوگ ایک ساتھ ناچتے ہیں","bn":"আপনি স্থির, পেছনে শত শত মানুষ একসাথে নাচে","ne":"तपाईं स्थिर, पछाडि सयौं जना एकसाथ नाच्छन्","fil":"Nakatayo ka habang daan-daan ang sabay na sumasayaw","id":"Kamu diam, ratusan orang menari serempak di belakang","zh":"你一动不动，身后数百人整齐起舞","ml":"നിങ്ങൾ നിശ്ചലം, പിന്നിൽ നൂറുകണക്കിന് പേർ ഒരുമിച്ച് നൃത്തം ചെയ്യുന്നു"},"scenes":1},{"key":"sorryreveal","em":"😅","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"سامحوني.. هذي الحقيقة","en":"I'm so sorry","fr":"Désolé…","es":"Lo siento mucho","tr":"Çok özür dilerim","ru":"Простите меня","hi":"माफ़ करना","ur":"معاف کرنا","bn":"দুঃখিত","ne":"माफ गर्नुहोस्","fil":"Pasensya na","id":"Maaf banget","zh":"对不起啦","ml":"ക്ഷമിക്കണം"},"sub":{"ar":"نسخة أسطوريّة منك ثمّ صورتك الحقيقيّة","en":"An epic you, then the real photo","fr":"Une version épique de vous, puis la vraie photo","es":"Una versión épica de ti y luego la foto real","tr":"Destansı bir sen, sonra gerçek fotoğraf","ru":"Эпичная версия тебя, а потом настоящее фото","hi":"आपका शानदार रूप, फिर असली फ़ोटो","ur":"آپ کا شاندار روپ، پھر اصل تصویر","bn":"আপনার মহাকাব্যিক রূপ, তারপর আসল ছবি","ne":"तपाईंको महाकाव्यिक रूप, त्यसपछि असली फोटो","fil":"Isang epic na ikaw, saka ang totoong litrato","id":"Versi epik dirimu, lalu foto aslinya","zh":"先是史诗版的你，再是真实照片","ml":"ഇതിഹാസ രൂപത്തിൽ നിങ്ങൾ, പിന്നെ യഥാർത്ഥ ഫോട്ടോ"},"scenes":1,"maxPeople":1},{"key":"spanishrap","em":"🔊","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"الراب الإسباني","en":"Spanish rap","fr":"Rap espagnol","es":"Rap en español","tr":"İspanyolca rap","ru":"Испанский рэп","hi":"स्पेनिश रैप","ur":"ہسپانوی ریپ","bn":"স্প্যানিশ র্যাপ","ne":"स्पेनिस र्याप","fil":"Spanish rap","id":"Rap Spanyol","zh":"西班牙说唱","ml":"സ്പാനിഷ് റാപ്പ്"},"sub":{"ar":"تردّ بالراب على مغنّي الشارع وتهزّ كتوفك والناس تصوّر","en":"You answer a street rapper with a shoulder-bounce freestyle","fr":"Vous répondez à un rappeur de rue en freestyle, les épaules en rythme","es":"Respondes a un rapero callejero con un freestyle y los hombros","tr":"Sokak rapçisine omuz oynatarak freestyle ile cevap verirsin","ru":"Отвечаешь уличному рэперу фристайлом, качая плечами","hi":"आप कंधे उछालते हुए स्ट्रीट रैपर को फ़्रीस्टाइल से जवाब देते हैं","ur":"آپ کندھے ہلاتے ہوئے اسٹریٹ ریپر کو فری اسٹائل سے جواب دیتے ہیں","bn":"আপনি কাঁধ নাচিয়ে রাস্তার র্যাপারকে ফ্রিস্টাইলে জবাব দেন","ne":"तपाईं काँध हल्लाउँदै सडकका र्यापरलाई फ्रिस्टाइलमा जवाफ दिनुहुन्छ","fil":"Sinasagot mo ang street rapper ng freestyle habang umiindayog ang balikat","id":"Kamu membalas rapper jalanan dengan freestyle sambil goyang bahu","zh":"你抖着肩，用即兴说唱回应街头说唱歌手","ml":"തോളിളക്കി നിങ്ങൾ തെരുവ് റാപ്പർക്ക് ഫ്രീസ്റ്റൈലിൽ മറുപടി നൽകുന്നു"},"scenes":1,"maxPeople":1},{"key":"orangebooth","em":"🎙️","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"استوديو برتقالي","en":"Orange booth duo","fr":"Duo en cabine orange","es":"Dúo en cabina naranja","tr":"Turuncu kabin ikilisi","ru":"Дуэт в оранжевой будке","hi":"ऑरेंज बूथ जोड़ी","ur":"اورنج بوتھ جوڑی","bn":"কমলা বুথ জুটি","ne":"सुन्तला बुथ जोडी","fil":"Duo sa orange booth","id":"Duo bilik oranye","zh":"橙色录音棚二人组","ml":"ഓറഞ്ച് ബൂത്ത് ജോഡി"},"sub":{"ar":"أنت وربعك تتبادلون الراب قدّام مايك واحد في استوديو برتقالي","en":"You and a friend trade rap verses at one mic","fr":"Vous et un ami enchaînez les couplets au même micro","es":"Tú y un amigo se turnan rapeando en un solo micrófono","tr":"Sen ve arkadaşın tek mikrofonda sırayla rap yaparsınız","ru":"Ты и друг по очереди читаете рэп у одного микрофона","hi":"आप और दोस्त एक माइक पर बारी-बारी से रैप करते हैं","ur":"آپ اور دوست ایک مائیک پر باری باری ریپ کرتے ہیں","bn":"আপনি আর বন্ধু এক মাইকে পালা করে র্যাপ করেন","ne":"तपाईं र साथी एउटै माइकमा पालैपालो र्याप गर्नुहुन्छ","fil":"Ikaw at kaibigan, nagpapalitan ng rap sa iisang mic","id":"Kamu dan teman bergantian nge-rap di satu mikrofon","zh":"你和朋友轮流对着同一支麦克风说唱","ml":"നിങ്ങളും സുഹൃത്തും ഒരു മൈക്കിൽ മാറിമാറി റാപ്പ് ചെയ്യുന്നു"},"scenes":1},{"key":"petclap","em":"👏","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"حيواني يصفّق","en":"Clapping pet","fr":"Animal qui applaudit","es":"Mascota que aplaude","tr":"Alkışlayan evcil hayvan","ru":"Питомец хлопает","hi":"ताली बजाता पालतू","ur":"تالی بجاتا پالتو","bn":"হাততালি দেওয়া পোষা প্রাণী","ne":"ताली बजाउने पाल्तु","fil":"Pumapalakpak na alaga","id":"Hewan bertepuk tangan","zh":"会鼓掌的宠物","ml":"കൈയടിക്കുന്ന വളർത്തുമൃഗം"},"sub":{"ar":"قطّتك أو كلبك يوقف ويصفّق بيدين","en":"Your pet stands up and claps with tiny hands","fr":"Votre animal se lève et applaudit","es":"Tu mascota se levanta y aplaude","tr":"Evcil hayvanın ayağa kalkıp alkışlar","ru":"Питомец встаёт и хлопает в ладоши","hi":"आपका पालतू खड़ा होकर ताली बजाता है","ur":"آپ کا پالتو کھڑا ہو کر تالی بجاتا ہے","bn":"আপনার পোষা প্রাণী দাঁড়িয়ে হাততালি দেয়","ne":"तपाईंको पाल्तु उभिएर ताली बजाउँछ","fil":"Tumatayo at pumapalakpak ang alaga mo","id":"Hewanmu berdiri dan bertepuk tangan","zh":"你的宠物站起来拍手","ml":"നിങ്ങളുടെ വളർത്തുമൃഗം എഴുന്നേറ്റ് കൈയടിക്കുന്നു"},"scenes":1},{"key":"gamechar","em":"🎮","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"أنا شخصيّة لعبة","en":"Me as a game hero","fr":"Moi, héros de jeu","es":"Yo, héroe de videojuego","tr":"Oyun kahramanı benim","ru":"Я — герой игры","hi":"मैं गेम का हीरो","ur":"میں گیم کا ہیرو","bn":"আমি গেমের নায়ক","ne":"म गेमको नायक","fil":"Ako bilang bida ng laro","id":"Aku jadi pahlawan game","zh":"我是游戏主角","ml":"ഞാൻ ഗെയിം നായകൻ"},"sub":{"ar":"أنت بطل لعبة في شاشة تحميل مرسومة","en":"You on a painted game loading screen","fr":"Vous sur un écran de chargement peint","es":"Tú en una pantalla de carga pintada","tr":"Çizim tarzı bir oyun yükleme ekranında sen","ru":"Ты на нарисованном экране загрузки","hi":"पेंटेड गेम लोडिंग स्क्रीन पर आप","ur":"پینٹڈ گیم لوڈنگ اسکرین پر آپ","bn":"আঁকা গেম লোডিং স্ক্রিনে আপনি","ne":"चित्रित गेम लोडिङ स्क्रिनमा तपाईं","fil":"Ikaw sa isang painted game loading screen","id":"Kamu di layar loading game bergaya lukisan","zh":"你登上手绘风游戏加载画面","ml":"വരച്ച ഗെയിം ലോഡിങ് സ്ക്രീനിൽ നിങ്ങൾ"},"scenes":1},{"key":"bbywow","em":"🕺","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"رقصة بيبي واو","en":"BBY WOW dance","fr":"Danse BBY WOW","es":"Baile BBY WOW","tr":"BBY WOW dansı","ru":"Танец BBY WOW","hi":"BBY WOW डांस","ur":"BBY WOW ڈانس","bn":"BBY WOW নাচ","ne":"BBY WOW नाच","fil":"BBY WOW dance","id":"Tarian BBY WOW","zh":"BBY WOW 舞","ml":"BBY WOW ഡാൻസ്"},"sub":{"ar":"ترقص لين الجوّال، تعضّ الخبزة وتطالع ببرود، وترجع ترقص","en":"Dance up to the phone, bite the bun, deadpan stare, dance away","fr":"Vous dansez vers le téléphone, croquez la brioche, regard impassible","es":"Bailas hacia el móvil, muerdes el pan y miras serio a cámara","tr":"Telefona dans ederek gelir, çöreği ısırır, ifadesizce bakarsın","ru":"Танцуешь к камере, кусаешь булочку и смотришь с каменным лицом","hi":"आप नाचते हुए फ़ोन तक आते हैं, बन काटते हैं और सपाट चेहरे से देखते हैं","ur":"آپ ناچتے ہوئے فون تک آتے ہیں، بن کاٹتے ہیں اور سپاٹ چہرے سے دیکھتے ہیں","bn":"আপনি নাচতে নাচতে ফোনের কাছে এসে বানে কামড় দেন, ভাবলেশহীন তাকান","ne":"तपाईं नाच्दै फोनसम्म आउनुहुन्छ, बन टोक्नुहुन्छ र भावहीन हेर्नुहुन्छ","fil":"Sumasayaw ka papunta sa phone, kakagat sa tinapay, seryosong titig","id":"Kamu menari ke arah kamera, menggigit roti, lalu menatap datar","zh":"你跳到镜头前，咬一口面包，面无表情地盯着镜头","ml":"നിങ്ങൾ നൃത്തം ചെയ്ത് ഫോണിനടുത്തെത്തി ബൺ കടിച്ച് നിർവികാരമായി നോക്കുന്നു"},"scenes":1,"maxPeople":1},{"key":"invisiblebike","em":"🏍️","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"الدرّاجة الخفيّة","en":"Invisible bike chase","fr":"Poursuite à moto invisible","es":"Persecución en moto invisible","tr":"Görünmez motor kovalamacası","ru":"Погоня на невидимом байке","hi":"अदृश्य बाइक का पीछा","ur":"نظر نہ آنے والی بائیک کا پیچھا","bn":"অদৃশ্য বাইকের ধাওয়া","ne":"अदृश्य बाइकको पिछा","fil":"Habulan sa di-nakikitang motor","id":"Kejar-kejaran motor tak terlihat","zh":"隐形摩托追逐","ml":"അദൃശ്യ ബൈക്ക് ചേസ്"},"sub":{"ar":"تسوق درّاجة ما تنشاف ووراك مطارد بدرّاجة طايرة، تشقلب وتهرب","en":"Ride an invisible bike, flip and outrun a hover-bike chaser","fr":"Vous filez sur une moto invisible, faites un salto et semez votre poursuivant","es":"Montas una moto invisible, das un salto y escapas del perseguidor","tr":"Görünmez motoru sürer, takla atıp takipçiden kaçarsın","ru":"Мчишь на невидимом байке, делаешь сальто и уходишь от погони","hi":"आप अदृश्य बाइक चलाते हैं और कलाबाज़ी लगाकर पीछा करने वाले से बच निकलते हैं","ur":"آپ نظر نہ آنے والی بائیک چلاتے ہیں اور قلابازی لگا کر پیچھا کرنے والے سے بچ نکلتے ہیں","bn":"আপনি অদৃশ্য বাইক চালিয়ে ডিগবাজি দিয়ে ধাওয়াকারীকে এড়িয়ে যান","ne":"तपाईं अदृश्य बाइक चलाउनुहुन्छ र कलाबाजी गरेर पिछा गर्नेलाई छल्नुहुन्छ","fil":"Nagmamaneho ka ng di-nakikitang motor, nag-flip at tinakasan ang humahabol","id":"Kamu naik motor tak terlihat, salto, lalu kabur dari pengejar","zh":"你骑着隐形摩托，空翻甩掉悬浮摩托追兵","ml":"നിങ്ങൾ അദൃശ്യ ബൈക്കോടിച്ച് മലക്കം മറിഞ്ഞ് പിന്തുടരുന്നയാളിൽ നിന്ന് രക്ഷപ്പെടുന്നു"},"scenes":1,"maxPeople":1},{"key":"ceilingfan","em":"🌀","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"مروحة السقف","en":"Ceiling fan switch","fr":"Le ventilateur de plafond","es":"El ventilador de techo","tr":"Tavan vantilatörü","ru":"Потолочный вентилятор","hi":"छत का पंखा","ur":"چھت کا پنکھا","bn":"সিলিং ফ্যান","ne":"सिलिङ फ्यान","fil":"Ceiling fan switch","id":"Kipas langit-langit","zh":"吊扇换装","ml":"സീലിംഗ് ഫാൻ"},"sub":{"ar":"تصوير من فوق، وكل ما مرّت شفرة المروحة تغيّر لبسك","en":"Shot from above, every fan blade pass swaps your outfit","fr":"Vu d'en haut, chaque pale qui passe change votre tenue","es":"Desde arriba, cada aspa que pasa cambia tu ropa","tr":"Yukarıdan çekim, her pervane geçişinde kıyafetin değişir","ru":"Съёмка сверху: каждая лопасть меняет твой наряд","hi":"ऊपर से शूट, पंखे का हर ब्लेड गुज़रते ही आपके कपड़े बदल जाते हैं","ur":"اوپر سے عکس بندی، پنکھے کا ہر بلیڈ گزرتے ہی آپ کا لباس بدل جاتا ہے","bn":"ওপর থেকে তোলা, ফ্যানের প্রতিটি ব্লেড পেরোলেই আপনার পোশাক বদলায়","ne":"माथिबाट खिचिएको, पंखाको हरेक ब्लेड पार हुँदा तपाईंको पहिरन फेरिन्छ","fil":"Kuha mula sa itaas, bawat daan ng elisi ay nagpapalit ng damit mo","id":"Diambil dari atas, setiap baling-baling lewat bajumu berganti","zh":"从上方拍摄，扇叶每扫过一次你就换一套衣服","ml":"മുകളിൽ നിന്നുള്ള ദൃശ്യം, ഫാൻ ബ്ലേഡ് ഓരോ തവണ കടന്നുപോകുമ്പോഴും നിങ്ങളുടെ വസ്ത്രം മാറുന്നു"},"scenes":1,"maxPeople":1},{"key":"slowmoentry","em":"🎬","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"الدخلة البطيئة","en":"Slow-mo entrance","fr":"Entrée au ralenti","es":"Entrada en cámara lenta","tr":"Ağır çekim giriş","ru":"Вход в замедленной съёмке","hi":"स्लो-मो एंट्री","ur":"سلو موشن انٹری","bn":"স্লো-মো এন্ট্রি","ne":"स्लो-मो इन्ट्री","fil":"Slow-mo na pagpasok","id":"Masuk gerak lambat","zh":"慢动作登场","ml":"സ്ലോ-മോ എൻട്രി"},"sub":{"ar":"تدخل الكادر بتصوير بطيء كأنها افتتاحيّة فيلم","en":"A cinematic slow-motion entrance, like a movie opener","fr":"Une entrée cinématographique au ralenti, comme un début de film","es":"Una entrada cinematográfica en cámara lenta, como inicio de película","tr":"Film açılışı gibi sinematik bir ağır çekim giriş","ru":"Кинематографичный вход в замедленной съёмке, как начало фильма","hi":"फ़िल्म की शुरुआत जैसी सिनेमाई स्लो-मोशन एंट्री","ur":"فلم کے آغاز جیسی سنیمائی سلو موشن انٹری","bn":"সিনেমার শুরুর মতো সিনেমাটিক স্লো-মোশন এন্ট্রি","ne":"फिल्मको सुरुवातजस्तै सिनेमाटिक स्लो-मोसन इन्ट्री","fil":"Sinematikong slow-motion na pagpasok, parang simula ng pelikula","id":"Masuk gerak lambat sinematik, seperti pembuka film","zh":"电影感十足的慢动作登场，像电影开场","ml":"സിനിമയുടെ തുടക്കം പോലെ സിനിമാറ്റിക് സ്ലോ-മോഷൻ എൻട്രി"},"scenes":1,"maxPeople":1},{"key":"lonelywalk","em":"🚶","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"الأعزب الوحيد","en":"The lonely single","fr":"Le célibataire solitaire","es":"El soltero solitario","tr":"Yalnız bekâr","ru":"Одинокий холостяк","hi":"अकेला सिंगल","ur":"اکیلا سنگل","bn":"একা সিঙ্গেল","ne":"एक्लो सिंगल","fil":"Ang nag-iisang single","id":"Si jomblo kesepian","zh":"孤单的单身者","ml":"ഒറ്റയ്ക്കായ സിംഗിൾ"},"sub":{"ar":"تمشي وحدك في البرد بين الأزواج، ونظرة يأس للكاميرا","en":"Walking alone in the cold past cosy couples, with a resigned look at the camera","fr":"Seul dans le froid parmi les couples, avec un regard résigné vers la caméra","es":"Caminando solo en el frío entre parejas, con una mirada resignada a la cámara","tr":"Soğukta çiftlerin arasından tek başına yürüyüş ve kameraya çaresiz bir bakış","ru":"Одинокая прогулка на холоде мимо парочек и обречённый взгляд в камеру","hi":"ठंड में जोड़ों के बीच अकेली चहलक़दमी और कैमरे की ओर बेबस नज़र","ur":"سردی میں جوڑوں کے بیچ اکیلی چہل قدمی اور کیمرے کی طرف بے بس نظر","bn":"ঠান্ডায় যুগলদের মাঝ দিয়ে একা হাঁটা আর ক্যামেরার দিকে অসহায় চাহনি","ne":"चिसोमा जोडीहरूको बीचबाट एक्लै हिँडाइ र क्यामेरातिर निरीह हेराइ","fil":"Mag-isang naglalakad sa lamig sa gitna ng mga magkasintahan, may sukong tingin sa kamera","id":"Berjalan sendirian di tengah dingin melewati para pasangan, dengan tatapan pasrah ke kamera","zh":"寒风中独自走过一对对情侣，无奈地看向镜头","ml":"തണുപ്പിൽ ദമ്പതികൾക്കിടയിലൂടെ ഒറ്റയ്ക്കുള്ള നടത്തവും ക്യാമറയിലേക്ക് നിസ്സഹായമായ നോട്ടവും"},"scenes":1,"maxPeople":1},{"key":"chestroll","em":"🙌","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"رقصة لفّ اليدين","en":"Hand-roll dance","fr":"Danse des mains qui roulent","es":"Baile de manos giratorias","tr":"El çevirme dansı","ru":"Танец с вращением рук","hi":"हाथ घुमाने वाला डांस","ur":"ہاتھ گھمانے والا ڈانس","bn":"হাত ঘোরানোর নাচ","ne":"हात घुमाउने नाच","fil":"Sayaw na paikot ang kamay","id":"Tarian putar tangan","zh":"转手舞","ml":"കൈ ചുഴറ്റൽ ഡാൻസ്"},"sub":{"ar":"لفّ اليدين على الصدر، رفعهم عند الراس، وتمايل على الإيقاع","en":"Hands rolling at the chest, hands up by the head, and a sway on the beat","fr":"Mains qui roulent devant la poitrine, mains levées près de la tête et balancement en rythme","es":"Manos girando frente al pecho, manos arriba junto a la cabeza y balanceo al ritmo","tr":"Göğüs önünde el çevirme, eller başın yanında ve ritimle salınma","ru":"Вращение рук у груди, руки у головы и покачивание в такт","hi":"सीने के सामने हाथ घुमाना, सिर के पास हाथ उठाना और ताल पर झूमना","ur":"سینے کے سامنے ہاتھ گھمانا، سر کے پاس ہاتھ اٹھانا اور تال پر جھومنا","bn":"বুকের সামনে হাত ঘোরানো, মাথার পাশে হাত তোলা আর তালে তালে দোলা","ne":"छातीअगाडि हात घुमाउने, टाउकोछेउ हात उठाउने र तालमा झुम्ने","fil":"Paikot na kamay sa tapat ng dibdib, kamay sa tabi ng ulo, at indayog sa kumpas","id":"Tangan berputar di depan dada, tangan di samping kepala, dan bergoyang mengikuti irama","zh":"胸前转手、双手举到头旁、随节拍摇摆","ml":"നെഞ്ചിനു മുന്നിൽ കൈ ചുഴറ്റൽ, തലയ്ക്കരികിൽ കൈ ഉയർത്തൽ, താളത്തിനൊത്ത് ആടൽ"},"scenes":1,"maxPeople":1},{"key":"babysway","em":"🍼","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"رقصة البيبي","en":"Baby sway dance","fr":"Danse du bébé","es":"Baile del bebé","tr":"Bebek dansı","ru":"Танец малыша","hi":"बेबी डांस","ur":"بے بی ڈانس","bn":"বেবি ডান্স","ne":"बेबी डान्स","fil":"Sayaw ni baby","id":"Tarian bayi","zh":"宝宝摇摆舞","ml":"ബേബി ഡാൻസ്"},"sub":{"ar":"صورتك كما هي، بوجهها ولبسها، ترقص رقصة التمايل","en":"The person in the photo, same face and clothes, doing the sway dance","fr":"La personne de la photo, même visage et mêmes vêtements, danse en se balançant","es":"La persona de la foto, con su misma cara y ropa, baila con balanceo","tr":"Fotoğraftaki kişi aynı yüz ve kıyafetle salınarak dans ediyor","ru":"Человек с фото с тем же лицом и в той же одежде танцует, покачиваясь","hi":"फ़ोटो वाला व्यक्ति उसी चेहरे और कपड़ों में झूमते हुए नाचता है","ur":"تصویر والا شخص اسی چہرے اور لباس میں جھومتے ہوئے ناچتا ہے","bn":"ছবির মানুষটি একই মুখ আর পোশাকে দুলে দুলে নাচেন","ne":"फोटोको व्यक्ति उही अनुहार र लुगामा झुम्दै नाच्छ","fil":"Ang tao sa larawan, parehong mukha at damit, sumasayaw nang paindayog","id":"Orang di foto, dengan wajah dan pakaian yang sama, menari bergoyang","zh":"照片中的人，同样的脸和衣服，跳摇摆舞","ml":"ഫോട്ടോയിലെ ആൾ അതേ മുഖത്തോടും വസ്ത്രത്തോടും കൂടി ആടിക്കൊണ്ട് നൃത്തം ചെയ്യുന്നു"},"scenes":1,"maxPeople":1},{"key":"panelcut","em":"🧥","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"من الغرفة للشارع","en":"Room to street cut","fr":"De la chambre à la rue","es":"Del cuarto a la calle","tr":"Odadan sokağa","ru":"Из комнаты на улицу","hi":"कमरे से सड़क तक","ur":"کمرے سے سڑک تک","bn":"ঘর থেকে রাস্তায়","ne":"कोठादेखि सडकसम्म","fil":"Mula kuwarto hanggang kalye","id":"Dari kamar ke jalan","zh":"从房间到街头","ml":"മുറിയിൽ നിന്ന് തെരുവിലേക്ക്"},"sub":{"ar":"سيلفي في البيت، يتسكّر الكادر، وتطلع بجاكيت جلد أسود في شارع الليل","en":"A selfie at home, the panels shut, then a black leather jacket on a night street","fr":"Selfie à la maison, les panneaux se ferment, puis veste en cuir noir dans une rue de nuit","es":"Selfi en casa, se cierran los paneles y aparece con chaqueta de cuero negra en una calle de noche","tr":"Evde selfie, paneller kapanır, sonra gece sokağında siyah deri ceket","ru":"Селфи дома, панели закрываются — и чёрная кожаная куртка на ночной улице","hi":"घर पर सेल्फ़ी, पैनल बंद होते हैं, फिर रात की सड़क पर काली लेदर जैकेट","ur":"گھر پر سیلفی، پینل بند ہوتے ہیں، پھر رات کی سڑک پر سیاہ چمڑے کی جیکٹ","bn":"ঘরে সেলফি, প্যানেল বন্ধ হয়, তারপর রাতের রাস্তায় কালো চামড়ার জ্যাকেট","ne":"घरमा सेल्फी, प्यानल बन्द हुन्छ, अनि रातको सडकमा कालो छालाको ज्याकेट","fil":"Selfie sa bahay, sasara ang mga panel, tapos itim na leather jacket sa kalye sa gabi","id":"Swafoto di rumah, panel menutup, lalu jaket kulit hitam di jalan malam","zh":"在家自拍，白板合上，下一秒穿黑色皮夹克出现在夜晚街头","ml":"വീട്ടിലെ സെൽഫി, പാനലുകൾ അടയുന്നു, പിന്നെ രാത്രി തെരുവിൽ കറുത്ത ലെതർ ജാക്കറ്റ്"},"scenes":1,"maxPeople":1},{"key":"sharkswim","em":"🦈","photo":"req","engine":"veo","ratio":"720:1280","kind":"none","title":{"ar":"سباحة مع القرش","en":"Swim with sharks","fr":"Nager avec les requins","es":"Nadar con tiburones","tr":"Köpekbalıklarıyla yüzmek","ru":"Плавание с акулами","hi":"शार्क के साथ तैराकी","ur":"شارک کے ساتھ تیراکی","bn":"হাঙরের সাথে সাঁতার","ne":"शार्कसँग पौडी","fil":"Langoy kasama ang mga pating","id":"Berenang bersama hiu","zh":"与鲨鱼同游","ml":"സ്രാവുകളോടൊപ്പം നീന്തൽ"},"sub":{"ar":"سيلفي تحت الماء مع قرش الحوت وقرش المطرقة والقرش النمر","en":"An underwater selfie with a whale shark, a hammerhead and a tiger shark","fr":"Un selfie sous l'eau avec un requin-baleine, un requin-marteau et un requin-tigre","es":"Un selfi bajo el agua con un tiburón ballena, un tiburón martillo y un tiburón tigre","tr":"Balina köpekbalığı, çekiç köpekbalığı ve kaplan köpekbalığıyla su altı selfisi","ru":"Селфи под водой с китовой акулой, акулой-молотом и тигровой акулой","hi":"व्हेल शार्क, हैमरहेड और टाइगर शार्क के साथ पानी के नीचे सेल्फ़ी","ur":"وہیل شارک، ہیمر ہیڈ اور ٹائیگر شارک کے ساتھ پانی کے اندر سیلفی","bn":"তিমি হাঙর, হাতুড়িমাথা হাঙর ও বাঘা হাঙরের সাথে পানির নিচে সেলফি","ne":"ह्वेल शार्क, ह्यामरहेड र टाइगर शार्कसँग पानीमुनि सेल्फी","fil":"Selfie sa ilalim ng dagat kasama ang whale shark, hammerhead at tiger shark","id":"Swafoto bawah air bersama hiu paus, hiu martil, dan hiu macan","zh":"与鲸鲨、双髻鲨和虎鲨的水下自拍","ml":"തിമിംഗല സ്രാവ്, ചുറ്റിക സ്രാവ്, പുലി സ്രാവ് എന്നിവയോടൊപ്പം വെള്ളത്തിനടിയിൽ സെൽഫി"},"scenes":1,"maxPeople":1}],"ui":{"title":{"ar":"🔥 ترندات — فيديو بلمسة واحدة","en":"🔥 Trends — one-tap video","fr":"🔥 Tendances — vidéo en un geste","es":"🔥 Tendencias — video con un toque","tr":"🔥 Trendler — tek dokunuşla video","ru":"🔥 Тренды — видео в одно касание","hi":"🔥 ट्रेंड्स — एक टैप में वीडियो","ur":"🔥 ٹرینڈز — ایک ٹیپ میں ویڈیو","bn":"🔥 ট্রেন্ড — এক ট্যাপে ভিডিও","ne":"🔥 ट्रेन्ड — एक ट्यापमा भिडियो","fil":"🔥 Trends — one-tap video","id":"🔥 Tren — video sekali ketuk","zh":"🔥 热门 — 一键生成视频","ml":"🔥 ട്രെൻഡുകൾ — ഒറ്റ ടാപ്പിൽ വീഡിയോ"},"sub":{"ar":"اختر بطاقة، أضف صورة إن لزم، واضغط اصنع","en":"Pick a card, add a photo if needed, tap make","fr":"Choisissez, ajoutez une photo, créez","es":"Elige, añade foto si hace falta, crea","tr":"Kart seç, gerekirse fotoğraf ekle, oluştur","ru":"Выберите карточку, добавьте фото, создайте","hi":"कार्ड चुनें, फोटो जोड़ें, बनाएँ","ur":"کارڈ چنیں، تصویر لگائیں، بنائیں","bn":"কার্ড বাছুন, ছবি দিন, বানান","ne":"कार्ड छान्नुहोस्, फोटो थप्नुहोस्, बनाउनुहोस्","fil":"Pumili, magdagdag ng larawan, gawin","id":"Pilih kartu, tambah foto, buat","zh":"选卡片、加照片、点生成","ml":"കാർഡ് തിരഞ്ഞെടുത്ത് ഫോട്ടോ ചേർത്ത് നിർമ്മിക്കൂ"},"photo":{"ar":"📷 اختر صورة","en":"📷 Choose a photo","fr":"📷 Choisir une photo","es":"📷 Elegir foto","tr":"📷 Fotoğraf seç","ru":"📷 Выбрать фото","hi":"📷 फोटो चुनें","ur":"📷 تصویر چنیں","bn":"📷 ছবি বাছুন","ne":"📷 फोटो छान्नुहोस्","fil":"📷 Pumili ng larawan","id":"📷 Pilih foto","zh":"📷 选择照片","ml":"📷 ഫോട്ടോ തിരഞ്ഞെടുക്കുക"},"people":{"ar":"👥 الأشخاص في الفيديو — حتى 3، صورة لكل واحد","en":"👥 People in the video — up to 3, one photo each","fr":"👥 Personnes dans la vidéo — jusqu'à 3, une photo chacune","es":"👥 Personas en el video — hasta 3, una foto cada una","tr":"👥 Videodaki kişiler — en fazla 3, her biri için bir fotoğraf","ru":"👥 Люди в видео — до 3, по одному фото на каждого","hi":"👥 वीडियो में लोग — 3 तक, हर एक की एक फ़ोटो","ur":"👥 ویڈیو میں لوگ — زیادہ سے زیادہ 3، ہر ایک کی ایک تصویر","bn":"👥 ভিডিওতে যারা থাকবে — সর্বোচ্চ ৩ জন, প্রত্যেকের একটি ছবি","ne":"👥 भिडियोमा हुने मानिस — ३ सम्म, प्रत्येकको एउटा फोटो","fil":"👥 Mga tao sa video — hanggang 3, isang larawan bawat isa","id":"👥 Orang dalam video — maksimal 3, satu foto tiap orang","zh":"👥 视频中的人物 — 最多 3 位，每位一张照片","ml":"👥 വീഡിയോയിലെ ആളുകൾ — 3 വരെ, ഓരോരുത്തർക്കും ഒരു ഫോട്ടോ"},"person":{"ar":"شخصية {n}","en":"Person {n}","fr":"Personne {n}","es":"Persona {n}","tr":"Kişi {n}","ru":"Человек {n}","hi":"व्यक्ति {n}","ur":"شخص {n}","bn":"ব্যক্তি {n}","ne":"व्यक्ति {n}","fil":"Tao {n}","id":"Orang {n}","zh":"人物 {n}","ml":"ആൾ {n}"},"photoReq":{"ar":"هذا الترند يحتاج صورة","en":"This trend needs a photo","fr":"Ce trend nécessite une photo","es":"Esta tendencia necesita una foto","tr":"Bu trend fotoğraf ister","ru":"Нужно фото","hi":"इस ट्रेंड को फोटो चाहिए","ur":"اس ٹرینڈ کو تصویر چاہیے","bn":"এই ট্রেন্ডে ছবি লাগবে","ne":"यसलाई फोटो चाहिन्छ","fil":"Kailangan ng larawan","id":"Tren ini butuh foto","zh":"此项需要照片","ml":"ഇതിന് ഫോട്ടോ വേണം"},"make":{"ar":"✨ اصنع الفيديو","en":"✨ Make the video","fr":"✨ Créer la vidéo","es":"✨ Crear el video","tr":"✨ Videoyu oluştur","ru":"✨ Создать видео","hi":"✨ वीडियो बनाएँ","ur":"✨ ویڈیو بنائیں","bn":"✨ ভিডিও বানান","ne":"✨ भिडियो बनाउनुहोस्","fil":"✨ Gawin ang video","id":"✨ Buat video","zh":"✨ 生成视频","ml":"✨ വീഡിയോ നിർമ്മിക്കൂ"},"retry":{"ar":"🔁 أعد المحاولة","en":"🔁 Try again","fr":"🔁 Réessayer","es":"🔁 Reintentar","tr":"🔁 Tekrar dene","ru":"🔁 Ещё раз","hi":"🔁 फिर कोशिश","ur":"🔁 دوبارہ کوشش","bn":"🔁 আবার চেষ্টা","ne":"🔁 फेरि प्रयास","fil":"🔁 Subukan muli","id":"🔁 Coba lagi","zh":"🔁 再试一次","ml":"🔁 വീണ്ടും ശ്രമിക്കൂ"},"back":{"ar":"‹ كل الترندات","en":"‹ All trends","fr":"‹ Toutes les tendances","es":"‹ Todas las tendencias","tr":"‹ Tüm trendler","ru":"‹ Все тренды","hi":"‹ सभी ट्रेंड","ur":"‹ تمام ٹرینڈز","bn":"‹ সব ট্রেন্ড","ne":"‹ सबै ट्रेन्ड","fil":"‹ Lahat ng trends","id":"‹ Semua tren","zh":"‹ 全部热门","ml":"‹ എല്ലാ ട്രെൻഡുകളും"},"working":{"ar":"⏳ يصنع الفيديو… نحو دقيقتين","en":"⏳ Making the video… about two minutes","fr":"⏳ Création… environ deux minutes","es":"⏳ Creando… unos dos minutos","tr":"⏳ Oluşturuluyor… yaklaşık iki dakika","ru":"⏳ Создаю… около двух минут","hi":"⏳ बना रहे हैं… लगभग दो मिनट","ur":"⏳ بنا رہے ہیں… تقریباً دو منٹ","bn":"⏳ বানানো হচ্ছে… প্রায় দুই মিনিট","ne":"⏳ बनाउँदै… करिब दुई मिनेट","fil":"⏳ Ginagawa… mga dalawang minuto","id":"⏳ Membuat… sekitar dua menit","zh":"⏳ 生成中… 约两分钟","ml":"⏳ നിർമ്മിക്കുന്നു… ഏകദേശം രണ്ട് മിനിറ്റ്"},"scene":{"ar":"المشهد {i} من {n}…","en":"Scene {i} of {n}…","fr":"Scène {i} sur {n}…","es":"Escena {i} de {n}…","tr":"Sahne {i}-{n}…","ru":"Сцена {i} из {n}…","hi":"दृश्य {i}-{n}…","ur":"منظر {i}-{n}…","bn":"দৃশ্য {i}-{n}…","ne":"दृश्य {i}-{n}…","fil":"Eksena {i}-{n}…","id":"Adegan {i}-{n}…","zh":"第{i}/{n}幕…","ml":"രംഗം {i}-{n}…"},"done":{"ar":"✅ جاهز","en":"✅ Ready","fr":"✅ Prêt","es":"✅ Listo","tr":"✅ Hazır","ru":"✅ Готово","hi":"✅ तैयार","ur":"✅ تیار","bn":"✅ প্রস্তুত","ne":"✅ तयार","fil":"✅ Handa na","id":"✅ Siap","zh":"✅ 完成","ml":"✅ തയ്യാർ"},"fail":{"ar":"❌ تعذّر","en":"❌ Failed","fr":"❌ Échec","es":"❌ Falló","tr":"❌ Başarısız","ru":"❌ Ошибка","hi":"❌ विफल","ur":"❌ ناکام","bn":"❌ ব্যর্থ","ne":"❌ असफल","fil":"❌ Nabigo","id":"❌ Gagal","zh":"❌ 失败","ml":"❌ പരാജയപ്പെട്ടു"},"waitNext":{"ar":"⏳ المشهد {i} من {n}: مهلة بين الفيديوهات — يبدأ تلقائيًا بعد {s} ثانية","en":"⏳ Scene {i} of {n}: cooldown between videos — starting automatically in {s}s","fr":"⏳ Scène {i} sur {n} : pause entre les vidéos — reprise automatique dans {s} s","es":"⏳ Escena {i} de {n}: pausa entre videos — continúa automáticamente en {s} s","tr":"⏳ Sahne {i}/{n}: videolar arası bekleme — {s} sn sonra otomatik başlar","ru":"⏳ Сцена {i} из {n}: пауза между видео — продолжится автоматически через {s} с","hi":"⏳ दृश्य {i}/{n}: वीडियो के बीच प्रतीक्षा — {s} सेकंड में अपने आप शुरू होगा","ur":"⏳ منظر {i}/{n}: ویڈیوز کے درمیان وقفہ — {s} سیکنڈ بعد خود بخود شروع ہوگا","bn":"⏳ দৃশ্য {i}/{n}: ভিডিওর মাঝে বিরতি — {s} সেকেন্ড পরে নিজে থেকেই শুরু হবে","ne":"⏳ दृश्य {i}/{n}: भिडियोबीच पर्खाइ — {s} सेकेन्डमा आफैँ सुरु हुन्छ","fil":"⏳ Eksena {i}/{n}: paghihintay sa pagitan ng mga video — awtomatikong magsisimula sa {s} s","id":"⏳ Adegan {i}/{n}: jeda antar video — mulai otomatis dalam {s} detik","zh":"⏳ 第{i}/{n}幕：视频之间需等待 — {s} 秒后自动继续","ml":"⏳ രംഗം {i}/{n}: വീഡിയോകൾക്കിടയിലെ ഇടവേള — {s} സെക്കൻഡിൽ സ്വയം തുടങ്ങും"},"cooldown":{"ar":"⏳ فيديو واحد كل بضع دقائق. جرّب بعد {m} دقيقة تقريبًا.","en":"⏳ One video every few minutes. Try again in about {m} min.","fr":"⏳ Une vidéo toutes les quelques minutes. Réessayez dans environ {m} min.","es":"⏳ Un video cada pocos minutos. Inténtalo en unos {m} min.","tr":"⏳ Birkaç dakikada bir video. Yaklaşık {m} dk sonra tekrar deneyin.","ru":"⏳ Одно видео раз в несколько минут. Повторите примерно через {m} мин.","hi":"⏳ हर कुछ मिनट में एक वीडियो। लगभग {m} मिनट बाद फिर कोशिश करें।","ur":"⏳ ہر چند منٹ میں ایک ویڈیو۔ تقریباً {m} منٹ بعد دوبارہ کوشش کریں۔","bn":"⏳ কয়েক মিনিট পরপর একটি ভিডিও। প্রায় {m} মিনিট পরে আবার চেষ্টা করুন।","ne":"⏳ केही मिनेटमा एउटा भिडियो। करिब {m} मिनेटपछि फेरि प्रयास गर्नुहोस्।","fil":"⏳ Isang video kada ilang minuto. Subukan ulit pagkatapos ng mga {m} min.","id":"⏳ Satu video setiap beberapa menit. Coba lagi sekitar {m} menit.","zh":"⏳ 每隔几分钟只能生成一个视频。请约 {m} 分钟后再试。","ml":"⏳ കുറച്ച് മിനിറ്റിൽ ഒരു വീഡിയോ. ഏകദേശം {m} മിനിറ്റിനു ശേഷം വീണ്ടും ശ്രമിക്കൂ."},"download":{"ar":"⬇️ تحميل","en":"⬇️ Download","fr":"⬇️ Télécharger","es":"⬇️ Descargar","tr":"⬇️ İndir","ru":"⬇️ Скачать","hi":"⬇️ डाउनलोड","ur":"⬇️ ڈاؤن لوڈ","bn":"⬇️ ডাউনলোড","ne":"⬇️ डाउनलोड","fil":"⬇️ I-download","id":"⬇️ Unduh","zh":"⬇️ 下载","ml":"⬇️ ഡൗൺലോഡ്"},"login":{"ar":"سجّل دخولك أولًا","en":"Sign in first","fr":"Connectez-vous d'abord","es":"Inicia sesión primero","tr":"Önce giriş yap","ru":"Сначала войдите","hi":"पहले साइन इन करें","ur":"پہلے لاگ ان کریں","bn":"আগে সাইন ইন করুন","ne":"पहिले लगइन गर्नुहोस्","fil":"Mag-sign in muna","id":"Masuk dulu","zh":"请先登录","ml":"ആദ്യം സൈൻ ഇൻ ചെയ്യൂ"},"k_name":{"ar":"اسم الطفل أو الشخص","en":"Child or person name","fr":"Prénom","es":"Nombre","tr":"İsim","ru":"Имя","hi":"नाम","ur":"نام","bn":"নাম","ne":"नाम","fil":"Pangalan","id":"Nama","zh":"姓名","ml":"പേര്"},"k_sentence":{"ar":"الجملة أو كلمات الأغنية","en":"The sentence or lyrics","fr":"La phrase ou les paroles","es":"La frase o la letra","tr":"Cümle veya sözler","ru":"Фраза или слова","hi":"वाक्य या बोल","ur":"جملہ یا بول","bn":"বাক্য বা কথা","ne":"वाक्य वा बोल","fil":"Pangungusap o lyrics","id":"Kalimat atau lirik","zh":"句子或歌词","ml":"വാക്യം അല്ലെങ്കിൽ വരികൾ"},"k_scene":{"ar":"الموقف بسطر واحد","en":"The situation in one line","fr":"La situation en une ligne","es":"La situación en una línea","tr":"Durum tek satırda","ru":"Ситуация в одну строку","hi":"स्थिति एक पंक्ति में","ur":"صورتحال ایک سطر میں","bn":"এক লাইনে পরিস্থিতি","ne":"एक लाइनमा अवस्था","fil":"Sitwasyon sa isang linya","id":"Situasi dalam satu baris","zh":"一句话描述情境","ml":"ഒരു വരിയിൽ സാഹചര്യം"},"k_product":{"ar":"اسم المنتج","en":"Product name","fr":"Nom du produit","es":"Nombre del producto","tr":"Ürün adı","ru":"Название товара","hi":"उत्पाद का नाम","ur":"پروڈکٹ کا نام","bn":"পণ্যের নাম","ne":"उत्पादनको नाम","fil":"Pangalan ng produkto","id":"Nama produk","zh":"产品名称","ml":"ഉൽപ്പന്നത്തിന്റെ പേര്"},"k_change":{"ar":"ماذا يتغيّر؟","en":"What changes?","fr":"Que change-t-on ?","es":"¿Qué cambia?","tr":"Ne değişiyor?","ru":"Что меняется?","hi":"क्या बदलता है?","ur":"کیا بدلتا ہے؟","bn":"কী বদলাবে?","ne":"के परिवर्तन हुन्छ?","fil":"Ano ang magbabago?","id":"Apa yang berubah?","zh":"改变什么？","ml":"എന്ത് മാറുന്നു?"},"k_setting":{"ar":"المكان أو الحدث","en":"The place or event","fr":"Le lieu ou l'événement","es":"El lugar o evento","tr":"Yer veya etkinlik","ru":"Место или событие","hi":"जगह या इवेंट","ur":"جگہ یا ایونٹ","bn":"স্থান বা ইভেন্ট","ne":"ठाउँ वा घटना","fil":"Lugar o event","id":"Tempat atau acara","zh":"地点或活动","ml":"സ്ഥലം അല്ലെങ്കിൽ ഇവന്റ്"},"tooBig":{"ar":"❌ الصور ثقيلة على الإرسال — جرّب صورًا أقلّ أو أصغر.","en":"❌ The photos are too large to send — try fewer or smaller ones.","fr":"❌ Photos trop lourdes à envoyer — essayez-en moins ou plus petites.","es":"❌ Las fotos pesan demasiado — prueba con menos o más pequeñas.","tr":"❌ Fotoğraflar gönderilemeyecek kadar büyük — daha az veya daha küçük deneyin.","ru":"❌ Фото слишком большие для отправки — попробуйте меньше или мельче.","hi":"❌ तस्वीरें भेजने के लिए बहुत बड़ी हैं — कम या छोटी आज़माएँ।","ur":"❌ تصاویر بھیجنے کے لیے بہت بڑی ہیں — کم یا چھوٹی آزمائیں۔","bn":"❌ ছবিগুলো পাঠানোর জন্য অনেক বড় — কম বা ছোট ছবি চেষ্টা করুন।","ne":"❌ तस्बिरहरू पठाउन धेरै ठूला छन् — कम वा साना प्रयास गर्नुहोस्।","fil":"❌ Masyadong malalaki ang mga larawan — subukan ang mas kaunti o mas maliit.","id":"❌ Foto terlalu besar untuk dikirim — coba lebih sedikit atau lebih kecil.","zh":"❌ 照片太大，无法发送 — 请减少数量或使用更小的图片。","ml":"❌ ചിത്രങ്ങൾ അയയ്ക്കാൻ വളരെ വലുതാണ് — എണ്ണം കുറയ്ക്കുകയോ ചെറുത് ഉപയോഗിക്കുകയോ ചെയ്യുക."},"extra":{"ar":"✍️ اكتب اللي تبيه (اختياري) — زيّ، إضافات، مكان، أي تفاصيل","en":"✍️ Write what you want (optional) — outfit, extras, place, any details","fr":"✍️ Écrivez ce que vous voulez (facultatif) — tenue, ajouts, lieu, détails","es":"✍️ Escribe lo que quieras (opcional) — ropa, extras, lugar, detalles","tr":"✍️ İstediğini yaz (isteğe bağlı) — kıyafet, ekler, mekân, detaylar","ru":"✍️ Напишите, что хотите (необязательно) — одежда, детали, место","hi":"✍️ जो चाहें लिखें (वैकल्पिक) — पोशाक, जोड़, जगह, विवरण","ur":"✍️ جو چاہیں لکھیں (اختیاری) — لباس، اضافے، جگہ، تفصیل","bn":"✍️ যা চান লিখুন (ঐচ্ছিক) — পোশাক, সংযোজন, স্থান, বিবরণ","ne":"✍️ जे चाहनुहुन्छ लेख्नुहोस् (ऐच्छिक) — पोशाक, थप, ठाउँ, विवरण","fil":"✍️ Isulat ang gusto mo (opsyonal) — suot, dagdag, lugar, detalye","id":"✍️ Tulis yang kamu mau (opsional) — pakaian, tambahan, tempat, detail","zh":"✍️ 写下你想要的（可选）— 服装、附加、地点、细节","ml":"✍️ നിങ്ങൾക്ക് വേണ്ടത് എഴുതുക (ഐച്ഛികം) — വേഷം, അധികം, സ്ഥലം, വിവരങ്ങൾ"},"extraPh":{"ar":"مثال: يلبس بشت ذهبي، معه صقر، والجوّ ليل","en":"e.g. wearing a gold bisht, holding a falcon, at night","fr":"ex. : bisht doré, un faucon, de nuit","es":"ej.: bisht dorado, con un halcón, de noche","tr":"örn. altın bişt, elinde şahin, gece","ru":"напр.: золотой бишт, с соколом, ночью","hi":"जैसे: सुनहरा बिश्त, बाज़ के साथ, रात में","ur":"مثلاً: سنہری بشت، ساتھ باز، رات کا وقت","bn":"যেমন: সোনালি বিশত, হাতে বাজপাখি, রাতে","ne":"जस्तै: सुनौलो बिश्त, बाजसहित, रातमा","fil":"hal. gintong bisht, may falcon, gabi","id":"mis. bisht emas, membawa elang, malam hari","zh":"例如：金色长袍，手持猎鹰，夜晚","ml":"ഉദാ: സ്വർണ്ണ ബിഷ്ത്, പരുന്തുമായി, രാത്രി"},"sceneN":{"ar":"المشهد {i}","en":"Scene {i}","fr":"Scène {i}","es":"Escena {i}","tr":"Sahne {i}","ru":"Сцена {i}","hi":"दृश्य {i}","ur":"منظر {i}","bn":"দৃশ্য {i}","ne":"दृश्य {i}","fil":"Eksena {i}","id":"Adegan {i}","zh":"第{i}幕","ml":"രംഗം {i}"},"scenesHint":{"ar":"اكتب مشهدك مكان أيّ مشهد، والخانة الفاضية تنشال. وتقدر تكتب في الخانة اللي تحت: المشهد الأول: … المشهد الثاني: …","en":"Write your own scene in place of any scene; an empty box is skipped. You can also write in the box below: Scene 1: … Scene 2: …","fr":"Remplacez n'importe quelle scène par la vôtre ; une case vide est ignorée. Vous pouvez aussi écrire dans la case ci-dessous : Scène 1 : … Scène 2 : …","es":"Escribe tu escena en lugar de cualquiera; una casilla vacía se omite. También puedes escribir en la casilla de abajo: Escena 1: … Escena 2: …","tr":"Herhangi bir sahnenin yerine kendi sahneni yaz; boş kutu atlanır. Aşağıdaki kutuya da yazabilirsin: Sahne 1: … Sahne 2: …","ru":"Замените любую сцену своей; пустое поле пропускается. Можно также написать в поле ниже: Сцена 1: … Сцена 2: …","hi":"किसी भी दृश्य की जगह अपना दृश्य लिखें; खाली बॉक्स छोड़ दिया जाता है। नीचे वाले बॉक्स में भी लिख सकते हैं: दृश्य 1: … दृश्य 2: …","ur":"کسی بھی منظر کی جگہ اپنا منظر لکھیں؛ خالی خانہ چھوڑ دیا جاتا ہے۔ نیچے والے خانے میں بھی لکھ سکتے ہیں: منظر 1: … منظر 2: …","bn":"যেকোনো দৃশ্যের জায়গায় নিজের দৃশ্য লিখুন; খালি ঘর বাদ যায়। নিচের ঘরেও লিখতে পারেন: দৃশ্য 1: … দৃশ্য 2: …","ne":"कुनै पनि दृश्यको सट्टा आफ्नो दृश्य लेख्नुहोस्; खाली बाकस छोडिन्छ। तलको बाकसमा पनि लेख्न सक्नुहुन्छ: दृश्य 1: … दृश्य 2: …","fil":"Isulat ang sarili mong eksena kapalit ng alinmang eksena; nilalaktawan ang bakanteng kahon. Puwede ring isulat sa kahon sa ibaba: Eksena 1: … Eksena 2: …","id":"Tulis adeganmu sendiri sebagai ganti adegan mana pun; kotak kosong dilewati. Kamu juga bisa menulis di kotak bawah: Adegan 1: … Adegan 2: …","zh":"可以用自己的内容替换任意一幕；空白的框会被跳过。也可以在下方框中写：第1幕：… 第2幕：…","ml":"ഏത് രംഗത്തിന്റെയും സ്ഥാനത്ത് നിങ്ങളുടെ രംഗം എഴുതുക; ശൂന്യമായ ബോക്സ് ഒഴിവാക്കും. താഴെയുള്ള ബോക്സിലും എഴുതാം: രംഗം 1: … രംഗം 2: …"},"scenesNone":{"ar":"اكتب مشهد واحد على الأقل","en":"Write at least one scene","fr":"Écrivez au moins une scène","es":"Escribe al menos una escena","tr":"En az bir sahne yaz","ru":"Напишите хотя бы одну сцену","hi":"कम से कम एक दृश्य लिखें","ur":"کم از کم ایک منظر لکھیں","bn":"অন্তত একটি দৃশ্য লিখুন","ne":"कम्तीमा एउटा दृश्य लेख्नुहोस्","fil":"Sumulat ng kahit isang eksena","id":"Tulis minimal satu adegan","zh":"请至少写一幕","ml":"കുറഞ്ഞത് ഒരു രംഗമെങ്കിലും എഴുതുക"},"partial":{"ar":"اكتمل {k} من {n} مشاهد — الجاهز تحت.","en":"Finished {k} of {n} scenes — the ready part is below.","fr":"{k} scène(s) sur {n} terminée(s) — la partie prête est ci-dessous.","es":"Se terminaron {k} de {n} escenas — lo listo está abajo.","tr":"{n} sahneden {k} tanesi tamamlandı — hazır kısım aşağıda.","ru":"Готово сцен: {k} из {n} — готовая часть ниже.","hi":"{n} में से {k} दृश्य पूरे हुए — तैयार हिस्सा नीचे है।","ur":"{n} میں سے {k} مناظر مکمل ہوئے — تیار حصہ نیچے ہے۔","bn":"{n}টির মধ্যে {k}টি দৃশ্য শেষ — তৈরি অংশ নিচে আছে।","ne":"{n} मध्ये {k} दृश्य पूरा भयो — तयार भाग तल छ।","fil":"Natapos ang {k} sa {n} eksena — nasa ibaba ang handa na.","id":"{k} dari {n} adegan selesai — bagian yang siap ada di bawah.","zh":"已完成 {n} 个场景中的 {k} 个 — 已完成的部分在下方。","ml":"{n} രംഗങ്ങളിൽ {k} എണ്ണം പൂർത്തിയായി — തയ്യാറായ ഭാഗം താഴെ."}}};
 /* ───────── v-video-trends: «🔥 ترندات» — فيديو بلمسة واحدة داخل صانع الفيديو ─────────
  * بطاقات مصوّرة (معاينة تُولَّد وتُحفظ على الخادم)، يختار المستخدم بطاقة، يرفع صورة إن
  * لزم، يكتب كلمة، ويضغط «اصنع». المحرك والمدة والنسبة والأمر كلها من الترند نفسه.
@@ -9026,10 +9027,11 @@ function stud2ErrText(e, prefix, fbKey){
     { n: 'سكاي نيوز عربية', h: 'skynewsarabia', c: 'ae', g: 'news' },
     { n: 'العربية', h: 'AlArabiya', c: 'ae', g: 'news' },
     { n: 'الحدث', h: 'AlHadath', c: 'ae', g: 'news' },
-    { n: 'تلفزيون دبي', h: 'dubai_tv', c: 'ae', g: 'general' },
+    { n: 'تلفزيون دبي', h: 'dubai_tv', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/epg?channel=702096936061' },
     { n: 'قناة الشارقة', h: 'sharjahtv', c: 'ae', g: 'general' },
     { n: 'أبوظبي الرياضية', h: 'ADSportsTV', c: 'ae', g: 'sports' },
-    { n: 'دبي الرياضية', h: 'DubaiSportsTV', c: 'ae', g: 'sports' },
+    { n: 'دبي الرياضية', h: 'DubaiSportsTV', c: 'ae', g: 'sports', f: 'https://www.dubaiplus.net/epg?channel=702096936067' },
+    { n: 'دبي الرياضية 2', c: 'ae', g: 'sports', f: 'https://www.dubaiplus.net/epg?channel=702096936079' }, /* v-tv-dubaiplus-frame */
     { n: 'الشارقة الرياضية', c: 'ae', g: 'sports', h: 'sharjahSports' },
     { n: 'CNBC عربية', h: 'cnbcarabia', c: 'ae', g: 'biz' },
     { n: 'الشرق للأخبار', h: 'asharqnews', c: 'ae', g: 'news' },
@@ -9043,6 +9045,7 @@ function stud2ErrText(e, prefix, fbKey){
     // ——— دراما ومنوّعات وأفلام (بثّ حرّ FTA — يُفحَص CORS/الحياة يوميًّا فيُخفى ما لا يعمل على أندرويد)
     { n: 'MBC 1', c: 'sa', g: 'general', h: 'mbc1' },
     { n: 'MBC 4', c: 'sa', g: 'general', h: 'mbc4' },
+    { n: 'MBC 5', c: 'sa', g: 'general', h: 'mbc5' }, /* v-tv-fta */
     { n: 'MBC دراما', c: 'sa', g: 'drama', h: 'mbcDrama' },
     { n: 'MBC+ دراما', c: 'sa', g: 'drama', h: 'mbcPlusDrama' },
     { n: 'MBC بوليوود', c: 'sa', g: 'movies', h: 'mbcBollywood' },
@@ -9168,16 +9171,28 @@ function stud2ErrText(e, prefix, fbKey){
     { n: 'CNA (سنغافورة)', h: 'channelnewsasia', c: 'intl', g: 'news' },
     { n: 'Africanews', h: 'africanews', c: 'intl', g: 'news' },
     // ——— توسعة الإمارات (قنوات دبي وأبوظبي — الاحتياط منصتها الرسمية)
-    { n: 'سما دبي', h: 'samadubaitv', c: 'ae', g: 'general', u: 'https://awaan.ae/live' },
-    { n: 'دبي ريسينغ', h: 'dubairacing', c: 'ae', g: 'sports', u: 'https://awaan.ae/live' },
-    { n: 'نور دبي', h: 'noordubaitv', c: 'ae', g: 'general', u: 'https://awaan.ae/live' },
-    { n: 'دبي ون (المنصة)', u: 'https://awaan.ae/live', c: 'ae', g: 'general' },
-    { n: 'دبي زمان (المنصة)', u: 'https://awaan.ae/live', c: 'ae', g: 'general' },
+    { n: 'سما دبي', h: 'samadubaitv', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/epg?channel=702096936063' },
+    { n: 'دبي ريسينغ', h: 'dubairacing', c: 'ae', g: 'sports', f: 'https://www.dubaiplus.net/epg?channel=702096936065' },
+    { n: 'دبي ريسينغ 2', c: 'ae', g: 'sports', f: 'https://www.dubaiplus.net/epg?channel=702096936083' }, /* v-tv-dubaiplus-frame */
+    { n: 'نور دبي', h: 'noordubaitv', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/epg?channel=702096936073' },
+    { n: 'دبي ون (المنصة)', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/epg?channel=702096936069' },
+    { n: 'دبي زمان (المنصة)', c: 'ae', g: 'general', f: 'https://www.dubaiplus.net/epg?channel=702096936071' },
     { n: 'قناة أبوظبي', h: 'AbuDhabiTV', c: 'ae', g: 'general', u: 'https://www.adtv.ae/live' },
     { n: 'الإمارات (المنصة)', u: 'https://www.adtv.ae/live', c: 'ae', g: 'general' },
     { n: 'ماجد للأطفال (المنصة)', u: 'https://www.adtv.ae/live', c: 'ae', g: 'kids' },
     { n: 'الظفرة', h: 'AlDhafraTV', c: 'ae', g: 'general' },
     { n: 'عجمان', h: 'AjmanTV', c: 'ae', g: 'general' },
+    /* v-tv-fta (المالك ١٠–١١ ديسمبر: «قنوات mbc والقنوات الرياضيه الي في الإمارات وقنوات الإمارات كامله… فقط
+       القنوات المفتوحه» ثمّ «كل القنوات الرياضية كل قنوات دبي كل قنوات الامارات»): لا يدخل إلّا بثّ رسميّ عامّ ردّ ٢٠٠ عند
+       الفاحص الحقيقيّ. مجموعة دبي (Dubai+) وأبوظبي (ستارزبلاي) والكأس والسعودية الرياضية مقفولة اليوم برمز جلسة من
+       منصّاتها (٤٠٣ بلا الرمز) — تشغيلها خارج منصّتها التفاف على القفل، فطريقها زرّ المنصّة الرسميّة لا مشغّلنا. */
+    { n: 'الشلال', h: 'alShallal', c: 'ae', g: 'general' },
+    { n: 'الشارقة للقرآن الكريم', h: 'sharjahQuran', c: 'ae', g: 'religion' },
+    { n: 'الشرق الوثائقية', h: 'asharqDocumentary', c: 'ae', g: 'general' },
+    { n: 'الشرق ديسكفري', h: 'asharqDiscovery', c: 'ae', g: 'general' },
+    { n: 'المشهد', h: 'alMashhad', c: 'ae', g: 'news' },
+    { n: 'MBC فارسي', h: 'mbcPersia', c: 'sa', g: 'general' },
+    { n: 'MBC العراق', h: 'mbcIraq', c: 'iq', g: 'general' },
     // ——— توسعة السعودية
     { n: 'السعودية', h: 'SaudiChannelOne', c: 'sa', g: 'general' },
     { n: 'SBC', h: 'sbc_sa', c: 'sa', g: 'general' },
@@ -9634,8 +9649,8 @@ function stud2ErrText(e, prefix, fbKey){
    * القيمة: قنوات الاشتراك والقنوات التي لا تبث يوتيوب (دراما MBC، دبي ون...) */
   var TV_PLATFORMS = [
     { n: 'شاهد', d: 'كل قنوات MBC مباشر', u: 'https://shahid.mbc.net/ar/live', i: '🎬' },
-    { n: 'عوان', d: 'كل قنوات دبي مباشر', u: 'https://awaan.ae/live', i: '🏙️' },
-    { n: 'ADtv', d: 'قنوات أبوظبي وماجد', u: 'https://www.adtv.ae/live', i: '🦅' },
+    { n: 'دبي+', d: 'كل قنوات دبي مباشر', u: 'https://www.dubaiplus.net/', f: 'https://www.dubaiplus.net/epg', i: '🏙️' }, /* v-tv-fta: عوان صارت Dubai+ (يناير ٢٠٢٦)؛ v-tv-dubaiplus-frame: يُفتح داخل القسم */
+    { n: 'ADtv', d: 'قنوات أبوظبي وماجد', u: 'https://www.starzplay.com', i: '🦅' }, /* v-tv-fta: تطبيق ADtv أُغلق ٣٠ نوفمبر ٢٠٢٥ وقنواته مجّانًا على ستارزبلاي */
     { n: 'TOD', d: 'beIN باشتراكك', u: 'https://www.tod.tv', i: '⚽' },
     { n: 'روتانا+', d: 'قنوات روتانا', u: 'https://rotanaplus.net', i: '🎵' },
     { n: 'نتفلكس', d: 'باشتراكك', u: 'https://www.netflix.com', i: '🍿' },
@@ -9653,6 +9668,7 @@ function stud2ErrText(e, prefix, fbKey){
     "قناة الشارقة": "Sharjah TV",
     "أبوظبي الرياضية": "Abu Dhabi Sports",
     "دبي الرياضية": "Dubai Sports",
+    "دبي الرياضية 2": "Dubai Sports 2",
     "الشارقة الرياضية": "Sharjah Sports",
     "الشرق للأخبار": "Asharq News",
     "الشرق بلومبرغ": "Asharq Business with Bloomberg",
@@ -9694,12 +9710,20 @@ function stud2ErrText(e, prefix, fbKey){
     "ناشونال جيوغرافيك أبوظبي": "National Geographic Abu Dhabi",
     "سما دبي": "Sama Dubai",
     "دبي ريسينغ": "Dubai Racing",
+    "دبي ريسينغ 2": "Dubai Racing 2",
     "نور دبي": "Noor Dubai",
     "دبي ون (المنصة)": "Dubai One",
     "دبي زمان (المنصة)": "Dubai Zaman",
     "قناة أبوظبي": "Abu Dhabi TV",
     "الإمارات (المنصة)": "Emarat TV",
     "ماجد للأطفال (المنصة)": "Majid Kids TV",
+    "الشلال": "Al Shallal TV",
+    "الشارقة للقرآن الكريم": "Sharjah Quran TV",
+    "الشرق الوثائقية": "Asharq Documentary",
+    "الشرق ديسكفري": "Asharq Discovery",
+    "المشهد": "Al Mashhad",
+    "MBC فارسي": "MBC Persia",
+    "MBC العراق": "MBC Iraq",
     "الظفرة": "Al Dhafra TV",
     "عجمان": "Ajman TV",
     "الوسطى": "Al Wousta TV",
@@ -9722,7 +9746,7 @@ function stud2ErrText(e, prefix, fbKey){
     "قناة التناصح الفضائية": "Tanasuh TV",
     "تلفزيون المسار": "Al Masar TV",
     "شاهد": "Shahid",
-    "عوان": "Awaan",
+    "دبي+": "Dubai+",
     "روتانا+": "Rotana+",
     "نتفلكس": "Netflix",
     "ستارزبلاي": "STARZPLAY",
@@ -9808,6 +9832,13 @@ function stud2ErrText(e, prefix, fbKey){
   var TV_STATUS = null;
   var TV_SPORTS_FRESH = [];
   var TV_MATCHES = [];
+  /* v-tv-noref: تحميل واحد يشاركه فتح القسم وأوّل ضغطة تشغيل؛ بعد انتهائه يُفرَّغ فتعيد ضغطة لاحقة المحاولة إن فشل. */
+  var TV_STATUS_P = null;
+  var TV_STATUS_T0 = 0;
+  function statusP(){
+    if(!TV_STATUS_P){ TV_STATUS_T0 = Date.now(); TV_STATUS_P = loadStatus().then(function(){ TV_STATUS_P = null; }); }
+    return TV_STATUS_P;
+  }
   function loadStatus(){
     return fetch('/tv-status.json', { cache: 'no-store' })
       .then(function(r){ return r.ok ? r.json() : null; })
@@ -9855,7 +9886,7 @@ function stud2ErrText(e, prefix, fbKey){
     try{ ss = window.__tvStreamsStatus || null; }catch(e){ ss = null; }
     if(!ss || !ss[u]) return true;         // لا بيانات فحص — نتفاءل ويحسمها التشغيل
     /* v-tv-geo: 403 عند فاحص أمريكا = حجب جغرافي غالبًا — القناة تعمل في
-     * منطقتها (الكأس/الشارقة عند مستخدمينا)؛ نتفاءل ويحسمها التشغيل الفعلي. */
+     * منطقتها (روتانا عند مستخدمينا)؛ نتفاءل ويحسمها التشغيل الفعلي. الفاحص لا يعلّم geo ما ثبت قفله من داخل الإمارات (v-tv-region-lock). */
     /* v-tv-sports-clean: في شاشة الرياضة (strict) التفاؤل الجغرافيّ للقنوات العربيّة وحدها —
      * Rai Sport وSky F1 وNBA TV وbeIN USA مقفولة على بلدها أو مدفوعة فلا تشتغل عند مستخدمينا. */
     if(ss[u].geo) return !strict || !!TV_ARAB_CC[cc];
@@ -9865,6 +9896,29 @@ function stud2ErrText(e, prefix, fbKey){
     if(dw && TV_DEEP_DEAD[dw]) return false;
     if(dw && !TV_NATIVE_HLS && TV_DEEP_NOCORS[dw]) return false;
     return true;
+  }
+  /* v-tv-noref (المالك ١١ ديسمبر: «ولا قناه mbc تشتغل كلهم انحذفو»): خادم MBC (شاهد) يردّ ٤٠٣ على أيّ طلب يحمل عنوان صفحة
+   * غير صفحته (Referer) ويقبل الطلب نفسه بلا عنوان — والمتصفّح يرسله دائمًا، فكلّ قناة MBC فشلت ثمّ اختفت بطاقتها. الفاحص
+   * يعلّم هذه الروابط `noref`؛ والمشغّل يطلبها بلا Referer: سياسة الصفحة تُبدَّل بوسم meta مدّة تشغيلها فقط ثمّ تُعاد لسياسة
+   * الموقع (vercel.json). لا رمز يُستخرج ولا عنوان يُزوَّر — المتصفّح لا يذكر من أين جاء الطلب، كأيّ مشغّل خارج المتصفّح. */
+  var TV_REF_SITE = 'strict-origin-when-cross-origin';
+  function tvNoRef(u){
+    var ss = null;
+    try{ ss = window.__tvStreamsStatus || null; }catch(e){ ss = null; }
+    return !!(ss && ss[u] && ss[u].noref);
+  }
+  function tvRefPolicy(noref){
+    try{
+      var m = document.getElementById('tvRefMeta');
+      if(!m && !noref) return;             // لم نبدّل شيئًا — الصفحة لا تُمسّ
+      if(m && m.getAttribute('content') === (noref ? 'no-referrer' : TV_REF_SITE)) return;
+      if(m && m.parentNode) m.parentNode.removeChild(m); // وسم جديد لا تعديل قديم: الإدراج هو ما يطبّق السياسة
+      m = document.createElement('meta');
+      m.id = 'tvRefMeta';
+      m.setAttribute('name', 'referrer');
+      m.setAttribute('content', noref ? 'no-referrer' : TV_REF_SITE);
+      document.head.appendChild(m);
+    }catch(e){ __swallow(e, 'tv:ref'); }
   }
   function mOf(ch, strict){
     var raw = ch.m || (ch.h && TV_M3U && TV_M3U.byHandle && TV_M3U.byHandle[ch.h]) || null;
@@ -9893,7 +9947,13 @@ function stud2ErrText(e, prefix, fbKey){
      يخفي هذا أيضًا زرَّ دولةٍ كلّ قنواتها بلا بثّ. */
   /* v-tv-nofail: لا نُفرِّغ الشاشة أبدًا — قبل تحميل روابط البثّ (أو لو فشل
      تحميلها) نعرض كل القنوات؛ وبعد التحميل فقط نُخفي ما لا بثّ له. */
-  function chVisible(ch){ return !TV_M3U || !!mOf(ch); }
+  /* v-tv-dubaiplus-frame (المالك ١٢ ديسمبر: «حط القنوات داخل التطبيق وليس خارجي»): قنوات دبي مقفولة برمز (٤٠٣ من داخل الإمارات)
+   * فلا تدخل مشغّلنا؛ لكنّ منصّتها الرسميّة دبي+ تقبل العرض داخل إطار (لا X-Frame-Options ولا frame-ancestors — فحص المالك
+   * وChrome حقيقيّ). فالبطاقة تفتح مشغّل دبي+ نفسه داخل القسم (`f`)، بحساب المستخدم وإعلاناتهم — لا رمز يُستخرج. أبوظبي
+   * (ستارزبلاي) ترسل X-Frame-Options: DENY فتبقى خارجيّة. الإطار مقصور على دبي+ (TV_FRAME_OK). */
+  var TV_FRAME_OK = /^https:\/\/www\.dubaiplus\.net\//;
+  function tvFrameOf(ch){ return ch && typeof ch.f === 'string' && TV_FRAME_OK.test(ch.f) ? ch.f : null; }
+  function chVisible(ch){ return !TV_M3U || !!mOf(ch) || !!tvFrameOf(ch); }
 
   /* حل معرّف القناة الرقمي (UC...) — من ملف الفحص اليومي أولًا، ثم السيرفر */
 
@@ -9913,6 +9973,8 @@ function stud2ErrText(e, prefix, fbKey){
         '<div style="display:flex;align-items:center;gap:8px;padding:8px 14px;">' +
           '<button type="button" id="tvBack" style="background:none;border:1px solid var(--border,rgba(255,255,255,.15));border-radius:10px;padding:6px 14px;color:inherit;cursor:pointer;">' + tvBackLbl() + '</button>' +
           '<span id="tvNowName" style="font-size:14px;font-weight:700;"></span>' +
+          /* v-tv-dubaiplus-frame: مخرج احتياطيّ للمنصّة الرسميّة حين لا يحفظ الإطار تسجيل الدخول (سفاري/غلاف هواوي يحجبان كوكيز الطرف الثالث) */
+          '<button type="button" id="tvSiteBtn" style="display:none;margin-inline-start:auto;background:none;border:1px solid var(--border,rgba(255,255,255,.15));border-radius:10px;padding:6px 12px;color:inherit;cursor:pointer;font-size:12px;white-space:nowrap;"></button>' +
         '</div>' +
         '<div style="flex:1;min-height:0;background:#000;position:relative;">' +
           /* v-tv-hls: مشغّلنا الخاص — بث مباشر نظيف بلا أي علامة يوتيوب */
@@ -9928,7 +9990,8 @@ function stud2ErrText(e, prefix, fbKey){
       '</div>';
     document.body.appendChild(el);
     el.querySelector('#tvClose').onclick = closeTv;
-    el.querySelector('#tvBack').onclick = stopPlayer;
+    el.querySelector('#tvBack').onclick = stopByUser;
+    el.querySelector('#tvSiteBtn').onclick = function(){ if(S.frameSrc) openExternal(S.frameSrc); };
     el.querySelector('#tvSearch').oninput = function(){ S.q = this.value.trim(); renderGrid(); };
     return el;
   }
@@ -9967,6 +10030,15 @@ function stud2ErrText(e, prefix, fbKey){
     mb.textContent = '📅 ' + tvT('tvMatches', 'جدول المباريات', 'Match schedule');
     mb.onclick = function(){ S.country = '__matches'; S.cat = 'all'; renderChips(); renderGrid(); };
     cw.appendChild(mb);
+    /* v-tv-fta (المالك: «قنوات mbc… شي خاص لي»): كلّ قنوات MBC الشغّالة من كلّ الدول بنقرة — اسم علامة لا يُترجَم. */
+    if(TV_CH.some(function(ch){ return tvIsMbc(ch) && chVisible(ch); })){
+      var mcb = document.createElement('button');
+      mcb.type = 'button';
+      mcb.style.cssText = chipCss(S.country === '__mbc');
+      mcb.textContent = '📺 MBC';
+      mcb.onclick = function(){ S.country = '__mbc'; S.cat = 'all'; renderChips(); renderGrid(); };
+      cw.appendChild(mcb);
+    }
     Object.keys(TV_COUNTRIES).forEach(function(code){
       /* v-tv-hls: دولة بلا أي قناة ظاهرة (كلها ميتة) لا يظهر زرها — كانت
        * تفتح شبكة فاضية (مصر ٠ من ١٣ في فحص اليوم). */
@@ -10020,8 +10092,9 @@ function stud2ErrText(e, prefix, fbKey){
       var b = document.createElement('button');
       b.type = 'button';
       b.style.cssText = 'flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 14px;border-radius:14px;border:1px solid var(--omGoldSoft,rgba(212,175,55,.35));background:rgba(212,175,55,.06);color:inherit;cursor:pointer;min-width:96px;';
-      b.innerHTML = '<span style="font-size:22px;">' + pf.i + '</span><span style="font-size:13px;font-weight:700;">' + tvChName(pf.n) + ' ↗</span><span style="font-size:10.5px;color:var(--muted,#98a0b3);">' + tvPfDesc(pf) + '</span>';
-      b.onclick = function(){ openExternal(pf.u); };
+      var pfIn = !!tvFrameOf(pf);          /* v-tv-dubaiplus-frame: دبي+ داخل القسم (صفحة البثّ المباشر)، والباقي خارجيّ */
+      b.innerHTML = '<span style="font-size:22px;">' + pf.i + '</span><span style="font-size:13px;font-weight:700;">' + tvChName(pf.n) + (pfIn ? '' : ' ↗') + '</span><span style="font-size:10.5px;color:var(--muted,#98a0b3);">' + tvPfDesc(pf) + '</span>';
+      b.onclick = function(){ if(pfIn){ tvPlayTok++; stopFrame(); playFrame(pf); } else openExternal(pf.u); };
       row.appendChild(b);
     });
     grid.appendChild(row);
@@ -10087,13 +10160,14 @@ function stud2ErrText(e, prefix, fbKey){
 
   var TV_CAT_RANK = { sports: 0, general: 1, drama: 2, movies: 3, music: 4, news: 5, biz: 6, kids: 7, religion: 8 };
   function tvCatRank(ch){ var r = TV_CAT_RANK[ch.g]; return r === undefined ? 9 : r; }
+  function tvIsMbc(ch){ return /^MBC/.test(ch.n); }
 
   function renderGrid(){
     var el = shell();
     var grid = el.querySelector('#tvGrid');
     grid.innerHTML = '';
     var q = S.q.toLowerCase();
-    if(!q && S.cat === 'all' && S.country !== '__sports' && S.country !== '__drama' && S.country !== '__matches') renderPlatforms(grid);
+    if(!q && S.cat === 'all' && S.country !== '__sports' && S.country !== '__drama' && S.country !== '__matches' && S.country !== '__mbc') renderPlatforms(grid);
     if(!q && S.country === '__matches'){ renderMatches(grid, el); return; }
     var list;
     if(!q && S.country === '__sports'){
@@ -10104,7 +10178,11 @@ function stud2ErrText(e, prefix, fbKey){
       list = [];
       TV_CH.forEach(function(ch){
         var u0 = ch.g === 'sports' ? mOf(ch, true) : null;
-        if(!u0) return;
+        if(!u0){
+          /* v-tv-dubaiplus-frame: رياضة دبي وسباقاتها تُشغَّل في إطار المنصّة — مكانها هنا أيضًا، واسمها محجوز من تكرار الفهرس */
+          if(ch.g === 'sports' && tvFrameOf(ch)){ seenN[ch.n.toLowerCase().replace(/\s+/g, '')] = 1; list.push(ch); }
+          return;
+        }
         seenN[ch.n.toLowerCase().replace(/\s+/g, '')] = 1;
         u0.forEach(function(u){ seenU[u] = 1; }); // نفس البث باسمين = قناة واحدة
         list.push(Object.assign({}, ch, { m: u0 }));
@@ -10133,6 +10211,15 @@ function stud2ErrText(e, prefix, fbKey){
         if(ORDER[a.g] !== ORDER[b.g]) return ORDER[a.g] - ORDER[b.g];
         return a.n < b.n ? -1 : 1;
       });
+    } else if(!q && S.country === '__mbc'){
+      /* v-tv-fta: الاسم المكرّر (MBC مصر بمعرّفين) يظهر مرّة واحدة. */
+      var seenM = {};
+      list = TV_CH.filter(function(ch){
+        if(!tvIsMbc(ch) || !chVisible(ch) || seenM[ch.n]) return false;
+        if(S.cat !== 'all' && ch.g !== S.cat) return false;
+        seenM[ch.n] = 1;
+        return true;
+      });
     } else {
       list = TV_CH.filter(function(ch){
         if(!chVisible(ch)) return false;
@@ -10147,13 +10234,13 @@ function stud2ErrText(e, prefix, fbKey){
        * العامّة ثمّ الأخبار والاقتصاد ثمّ الأطفال. بقيّة الدول على ترتيبها القديم. */
       var byCat = !q && S.country === 'ae' && S.cat === 'all';
       list.sort(function(a, b){
-        var la = mOf(a) ? 2 : 0;
-        var lb = mOf(b) ? 2 : 0;
+        var la = (mOf(a) || tvFrameOf(a)) ? 2 : 0;   /* v-tv-dubaiplus-frame: قنوات دبي+ مباشرة داخل القسم أيضًا */
+        var lb = (mOf(b) || tvFrameOf(b)) ? 2 : 0;
         if(lb !== la) return lb - la;
         return byCat ? tvCatRank(a) - tvCatRank(b) : 0;
       });
     }
-    var liveNow = list.filter(function(x){ return !!mOf(x); }).length;
+    var liveNow = list.filter(function(x){ return !!mOf(x) || !!tvFrameOf(x); }).length;
     var meta = el.querySelector('#tvMeta');
     /* v-tv-diag: سطر تشخيص ظاهر يكسر حلقة «ما تغيّر شي» — يقول للمالك النسخة،
        ونوع تشغيل HLS على جهازه، وهل حُمّلت روابط البثّ فعلًا. */
@@ -10175,7 +10262,7 @@ function stud2ErrText(e, prefix, fbKey){
       card.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 8px;border-radius:14px;border:1px solid var(--border,rgba(255,255,255,.1));background:rgba(255,255,255,.03);color:inherit;cursor:pointer;text-align:center;';
       var cat = TV_CATS[ch.g] || TV_CATS.general;
       var direct = mOf(ch);
-        var badge = direct
+        var badge = (direct || tvFrameOf(ch))
           ? '<span style="font-size:10px;color:#3ddc84;font-weight:800;">▶ ' + tvT('tvDirect', 'بث مباشر داخل التطبيق', 'Live in app') + '</span>'
           : ch.u
           ? '<span style="font-size:10px;color:var(--muted,#98a0b3);">↗ ' + tvT('tvOfficial', 'المنصة الرسمية', 'Official site') + '</span>'
@@ -10212,12 +10299,17 @@ function stud2ErrText(e, prefix, fbKey){
       var el = shell();
       var v = el.querySelector('#tvVideo');
       var failed = false;
+      /* v-tv-dubaiplus-frame (مراجعة): مهلة الـ١٨ ث ومسار hls.js غير المتزامن يبقيان بعد الرجوع أو اختيار قناة أخرى — كانا يُشغّلان
+       * صوت القناة القديمة تحت إطار دبي+ أو يغلقانه عبر stopPlayer. ضغطة أحدث (tvPlayTok) تجعل هذه المحاولة بائتة لا تلمس شيئًا. */
+      var tok = tvPlayTok;
       var timer = setTimeout(fail, 18000); // مهلة أطول للبثّ البطيء قبل الاستسلام
+      tvRefPolicy(tvNoRef(url));           /* v-tv-noref: قبل أوّل طلب للرابط — الأصيل وhls.js كلاهما يتبع سياسة الصفحة */
       function ready(){ if(timer){ clearTimeout(timer); timer = null; } }
       function fail(){
         if(failed) return;
         failed = true;
         ready();
+        if(tok !== tvPlayTok) return;      /* بائتة: المستخدم ترك القناة — لا وسم ولا إيقاف ولا رابط تالٍ */
         TV_M3U_BAD[url] = Date.now();
         stopHls();
         if(typeof onFail === 'function') onFail();
@@ -10266,6 +10358,7 @@ function stud2ErrText(e, prefix, fbKey){
         return;
       }
       loadHlsLib().then(function(){
+        if(tok !== tvPlayTok){ fail(); return; }   /* المكتبة وصلت بعد ترك القناة */
         if(!window.Hls || !window.Hls.isSupported()){ fail(); return; }
         show();
         /* v-tv-smooth (شكوى المالك «الشاشة تقطع»): البثّ يعمل لكنّه يتلقّم.
@@ -10309,6 +10402,7 @@ function stud2ErrText(e, prefix, fbKey){
       var v = el.querySelector('#tvVideo');
       if(v){ try{ v.pause(); }catch(e){ __swallow(e, 'tv:vid-pause'); } v.removeAttribute('src'); try{ v.load(); }catch(e){ __swallow(e, 'tv:vid-load'); } v.style.display = 'none'; }
     }
+    tvRefPolicy(false);                    /* v-tv-noref: بعد إيقاف المشغّل — خارج التشغيل سياسة الموقع كما هي */
   }
 
   /* v-tv-hls-check: رسالة على البطاقة بدل قذف المستخدم خارج التطبيق */
@@ -10320,9 +10414,23 @@ function stud2ErrText(e, prefix, fbKey){
   }
 
   /* v-direct-tv: تشغيل مباشر فقط — لا يوتيوب ولا تحويل خارجي. */
+  /* v-tv-noref: علامة noref في tv-status.json (١٩٠ ك.ب) وروابط البثّ في tv-streams.json (٤٥ ك.ب) — البطاقة تصير قابلة للضغط قبل
+   * وصول العلامات، فيخرج طلب MBC بـReferer ويُرفض. أوّل تشغيل ينتظر الحالة، وآخر ضغطة هي التي تُشغَّل. المهلة ٣ ثوانٍ من بدء
+   * **تحميل الحالة** لا من كلّ ضغطة: تحميل معلّق على شبكة ضعيفة لا يؤخّر كلّ ضغطة ٣ ثوانٍ ولا تعيد الضغطات المتتابعة العدّ. */
+  var tvPlayTok = 0;
   function playChannel(ch, card){
+    var tok = ++tvPlayTok;
+    if(TV_STATUS !== null){ playChannelNow(ch, card); return; }
+    var sp = statusP();
+    var left = Math.max(0, 3000 - (Date.now() - TV_STATUS_T0));
+    Promise.race([sp, new Promise(function(res){ setTimeout(res, left); })])
+      .then(function(){ if(tok === tvPlayTok) playChannelNow(ch, card); });
+  }
+  function playChannelNow(ch, card){
     clearChannelFailures(ch);
+    stopFrame();
     var mu = mOf(ch);
+    if((!mu || !mu.length) && tvFrameOf(ch)){ playFrame(ch); return; }   /* v-tv-dubaiplus-frame */
     if(!mu || !mu.length){ stopPlayer(); cardOff(card); return; }
     var i = 0;
     var tryNext = function(){
@@ -10333,9 +10441,95 @@ function stud2ErrText(e, prefix, fbKey){
   }
 
 
+  /* v-tv-noref: الرجوع والإغلاق (بيد المستخدم) يلغيان ضغطة تنتظر الحالة. ليس داخل stopPlayer: مسارات فشل قناة أقدم تمرّ منه،
+   * فكانت تلغي ضغطة أحدث ما زالت تنتظر. */
+  function stopByUser(){ tvPlayTok++; stopPlayer(); }
+  /* v-tv-dubaiplus-frame: مشغّل المنصّة في إطار مكان الفيديو. sandbox بلا allow-top-navigation: الإطار لا يقدر يبحر بصفحتنا؛
+   * allow-same-origin وallow-scripts وallow-forms لتسجيل الدخول وreCAPTCHA، وallow-popups للدخول بحساب خارجيّ. */
+  function playFrame(ch){
+    var src = tvFrameOf(ch);
+    if(!src) return;
+    var el = shell();
+    stopHls();
+    var box = el.querySelector('#tvVideo').parentNode;
+    var f = document.createElement('iframe');
+    f.id = 'tvFrame';
+    f.setAttribute('allow', 'autoplay; encrypted-media; fullscreen; picture-in-picture');
+    f.setAttribute('allowfullscreen', '');
+    f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation');
+    f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;';
+    f.src = src;
+    box.appendChild(f);
+    S.nowName = ch.n;
+    S.frameSrc = src;
+    el.querySelector('#tvNowName').textContent = tvChName(ch.n);
+    var ext = el.querySelector('#tvSiteBtn');
+    ext.textContent = '↗ ' + tvT('tvOfficial', 'المنصة الرسمية', 'Official site');
+    ext.style.display = '';
+    el.querySelector('#tvBrowse').style.display = 'none';
+    el.querySelector('#tvPlayerWrap').style.display = 'flex';
+    tvFrameHistPush();
+  }
+  function stopFrame(){
+    var f = document.getElementById('tvFrame');
+    var ext = document.getElementById('tvSiteBtn');
+    if(ext) ext.style.display = 'none';
+    S.frameSrc = '';
+    if(!f) return;
+    try{ f.src = 'about:blank'; }catch(e){ __swallow(e, 'tv:frame-blank'); }
+    if(f.parentNode) f.parentNode.removeChild(f);
+    tvFrameHistUnwind();
+  }
+  /* v-tv-dubaiplus-frame (مراجعة، مُعاد إنتاجه في Chrome): كلّ تنقّل داخل الإطار (تسجيل الدخول، تبديل قناة في دبي+) يضيف
+   * مدخلًا في تاريخ الصفحة كلّها ويبقى بعد إزالة الإطار — فكان زرّ الرجوع لا يفعل شيئًا مرّة لكلّ تنقّل، و✕ يستهلك مدخلًا ميّتًا
+   * بدل مدخل القسم. العلاج: عند فتح الإطار نضع فوق مدخل القسم (v-back-layers) نسخةً منه بعلامة omranTvFrame؛ عند إغلاقه نرجع
+   * خطوة خطوة حتّى يصل popstate (نزلنا عن النسخة) — المدخلات الميّتة تصير أماميّة يمحوها أوّل pushState. خطوة واحدة كلّ مهلة
+   * وتوقّف عند أوّل popstate: لا نتجاوز مدخل القسم حتّى لو رجع المستخدم داخل الإطار. أثناء الرجوع __omranBackHold يوقف مزامنة
+   * v-back-layers (✕ يخفي القسم فورًا ولا يسابق رجوعُه رجوعَنا)، وفي آخره نطلب مزامنته. ورجوع الجهاز من النسخة نفسها يعيد للشبكة بدل أن يضيع. */
+  var tvFH = null, tvFHBusy = false, tvFHPend = false;
+  function tvHistState(){ try{ return history.state; }catch(e){ __swallow(e, 'tv:fh-state'); return null; } }
+  function tvFrameHistPush(){
+    if(tvFHBusy){ tvFHPend = true; return; }
+    if(tvFH) return;
+    var st = tvHistState();
+    if(!st || st.omranTool !== 'omranTvShell') return;   /* مدخل القسم وحده — غيره ليس لنا */
+    try{ history.pushState(Object.assign({}, st, { omranTvFrame: 1 }), '', location.href); tvFH = { len: history.length }; }
+    catch(e){ __swallow(e, 'tv:fh-push'); }
+  }
+  function tvFHDone(){
+    tvFHBusy = false;
+    window.__omranBackHold = false;
+    if(tvFHPend){ tvFHPend = false; if(document.getElementById('tvFrame')) tvFrameHistPush(); }
+    try{ if(window.omranSwipeBack && window.omranSwipeBack.sync) window.omranSwipeBack.sync(); }catch(e){ __swallow(e, 'tv:fh-sync'); }
+  }
+  function tvFrameHistUnwind(){
+    var h = tvFH; tvFH = null; tvFHPend = false;
+    var st = tvHistState();
+    if(!h || tvFHBusy || !st || !st.omranTvFrame) return;  /* لسنا فوق النسخة: لا رجوع */
+    tvFHBusy = true;
+    window.__omranBackHold = true;       /* v-back-layers ينتظر رجوعنا ثمّ يزامن (لا رجوعان متسابقان) */
+    var left = Math.max(0, history.length - h.len) + 2, t = 0, over = false;
+    function end(){ if(over) return; over = true; clearTimeout(t); window.removeEventListener('popstate', end); tvFHDone(); }
+    window.addEventListener('popstate', end);
+    (function step(){
+      if(over) return;
+      if(left-- <= 0){ end(); return; }
+      try{ history.back(); }catch(e){ __swallow(e, 'tv:fh-back'); end(); return; }
+      t = setTimeout(step, 250);
+    })();
+  }
+  /* رجوع الجهاز وهو على النسخة بلا تنقّل داخل الإطار: نزلنا لمدخل القسم — أغلق الإطار وارجع للشبكة */
+  window.addEventListener('popstate', function(){
+    if(tvFHBusy || !tvFH || !document.getElementById('tvFrame')) return;
+    var st = tvHistState();
+    if(st && st.omranTvFrame) return;
+    tvFH = null;
+    stopByUser();
+  });
   function stopPlayer(){
     var el = shell();
     stopHls();                             /* v-tv-hls */
+    stopFrame();                           /* v-tv-dubaiplus-frame */
     el.querySelector('#tvPlayerWrap').style.display = 'none';
     el.querySelector('#tvBrowse').style.display = 'flex';
   }
@@ -10348,7 +10542,7 @@ function stud2ErrText(e, prefix, fbKey){
     renderGrid();
     el.style.display = 'flex';
     if(TV_STATUS === null){
-      loadStatus().then(function(){ if(el.style.display === 'flex'){ renderChips(); renderGrid(); } });
+      statusP().then(function(){ if(el.style.display === 'flex'){ renderChips(); renderGrid(); } });
     }
     if(TV_M3U === null){
       /* v-tv-hls: روابط البث المباشر — تصل وتُحدَّث الشبكة والأزرار */
@@ -10356,7 +10550,7 @@ function stud2ErrText(e, prefix, fbKey){
     }
   }
   function closeTv(){
-    stopPlayer();
+    stopByUser();
     var el = document.getElementById('omranTvShell');
     if(el) el.style.display = 'none';
   }
@@ -10369,6 +10563,7 @@ function stud2ErrText(e, prefix, fbKey){
     q = el.querySelector('#tvBack'); if(q) q.textContent = tvBackLbl();
     q = el.querySelector('#tvSearch'); if(q) q.placeholder = '🔍 ' + tvT('tvSearchPh', 'ابحث عن قناة...', 'Search channels...');
     q = el.querySelector('#tvNowName'); if(q && S.nowName) q.textContent = tvChName(S.nowName);
+    q = el.querySelector('#tvSiteBtn'); if(q) q.textContent = '↗ ' + tvT('tvOfficial', 'المنصة الرسمية', 'Official site');
     try{ renderChips(); }catch(e){ __swallow(e, 'tv:relang-chips'); }
     try{ var br = el.querySelector('#tvBrowse'); if(br && br.style.display !== 'none') renderGrid(); }catch(e){ __swallow(e, 'tv:relang-grid'); }
   }
@@ -11878,7 +12073,15 @@ function stud2ErrText(e, prefix, fbKey){
 (function(){
   var MAX_BYTES = 100 * 1024 * 1024, MAX_SEC = 600;
   var EXT_RE = /\.(mp4|m4v|mov|webm|3gp|mpe?g|avi|wmv|flv)$/i;
-  function isVideoFile(f){ return !!f && (/^video\//i.test(f.type || '') || EXT_RE.test(f.name || '')); }
+  /* v-music-upload (المالك ٢٦ ديسمبر: «إذا أرسلت مقطع موسيقي… لا أستطيع تحميل المقطع»): الصوت كان يُرفض بـ«أرسله PDF أو DOCX» — صار شريحة 🎵 (app-47).
+     كلّ نصّ هنا له مقابل للصوت: vwX ← auX. القوائم النصّيّة (m3u/pls) ليست صوتًا، وMIDI نوتة لا صوت. */
+  var AUD_EXT_RE = /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|amr|wma|aiff?)$/i, AUD_NO_RE = /\.(amr|wma|aiff?)$/i, AUD_NO_TYPE = /^audio\/(amr|3gpp|x-ms-wma|x-aiff|aiff)/i;
+  function isAudioFile(f){
+    var ty = String((f && f.type) || ''), n = String((f && f.name) || '');
+    return !!f && ((/^audio\//i.test(ty) && !/(?:mpegurl|scpls|midi?|3gpp2?)$/i.test(ty) && !/\.midi?$/i.test(n)) || (!/^video\/(?!ogg)/i.test(ty) && AUD_EXT_RE.test(n)));
+  }
+  function tx(att, k){ return t(att && att.isAudioClip ? k.replace(/^vw/, 'au') : k); }
+  function isVideoFile(f){ return !!f && !isAudioFile(f) && (/^video\//i.test(f.type || '') || EXT_RE.test(f.name || '')); }
   function fmtDur(sec){
     var all = Math.max(0, Math.round(Number(sec) || 0)), s = all % 60;
     return Math.floor(all / 60) + ':' + (s < 10 ? '0' : '') + s;
@@ -11896,7 +12099,11 @@ function stud2ErrText(e, prefix, fbKey){
         url = URL.createObjectURL(blob);
         var v = document.createElement('video');
         v.preload = 'metadata'; v.muted = true;
-        v.onloadedmetadata = function(){ fin(v.duration); };
+        v.onloadedmetadata = function(){
+          if(v.duration !== Infinity) return fin(v.duration);
+          v.ondurationchange = function(){ if(isFinite(v.duration)) fin(v.duration); }; // تسجيل المتصفّح (webm) بلا مدّة في رأسه: القفز إلى آخره يكشفها
+          v.currentTime = 1e101;
+        };
         v.onerror = function(){ fin(0); };
         setTimeout(function(){ fin(0); }, 8000);
         v.src = url;
@@ -11905,12 +12112,16 @@ function stud2ErrText(e, prefix, fbKey){
   }
   // البايتات تُقرأ لحظة الاختيار: بعض المتصفّحات تفصل الملفّ بعد مسح حقل الاختيار (درس v405 في مسار الأرشيف).
   async function makeAttachment(file){
-    var name = file.name || 'video.mp4';
-    if(file.size > MAX_BYTES) return { name: name, isImage: false, error: true, text: '⚠️ ' + name + ': ' + t('vwTooBig') };
+    var au = isAudioFile(file) ? { isAudioClip: true } : null, name = file.name || (au ? 'audio.mp3' : 'video.mp4');
+    var no = function(k){ return { name: name, isImage: false, error: true, text: '⚠️ ' + name + ': ' + tx(au, k) }; };
+    if(au && (AUD_NO_RE.test(name) || AUD_NO_TYPE.test(file.type || ''))) return no('vwFormat');
+    if(file.size > MAX_BYTES) return no('vwTooBig');
     var blob = new Blob([await file.arrayBuffer()], { type: file.type || '' });
     var dur = await readDuration(blob);
-    if(dur > MAX_SEC + 2) return { name: name, isImage: false, error: true, text: '⚠️ ' + name + ': ' + t('vwTooLong') };
-    return { name: name, isImage: false, isVideoWatch: true, blob: blob, mime: file.type || '', size: file.size, durationSec: dur, label: name + (dur ? ' · ' + fmtDur(dur) : '') };
+    if(dur > MAX_SEC + 2) return no('vwTooLong');
+    var att = { name: name, isImage: false, blob: blob, mime: file.type || '', size: file.size, durationSec: dur, label: name + (dur ? ' · ' + fmtDur(dur) : '') };
+    att[au ? 'isAudioClip' : 'isVideoWatch'] = true;
+    return att;
   }
   function b64(buf){
     var bytes = new Uint8Array(buf), s = '';
@@ -11920,6 +12131,7 @@ function stud2ErrText(e, prefix, fbKey){
   async function api(step, payload){
     var r = await fetch('/api/video?action=video-watch&step=' + step, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(step === 'start' ? 120000 : 320000) : undefined, // طلب معلّق لا يوقف طابور ما بعده؛ والقطعة ٣٫٥ م.ب تحتاج دقائق على خطّ بطيء
       body: JSON.stringify(Object.assign({ token: authGet('aiapp_auth_token') || '' }, payload)),
     });
     var d = await r.json().catch(function(){ return {}; });
@@ -11931,18 +12143,17 @@ function stud2ErrText(e, prefix, fbKey){
     var s = (d && d.__diag) || (local && isOwnerUi() ? local : '');
     return s ? ' [' + String(s).slice(0, 300) + ']' : '';
   }
-  function errText(d){
+  function errText(d, att){
     var c = d && d.error;
-    if(c === 'auth') return t('vwLogin');
-    if(c === 'too_big') return t('vwTooBig');
-    if(c === 'too_long') return t('vwTooLong');
-    if(c === 'format') return t('vwFormat');
-    if(c === 'points_insufficient') return t('vwNoPoints').replace('{p}', String(d.points || 0)).replace('{n}', String(d.needed || ''));
-    if(c === 'unavailable') return t('vwUnavailable'); // v-plans-gate: رصيد المزوّد عندنا — لا ذنب للمستخدم ولا تحويل للباقات
+    if(c === 'auth') return tx(att, 'vwLogin');
+    if(c === 'too_big') return tx(att, 'vwTooBig');
+    if(c === 'too_long') return tx(att, 'vwTooLong');
+    if(c === 'format') return tx(att, 'vwFormat');
+    if(c === 'points_insufficient') return tx(att, 'vwNoPoints').replace('{p}', String(d.points || 0)).replace('{n}', String(d.needed || ''));
+    if(c === 'unavailable') return tx(att, 'vwUnavailable'); // v-plans-gate: رصيد المزوّد عندنا — لا ذنب للمستخدم ولا تحويل للباقات
     if(c === 'limit') return t('portraitLimitReached'); // v-audit-video (srv-video-4): حدّ فتح الرفع لليوم — النصّ العامّ القائم بالـ١٤ لغة
-    return t('vwFailed');
+    return tx(att, 'vwFailed');
   }
-  var lastWatch = null;
   /* v-owner-solo-all (المالك: «كل واحد بروحه»): الفيديو المرفق كان يجيب عنه محرّك المشاهدة وحده فلا يرى مزوّد المالك سؤاله. للمالك
      ومزوّده ذي الأدوات: المحرّك يشاهد (المشاهدة تحتاج محرّك فيديو — والخصم كما هو)، ومزوّده يجيب سؤاله من نتيجتها وسياق المحادثة. */
   function ownerProv(){
@@ -11952,22 +12163,26 @@ function stud2ErrText(e, prefix, fbKey){
       return (typeof TOOL_PROVIDERS !== 'undefined' && TOOL_PROVIDERS.indexOf(sel) !== -1) ? sel : '';
     }catch(e){ __swallow(e, 'vwatch:owner-sel'); return ''; }
   }
-  async function ownerAnswer(cur, text, w){
+  async function ownerAnswer(cur, text, w, att){
     var prov = ownerProv();
     if(!prov || !w || !w.result) return '';
-    var hist = cur.messages.slice(-9, -1).filter(function(m){ return m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content; })
+    var ms = cur.messages, last = ms[ms.length - 1];
+    if(att && att.isAudioClip) ms = ms.filter(function(m){ return m && !m._sys; }).concat(last && last.role === 'user' ? [] : [null]); // سؤاله وحده يُستثنى، وبطاقة المقطع ليست كلامًا
+    var hist = ms.slice(-9, -1).filter(function(m){ return m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content; })
       .map(function(m){ return { role: m.role, content: m.content }; });
     var r = await window.callChatWithTools(hist.concat([
-      { role: 'system', content: 'نتيجة مشاهدة الفيديو المرفق (من محرّك المشاهدة — أنت لا ترى الفيديو نفسه، فاعتمد عليها ولا تدّعِ ما ليس فيها):\n' + w.result },
-      { role: 'user', content: text || t('vwDefaultQ') },
+      { role: 'system', content: (att && att.isAudioClip ? 'نتيجة سماع المقطع الصوتيّ المرفق (من محرّك السماع — أنت لا تسمع المقطع نفسه' : 'نتيجة مشاهدة الفيديو المرفق (من محرّك المشاهدة — أنت لا ترى الفيديو نفسه') + '، فاعتمد عليها ولا تدّعِ ما ليس فيها):\n' + w.result },
+      { role: 'user', content: text || tx(att, 'vwDefaultQ') },
     ]), null, prov, { noTools: true });
     var out = String((r && r.reply) || '').trim();
     return out ? out + w.tail : '';
   }
-  async function watch(text, att, status){
+  async function watch(text, att, status, got){
+    if(att.job){ var old = await poll(att.job, text, att, status, got, true); if(old !== null) return old; }
+    if(!att.blob && att.isAudioClip) return '⚠️ ' + t('songGone'); // قُطع بعد الرفع: النتيجة محفوظة على الخادم بلا خصم ثانٍ
     var s = await api('start', { size: att.size, mime: att.mime, name: att.name, durationSec: att.durationSec });
-    if(!s.d.ok) return '⚠️ ' + errText(s.d) + diag(s.d, 'start ' + s.status);
-    var id = s.d.id, chunk = Number(s.d.chunk) || 2621440, off = 0;
+    if(!s.d.ok) return '⚠️ ' + errText(s.d, att) + diag(s.d, 'start ' + s.status);
+    var id = s.d.id, chunk = Number(s.d.chunk) || 2621440, off = 0; if(att.onJob) att.onJob(id);
     while(off < att.size){
       var data = b64(await att.blob.slice(off, Math.min(att.size, off + chunk)).arrayBuffer());
       var r = null;
@@ -11976,26 +12191,43 @@ function stud2ErrText(e, prefix, fbKey){
         if(r && r.status < 500) break;
         await sleep(1500 * (k + 1));
       }
-      if(!r) return '⚠️ ' + t('vwFailed') + diag(null, 'chunk@' + off + ': network');
+      if(!r) return '⚠️ ' + tx(att, 'vwFailed') + diag(null, 'chunk@' + off + ': network');
       if(r.status === 409 && isFinite(r.d.expected)){ off = Number(r.d.expected); continue; }
-      if(!r.d.ok) return '⚠️ ' + errText(r.d) + diag(r.d, 'chunk@' + off + ' ' + r.status);
+      if(!r.d.ok) return '⚠️ ' + errText(r.d, att) + diag(r.d, 'chunk@' + off + ' ' + r.status);
       off = Number(r.d.offset) || att.size;
-      status(t('vwUploading') + ' ' + Math.min(99, Math.floor(off * 100 / att.size)) + '%');
+      status(tx(att, 'vwUploading') + ' ' + Math.min(99, Math.floor(off * 100 / att.size)) + '%');
       if(r.d.done) break;
     }
-    status(t('vwWatching'));
-    for(var i = 0; i < 80; i++){ // pending (المحرّك يجهّز الملفّ) أو busy (تشغيل سابق لم ينتهِ) ← انتظار ثمّ إعادة؛ النتيجة محفوظة بلا خصم ثانٍ
+    return poll(id, text, att, status, got);
+  }
+  async function poll(id, text, att, status, got, again){
+    status(tx(att, 'vwWatching'));
+    for(var i = 0; i < 110; i++){ // pending (المحرّك يجهّز الملفّ) أو busy (تشغيل سابق لم ينتهِ) ← انتظار ثمّ إعادة؛ النتيجة محفوظة بلا خصم ثانٍ
       var q = null;
       try{ q = await api('run', { id: id, prompt: text, lang: lang }); }catch(e){ q = null; }
       if(q && q.d.ok && !q.d.pending){
-        var __tail = (q.d.cost ? '\n\n' + t('vwCharged').replace('{n}', String(q.d.cost)).replace('{d}', fmtDur(q.d.sec)) : '') + diag(q.d);
-        lastWatch = { result: String(q.d.result || ''), tail: __tail }; // v-owner-solo-all: نتيجة المشاهدة منفصلة عن سطر الخصم لمزوّد المالك
+        var __tail = (q.d.cost ? '\n\n' + tx(att, 'vwCharged').replace('{n}', String(q.d.cost)).replace('{d}', fmtDur(q.d.sec)) : '') + diag(q.d);
+        got.w = { result: String(q.d.result || ''), tail: __tail }; // v-owner-solo-all: نتيجة المشاهدة منفصلة عن سطر الخصم لمزوّد المالك
         return String(q.d.result || '') + __tail;
       }
-      if(q && !q.d.ok && q.d.error !== 'busy') return '⚠️ ' + errText(q.d) + diag(q.d, 'run ' + q.status);
+      if(again && q && (q.d.error === 'not_found' || q.d.error === 'not_uploaded')) return null;
+      if(q && !q.d.ok && !q.d.error && att.isAudioClip) return '⚠️ ' + t('auLost') + diag(q.d, 'run ' + q.status); // قُطعت الدالّة: قد يكون الخصم تمّ والجواب محفوظ، فلا نقول «لم يُخصم»
+      if(q && !q.d.ok && q.d.error !== 'busy') return '⚠️ ' + errText(q.d, att) + diag(q.d, 'run ' + q.status);
       await sleep(3000);
     }
-    return '⚠️ ' + t('vwFailed') + diag(null, 'run: timeout');
+    return '⚠️ ' + t(att.isAudioClip ? 'auLost' : 'vwFailed') + diag(null, 'run: timeout');
+  }
+  /** يرفع ويسمع/يشاهد ويرجع الردّ جاهزًا: مزوّد المالك يجيب من النتيجة إن اختاره، وإلّا نتيجة المحرّك */
+  var line = Promise.resolve(); // للحساب رفع واحد مفتوح على الخادم: فيديو ومقطع معًا يمرّان بالدور
+  function answer(cur, text, att, status){
+    var p = line.then(function(){ return answerNow(cur, text, att, status); });
+    line = p.catch(function(){ /* الخطأ يصل المنادي في p؛ هنا الدور فقط */ });
+    return p;
+  }
+  async function answerNow(cur, text, att, status){
+    var got = {}, reply = await watch(text, att, status, got); // got محلّيّ: مقطع يُسمع وفيديو يُشاهَد معًا لا يتبادلان النتيجة
+    if(got.w){ try{ reply = (await ownerAnswer(cur, text, got.w, att)) || reply; }catch(e){ __swallow(e, 'vwatch:owner-answer'); } } // v-owner-solo-all: فشل مزوّده = نتيجة المشاهدة كما كانت
+    return reply;
   }
   async function send(text, att){
     if(!att) return;
@@ -12026,11 +12258,7 @@ function stud2ErrText(e, prefix, fbKey){
     messagesEl.appendChild(box);
     try{ box.scrollIntoView({ block: 'end', behavior: 'smooth' }); }catch(e){ __swallow(e, 'vwatch:scroll'); }
     var reply = '';
-    lastWatch = null;
-    try{
-      reply = await watch(text, att, function(msg){ box.textContent = msg; });
-      if(lastWatch){ try{ reply = (await ownerAnswer(cur, text, lastWatch)) || reply; }catch(e){ __swallow(e, 'vwatch:owner-answer'); } } // v-owner-solo-all: فشل مزوّده = نتيجة المشاهدة كما كانت
-    }
+    try{ reply = await answer(cur, text, att, function(msg){ box.textContent = msg; }); }
     catch(e){ __swallow(e, 'vwatch:run'); reply = '⚠️ ' + t('vwFailed') + diag(null, 'client: ' + ((e && e.message) || e)); }
     finally{
       try{ box.remove(); }catch(e){ __swallow(e, 'vwatch:box'); }
@@ -12059,7 +12287,9 @@ function stud2ErrText(e, prefix, fbKey){
   }
   window.omranVideoWriteSend = writeSend;
   window.omranIsVideoFile = isVideoFile;
+  window.omranIsAudioFile = isAudioFile;
   window.omranVideoAttachment = makeAttachment;
+  window.omranWatchAnswer = answer; // app-47
   window.omranVideoWatchSend = send;
 })();
 /* v-gen-wait (أمر المالك: «الموجود فقط كلام يقول جاري توليد الصوره
@@ -14884,7 +15114,7 @@ async function mahaAppTool(name, args){
     officeSubscribe: 'اشترك الآن', officeLogin: 'تسجيل الدخول', officeEditHint: 'للتعديل اكتب طلبك تحت — مثل: كبّر الخط، زد ١٠ أسماء',
     officeFreeHint: 'التعديل عليه أو ملفّ آخر هذا الشهر بالاشتراك', officeTotal: 'المجموع',
     shareNextBtn: '↗️ مشاركة',
-    officeHint1: 'جرّب: سوّ لي كشف حضور جاهز للطباعة 📄', officeHint2: 'جرّب: عرض بوربوينت عن أي موضوع 📊', officeHint3: 'جرّب: جدول مصاريف البيت الشهرية 📄'
+    officeHint1: 'جرّب: سوّ لي كشف حضور جاهز للطباعة 📄', officeHint2: 'جرّب: عرض بوربوينت عن أي موضوع 📊', officeHint3: 'جرّب: جدول مصاريف البيت الشهرية 📄', songHint: 'جرّب: سوّ أغنية لأمي 🎵'
   };
 
   /* ── أدوات صغيرة ── */
@@ -15595,9 +15825,9 @@ async function mahaAppTool(name, args){
   var MADE_KEY = 'omranOfficeMade', HINT_MS = 5000, HINT_FIRST_MS = 3500;
   var hintTimer = null, hintIdx = 0;
   function made(){ try{ return localStorage.getItem(MADE_KEY) === '1'; }catch(e){ return false; } }
-  function hints(){ return [tt('officeHint1'), tt('officeHint2'), tt('officeHint3')]; }
+  function hints(){ return [tt('officeHint1'), tt('officeHint2'), tt('officeHint3'), tt('songHint')]; /* songHint: v-song */ }
   function basePh(){ try{ var v = (typeof t === 'function') ? t('promptPlaceholder') : ''; return (typeof v === 'string' && v && v !== 'promptPlaceholder') ? v : ''; }catch(e){ return ''; } }
-  function ours(p){ var cur = p.getAttribute('placeholder') || ''; return cur === basePh() || hints().indexOf(cur) !== -1 || Object.keys(DEF).some(function(k){ return /^officeHint/.test(k) && DEF[k] === cur; }); }
+  function ours(p){ var cur = p.getAttribute('placeholder') || ''; return cur === basePh() || hints().indexOf(cur) !== -1 || Object.keys(DEF).some(function(k){ return /^(?:office|song)Hint/.test(k) && DEF[k] === cur; }); }
   function stopHint(){
     if(hintTimer){ clearInterval(hintTimer); hintTimer = null; }
     try{ var p = document.getElementById('prompt'); if(p && ours(p) && basePh()) p.setAttribute('placeholder', basePh()); }catch(e){ __swallow(e, 'office:hint-stop'); }
@@ -15643,5 +15873,1738 @@ async function mahaAppTool(name, args){
   };
   /* للاختبار والمسابر: البناء نفسه بلا بطاقة */
   window.omranOffice = { buildXlsx: buildXlsx, buildPptx: buildPptx, xlsxPdfBlocks: xlsxPdfBlocks, sheetPlan: sheetPlan, hintTick: hintTick, stopHint: stopHint, fxEval: fxEval, fmtCell: fmtCell };
+})();
+/* ───────── v-song: «لحّن كلماتي» في المحادثة (المالك ٢٥ ديسمبر ٢٠٢٦: «في المحادثة أحط كلمات وأقول له لحّن، مع الأغاني أو نشيد»،
+ * ثمّ «افتحها للناس جميع… من الاشتراكات نفسها، من النقاط») ─────────
+ * الإرسال ينادي omranSongSend قبل أيّ مسار وسائط (app-09، سطر الفيديو المرفق): طلب أغنية ← بطاقة في المحادثة، بلا خصم.
+ * البطاقة (m.cards.song، يرسمها app-37 كبطاقتي المكالمة والملفّ):
+ *   form     الكلمات (تُعدَّل؛ أو «اكتب لي الكلمات» مجّانًا)، النوع والصوت والجوّ، وزرّ واحد عليه السعر — الخصم بضغطته وحدها.
+ *   writing · working   الخادم يكتب / يلحّن. معرّف الطلب (job) يُحفظ قبل الإرسال: انقطاع أو إعادة فتح = سؤال عن النتيجة لا دفع ثانٍ.
+ *   done     رسالة جديدة: مشغّل تمشي فيه الكلمات، تحميل، مشاركة، «رابط إهداء» (صفحة ‎/song‎)، ولحن ثانٍ بسعره.
+ * الصوت في IndexedDB على الجهاز (idbSet 'song-…'، لا مخزن 'images' الذي يُكنس) — لا بايتات في m.cards لأنّها تُزامَن مع الخادم.
+ * DOM فقط بـtextContent. ١٤ لغة بمفاتيح song*. لا اسم مزوّد في أيّ نصّ. */
+(function(){
+  'use strict';
+  var API = '/api/media?action=song&op=';
+  var TYPES = [['gulf', '🪕'], ['shela', '🐪'], ['nasheed', '🌙'], ['kids', '🧸'], ['pop', '🎹'], ['ad', '📣']];
+  var VOICES = ['male', 'female', 'group'];
+  var MOODS = ['happy', 'calm', 'love', 'sad', 'strong'];
+  var MAX = 1000; // = MAX_LYRICS في الخادم
+  var mounted = {}, live = {}, blobs = {}, homes = {};
+
+  /* ── أدوات صغيرة ── */
+  function tt(k){ try{ var v = (typeof t === 'function') ? t(k) : ''; return (typeof v === 'string' && v) ? v : k; }catch(e){ return k; } }
+  function fill(s, map){ s = String(s); for(var k in map) s = s.split('{' + k + '}').join(String(map[k])); return s; }
+  function cap(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
+  function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = String(text); return e; }
+  function btn(cls, label, fn){
+    var b = el('button', 'omSgBtn ' + (cls || ''), label); b.type = 'button';
+    b.addEventListener('click', function(ev){ try{ if(ev && ev.stopPropagation) ev.stopPropagation(); fn(b); }catch(e){ __swallow(e, 'song:click'); } });
+    return b;
+  }
+  function token(){ try{ return (typeof authGet === 'function' && authGet('aiapp_auth_token')) || ''; }catch(e){ return ''; } }
+  function isOwner(){ try{ return typeof omranOwnerUi === 'function' && !!omranOwnerUi(); }catch(e){ return false; } }
+  function price(){ return Number(window.__omranCosts && window.__omranCosts.song) || 0; }
+  function priced(k){ return isOwner() || !price() ? tt(k) : tt(k) + ' — ' + fill(tt('songPts'), { n: price() }); }
+  function wallet(){ try{ if(typeof window.refreshPointsWallet === 'function') window.refreshPointsWallet(); }catch(e){ __swallow(e, 'song:wallet'); } }
+  function newJob(){
+    var a = new Uint8Array(12), s = '';
+    (window.crypto || window.msCrypto).getRandomValues(a);
+    for(var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
+    return s;
+  }
+  if(typeof window.addEventListener === 'function'){ window.addEventListener('pagehide', function(){ if(window.omranSongPlaying()) keepSpot(); }); }
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  function mark(job, on){ try{ if(on) localStorage.setItem('aiapp_song_' + job, '1'); else localStorage.removeItem('aiapp_song_' + job); }catch(e){ __swallow(e, 'song:mark'); } }
+  function marked(job){ try{ return localStorage.getItem('aiapp_song_' + job) === '1'; }catch(e){ return false; } }
+
+  /* ── الحالة في الرسالة: كلّ بطاقة بنفس المعرّف في كلّ المحادثات (كـapp-42) ── */
+  function each(id, fn){
+    if(!id) return;
+    try{
+      var ps = (typeof state !== 'undefined' && state && Array.isArray(state.projects)) ? state.projects : [], hits = [];
+      ps.forEach(function(p){ (p && Array.isArray(p.messages) ? p.messages : []).forEach(function(m){
+        var c = m && m.cards && m.cards.kind === 'song' && m.cards.song;
+        if(c && c.id === id) hits.push([c, p]);
+      }); });
+      hits.forEach(function(h){ fn(h[0], h[1]); });
+    }catch(e){ __swallow(e, 'song:find'); }
+  }
+  function find(id){ var out = null; each(id, function(c){ if(!out) out = c; }); return out; }
+  function projOf(id){ var out = null; each(id, function(c, p){ if(!out) out = p; }); return out; }
+  function touch(p){ try{ if(typeof __projJsonCache !== 'undefined' && __projJsonCache && typeof __projJsonCache.delete === 'function') __projJsonCache.delete(p); }catch(e){ __swallow(e, 'song:cache'); } }
+  function eachMsg(id, fn){ each(id, function(c, p){ p.messages.forEach(function(m){ if(m && m.cards && m.cards.song === c) fn(m, c); }); }); }
+  function patch(id, obj){ each(id, function(c, p){ Object.assign(c, obj); touch(p); }); }
+  function persist(){ try{ if(typeof saveState === 'function') saveState(); }catch(e){ __swallow(e, 'song:save'); } }
+  function refresh(id){ var w = mounted[id], c = find(id); if(w && c) fillCard(w, c); }
+  function set(id, obj){ patch(id, obj); persist(); refresh(id); }
+
+  /* ───── هل يطلب أغنية؟ ───── */
+  function flat(s){
+    return String(s || '').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و')
+      .replace(/ş/g, 's').replace(/ı/g, 'i').normalize('NFC');
+  }
+  var POLITE = /^(?:(?:السلام عليكم(?: ورحمه الله(?: وبركاته)?)?|هلا|مرحبا|هاي|ممكن|تكفي|تكفون|لو سمحت|لو سمحتي|من فضلك|يا ?ريت|تقدر|تقدرين|عندي كلمات|الحين|يلا|طيب|اوك|ok|okay|هل|please|pls|can you|could you|hi|hey|hello)[\s،,.!]+)+/;
+  var WANT = '(?:ابي|ابا|اباي|ابغي|ابغا|اريد|اريدك|ابيك|ابغاك|اباك|ودي|بغيت|احتاج|عطني|اعطني|اعطيني)';
+  var MAKE = '(?:سو|سوي|سوو|سولي|سويلي|سوولي|تسوي|تسويلي|تسولي|اسوي|اعمل|اعملي|اعمللي|تعمل|تعملي|اصنع|صمم|انشي|انشئ|الف|الفلي|ولد|جهز|جهزلي|سجل|سجلي|لحن|لحنلي|غن|غني)';
+  var DOES = '(?:تسوي|تسويلي|تسولي|تعمل|تعمللي|تصنع|تصنعلي|تولف|تجهز|تجهزلي)';
+  var LI = '(?:\\s+(?:لي|لنا|لك))?';
+  var NOUN = '(?:اغنيه|اغنيتي|انشوده|انشودتي|نشيد|شيله|شيلات|لحن|موسيقي|جنجل)';
+  var WORDS = '(?:ال)?(?:كلمات|كلماتي|كلام|قصيده|قصيدتي|شعر|شعري|ابيات|ابياتي|نص)';
+  var THIS = '(?:ها|هذا|هذي|هذه|هاي|هالـ?|هاذي|هاذا|ذي|ذا)';
+  var A_LAHHIN = new RegExp('^(?:(?:لحن|غن|غني|انشد|تلحن|تغني|تنشد)' + LI + '\\s*(?:' + THIS + '\\s*)?' + WORDS + '|(?:لحنلي|لحن لي|لحنها|لحنه|لحنهم|لحنيها|لحنيه|تلحنلي|تلحن لي|تلحنها|تلحنه|غنها|غنيها|غنه|غنيلي|غنلي|غني لي|غن لي|تغنيلي|تغني لي|تغنيها|انشدها|انشدلي|انشد لي|نشدلي)|(?:لحن|غن|انشد)\\s*' + THIS + '?\\s*$|(?:' + WANT + '|ممكن)\\s+(?:تلحين|تلحن|تلحنلي|تلحنها|تلحن لي|تغني لي|الحان))(?=$|[\\s:،,.!؟?])');
+  var A_NOUN = new RegExp('^(?:' + MAKE + '|' + WANT + LI + '(?:\\s+' + DOES + ')?|(?:اكتب|اكتبلي)' + LI + '\\s+و(?:لحن|غن|غني))' + LI + '\\s+(?:مقطع\\s+|مقطوعه\\s+)?' + NOUN + '(?=$|[\\s:،,.!؟?])');
+  /* الطلب ثمّ القصيدة كلّها في سطر واحد طويل: لا يُقبل إلّا بفعل التلحين وكلمة «كلمات/قصيدة/شعر» */
+  var A_LONG = new RegExp('^(?:(?:' + WANT + '|ممكن)\\s+)?(?:لحن|غن|غني|انشد|تلحن|تغني|تنشد|لحنلي|تلحنلي)' + LI + '\\s*(?:' + THIS + '\\s*)?' + WORDS + '(?=[\\s:،,.!])');
+  /* «سوي منها شيلة»، «سو من هذي الكلمات نشيد»: كلمات في المحادثة */
+  var A_FROM = new RegExp('^' + MAKE + LI + '\\s+(?:منها|منه|من\\s+(?:' + THIS + '\\s*)?' + WORDS + ')\\s+' + NOUN + '(?=$|[\\s:،,.!؟?])');
+  /* «سوها أغنية»، «حوّل القصيدة إلى نشيد»: ما في المحادثة يصير أغنية */
+  var TO_SONG = LI + '\\s+(?:الي\\s+|ل|ك)?' + NOUN + '(?=$|[\\s:،,.!؟?])';
+  var A_TURN = new RegExp('^(?:(?:' + WANT + '\\s+)?(?:سوها|سوه|سويها|سويه|تسويها|تسويه|خلها|خله|خليها|خليه|تخليها|حولها|حوله|حوليها|تحولها|اعملها|اعمله|تعملها|اجعلها|اجعله|طلعها|اسمعها)|ابيها|ابغاها|اباها|اريدها'
+    + '|(?:سو|سوي|خل|خلي|حول|حولي|اعمل|اجعل|' + WANT + ')\\s+(?:' + THIS + '\\s*)?' + WORDS + ')' + TO_SONG);
+  var EN_IT = /^(?:(?:make|turn) (?:it|this|that)(?: into)? an? (?:song|nasheed|lullaby)|sing (?:it|this))[\s.!]*$/;
+  var HIS = /(?:هذي|هذا|هذه|ها)\s*(?:ا?ل)?(?:كلمات|كلام|قصيده|شعر|ابيات|نص)|من كلماتي|(?:من|ب)\s*(?:ال)?(?:كلمات|قصيده|ابيات)(?= (?:اللي|الذي|التي|السابق)|$)/; // «من هالكلمات»، «بالقصيدة اللي فوق»
+  /* ما بعد الطلب في سطره: وصف للأغنية أو مجاملة، لا بيت منها. «عن…» و«لـ…» وصف إن قصُر، وإلّا فقد يكون بيتًا — والبيت الزائد يُرى في البطاقة ويُحذف، والضائع لا يُلاحَظ */
+  var CUE = /^(?:حق|باسم|بمناسبه|بصوت|باسلوب|بطريقه|بشكل|بلهجه|باللهجه|بلحن|لحن|بايقاع|بال(?:خليجي|اماراتي|عربي|فصحي)|مع (?:موسيقي|عود|ايقاع)|في اغنيه|كاغنيه|كانشوده|كنشيد|كشيله|اغنيه|انشوده|نشيد|شيله|خليجي\S*|حزين\S*|هادي\S*|حماسي\S*|رومانسي\S*|وطني\S*|لنا|لي (?:بصوت|باسلوب|بلحن|شيله|نشيد|اغنيه|لو|تكفي)|لي|(?:ال)?(?:سابق|موجود|مرفق)\S*|(?:اللي|الذي|التي) (?:كتب|فوق|قبل|ارسل|رسل|عطي|سو|الف|طرش)\S*|لو سمحت\S*|من فضلك|تكفي|و?شكرا|الله يعافيك|الله يعطيك|الحين|الان|مره ثانيه|علي (?:طريقه|شكل|لحن|ايقاع|اسلوب)|و?(?:ابيها|اباها|ابغاها|اريدها|خلها|خليها)|و(?:غنها|غنيها|سوها))(?=$|[\s،,.!؟?])/;
+  function isDesc(s){
+    if(/^لي\s/.test(s) && !/^لي (?:بصوت|باسلوب|بلحن|شيله|نشيد|اغنيه|لو|تكفي|الحين)/.test(s)) return false; // «لي خليلٍ…» مطلع قصيدة
+    return CUE.test(s) || (/^(?:عن\s|ل\S{2})/.test(s) && (s.split(/\s+/).length <= 3 || /^\S+(?: \S+){1,3} (?:بمناسبه|بصوت|باسلوب|تكفي|لو سمحت)/.test(s)));
+  }
+  var ITS = /(?:لحنها|لحنه|لحنهم|لحنيها|لحنيه|غنها|غنيها|غنه|انشدها)$/; // «لحنها جميل» رأي لا طلب
+  function itsOk(s){ s = s.replace(/^[\s:،,.!؟?]+/, ''); return !s || isDesc(s) || /^(?:لي|عن|يا|ل\S{2,})(?:\s|$)/.test(s); }
+  /* «ابي أغنية …» بلا فعل صنع: أغنية موجودة يبحث عنها، أو وصف لأغنية تُصنع */
+  var OLD = /^(?:اسمها|(?:ال)?قديم|مكتوب)|يوتيوب|للفنان|حق (?:ال)?فنان|(?:^|\s)(?:اسمعها|احملها|انزلها|احمل|انزل)(?:\s|$)/;
+  var FOR = /^(?:[:،,.!]|ل\S|عن\s|حق\s|باسم|بمناسبه|بصوت|بهال|بال?كلمات|من (?:ال)?كلمات|من ه|كلماتها|هذي كلمات|هديه|اهديها|فيها|تكون|راب|مدح|بلهجه|باللهجه|جديد|عيد|ميلاد|تخرج|زواج|عرس|رمضان|هادي|حزين|حلو|جميل|فرح|خليجي|وطني|امارات|سعودي|ديني|اطفال|رومانس|حب|حماس|قصير|خاص)/;
+  var NOT = /فيديو|كليب|تطبيق|موقع|برنامج|لعبه|قائمه|رابط|صوره|بوستر|video|clip|\bapp\b|website|game|playlist|poster|image|picture|\blist\b|\blyrics\b/;
+  /* بغير العربيّة: سؤال عن أغنية، أو عمل آخر عليها (ترجمة، تلخيص)، أو أغنية موجودة («هذه الأغنية») */
+  var ASKS = /\bkim\b|\bnasil\b|ne zaman|\bbu (?:sarki|ninni|ilahi)|(?:sarki|ninni|ilahi)n[iı]n|किसने|कैसे|कब|अनुवाद|(?:यह|ये|इस|यो) (?:गाना|गाने|गीत)|کیسے|کس نے|کب|ترجمہ|خلاصہ|(?:یہ|اس) (?:گانا|گانے|گیت|نظم)|(?:^|\s)কে\s|কিভাবে|কবে|অনুবাদ|এই গান|ആരാ|ഈ (?:പാട്ട|ഗാന)|谁|什么|怎么|吗|哪|翻译|歌单|歌手|歌词|[这那]首歌|\b(?:lagu|nasyid)(?: ini|nya)\b|перевод|анализ|описани/;
+  /* «هذه الكلمات» بكلّ لغة: الكلمات كلماته ولو كانت سطرين */
+  var OWN = /\b(?:these|this|my) (?:words|poem|text)\b|\bfrom this\b|ces paroles|ce po[eè]me|ce texte|est[ae]s? (?:letra|palabras|poema|texto)|\bbu (?:s[oö]z|siir)\S*|эт(?:и|их) слов\S*|эт(?:от|ого) текст\S*|(?:lirik|kata|kata-kata|puisi) ini|इन शब्द\S*|(?:इस|यह|यो) कविता|यी शब्द\S*|ان الفاظ|(?:اس|یہ) نظم|এই (?:কথা|কবিতা)\S*|[这那]些(?:歌词|文字|话)|[这那]段(?:歌词|文字)|这首诗|(?:salitang|liriko|tulang) ito|ഈ (?:വരിക|കവിത)\S*/;
+  /* بقيّة اللغات: فعل الصنع ثمّ اسم الأغنية (أو العكس حيث الفعل آخر الجملة). «اكتب أغنية» بالإنجليزيّة كلمات فقط — تبقى للمحادثة. */
+  var MID = '(?: (?!(?:of|to|this|that|the|my|for|from|about|with|sense|title|name|email)\\b)[\\w\'-]+){0,3}';
+  var EN = '(?:song|nasheed|anthem|jingle|melody|tune|lullaby)\\b(?! (?:shorter|longer|louder|better|title|name|by|called|named|player|page|quiz|form|request|generator|maker|class|function|component|database|system|detector|recommendations?|suggestions?|ideas?|logo|cover|art|description|caption|review|table|library|book|up)\\b)';
+  var OTHER = [
+    new RegExp('^(?:make|create|compose|generate|sing|produce)(?: me| us| (?:my|our) [\\w\'-]+(?= an? ))?(?: an?| some)?' + MID + ' ' + EN),
+    new RegExp('^(?:i want|i need|i\'d like|i would like)(?: you)?(?: to (?:make|create|compose|sing))?(?: me| us)? an?' + MID + ' ' + EN),
+    /^sing (?:me |us )?(?:these|this|my) (?:words|poem|text)\b/, /^(?:put|set) (?:these|this|my) (?:words|poem|text) to music\b/,
+    /^compose (?:music|a melody|a tune) for (?:these|this|my) (?:words|poem|text)\b/, /^(?:turn|make) (?:these|this|my) (?:words|poem|text) into an? (?:song|nasheed)\b/,
+    /^(?:fais|faites|cree|crée|compose|chante)(?:-moi|z-moi)?(?: une?)?(?: (?!(?:de|du|cette|la|ma|ta)(?: |$))[\wà-ÿ'-]+){0,2} (?:chanson|berceuse|mélodie|nasheed)/,
+    /^(?:haz|hazme|crea|créame|creame|compón|componme|canta|cántame)(?: una?)?(?: (?!(?:de|esta|la|mi)(?: |$))[\wà-ÿ-]+){0,2} (?:canción|cancion|nana|melodía)/,
+    /^(?=.*(?:\bbir\b|için|sarkisi|ninnisi)).{0,80}(?:sarki|ninni|ilahi)\S*(?: [^\s]+){0,2} (?:yap|bestele|olustur|soyle)(?!\w*(?:di|mis)\b)/,
+    /^(?:buatkan|buat|bikin|bikinkan|ciptakan|nyanyikan)(?: aku| saya)?(?: sebuah)? (?:lagu|nasyid)/,
+    /^(?:gumawa|gawan|gawin|igawa|kantahan)(?: mo)?(?: ako| ng| mo ako ng)*(?: [\w-]+){0,2} (?:kanta|awit)/,
+    /^(?:сделай|создай|сочини|спой|придумай)(?: мне| нам)?(?: (?!эт)[\u0400-\u04ff]+){0,2} (?:песн|нашид|колыбельн)/,
+    /(?:गाना|गीत|भजन|लोरी).{0,30}(?:बनाओ|बनाइए|बनाएं|बनाएँ|बना दो|बना दीजिए|बनाऊ|गाओ|बनाउ)/, /(?:গান|গজল).{0,30}(?:বানাও|বানিয়ে|বানান|তৈরি কর|গাও)/,
+    /(?:گانا|گیت|نظم|نعت).{0,30}(?:بناو|بنا دو|بنا دیں|بنائیں|بنائیے|بنایے|گاو)/, /(?:പാട്ട്|ഗാനം).{0,30}(?:ഉണ്ടാക്ക|തയ്യാറാക്ക)/, /(?:做|写|创作|生成|唱|来)[^，。]{0,10}[首支个][^，。]{0,8}(?:歌|曲子)/
+  ];
+  function typeOf(s){
+    if(/شيل[هة]/.test(s) || /شيلات/.test(s)) return 'shela';
+    if(/نشيد وطن/.test(s)) return 'gulf';
+    if(/نشيد|انشوده|انشودتي|انشد|nasheed|nasyid|ilahi|нашид|نعت/.test(s)) return 'nasheed';
+    if(/اطفال|للاطفال|طفل|هدهده|kids|child|children|lullaby|berceuse|\bnana\b|ninni|लोरी|колыбельн/.test(s)) return 'kids';
+    if(/اعلان|دعايه|جنجل|لمحل|محلي|متجر|jingle|advert|commercial/.test(s)) return 'ad';
+    return /[\u0600-\u06ff]/.test(s) && !/[ٹپچڈڑکگںھہیے]/.test(s) ? 'gulf' : 'pop';
+  }
+  function voiceOf(s){ return /بصوت (?:بنت|امراه|حرمه|مطربه|انثي|نسائي|بنات)|صوت نسائي|female|woman/.test(s) ? 'female' : (/كورال|جماعي|مجموعه|choir|group/.test(s) ? 'group' : 'male'); }
+  function moodOf(s){
+    if(/حزين|حزن|فراق|رثاء|\bsad\b/.test(s)) return 'sad';
+    if(/حماس|حماسيه|قوي|وطن|energetic|powerful/.test(s)) return 'strong';
+    if(/هادي|هاديه|هدوء|نوم|calm|gentle|lullaby/.test(s)) return 'calm';
+    if(/(?:^|\s)(?:و|ل|ب)?(?:ال)?ا?حب|غزل|رومانس|زوجتي|زوجي|حبيب|love|romantic/.test(s)) return 'love';
+    return 'happy';
+  }
+  function cleanWords(s){ return String(s || '').replace(/\r\n?/g, '\n').replace(/```[\s\S]*?```/g, '').replace(/[*#_`>]+/g, '').split('\n').map(function(l){ return l.trim(); }).join('\n').replace(/\n{3,}/g, '\n\n').replace(/^[\s:،,.«"“]+|[\s»"”]+$/g, ''); }
+  /* التطبيع يحذف التشكيل فتختلف الأطوال: موضع القطع في النصّ الأصليّ يُحسب حرفًا حرفًا */
+  function rawFrom(raw, n){ var i = raw.length, k = 0; while(i > 0 && k < n){ i--; k += flat(raw.charAt(i)).length; } return raw.slice(i); }
+  function rawTo(raw, n){ var i = 0, k = 0; while(i < raw.length && k < n){ k += flat(raw.charAt(i)).length; i++; } return raw.slice(0, i); }
+  /** null أو { lyrics, topic, type, voice, mood, ref } — يُفحص رأس الرسالة (أو ذيلها) وحده: الكلمات نفسها فيها «صورة» و«دعوة» وعلامات سؤال. */
+  function ask(text){
+    var raw = String(text || '').trim();
+    if(!raw || raw.length > 6000) return null;
+    var cut = raw.search(/[:：\n]/), head = cut < 0 ? raw : raw.slice(0, cut), rest = cut < 0 ? '' : cleanWords(raw.slice(cut + 1)), many = rest.split('\n').length > 1;
+    var out = function(o, ctx){ ctx = flat(ctx); return { lyrics: o.lyrics || '', topic: o.topic || '', ref: !!o.ref, type: typeOf(ctx), voice: voiceOf(ctx), mood: moodOf(ctx) }; };
+    var own = function(after){ return rawFrom(head.trim(), after.length); };
+    /* بيت على سطر الطلب نفسه من الأغنية: يُضمّ إلى ما بعده. ونقطتان ثمّ سطر جديد = تقديم للكلمات؛ ونقطتان وسط السطر قد تكونان من البيت */
+    var withHead = function(after){
+      after = after.replace(/^[\s،,.!]+/, '');
+      if(after.length < 12 || after.split(/\s+/).length < 3 || isDesc(after) || (raw.charAt(cut) !== '\n' && /^[:：]\s*\n/.test(raw.slice(cut)))) return rest;
+      return cleanWords(own(after) + raw.slice(cut));
+    };
+    if(head.length > 260){
+      var g = flat(head).trim().replace(POLITE, ''), lg = A_LONG.exec(g);
+      if(lg && !NOT.test(lg[0])) return out({ lyrics: cleanWords(own(g.slice(lg[0].length)) + (cut < 0 ? '' : raw.slice(cut))) }, lg[0]);
+    }
+    if(head.length <= 260){
+      var h0 = flat(head).trim(), h = h0.replace(POLITE, ''), polite = h !== h0;
+      h = h.replace(/\b(these|this|my|the following) lyrics\b/g, function(x, a){ return (a === 'the following' ? 'these' : a) + ' words'; });
+      var q = /[؟?]\s*$/.test(head) && !polite;
+      if(!q && !NOT.test(h)){
+        if(EN_IT.test(h)) return out({ ref: true }, h);
+        var tn = A_TURN.exec(h), m = A_LAHHIN.exec(h) || A_FROM.exec(h) || tn;
+        if(m){
+          var its = ITS.test(m[0]) || (!!tn && m === tn), tail = h.slice(m[0].length);
+          if(its && !many && !itsOk(tail)) return null;
+          var nm = new RegExp('^[\\s:،,.!؟?]*(?:' + THIS + '\\s*)?(' + WORDS + '(?=$|[\\s:،,.!؟?]))?[\\s:،,.!؟?]*').exec(tail), named = its || !!nm[1] || new RegExp(WORDS).test(m[0]) || A_FROM.test(h);
+          tail = tail.slice(nm[0].length);
+          if(rest) return out({ lyrics: withHead(tail) }, h);
+          if(!named && !HIS.test(h) && /^(?:عن\s|حق\s|ل(?:ا?م|اب|بنت|ولد|زوج|اخ)|باسم|بمناسبه|اغنيه|انشوده|نشيد|شيله)/.test(tail)) return out({ topic: raw }, h);
+          if(tail.length >= 24 && !isDesc(tail)) return out({ lyrics: cleanWords(own(tail)) }, h);
+          return out({ ref: true }, h);
+        }
+        var an = A_NOUN.exec(h), aft = an ? h.slice(an[0].length).trim() : '';
+        if(an && !new RegExp('(?:^|\\s)(?:' + MAKE + '|' + DOES + ')(?=\\s)').test(an[0]) && !many && (OLD.test(aft) || (aft && !FOR.test(aft)))) return null;
+        if(an && !(/^(?:ابي|ابا|ابغي|ابغا|اريد|شيل)\s+شيله/.test(h) && !/شيلة/.test(head))){
+          var words = new RegExp(WORDS).test(h);
+          var wm = new RegExp('(?:^|\\s)(?:ب|هال|بهال)?' + WORDS + '(?=$|[\\s،,.])').exec(h);
+          if(rest && !(brief(rest) && !words) && (words || rest.split('\n').length > 2)) return out({ lyrics: wm ? withHead(h.slice(wm.index + wm[0].length)) : rest }, h);
+          if(!rest && /^(?:منها|منه)(?=$|\s)/.test(aft)) return out({ ref: true }, h);
+          if(!rest && words && HIS.test(h)){
+            var af = wm ? h.slice(wm.index + wm[0].length).replace(/^[\s،,.!]+/, '') : '';
+            return out(af.length >= 24 && !isDesc(af) ? { lyrics: cleanWords(own(af)) } : { ref: true }, h);
+          }
+          return out({ topic: raw.slice(0, 600) }, h + ' ' + flat(rest).slice(0, 400));
+        }
+        var om = OWN.exec(h), hz = om ? h.replace(om[0], ' ') : h;
+        if(!ASKS.test(hz)) for(var i = 0; i < OTHER.length; i++){
+          var x = OTHER[i].exec(h); if(!x) continue;
+          /* ما بعد «هذه الكلمات» بيت حين تأتي بعد اسم الأغنية؛ وقبله (التركيّة والهنديّة…) بقيّة الطلب */
+          var aw = om && om.index >= x.index + x[0].length - 1 ? h.slice(om.index + om[0].length).replace(/^[\s،,.!]+/, '') : '';
+          if(om && !rest) return out(aw.length >= 24 ? { lyrics: cleanWords(own(aw)) } : { ref: true }, h);
+          return rest && (om || (rest.split('\n').length > 2 && !brief(rest))) ? out({ lyrics: om ? withHead(aw) : rest }, h) : out({ topic: raw.slice(0, 600) }, h + ' ' + flat(rest).slice(0, 400));
+        }
+        /* «هذي كلمات كتبتها لأمي، لحنها لي» ثمّ الأبيات */
+        if(many && tailAsk(head)) return out({ lyrics: rest }, h);
+      }
+    }
+    /* الكلمات أوّلًا والطلب في آخرها: سطر أخير وحده، أو «… اريد تلحين هذا الشعر» */
+    var nl = raw.lastIndexOf('\n');
+    if(nl > 0){
+      var r = ask(raw.slice(nl + 1)), up = cleanWords(raw.slice(0, nl));
+      if(r && r.ref && up.length >= 16){ r.lyrics = up; r.ref = false; return r; }
+    }
+    var end = tailAsk(raw);
+    if(end){
+      var before = cleanWords(rawTo(raw, end.index));
+      if(before.length >= 24) return out({ lyrics: before }, end[1]);
+    }
+    return null;
+  }
+  /** بيانات عن صاحب الأغنية («اسمها نورة»، «عمرها ٥») لا أبيات: منها تُكتب الكلمات */
+  function brief(s){
+    return flat(s).split('\n').some(function(l){ return /^(?:[-•]|\d+[.)-])\s|^[^\s:]+(?: [^\s:]+)?\s*:\s*\S|^(?:اسمه|اسمها|الاسم|عمره|عمرها|المناسبه|و?بصوت|(?:his|her|their) name is|(?:s?he|they) (?:is|are) \d)/.test(l); });
+  }
+  /** الطلب في ذيل الكلام، صريحًا — «ومن لحنها؟» و«بس ما عجبني لحنها» كلام عن أغنية. */
+  function tailAsk(s){
+    var f = flat(s), end = /(?:^|[\s،,.])((?:و\s?)?(?:ابي|ابغي|ابغا|اريد|اريدك|اباك|ابيك|ابيكم|ممكن|لو سمحت|تكفي)?\s*(?:تلحين|تلحن|تلحنلي|تلحنها|لحن|لحنلي|لحنها|لحنه|غنها|غنيها|غنيلي)(?:\s+(?:لي|هذا|هذي|هذه|ها|الشعر|القصيده|الكلمات|هالشعر|هالكلمات|هالقصيده|القصيد|الابيات)){0,3})[\s.!؟?]*$/.exec(f);
+    if(!end || !/تلحين|تلحن|لحنها|لحنه|لحنلي|غنها|غنيها|غنيلي|لحن\s+(?:لي|هذ|ها|ال)/.test(end[1])) return null;
+    var b = f.slice(0, end.index).trim();
+    if(!/ابي|ابغ|اريد|اباك|ممكن|لو سمحت|تكفي|\sلي|لحنلي|غنيلي|^لحن\s+(?:هذ|ها)/.test(end[1])) return null;
+    if(/^(?:من|مين|وش|ايش|شو|ما|كيف|هل|ليش|متي|اشرح|عندي سوال)\s/.test(b) && /[؟?]\s*$|كيف|سوال/.test(f)) return null;
+    return end;
+  }
+  window.omranSongAsk = ask;
+
+  /* ───── الإرسال: بطاقة بدل نموذج المحادثة ───── */
+  /* أبيات لا كلام: سطران فأكثر وأغلبها قصير (الطول بلا تشكيل: بيت كامل مشكّل في سطر يبلغ المئة) */
+  function verse(s){ var l = s.split('\n').filter(Boolean); return l.length >= 2 && l.filter(function(x){ return flat(x).length <= 80; }).length > l.length / 2; }
+  /* نوتة كتبها المساعد («دو ـ ري ـ مي») شرح للحن لا كلمات */
+  var NOTES = /(?:^|\s)(?:دو|ري|مي|فا|صول|لا|سي)↑?(?:\s*[ـ\-–—]\s*(?:دو|ري|مي|فا|صول|لا|سي)↑?){2,}/m;
+  /* عناوين يضعها المساعد حول الكلمات: «## 🎵 يا دار»، «**[المذهب — يتكرّر]**» — ليست ممّا يُغنّى */
+  function noHeads(s){
+    return String(s || '').split('\n').filter(function(l){ var x = l.replace(/[*_\s]+/g, ' ').trim(); return !/^#{1,6}\s/.test(l) && !/^[\[(（【][^\])）】]*[\])）】]\s*:?$/.test(x) && !/^(?:🎵|🎶|🎤|🎼)/.test(x) && !/^(?:(?:ال)?(?:مذهب|كورس|لازمه|ختام|خاتمه|مقدمه)|المقطع \S+|verse(?: \d+)?|chorus|bridge|intro|outro)\s*:?$/.test(flat(x)); }).join('\n');
+  }
+  /* ردّ المساعد بلا تقديمه («تفضّل قصيدتك:») ولا سؤاله الأخير («تحب أعدّل عليها؟») */
+  function poemOf(w){
+    var b = w.split(/\n\s*\n/);
+    while(b.length && b[0].indexOf('\n') < 0 && (b.length > 1 && /[:؟?!.]\s*$/.test(b[0]))) b.shift();
+    while(b.length && /[؟?]\s*$/.test(b[b.length - 1])) b.pop();
+    var s = b.join('\n\n'), l = s.split('\n').filter(Boolean), bul = l.filter(function(x){ return /^(?:[-•]|\d+[.)-])\s/.test(x); }).length;
+    return verse(s) && bul <= l.length / 2 ? s : '';
+  }
+  /* أقرب قصيدة في آخر المحادثة: من المساعد، أو ألصقها هو (لا طلبه «اكتب لي قصيدة…») — «العفو!» بينهما لا يحجبها */
+  function lastWords(cur){
+    var ms = (cur && cur.messages) || [], plain = null;
+    for(var i = ms.length - 1; i >= 0 && i >= ms.length - 8; i--){
+      var m = ms[i];
+      if(m && m.cards && m.cards.kind === 'song' && m.cards.song && m.cards.song.lyrics) return m.cards.song.lyrics; // «سوها شيلة» بعد أغنية: كلماتها نفسها
+      if(!m || m._sys || m._loading || m.cards || typeof m.content !== 'string') continue;
+      if(m.role === 'assistant' && NOTES.test(m.content)) continue;
+      var w = cleanWords(m.role === 'assistant' ? noHeads(m.content) : m.content);
+      if(m.role === 'assistant'){
+        var p = poemOf(w);
+        if(p.length >= 24) return p;
+        if(plain === null) plain = w.length >= 24 && !/[؟?]\s*$/.test(w) ? w : '';
+      }
+      else if(m.role === 'user' && verse(w) && w.length >= 24 && !/^(?:اكتب|سو|الف|ابي|ابغي|اريد|عطني|ترجم|صحح|ممكن|write|make|create|translate)/.test(flat(w))) return w;
+    }
+    return plain || '';
+  }
+  function send(text){
+    var V = window.__omranSong.video, want = ask(text); // v-song-video
+    if(!want && V){
+      if(V.send(text)) return true;
+      var sp = V.split(text); want = sp && ask(sp.song);
+      if(want) want.video = sp.desc || '1';
+    }
+    if(!want) return false;
+    try{
+      /* مرفق: ملفّ نصّ واحد و«لحّن هذي القصيدة» = الكلمات منه؛ وغير ذلك للمسار العاديّ الذي يقرأ المرفقات */
+      var at = (typeof pendingAttachments !== 'undefined' && pendingAttachments) || [];
+      if(at.length){
+        var a0 = at[0], tx = at.length === 1 && a0 && !a0.isImage && !a0.isVideoWatch && !a0.isAudioClip && !a0.error && typeof a0.text === 'string' ? cleanWords(a0.text) : '';
+        if(!want.ref || tx.length < 24 || tx.length > 6000 || tx.indexOf('⚠️') === 0) return false;
+        want.lyrics = tx; want.ref = false; want.file = at.slice();
+      }
+      var mode = String(window.__omMode || '');
+      if(mode === 'cc' || mode.indexOf('image') === 0 || window.__agentModeOn === true) return false;
+    }catch(e){ __swallow(e, 'song:mode'); }
+    if(!token()){ if(typeof window.requireLogin === 'function') window.requireLogin('guestLimit'); return true; } // نصّه يبقى في الخانة
+    var cur = getCurrent();
+    if(!cur){ cur = { id: 'p_' + Date.now(), title: '', messages: [], code: '', codeType: 'html' }; state.projects.push(cur); state.currentId = cur.id; }
+    if(cur.messages.length === 0) cur.title = String(text).slice(0, 30);
+    if(want.ref) want.lyrics = lastWords(cur);
+    var um = { role: 'user', content: text }; if(want.file) um.attachments = want.file;
+    var ed = window.__chatEditRequest;
+    if(ed && ed.projectId === cur.id && ed.index >= 0 && ed.index < cur.messages.length) cur.messages.splice(ed.index, cur.messages.length - ed.index, um);
+    else cur.messages.push(um);
+    var song = { id: 'sg' + newJob(), state: want.topic && !want.lyrics ? 'writing' : 'form', lyrics: want.lyrics, topic: want.topic, type: want.type, voice: want.voice, mood: want.mood };
+    if(want.video) song.video = want.video;
+    if(want.lyrics.length > MAX) song.err = 'songELong';
+    cur.messages.push({ role: 'assistant', _sys: 'song', content: tt('songIntro'), cards: { kind: 'song', song: song } });
+    cur.updatedAt = Date.now(); cur.lastMsgWasImageEdit = false;
+    window.__chatEditRequest = null;
+    try{ if(typeof setChatEditNotice === 'function') setChatEditNotice(false); }catch(e){ __swallow(e, 'song:edit'); }
+    clearPrompt();
+    if(pendingAttachments.length){ pendingAttachments = []; renderAttachStrip(); }
+    document.body.classList.remove('omranWelcome');
+    if(song.state === 'writing') write(song.id, want.topic);
+    renderAll(); saveState();
+    return true;
+  }
+  function clearPrompt(){
+    var p = $('#prompt'); if(p) p.value = '';
+    try{ if(window.__promptAutoGrow) window.__promptAutoGrow(); }catch(e){ __swallow(e, 'song:grow'); }
+  }
+  window.omranSongSend = send;
+
+  /* ───── الخادم ───── */
+  function errKey(code, status){
+    return ({ song_quran: 'songEQuran', song_unsafe: 'songEUnsafe', song_copy: 'songECopy', song_blocked: 'songEBlocked', song_too_long: 'songELong', song_no_lyrics: 'songEShort', song_no_topic: 'songEShort',
+      song_busy: 'songEBusy', song_full: 'songEFull', song_write_limit: 'songEWriteLimit', song_write_failed: 'songEWrite', points_insufficient: 'songEPoints', song_share_full: 'songEShareFull',
+      song_share_big: 'songEShareBig', song_photo_bad: 'songEPhoto', daily_limit: 'songEShareLimit', daily_bytes: 'songEShareLimit', auth_required: 'songELogin' })[code] || (status === 401 ? 'songELogin' : 'songEFail');
+  }
+  function post(op, body, ms, raw){
+    return fetch(API + op, { method: 'POST', headers: { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' }, signal: AbortSignal.timeout(ms),
+      body: raw ? new Blob([JSON.stringify(body) + '\n', raw]) : JSON.stringify(body) });
+  }
+  async function json(r){ try{ return (await r.json()) || {}; }catch(e){ return {}; } }
+  async function write(id, idea){
+    if(live[id]) return;
+    live[id] = true; set(id, { state: 'writing', err: '' });
+    var up = { state: 'form' };
+    try{
+      var c = find(id) || {}, r = await post('write', { token: token(), topic: idea, type: c.type, mood: c.mood }, 45000), d = await json(r);
+      if(r.ok && d.lyrics){ up.lyrics = d.lyrics; up.title = d.title || ''; up.to = d.to || ''; up.topic = idea; } else up.err = errKey(d.error, r.status);
+    }catch(e){ __swallow(e, 'song:write'); up.err = 'songEWrite'; }
+    delete live[id];
+    set(id, up);
+  }
+  /** ردّ التوليد: سطر JSON ثمّ «\n» ثمّ mp3 */
+  async function unframe(r){
+    var a = new Uint8Array(await r.arrayBuffer()), nl = a.indexOf(10);
+    if(nl < 2) throw new Error('song frame');
+    var meta = JSON.parse(new TextDecoder().decode(a.subarray(0, nl)));
+    var body = a.subarray(nl + 1);
+    if(body.length < 2000) throw new Error('song short');
+    return { meta: meta, blob: new Blob([body], { type: meta.mime || 'audio/mpeg' }) };
+  }
+  async function make(id){
+    var c = find(id);
+    if(!c || live[id] || c.state !== 'form') return;
+    if(!token()){ if(typeof window.requireLogin === 'function') window.requireLogin('guestLimit'); return; }
+    for(var k in live) if(live[k] === 'make'){ set(id, { err: 'songEBusy' }); return; }
+    var lyr = cleanWords(c.lyrics);
+    if(lyr.replace(/\s/g, '').length < 8){ set(id, { err: 'songEShort' }); return; }
+    if(lyr.length > MAX){ set(id, { err: 'songELong' }); return; }
+    var job = newJob(), home = projOf(id);
+    homes[job] = home && home.id;
+    live[id] = 'make'; mark(job, true);
+    set(id, { state: 'working', job: job, t0: Date.now(), err: '' });
+    try{
+      var r = await post('create', { token: token(), confirmed: true, job: job, lyrics: lyr, type: c.type, voice: c.voice, mood: c.mood, title: c.title || '', to: c.to || '' }, 295000);
+      if(r.ok && r.headers.get('X-Song')){ var got = await unframe(r); await done(id, job, got.meta, got.blob); return; }
+      var d = await json(r);
+      if(r.ok || (r.status >= 500 && !d.error)) await follow(id, job); // المعرّف نفسه يعمل بعد، أو بوّابة قطعت الردّ
+      else over(id, job, errKey(d.error, r.status));
+    }catch(e){ __swallow(e, 'song:make'); await follow(id, job); }
+    finally{ delete live[id]; refresh(id); wallet(); }
+  }
+  function over(id, job, err){ mark(job, false); set(id, { state: 'form', job: '', err: err || '' }); }
+  /** انقطع الردّ: نسأل عن المعرّف حتّى يُحسم. لا توليد جديد هنا أبدًا. بلا شبكة تبقى البطاقة «يلحّن» ومعها «شوف النتيجة» — لا نحكم على ما لم نره. */
+  async function follow(id, job){
+    var c = find(id), until = Math.max(Date.now() + 20000, ((c && c.t0) || Date.now()) + 330000), miss = 0;
+    while(Date.now() < until){
+      var d = null;
+      try{ var q = await post('status', { token: token(), job: job }, 20000); d = q.ok ? await json(q) : null; }catch(e){ __swallow(e, 'song:status'); }
+      if(d && d.state === 'done' && d.id){
+        try{
+          var r = await fetch(API + 'audio&id=' + encodeURIComponent(d.id), { signal: AbortSignal.timeout(90000) });
+          if(r.ok){ await done(id, job, d, await r.blob()); return; }
+          if(r.status === 404) break;
+        }catch(e){ __swallow(e, 'song:fetch'); }
+      }
+      else if(d && d.state === 'failed'){ over(id, job, errKey(d.error)); return; }
+      else if(d && d.state === 'sent') break;
+      else if(d && d.state === 'unknown' && ++miss >= 3) break;
+      d = null;
+      await sleep(5000);
+    }
+    if(d) over(id, job, 'songELost'); else set(id, { err: 'songOffline' });
+  }
+  function recheck(id){
+    var c = find(id); if(!c || live[id] || !c.job) return;
+    live[id] = 'make'; set(id, { err: '', t0: Math.max(c.t0 || 0, Date.now() - 300000) });
+    follow(id, c.job).catch(function(e){ __swallow(e, 'song:resume'); }).then(function(){ delete live[id]; refresh(id); wallet(); });
+  }
+  async function done(id, job, meta, blob){
+    /* حُذفت البطاقة أثناء التلحين: الأغنية تنزل في محادثتها؛ وحُذفت المحادثة: لا تأكيد استلام فترجع نقاطه */
+    var sid = 'sd' + job, p = projOf(id) || (homes[job] && state.projects.filter(function(x){ return x && x.id === homes[job]; })[0]) || null, kept = false;
+    blobs[sid] = blob;
+    try{ await idbSet('song-' + sid, blob); kept = true; }catch(e){ __swallow(e, 'song:keep'); }
+    if(meta.ack && kept && p) post('ack', { token: token(), job: job }, 20000).catch(function(e){ __swallow(e, 'song:ack'); });
+    mark(job, false);
+    if(p && !find(sid)){
+      var lines = (Array.isArray(meta.lines) ? meta.lines : []).map(function(l){ return typeof l.s === 'number' ? { t: String(l.t || ''), s: l.s } : { t: String((l && l.t) || '') }; });
+      p.messages.push({ role: 'assistant', content: '🎵 ' + (meta.title || tt('songReady')), cards: { kind: 'song', song: { id: sid, state: 'done', from: id, title: meta.title || '', to: meta.to || '', type: meta.type, voice: meta.voice, mood: meta.mood, lines: lines, sid: meta.id || '', bytes: blob.size, unsaved: kept ? 0 : 1 } } });
+      p.updatedAt = Date.now(); p.lastMsgWasImageEdit = false; touch(p);
+    }
+    var vd = (find(id) || {}).video; // «شيلة … مع فيديو»: بطاقة الفيديو تلي الأغنية الأولى، بلا خصم
+    patch(id, { state: 'form', job: '', err: '', made: 1, video: '' });
+    persist(); refresh(id);
+    try{ if(typeof renderAll === 'function') renderAll(true); }catch(e){ __swallow(e, 'song:render'); }
+    if(vd && p && window.__omranSong.video) window.__omranSong.video.open(sid, vd === '1' ? '' : vd);
+  }
+
+  /* ───── الصوت ───── */
+  /* v-song-play-phone: المالك «الزر التشغيل في الهاتف لا يعمل» — كان يسكت: أغنية سُوّيت على جهاز آخر تُنزَّل حتّى دقيقة بلا علامة،
+     ورفض الجهاز ومكالمة مفتوحة وانقطاع الشبكة تُبتلع. الآن ⏳ أثناء التحميل، وكلّ توقّف له سطر على البطاقة. */
+  var player = null, playing = '', url = '', raf = 0, want = '', wait = {}, miss = {}, fly = {}; // miss: ١ شبكة، أو سبب من app-48
+  /* v-song-phone-keep: «اول شي اشتغل في الهاتف وبند» — نسخة لم يسعها الهاتف كانت تشتغل مرّة ثمّ تختفي بلا كلمة. loose: لم تُحفظ هنا (لهذا الجهاز، فلا تُكتب في المحادثة) */
+  var loose = {}, stopped = '', pend = '', pendAt = 0, mine = 0, spot = 0, SPOT = 'aiapp_song_spot';
+  function stash(id, b, quiet){
+    return idbSet('song-' + id, b).then(function(){
+      delete loose[id];
+      try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(e){ __swallow(e, 'song:persist'); }); }catch(e){ __swallow(e, 'song:persist'); }
+      return true;
+    }, function(e){ __swallow(e, 'song:rekeep'); if(!quiet){ loose[id] = 1; refresh(id); } return false; });
+  }
+  /** قراءة الجهاز لا تعلّق الزرّ: مخزن لا يردّ خلال ٤ ثوانٍ = تُطلب من الخادم */
+  function here(id){ return Promise.race([idbGet('song-' + id), sleep(4000)]); }
+  /** مكان الوقوف يبقى بعد إغلاق الهاتف للصفحة */
+  function keepSpot(){ try{ spot = Date.now(); if(player && playing && player.currentTime > 3 && !player.ended) localStorage.setItem(SPOT, JSON.stringify({ id: playing, at: Math.floor(player.currentTime) })); }catch(e){ __swallow(e, 'song:spot'); } }
+  function dropSpot(){ try{ localStorage.removeItem(SPOT); }catch(e){ __swallow(e, 'song:spot'); } }
+  function spotOf(id){ try{ var o = JSON.parse(localStorage.getItem(SPOT) || 'null'); return o && o.id === id && o.at > 3 ? o.at : null; }catch(e){ __swallow(e, 'song:spot'); return null; } }
+  /** أزرار شاشة القفل وشريط الإشعارات، واسم الأغنية فيهما */
+  function lockScreen(){
+    try{
+      var ms = navigator.mediaSession, c = find(playing); if(!ms || !c) return;
+      if(typeof MediaMetadata === 'function') ms.metadata = new MediaMetadata({ title: c.title || tt('songReady'), artist: 'om ai', artwork: [{ src: '/icons/icon-512-v2.png?icon=black-20261022', sizes: '512x512', type: 'image/png' }] });
+      ms.setActionHandler('play', function(){ if(playing && player && player.paused) toggle(playing).catch(function(e){ __swallow(e, 'song:lock'); }); });
+      ms.setActionHandler('pause', pause);
+    }catch(e){ __swallow(e, 'song:session'); }
+  }
+  /** صوت آخر بدأ (فيديو الأغنية، قراءة ردّ، مكالمة) أو انتهت: شاشة القفل تتبعه هو لا الأغنية */
+  function release(){
+    try{ var ms = navigator.mediaSession; if(ms && ms.metadata){ ms.setActionHandler('play', null); ms.setActionHandler('pause', null); ms.metadata = null; } }catch(e){ __swallow(e, 'song:session'); }
+  }
+  async function pull(c, again){
+    var S = window.__omranSong, k = !again && S && S.cloud ? await S.cloud.get(c) : null; // v-song-cloud: نسخته الدائمة أوّلًا
+    if(k === false) miss[c.id] = 1; else if(typeof k === 'string'){ miss[c.id] = k; k = null; } // day · ask · big
+    if(k){ stash(c.id, k); return k; }
+    var from = c.gift || c.sid;
+    if(!from) return null;
+    try{
+      var r = await fetch(API + 'audio&id=' + encodeURIComponent(from), { signal: AbortSignal.timeout(60000) });
+      if(r.ok){ var b = await r.blob(); stash(c.id, b); return b; }
+      if(r.status !== 404 && !miss[c.id]) miss[c.id] = 1;
+    }catch(e){ __swallow(e, 'song:refetch'); miss[c.id] = miss[c.id] || 1; }
+    return null;
+  }
+  /** طلب واحد لكلّ أغنية: ضغطات «تحميل» و▶ أثناء التنزيل تنتظره ولا تنزّل ثانية */
+  function blobOf(c){
+    if(blobs[c.id]) return Promise.resolve(blobs[c.id]);
+    return fly[c.id] || (fly[c.id] = seek(c).finally(function(){ delete fly[c.id]; }));
+  }
+  async function seek(c){
+    var b = null;
+    delete miss[c.id];
+    try{ b = await here(c.id); }catch(e){ __swallow(e, 'song:idb'); }
+    if(!b) b = await pull(c);
+    if(b) blobs[c.id] = b;
+    return b || null;
+  }
+  /** تحت زرّ التشغيل لا آخر البطاقة: هناك يغطّيه صندوق الكتابة على الجوّال */
+  function say(id, k){ var w = mounted[id], u = w && w.__ui; if(u) u.hint.textContent = k ? tt(k) : ''; }
+  function lost(id){ return { day: 'songCloudDay', ask: 'songPassAsk', big: 'songPassBig' }[miss[id]] || (miss[id] ? 'songNoNet' : 'songGone'); }
+  function busyVoice(){
+    try{ return (typeof mahaCallActive !== 'undefined' && !!mahaCallActive) || (typeof mahaCallStarting !== 'undefined' && !!mahaCallStarting) || (typeof callAgentBusy === 'function' && !!callAgentBusy()); }
+    catch(e){ return false; }
+  }
+  /** أغنية ضغط ▶ عليها ووصلت من جهازه الآخر: تبدأ وحدها إن كانت آخر ما ضغط، خلال دقيقتين، ولا صوت ولا تسجيل الآن */
+  function expected(id){
+    if(pend !== id || Date.now() - pendAt > 120000 || document.hidden || busyVoice() || window.omranSongPlaying()) return false;
+    try{
+      if((typeof isListening !== 'undefined' && isListening) || (typeof micStarting !== 'undefined' && micStarting)) return false;
+      if((typeof currentCloudAudio !== 'undefined' && currentCloudAudio) || (typeof currentCloudToken !== 'undefined' && currentCloudToken)) return false;
+      return !(window.speechSynthesis && window.speechSynthesis.speaking);
+    }catch(e){ return false; }
+  }
+  function pause(){ try{ if(player && !player.paused){ mine = 1; player.pause(); } }catch(e){ __swallow(e, 'song:pause'); } }
+  window.omranSongPlaying = function(){ return !!(player && !player.paused); }; // selfdiag: لا إعادة تحميل تحت أغنية تشتغل
+  window.omranSongPause = function(){ pause(); release(); }; // stopAllSpeaking (app-02): صوت الردود ومها والمكالمات يوقف الأغنية
+  /* بلا أزمنة من الخادم: تُوزَّع الأسطر على المدّة بطول نصّها بعد مقدّمة قصيرة */
+  function starts(c, dur){
+    var ls = c.lines || [];
+    if(ls.length && ls.every(function(l){ return typeof l.s === 'number'; })) return ls.map(function(l){ return l.s; });
+    if(!(dur > 0)) return [];
+    var lead = Math.min(8, dur * 0.08), sum = 0, at = 0;
+    ls.forEach(function(l){ sum += l.t.length + 6; });
+    return ls.map(function(l){ var s = lead + (dur * 0.95 - lead) * at / (sum || 1); at += l.t.length + 6; return s; });
+  }
+  function clock(s){ s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  function tick(){
+    if(raf){ cancelAnimationFrame(raf); raf = 0; }
+    var w = mounted[playing], u = w && w.__ui, c = find(playing);
+    if(!player || !u || !c || wait[playing] === 2) return;
+    var dur = isFinite(player.duration) ? player.duration : 0, now = player.currentTime;
+    u.play.textContent = player.paused ? '▶' : '❚❚';
+    u.play.setAttribute('aria-label', tt(player.paused ? 'songPlay' : 'songPause'));
+    if(!u.drag) u.seek.value = dur ? String(Math.round(now / dur * 1000)) : '0';
+    u.time.textContent = clock(now) + (dur ? ' / ' + clock(dur) : '');
+    var st = starts(c, dur), on = -1;
+    for(var i = 0; i < st.length; i++) if(now >= st[i] - 0.15) on = i;
+    if(on !== u.on){
+      if(u.rows[u.on]) u.rows[u.on].classList.remove('on');
+      u.on = on;
+      var row = u.rows[on];
+      if(row){ row.classList.add('on'); u.box.scrollTop = Math.max(0, row.offsetTop - u.box.clientHeight / 2 + row.offsetHeight / 2); }
+    }
+    if(!player.paused) raf = requestAnimationFrame(tick);
+  }
+  function src(id, b){
+    if(url){ try{ URL.revokeObjectURL(url); }catch(e){ __swallow(e, 'song:revoke'); } }
+    url = URL.createObjectURL(b); playing = id;
+    if(!player){
+      player = new Audio(); ['play', 'pause', 'ended', 'loadedmetadata', 'seeked', 'timeupdate'].forEach(function(ev){ player.addEventListener(ev, tick); });
+      player.addEventListener('pause', function(){
+        var own = mine; mine = 0; keepSpot();
+        if(!own && !player.ended && playing && !wait[playing]){ stopped = playing; say(playing, 'songStopped'); } // أوقفها الهاتف (قفل الشاشة، تطبيق آخر) لا هو
+      });
+      player.addEventListener('play', function(){ if(stopped){ if(stopped === playing) say(playing, ''); stopped = ''; } });
+      player.addEventListener('timeupdate', function(){ if(!player.paused && Date.now() - spot > 5000) keepSpot(); });
+      player.addEventListener('ended', function(){ dropSpot(); release(); });
+      player.addEventListener('seeked', function(){ if(!player.paused || wait[playing]) return; if(player.currentTime > 3) keepSpot(); else if(spotOf(playing) != null) dropSpot(); }); // حرّكها وهي واقفة
+      player.addEventListener('error', function(){ if(!wait[playing]){ pause(); tick(); say(playing, 'songNoPlay'); } });
+    }
+    player.src = url; mine = 0; // المصدر الجديد يلغي حدث الإيقاف المنتظر، فلا يُحسب على الأغنية التالية
+  }
+  async function load(id){
+    var c = find(id), b = c && await blobOf(c);
+    if(want !== id) return false; // ضغط أغنية أخرى وهذه تُحمَّل
+    if(!b){ say(id, lost(id)); return false; }
+    if(playing === id && player) return true;
+    pause();
+    var old = playing;
+    src(id, b);
+    if(old && old !== id) refresh(old);
+    return true;
+  }
+  /** null = بدأ الصوت، وإلّا الخطأ. جهاز لا يردّ لا يعلّق الزرّ. والرفض يترك paused=false في المتصفّح، فالمنادي يوقفه وإلّا ضاعت الضغطة التالية */
+  function start(){
+    return new Promise(function(ok){
+      var t = setTimeout(function(){ ok({ name: 'TimeoutError' }); }, 10000), end = function(e){ clearTimeout(t); ok(e); };
+      try{ Promise.resolve(player.play()).then(function(){ end(null); }, function(e){ end(e || { name: 'Error' }); }); }catch(e){ end(e); }
+    });
+  }
+  /** رفض الجهاز النسخة المحفوظة: نسخة من الخادم، وإلّا البايتات نفسها من جديد */
+  async function renew(id){
+    var c = find(id), old = blobs[id], b = c && await pull(c, true); // نسخة حسابه رُفعت من هذا الملفّ نفسه: لا تُصلحه، وتنزيلها كلّ ضغطة هدر
+    try{ if(!b && old && !(c.bytes && old.size !== c.bytes)) b = new Blob([await old.arrayBuffer()], { type: old.type }); }catch(e){ __swallow(e, 'song:renew'); }
+    if(!b && c) b = await pull(c); // ملفّ الجهاز لم يعد يُقرأ
+    if(!b || want !== id) return false;
+    blobs[id] = b; src(id, b);
+    return true;
+  }
+  async function toggle(id, at){
+    if(playing === id && player && !player.paused && at == null){ if(want === id) want = ''; pause(); return; } // أغنية أخرى تُحمَّل تبقى مطلوبة
+    if(busyVoice()){ say(id, 'songCallOn'); return; }
+    if(wait[id] && want === id) return; // تُحمَّل
+    want = pend = id; pendAt = Date.now(); wait[id] = 1; say(id, '');
+    var slow = setTimeout(function(){ wait[id] = 2; var w = mounted[id]; if(w && w.__ui) w.__ui.play.textContent = '⏳'; say(id, 'songLoading'); }, 300), end = '';
+    try{
+      var first = playing !== id;
+      if(!(await load(id))){ end = want === id ? lost(id) : ''; return; }
+      if(busyVoice()){ end = 'songCallOn'; return; }
+      try{ if(typeof stopAllSpeaking === 'function') stopAllSpeaking(); }catch(e){ __swallow(e, 'song:hush'); }
+      if(at == null && first) at = spotOf(id);
+      if(at != null) player.currentTime = at;
+      var e = await start();
+      if(e && at == null && player.currentTime > 0) at = player.currentTime; // النسخة البديلة تكمل من المكان نفسه
+      if(e && want === id && e.name !== 'NotAllowedError' && e.name !== 'AbortError' && await renew(id)){
+        if(busyVoice()){ end = 'songCallOn'; return; }
+        if(at != null) player.currentTime = at;
+        e = await start();
+      }
+      if(e){ if(want === id && playing === id) pause(); __swallow(e, 'song:play'); if(want === id && e.name !== 'AbortError') end = e.name === 'NotAllowedError' ? 'songTap' : 'songNoPlay'; }
+    }finally{
+      clearTimeout(slow); delete wait[id]; say(id, end);
+      var w = mounted[id]; if(w && w.__ui && !(playing === id && player && !player.paused)) w.__ui.play.textContent = '▶';
+      if(playing === id){ tick(); if(player && !player.paused) lockScreen(); }
+    }
+  }
+
+  /* ───── البطاقة ───── */
+  function css(){
+    if(document.getElementById('omranSongCss')) return;
+    var st = el('style'); st.id = 'omranSongCss';
+    st.textContent = '.omSgWrap{margin:6px 0 10px;max-width:560px;white-space:normal;}'
+      + '.msg .omSg{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--border,rgba(255,255,255,.14));border-radius:var(--r-3,14px);background:rgba(127,127,127,.10);color:var(--text,#eee) !important;}'
+      + '.msg .omSgT{font-size:15px;font-weight:800;line-height:1.4;color:var(--text,#eee) !important;overflow-wrap:anywhere;}'
+      + '.omSgHint:empty{display:none;}'
+      + '.msg .omSgS{font-size:12.5px;line-height:1.55;color:var(--muted,#9aa3b2) !important;}'
+      + '.msg .omSgErr{font-size:13px;line-height:1.55;font-weight:700;color:#f87171 !important;}'
+      + '.omSgArea{box-sizing:border-box;width:100%;min-height:150px;resize:vertical;padding:10px 12px;border-radius:12px;border:1px solid var(--border,rgba(255,255,255,.18));background:rgba(127,127,127,.10);color:var(--text,#eee);font:inherit;font-size:15px;line-height:1.8;}'
+      + '.omSgIn{box-sizing:border-box;flex:1 1 180px;min-width:0;min-height:42px;padding:8px 12px;border-radius:12px;border:1px solid var(--border,rgba(255,255,255,.18));background:rgba(127,127,127,.10);color:var(--text,#eee);font:inherit;font-size:15px;}'
+      + '.omSgRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}'
+      + '.msg .omSgChip,.msg .omSgBtn{-webkit-appearance:none;appearance:none;font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--border,rgba(255,255,255,.18)) !important;background:rgba(127,127,127,.12) !important;color:var(--text,#eee) !important;}'
+      + '.msg .omSgChip{min-height:36px;padding:6px 13px;border-radius:999px;font-size:13px;}'
+      + '.msg .omSgChip[aria-pressed="true"]{background:rgba(16,185,129,.20) !important;border-color:#10b981 !important;}'
+      + '.msg .omSgBtn{min-height:42px;padding:9px 18px;border-radius:999px;font-size:13.5px;}'
+      + '.msg .omSgMain{background:#059669 !important;border-color:transparent !important;color:#fff !important;}'
+      + '.msg .omSgBtn:disabled,.msg .omSgChip:disabled{opacity:.55;cursor:default;}'
+      + '.msg .omSgPlay{flex:0 0 auto;width:52px;height:52px;min-height:0;padding:0;border-radius:50%;font-size:18px;line-height:1;}'
+      + '.omSgSeek{flex:1 1 120px;min-width:0;accent-color:#10b981;height:28px;direction:ltr;}'
+      + '.msg .omSgTime{font-size:12.5px;direction:ltr;font-variant-numeric:tabular-nums;color:var(--muted,#9aa3b2) !important;}'
+      + '.omSgLines{position:relative;max-height:216px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;}'
+      + '.msg .omSgLine{-webkit-appearance:none;appearance:none;border:0 !important;background:none !important;cursor:pointer;text-align:start;font:inherit;font-size:15.5px;line-height:1.7;padding:4px 8px;border-radius:8px;color:var(--muted,#9aa3b2) !important;}'
+      + '.msg .omSgLine.on{color:var(--text,#fff) !important;font-weight:800;background:rgba(16,185,129,.16) !important;}'
+      + '.omSgBar{height:6px;border-radius:99px;overflow:hidden;background:rgba(127,127,127,.22);} .omSgBar i{display:block;height:100%;width:35%;border-radius:99px;background:#10b981;animation:omSgGo 1.6s ease-in-out infinite;}'
+      + '@keyframes omSgGo{0%{transform:translateX(-110%)}100%{transform:translateX(300%)}} @media (prefers-reduced-motion:reduce){.omSgBar i{animation:none;width:100%;opacity:.6}}'
+      + '.omSgVideo{display:block;width:100%;max-height:70vh;margin:0 auto;border-radius:12px;background:#000;object-fit:contain;}'
+      + '.omSgPic{width:52px;height:52px;border-radius:12px;object-fit:cover;}'
+      + 'html.mobile-ui .omSgWrap{max-width:100%;} html.mobile-ui .omSgActs .omSgBtn{flex:1 1 auto;}'
+      + 'html[data-mode="light"] .msg .omSg{background:#fff;border-color:rgba(0,0,0,.12);} html[data-mode="light"] .msg .omSgErr{color:#b91c1c !important;}';
+    document.head.appendChild(st);
+  }
+  function chips(box, c, field, list, label){
+    box.appendChild(el('div', 'omSgS', label));
+    var row = el('div', 'omSgRow'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', label);
+    list.forEach(function(x){
+      var b = el('button', 'omSgChip', x[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(c[field] === x[0]));
+      b.addEventListener('click', function(ev){
+        ev.stopPropagation(); var o = {}; o[field] = x[0]; patch(c.id, o); persist();
+        for(var i = 0; i < row.children.length; i++) row.children[i].setAttribute('aria-pressed', String(row.children[i] === b));
+      });
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+  }
+  function formCard(box, c){
+    box.appendChild(el('div', 'omSgT', '🎵 ' + tt('songTitle')));
+    var ta = el('textarea', 'omSgArea'); ta.dir = 'auto'; ta.maxLength = MAX; ta.value = c.lyrics || ''; ta.placeholder = tt('songPh'); ta.setAttribute('aria-label', tt('songPh'));
+    var keep = 0;
+    ta.addEventListener('input', function(){ patch(c.id, { lyrics: ta.value, title: '' }); clearTimeout(keep); keep = setTimeout(persist, 600); });
+    ta.addEventListener('keydown', function(ev){ ev.stopPropagation(); });
+    box.appendChild(ta);
+    var wr = el('div', 'omSgRow');
+    /* الخانة فيها فكرة قصيرة أو الفكرة محفوظة من الطلب — كلمات طويلة كتبها بنفسه لا تُستبدل */
+    var idea = function(){ var v = ta.value.trim(); return c.topic && (!v || v.indexOf('\n') !== -1) ? c.topic : (v.indexOf('\n') === -1 && v.length <= 300 ? v : ''); };
+    var w = btn('', '✍️ ' + tt(c.topic && c.lyrics ? 'songRewrite' : 'songWrite'), function(){ var i = idea(); if(i.length < 3){ set(c.id, { err: 'songEIdea' }); return; } write(c.id, i); });
+    wr.appendChild(w); wr.appendChild(el('span', 'omSgS', tt('songWriteFree'))); box.appendChild(wr);
+    chips(box, c, 'type', TYPES.map(function(x){ return [x[0], x[1] + ' ' + tt('songT' + cap(x[0]))]; }), tt('songType'));
+    chips(box, c, 'voice', VOICES.map(function(v){ return [v, tt('songV' + cap(v))]; }), tt('songVoice'));
+    chips(box, c, 'mood', MOODS.map(function(v){ return [v, tt('songM' + cap(v))]; }), tt('songMood'));
+    if(c.video) box.appendChild(el('div', 'omSgS', '🎬 ' + tt('svidAfter')));
+    if(c.err) { var er = el('div', 'omSgErr', fill(tt(c.err), { n: MAX })); er.setAttribute('role', 'alert'); box.appendChild(er); }
+    var go = el('div', 'omSgRow omSgActs'), b = btn('omSgMain', priced(c.made ? 'songAgain' : 'songMake'), function(){ make(c.id); });
+    go.appendChild(b); box.appendChild(go);
+    if(!price() && typeof window.omranLoadCosts === 'function') window.omranLoadCosts().then(function(){ b.textContent = priced(c.made ? 'songAgain' : 'songMake'); }, function(e){ __swallow(e, 'song:cost'); });
+  }
+  function waitCard(box, title, sub){
+    box.appendChild(el('div', 'omSgT', title)).setAttribute('role', 'status');
+    var bar = el('div', 'omSgBar'); bar.appendChild(el('i')); box.appendChild(bar);
+    if(sub) box.appendChild(el('div', 'omSgS', sub));
+  }
+  function fileName(c){ return (String(c.title || 'om ai').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 60) || 'om ai') + '.' + (c.ext || 'mp3'); }
+  function doneCard(box, c, w){
+    var ui = w.__ui = { rows: [], on: -1, drag: false };
+    box.appendChild(el('div', 'omSgT', '🎵 ' + (c.title || tt('songReady')))).dir = 'auto';
+    if(c.to) box.appendChild(el('div', 'omSgS', '🎁 ' + c.to));
+    var row = el('div', 'omSgRow');
+    ui.play = btn('omSgMain omSgPlay', wait[c.id] === 2 ? '⏳' : '▶', function(){ toggle(c.id); }); ui.play.setAttribute('aria-label', tt('songPlay'));
+    ui.seek = el('input', 'omSgSeek'); ui.seek.type = 'range'; ui.seek.min = '0'; ui.seek.max = '1000'; ui.seek.value = '0'; ui.seek.setAttribute('aria-label', tt('songSeek'));
+    ui.seek.addEventListener('input', function(){ ui.drag = true; });
+    ui.seek.addEventListener('change', function(){ ui.drag = false; if(playing === c.id && player && isFinite(player.duration)) player.currentTime = player.duration * Number(ui.seek.value) / 1000; });
+    ui.time = el('span', 'omSgTime', '0:00');
+    row.appendChild(ui.play); row.appendChild(ui.seek); row.appendChild(ui.time); box.appendChild(row);
+    ui.hint = el('div', 'omSgS omSgHint', wait[c.id] === 2 ? tt('songLoading') : stopped === c.id ? tt('songStopped') : ''); ui.hint.setAttribute('role', 'status'); box.appendChild(ui.hint);
+    if((c.unsaved && !c.own) || loose[c.id]) box.appendChild(el('div', 'omSgS', tt('songUnsaved')));
+    if(window.__omranSong.cloud) window.__omranSong.cloud.line(box, c, w); // v-song-cloud
+    ui.box = el('div', 'omSgLines');
+    (c.lines || []).forEach(function(l, i){
+      var b = el('button', 'omSgLine', l.t); b.type = 'button'; b.dir = 'auto';
+      b.addEventListener('click', function(ev){ ev.stopPropagation(); var dur = playing === c.id && player && isFinite(player.duration) ? player.duration : 0, st = starts(c, dur); toggle(c.id, st[i] != null ? st[i] : 0).catch(function(e){ __swallow(e, 'song:line'); }); });
+      ui.rows.push(b); ui.box.appendChild(b);
+    });
+    box.appendChild(ui.box);
+    ui.note = el('div', 'omSgS', ''); ui.note.setAttribute('role', 'status');
+    var withBlob = function(fn){ return function(){ if(!blobs[c.id]) ui.note.textContent = tt('songLoading'); blobOf(c).then(function(b){ ui.note.textContent = ''; if(b) fn(b); else ui.note.textContent = tt(lost(c.id)); }).catch(function(e){ __swallow(e, 'song:blob'); }); }; };
+    var acts = el('div', 'omSgRow omSgActs');
+    if(!c.own) acts.appendChild(btn('omSgMain', '🎁 ' + tt('songGift'), function(){ patch(c.id, { giftOpen: !(find(c.id) || {}).giftOpen }); refresh(c.id); }));
+    if(window.__omranSong.video) acts.appendChild(btn('omSgMain', '🎬 ' + tt('svidBtn'), function(){ window.__omranSong.video.open(c.id); })); // v-song-video
+    acts.appendChild(btn('', '⬇️ ' + tt('officeDownload'), withBlob(function(b){ msgSaveExport(b, fileName(c)); })));
+    acts.appendChild(btn('', tt('shareNextBtn'), withBlob(function(b){ window.omranShareMedia({ src: b, name: fileName(c), kind: 'file', download: function(){ msgSaveExport(b, fileName(c)); } }); })));
+    var from = find(c.from);
+    if(from){
+      var ag = btn('', '🔁 ' + priced('songAgain'), function(){
+        var f = find(c.from); if(!f || f.state !== 'form') return;
+        make(c.from); var m = mounted[c.from]; if(m && m.isConnected) m.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      });
+      if(!price() && typeof window.omranLoadCosts === 'function') window.omranLoadCosts().then(function(){ ag.textContent = '🔁 ' + priced('songAgain'); }, function(e){ __swallow(e, 'song:cost'); });
+      acts.appendChild(ag);
+    }
+    box.appendChild(acts);
+    if(c.own && window.__omranSong.clip) window.__omranSong.clip.extra(box, c, acts, w); // v-music-upload: مقطعه هو
+    if(c.giftOpen || c.giftUrl) gift(box, c, ui);
+    box.appendChild(ui.note);
+    if(playing === c.id) setTimeout(tick, 0);
+  }
+
+  /* ───── رابط الإهداء ───── */
+  var pics = {};
+  /** صورة الإهداء: تصغير فقط (لا تكبير) إلى ١٢٠٠ وJPEG تحت سقف الخادم — نسبة الأبعاد كما هي */
+  function shrink(file){
+    return new Promise(function(res, rej){
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onerror = function(){ URL.revokeObjectURL(u); rej(new Error('photo')); };
+      im.onload = function(){
+        try{
+          var side = 1200, out = null;
+          for(var i = 0; i < 4 && !out; i++, side = Math.round(side * 0.8)){
+            var k = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+            cv.width = Math.max(1, Math.round(im.naturalWidth * k)); cv.height = Math.max(1, Math.round(im.naturalHeight * k));
+            var x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height);
+            var d = cv.toDataURL('image/jpeg', 0.88);
+            if(d.length < 400000) out = { data: d.slice(d.indexOf(',') + 1), src: d, w: cv.width, h: cv.height };
+          }
+          URL.revokeObjectURL(u);
+          if(out) res(out); else rej(new Error('photo big'));
+        }catch(e){ rej(e); }
+      };
+      im.src = u;
+    });
+  }
+  function giftText(c){ return fill(tt(c.to ? 'songGiftMsgTo' : 'songGiftMsg'), { n: c.to || '', t: c.title || '' }); }
+  function gift(box, c, ui){
+    var g = el('div', 'omSgRow');
+    if(c.giftUrl){
+      box.appendChild(el('div', 'omSgS', tt('songGiftNote')));
+      g.appendChild(btn('omSgMain', tt('songGiftSend'), function(){ window.omranShareSheet({ text: giftText(c), url: c.giftUrl }); }));
+      g.appendChild(btn('', tt('songGiftOpen'), function(){ window.open(c.giftUrl, '_blank', 'noopener'); }));
+      g.appendChild(btn('', tt('songGiftOff'), function(b){
+        b.disabled = true;
+        post('unpublish', { token: token(), id: c.gift }, 20000).then(function(r){ if(!r.ok) throw new Error('unpublish ' + r.status); set(c.id, { gift: '', giftUrl: '', giftOpen: false }); })
+          .catch(function(e){ __swallow(e, 'song:off'); b.disabled = false; ui.note.textContent = tt('songEShare'); });
+      }));
+      box.appendChild(g); return;
+    }
+    var to = el('input', 'omSgIn'); to.type = 'text'; to.maxLength = 40; to.dir = 'auto'; to.value = c.to || ''; to.placeholder = tt('songGiftTo'); to.setAttribute('aria-label', tt('songGiftTo'));
+    to.addEventListener('input', function(){ patch(c.id, { to: to.value }); });
+    to.addEventListener('keydown', function(ev){ ev.stopPropagation(); });
+    g.appendChild(to);
+    var f = el('input'); f.type = 'file'; f.accept = 'image/*'; f.style.display = 'none';
+    var pic = el('img', 'omSgPic'); pic.alt = ''; pic.style.display = 'none';
+    var show = function(){ if(pics[c.id]){ pic.src = pics[c.id].src; pic.style.display = ''; } };
+    f.addEventListener('change', function(){
+      if(!f.files || !f.files[0]) return;
+      shrink(f.files[0]).then(function(p){ pics[c.id] = p; ui.note.textContent = ''; show(); }, function(e){ __swallow(e, 'song:photo'); ui.note.textContent = tt('songEPhoto'); });
+    });
+    g.appendChild(btn('', '🖼️ ' + tt('songGiftPhoto'), function(){ f.click(); })); g.appendChild(pic); g.appendChild(f); show();
+    box.appendChild(g);
+    var row = el('div', 'omSgRow omSgActs');
+    row.appendChild(btn('omSgMain', tt('songGiftMake'), function(b){
+      b.disabled = true; ui.note.textContent = tt('songGiftWait');
+      publish(c.id).then(function(err){ if(err){ var w = mounted[c.id]; if(w && w.__ui) w.__ui.note.textContent = tt(err); b.disabled = false; } });
+    }));
+    box.appendChild(row);
+    box.appendChild(el('div', 'omSgS', tt('songGiftNote')));
+  }
+  async function publish(id){
+    if(live[id]) return '';
+    live[id] = true;
+    try{
+      var c = find(id), b = await blobOf(c), p = pics[id];
+      if(!b) return lost(id);
+      var r = await post('publish', { token: token(), title: c.title, to: String(c.to || '').trim(), type: c.type, lines: c.lines, photo: p ? p.data : '', pw: p ? p.w : 0, ph: p ? p.h : 0 }, 120000, b), d = await json(r);
+      if(r.status === 413) return 'songEShareBig';
+      if(!r.ok || !d.url) return r.status >= 500 && !d.error ? 'songEShare' : (d.error ? errKey(d.error, r.status).replace('songEFail', 'songEShare') : 'songEShare');
+      delete pics[id];
+      set(id, { gift: d.id, giftUrl: d.url });
+      return '';
+    }catch(e){ __swallow(e, 'song:publish'); return 'songEShare'; }
+    finally{ delete live[id]; }
+  }
+
+  function fillCard(w, c){
+    var a = document.activeElement, typing = a && w.contains(a) && /^(TEXTAREA|INPUT)$/.test(a.tagName) && a.type !== 'range';
+    if(typing && w.__state === c.state && !c.err && (c.state === 'form' || c.state === 'vform')) return; // لا تُسحب الخانة من تحت أصابعه
+    w.textContent = ''; w.__ui = null; w.__state = c.state;
+    var box = el('div', 'omSg'); w.appendChild(box);
+    if(c.v){ if(window.__omranSong.video) window.__omranSong.video.fill(box, c, w); }
+    else if(c.state === 'done') doneCard(box, c, w);
+    else if(c.state === 'writing') waitCard(box, '✍️ ' + tt('songWriting'), c.video ? '🎬 ' + tt('svidAfter') : '');
+    else if(c.state === 'working' && c.err){
+      box.appendChild(el('div', 'omSgT', '🎵 ' + tt('songTitle'))); box.appendChild(el('div', 'omSgErr', tt(c.err)));
+      var again = el('div', 'omSgRow'); again.appendChild(btn('omSgMain', tt('songCheck'), function(){ recheck(c.id); })); box.appendChild(again);
+    }
+    else if(c.state === 'working') waitCard(box, '🎶 ' + tt('songWorking'), tt('songWorkingSub') + (c.video ? ' 🎬 ' + tt('svidAfter') : ''));
+    else formCard(box, c);
+  }
+  window.omranSongCard = function(song){
+    css();
+    var c = song || {}, w = mounted[c.id];
+    if(w && w.__song === c && w.__state === c.state && w.__lang === tt('songTitle')) return w; // العقدة نفسها: الصوت والكتابة لا ينقطعان
+    w = mounted[c.id] = el('div', 'omSgWrap'); w.setAttribute('data-keep-emoji', '1'); w.__song = c; w.__lang = tt('songTitle');
+    /* حالة علقت من جلسة سابقة: كتابة الكلمات تُعاد بضغطة، والتلحين يُسأل عنه بمعرّفه على الجهاز الذي طلبه */
+    if(c.v){ if(window.__omranSong.video) window.__omranSong.video.resume(c); }
+    else if(!live[c.id]){
+      if(c.state === 'writing') patch(c.id, { state: 'form' });
+      else if(c.state === 'working'){
+        if(c.job && marked(c.job))setTimeout(function(){ recheck(c.id); }, 0);
+        else if(!(Date.now() - (c.t0 || 0) < 330000)) patch(c.id, { state: 'form', job: '' });
+      }
+    }
+    fillCard(w, c);
+    return w;
+  };
+
+  /* ───── «سوّ مثلها» من صفحة الإهداء: ‎/?song=1‎ يملأ خانة الكتابة، والإرسال بيده ───── */
+  try{
+    var u = new URL(location.href);
+    if(u.searchParams.get('song')){
+      u.searchParams.delete('song');
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+      var seed = function(){
+        try{
+          var p = $('#prompt'); if(!p || p.value) return;
+          p.value = tt('songSeed') + ' ';
+          p.dispatchEvent(new Event('input', { bubbles: true }));
+          var a = document.activeElement; if(!a || a === document.body) p.focus(); /* v-late-retry: قد يصل الجزء متأخّرًا وهو يكتب في خانة أخرى */
+        }catch(e){ __swallow(e, 'song:seed'); }
+      };
+      var ready = (typeof loadLangFile === 'function' && typeof lang === 'string') ? loadLangFile(lang) : null;
+      if(ready && typeof ready.then === 'function') ready.then(seed, seed); else setTimeout(seed, 0);
+    }
+  }catch(e){ __swallow(e, 'song:open'); }
+  window.__omranSong = { starts: starts, flat: flat, cleanWords: cleanWords, errKey: errKey, /* للاختبار، وkit لبطاقة الفيديو (app-46) */
+    kit: { el: el, btn: btn, tt: tt, fill: fill, chips: chips, find: find, patch: patch, set: set, eachMsg: eachMsg, projOf: projOf, touch: touch, persist: persist, refresh: refresh, blobOf: blobOf, lost: lost, say: say, stash: stash, here: here, toggle: toggle, expected: expected, blobs: blobs, mounted: mounted,
+      token: token, isOwner: isOwner, wallet: wallet, newJob: newJob, sleep: sleep, mark: mark, marked: marked, json: json, clearPrompt: clearPrompt, rawFrom: rawFrom, rawTo: rawTo, POLITE: POLITE, isDesc: isDesc } };
+})();
+/* ───────── v-song-video: «فيديو للأغنية» (المالك ٢٦ ديسمبر ٢٠٢٦: «في الأغاني أو الشيلة تضيف لي ميزة فيديو، يطلب شو في الفيديو») ─────────
+ * زرّ في بطاقة الأغنية الجاهزة (app-45)، أو «سوّ لها فيديو…» في المحادثة، أو «سوّ شيلة … مع فيديو» ← بطاقة تسأل «شو تبي يطلع في الفيديو؟»:
+ *   vform   الوصف، المقاس، الكلمات على الفيديو أو بدونها، وزرّ عليه السعر — الخصم بضغطته وحدها.
+ *   vgen    محرّك الفيديو القائم وبسعره القائم (minimax-create: للمشتركين، وردّ النقاط عند الفشل كما هو). رقم المهمّة يُحفظ: إعادة الفتح = سؤال لا دفع ثانٍ.
+ *   vmix    التركيب داخل الجهاز (ffmpeg.wasm، نسخة محرّر الفيديو نفسها): المشاهد تتداخل وتدور بلا قطع بطول الأغنية، والأغنية صوتها، والكلمات فوقها.
+ *           المشهد محفوظ قبله، فتعثّره يُعاد مجّانًا.
+ *   vdone   مشغّل، مشاركة، تنزيل، و«زيد مشهد» (مشهد آخر بسعره، حتّى ٤).
+ * البطاقة نوعها song ومعها v:1 فأدوات app-45 (find/patch/set…) تخدمها. المشاهد والناتج في IndexedDB على الجهاز (song-<id>-<n> · song-<id>).
+ * DOM بـtextContent وحده. ١٤ لغة بمفاتيح svid*. لا اسم مزوّد في أيّ نصّ. */
+(function(){
+  'use strict';
+  var S = window.__omranSong; if(!S || !S.kit) return;
+  var K = S.kit, el = K.el, btn = K.btn, tt = K.tt, fill = K.fill, find = K.find, set = K.set, patch = K.patch;
+  var MAX_CLIPS = 4, MAX_DESC = 600, CLIP_SEC = 10, FPS = 24, FADE = 0.75, STALL_MS = 4 * 60000, MIX_MS = 25 * 60000, POLL_MS = 8000, LIFE_MS = 15 * 60000, OLD_MS = 35 * 60000;
+  var live = {}, clips = {}, urls = {}, bars = {}, why = {};
+  var LOOK = '\nSilent visual footage for a music video, cinematic light, smooth steady camera, rich natural detail. Keep the picture free of captions, letters, logos and watermarks.';
+  var GULF = ' Unless the description says otherwise, set it in the United Arab Emirates.';
+
+  function cost(){ return Number(window.__omranCosts && window.__omranCosts.minimax_video) || 0; }
+  function priced(k){ return K.isOwner() || !cost() ? tt(k) : tt(k) + ' — ' + fill(tt('songPts'), { n: cost() }); }
+  function dims(shape){ return shape === 'wide' ? { w: 1280, h: 720 } : { w: 720, h: 1280 }; }
+  function r2(n){ return Math.round(n * 100) / 100; }
+
+  /* ───── أوامر التركيب (دوالّ خالصة) ───── */
+  /** المشاهد تتداخل، وآخرها يتداخل مع أوّل ثانية من الأوّل: يدور بلا قطع ولا حركة معكوسة.
+      كلّ مدّة تُضبط على إطار كامل (tpad ثمّ trim) والناتج بعدد إطارات محدّد: xfade في نسخة المتصفّح يدور بلا نهاية إن نقصه إطار من آخر تداخل. */
+  function loopArgs(durs, d, words){
+    var norm = 'fps=' + FPS + ',scale=' + d.w + ':' + d.h + ':force_original_aspect_ratio=increase,crop=' + d.w + ':' + d.h + ',setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=1';
+    var fr = function(n){ return String(Math.round(n / FPS * 1e4) / 1e4); };
+    var cut = function(from, to){ return ',trim=start_frame=' + from + ':end_frame=' + to + ',setpts=PTS-STARTPTS'; };
+    var a = ['-hide_banner', '-y'], fc = [], n = durs.length, F = Math.round(FADE * FPS), len = 0, cur = 'a0';
+    durs = durs.map(function(t){ return Math.floor((t - 0.1) * FPS); });
+    for(var i = 0; i < n; i++) a.push('-i', 'c' + (i + 1) + '.mp4');
+    a.push('-i', 'c1.mp4');
+    fc.push('[0:v]' + norm + cut(F, durs[0]) + '[a0]'); len = durs[0] - F;
+    for(i = 1; i <= n; i++){
+      var last = i === n;
+      fc.push('[' + i + ':v]' + norm + cut(0, last ? F + 2 : durs[i]) + '[b' + i + ']');
+      fc.push('[' + cur + '][b' + i + ']xfade=transition=fade:duration=' + fr(F) + ':offset=' + fr(len - F) + '[a' + i + ']');
+      cur = 'a' + i; if(!last) len = len - F + durs[i];
+    }
+    return { len: len / FPS, args: a.concat(['-filter_complex', fc.join(';'), '-map', '[' + cur + ']', '-frames:v', String(len), '-an', '-c:v', 'libx264', '-preset', words ? 'ultrafast' : 'veryfast', '-crf', words ? '18' : '21', '-bf', '0', '-g', String(FPS * 2), '-pix_fmt', 'yuv420p', 'loop.mp4']) };
+  }
+  function finalArgs(dur, words, y){
+    var a = ['-hide_banner', '-y', '-stream_loop', '-1', '-i', 'loop.mp4'];
+    if(words) a.push('-f', 'concat', '-safe', '0', '-i', 'words.txt');
+    a.push('-i', 'song.bin');
+    if(words) a.push('-filter_complex', '[0:v][1:v]overlay=0:' + y + ':eof_action=repeat,format=yuv420p[v]', '-map', '[v]', '-map', '2:a:0', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23', '-maxrate', '4M', '-bufsize', '8M', '-g', String(FPS * 2));
+    else a.push('-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy');
+    return a.concat(['-c:a', 'aac', '-b:a', '192k', '-t', String(r2(dur)), '-movflags', '+faststart', 'out.mp4']);
+  }
+  /** ما يظهر على الشاشة ومتى: العنوان في المقدّمة، ثمّ كلّ سطر حتّى تاليه (٩ ثوانٍ على الأكثر)، والفراغ بينهما فارغ */
+  function cues(c, dur){
+    var st = S.starts(c, dur), ls = c.lines || [], out = [], at = 0;
+    var push = function(t, a, b){ if(b - a < 0.05) return; if(a > at + 0.05) out.push({ t: '', d: r2(a - at) }); out.push({ t: t, d: r2(b - Math.max(a, at)) }); at = b; };
+    if(ls.length && st[0] > 1.5 && c.title) push(c.title, 0.3, Math.min(st[0] - 0.3, 6));
+    for(var i = 0; i < ls.length; i++){
+      /* أسطر بزمن واحد (المحاذاة تعطيها أحيانًا) تتقاسم الوقت حتّى أوّل زمن بعدها — كانت تؤخّر كلّ ما يليها */
+      var j = i + 1; while(j < ls.length && !(st[j] > st[i])) j++;
+      var a = Math.max(at, st[i] || 0), end = Math.min(dur, j < ls.length ? st[j] : dur);
+      push(ls[i].t, a, Math.min(a + (end - a) / (j - i), a + 9));
+    }
+    if(at < dur) out.push({ t: '', d: r2(dur - at + 1) });
+    return out;
+  }
+  function durOf(log){ var m = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(log); return m ? m[1] * 3600 + m[2] * 60 + Number(m[3]) : 0; }
+
+  /* ───── سطر الكلمات صورة شفّافة (المتصفّح يشكّل العربيّة صحيحة) ───── */
+  function wrap(g, text, max){
+    var out = [], cur = '';
+    String(text).split(/\s+/).forEach(function(w){ var n = cur ? cur + ' ' + w : w; if(cur && g.measureText(n).width > max){ out.push(cur); cur = w; } else cur = n; });
+    if(cur) out.push(cur);
+    return out;
+  }
+  function drawLine(text, w, h){
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var g = cv.getContext('2d'), fam = 'sans-serif', px = 54, rows = [];
+    try{ fam = getComputedStyle(document.body).fontFamily || fam; }catch(e){ __swallow(e, 'svid:font'); }
+    if(text){
+      do{ g.font = '800 ' + px + 'px ' + fam; rows = wrap(g, text, w * 0.88); if(rows.length <= 3 && rows.every(function(r){ return g.measureText(r).width <= w * 0.94; })) break; px -= 4; }while(px > 26);
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      g.direction = /[\u0590-\u08FF]/.test(text) ? 'rtl' : 'ltr';
+      var lh = px * 1.42, y = h / 2 - lh * (rows.length - 1) / 2;
+      rows.forEach(function(r, i){
+        g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 16; g.strokeStyle = 'rgba(0,0,0,.8)'; g.lineWidth = px * 0.16; g.strokeText(r, w / 2, y + i * lh);
+        g.shadowBlur = 0; g.shadowColor = 'transparent'; g.fillStyle = '#fff'; g.fillText(r, w / 2, y + i * lh);
+      });
+    }
+    return new Promise(function(res, rej){ cv.toBlob(function(b){ if(b) res(b); else rej(new Error('canvas')); }, 'image/png'); });
+  }
+
+  /* ───── ffmpeg داخل الجهاز ───── */
+  function within(p, ms, what){ var t; return Promise.race([p, new Promise(function(_, no){ t = setTimeout(function(){ no(new Error(what + ' timeout')); }, ms); })]).finally(function(){ clearTimeout(t); }); }
+  async function engine(){
+    var mod = await import('/ffmpeg/lib/index.js'), f = new mod.FFmpeg();
+    try{ await within(f.load({ coreURL: '/ffmpeg/core/ffmpeg-core.js', wasmURL: '/ffmpeg/core/ffmpeg-core.wasm', classWorkerURL: '/ffmpeg/lib/worker.js' }), 180000, 'engine'); }
+    catch(e){ kill(f); throw e; }
+    return f;
+  }
+  function kill(f){ try{ f.terminate(); }catch(e){ __swallow(e, 'svid:kill'); } }
+  async function u8(b){ return new Uint8Array(await b.arrayBuffer()); }
+  async function assemble(c, parts, song, onPct){
+    var f = await S.video.engine(), log = [], span = 0, base = 0, share = 1, best = -1, idle = 0;
+    f.on('log', function(e){
+      var m = String((e && e.message) || ''); log.push(m); if(log.length > 300) log.shift();
+      var x = span && /time=(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(m);
+      var at = x ? x[1] * 3600 + x[2] * 60 + Number(x[3]) : 0;
+      if(x && at > best){ best = at; idle = 0; }
+      if(x) onPct(Math.min(99, Math.round(100 * (base + share * Math.min(1, at / span)))));
+    });
+    var run = async function(args){
+      best = -1; idle = 0; var iv = 0, ticks = 0, code;
+      /* دقّات لا ساعة: صفحة جمّدها الهاتف في الخلفيّة لا تُحسب متوقّفة */
+      try{ code = await Promise.race([f.exec(args), new Promise(function(_, no){ iv = setInterval(function(){ if(++idle * 10000 > STALL_MS || ++ticks * 10000 > MIX_MS) no(new Error('mix stalled')); }, 10000); })]); }
+      finally{ clearInterval(iv); }
+      if(code !== 0) throw new Error('mix ' + code + ' ' + log.slice(-3).join(' | ').slice(0, 300));
+    };
+    var probe = async function(name){ log.length = 0; await f.exec(['-hide_banner', '-i', name]); return durOf(log.join('\n')); }; // يرجع خطأ دائمًا (بلا مخرج): المدّة في السجلّ
+    try{
+      var d = dims(c.shape), durs = [], i, words = c.words !== false && (c.lines || []).length > 0;
+      for(i = 0; i < parts.length; i++){
+        await f.writeFile('c' + (i + 1) + '.mp4', await u8(parts[i]));
+        var t = await probe('c' + (i + 1) + '.mp4'); if(!(t > FADE * 3)) throw new Error('clip ' + (i + 1) + ' duration ' + t);
+        durs.push(t);
+      }
+      await f.writeFile('song.bin', await u8(song));
+      var dur = await probe('song.bin'); if(!(dur > 3)) throw new Error('song duration ' + dur);
+      var lp = loopArgs(durs, d, words), y = 0;
+      span = lp.len; share = words ? 0.15 : 0.85; await run(lp.args);
+      if(words){
+        var h = Math.round(d.h * (c.shape === 'wide' ? 0.34 : 0.24) / 2) * 2, list = cues(c, dur), txt = 'ffconcat version 1.0\n', seen = {}, n = 0;
+        y = Math.round(d.h * (c.shape === 'wide' ? 0.63 : 0.62));
+        for(i = 0; i < list.length; i++){
+          var q = list[i]; if(!seen['_' + q.t]){ seen['_' + q.t] = 'w' + (n++) + '.png'; await f.writeFile(seen['_' + q.t], await u8(await S.video.draw(q.t, d.w, h))); }
+          txt += 'file ' + seen['_' + q.t] + '\nduration ' + q.d + '\n';
+        }
+        await f.writeFile('words.txt', new TextEncoder().encode(txt));
+      }
+      base = share; share = 1 - base; span = dur; await run(finalArgs(dur, words, y));
+      var out = await f.readFile('out.mp4');
+      if(!out || out.length < 20000) throw new Error('empty video');
+      return new Blob([out], { type: 'video/mp4' });
+    }finally{ kill(f); }
+  }
+
+  /* ───── المشهد من المحرّك ───── */
+  function msgFor(d, status){
+    var code = String((d && d.error) || '');
+    if(code === 'video_subscribers') return tt('plansWhyVideoSubs');
+    if(code === 'points_insufficient') return tt('plansWhyPoints');
+    if(code === 'video_cooldown') return fill(tt('axVideoCooldown'), { m: Math.max(1, Math.ceil((Number(d.retryAfter) || 180) / 60)) });
+    if(code === 'video_rejected') return tt(d.reason === 'real_person' ? 'vidRealPerson' : 'vidRejected');
+    if(code === 'unavailable') return tt('svcPaused');
+    if(code === 'video_busy') return tt('vidBusy');
+    if(code === 'auth_required' || status === 401) return tt('songELogin');
+    return tt('svidEFail');
+  }
+  function back(id, err){ K.mark(id, false); set(id, { state: 'vform', task: '', err: err || '' }); } // المشاهد السابقة تبقى: «رجوع للفيديو»
+  function songRef(c){ return find(c.from) || { id: c.from, gift: c.gift, sid: c.sid }; }
+  async function make(id){
+    var c = find(id); if(!c || live[id] || c.state !== 'vform') return;
+    if(!K.token()){ if(typeof window.requireLogin === 'function') window.requireLogin('guestLimit'); return; }
+    var desc = String(c.desc || '').trim();
+    if(desc.replace(/\s/g, '').length < 3){ set(id, { err: tt('svidEDesc') }); return; }
+    if((c.clips || 0) >= MAX_CLIPS) return;
+    /* المجّانيّ يُقال له قبل تنزيل محرّك التركيب؛ والمجهول يحسمه الخادم */
+    var ms = window.__omranMediaStatus;
+    if(!K.isOwner() && window.__omranPlan === 'free' && ms && !ms.mix && !ms.video){ set(id, { err: tt('plansWhyVideoSubs') }); if(typeof window.omranOpenPlans === 'function') window.omranOpenPlans('subs', 'media'); return; }
+    live[id] = 'gen'; set(id, { state: 'vgen', task: '', got: 0, t0: Date.now(), err: '' });
+    try{
+      /* قبل أيّ خصم: الأغنية والمشاهد السابقة على هذا الجهاز، والجهاز يشغّل التركيب */
+      if(!(await K.blobOf(songRef(c)))){ back(id, tt(K.lost(c.from))); return; }
+      if(!(await clipsOf(c))){ back(id, tt('svidGone')); return; }
+      try{ kill(await S.video.engine()); }catch(e){ __swallow(e, 'svid:engine'); back(id, tt('svidEEngine')); return; }
+      K.mark(id, true);
+      var r, d;
+      try{
+        r = await fetch('/api/video?action=minimax-create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(120000), body: JSON.stringify({
+          token: K.token(), confirmed: true, quality: 'fast', durationSeconds: CLIP_SEC, ratio: c.shape === 'wide' ? '1280:720' : '720:1280',
+          promptText: desc.slice(0, MAX_DESC) + LOOK + (c.type === 'gulf' || c.type === 'shela' ? GULF : '') }) });
+        d = await K.json(r);
+      }catch(e){ __swallow(e, 'svid:create'); back(id, tt('svidELost')); return; }
+      if(!r.ok || !d.task_id){ back(id, !d.error && (r.ok || r.status >= 500) ? tt('svidELost') : msgFor(d, r.status)); return; } // بوّابة سقطت بلا جسم: لا نعرف هل خُصم
+      set(id, { task: String(d.task_id) });
+      await follow(id);
+    }finally{ delete live[id]; K.refresh(id); K.wallet(); }
+  }
+  /** يسأل عن المهمّة حتّى تُحسم. لا طلب مدفوع هنا أبدًا؛ وما لم نره يبقى «شوف النتيجة» */
+  async function follow(id){
+    var until = Date.now() + LIFE_MS, bad = 0, c = find(id), url = '';
+    while(c && c.task && Date.now() < until){
+      var r = null, d = null;
+      try{ r = await fetch('/api/video?action=minimax-status&task_id=' + encodeURIComponent(c.task), { signal: AbortSignal.timeout(30000) }); d = await K.json(r); }catch(e){ __swallow(e, 'svid:status'); }
+      if(d && d.status === 'SUCCEEDED' && d.output && d.output[0]){ url = d.output[0]; patch(id, { got: 1 }); break; }
+      if(d && d.error === 'unavailable' && c.got){ set(id, { err: tt('svcPaused') }); return; } // سُلّم عند الخادم: الانقطاع لا يمحو مهمّته
+      if(d && (d.status === 'FAILED' || d.error === 'unavailable')){ back(id, tt(c.got ? 'svidExpired' : d.error === 'unavailable' ? 'svcPaused' : 'svidEFail')); return; }
+      if(d && d.status === 'RUNNING') bad = 0; else if(++bad >= 6) break;
+      await K.sleep(POLL_MS); c = find(id);
+    }
+    c = find(id); if(!c) return;
+    var b = url ? await grab(url) : null;
+    if(!b){ set(id, { err: tt('songOffline') }); return; } // المهمّة لا تُنسى إلّا بجواب صريح من الخادم: المشهد مدفوع
+    var n = (c.clips || 0) + 1, ts = (c.tasks || []).slice(), kept = await keep(id + '-' + n, b); ts[n - 1] = c.task;
+    K.mark(id, false);
+    set(id, { state: 'vmix', clips: n, tasks: ts, task: '', got: 0, desc: '', err: '', unsaved: kept ? 0 : 1 });
+    await mix(id);
+  }
+  async function keep(k, b){ clips[k] = b; try{ await idbSet('song-' + k, b); return true; }catch(e){ __swallow(e, 'svid:keep'); return false; } }
+  /** مشهد لم يُحفظ على الجهاز: يُطلب ملفّه من مهمّته نفسها — سؤال بلا خصم، ما دام الملفّ باقيًا */
+  async function refetch(task, k){
+    try{
+      var d = await K.json(await fetch('/api/video?action=minimax-status&task_id=' + encodeURIComponent(task), { signal: AbortSignal.timeout(30000) }));
+      var b = d.status === 'SUCCEEDED' && d.output && d.output[0] ? await grab(d.output[0]) : null;
+      if(b) await keep(k, b);
+      return b;
+    }catch(e){ __swallow(e, 'svid:refetch'); return null; }
+  }
+  async function grab(url){
+    var tries = [['/api/video-download?url=' + encodeURIComponent(url), { Authorization: 'Bearer ' + K.token() }], [url, null]];
+    for(var i = 0; i < tries.length; i++){
+      try{ var r = await fetch(tries[i][0], { headers: tries[i][1] || {}, signal: AbortSignal.timeout(180000) }), b = r.ok ? await r.blob() : null; if(b && b.size > 20000) return b; }catch(e){ __swallow(e, 'svid:grab'); }
+    }
+    return null;
+  }
+  /** المشاهد المحفوظة بترتيبها، أو null إن نقص واحد (جهاز آخر) */
+  async function clipsOf(c){
+    var out = [];
+    for(var i = 1; i <= (c.clips || 0); i++){
+      var k = c.id + '-' + i, b = clips[k] || null;
+      if(!b){ try{ b = await idbGet('song-' + k); }catch(e){ __swallow(e, 'svid:idb'); } }
+      if(!b && c.tasks && c.tasks[i - 1]) b = await refetch(c.tasks[i - 1], k);
+      if(!b) return null;
+      out.push(clips[k] = b);
+    }
+    return out;
+  }
+  async function mix(id){
+    var c = find(id); if(!c || live[id] === 'mix') return;
+    var was = live[id], ready = c.state === 'vdone'; live[id] = 'mix'; bars[id] = 0; delete why[id]; set(id, { state: 'vmix', err: '' });
+    try{
+      var parts = await clipsOf(c), song = await K.blobOf(songRef(c));
+      if(ready && (!parts || !parts.length || !song)){ why[id] = tt(song ? 'svidGone' : K.lost(c.from)); set(id, { state: 'vdone', err: '' }); return; } // فيديو جاهز على جهاز آخر لا يصير خطأ أحمر هنا
+      if(!parts || !parts.length || !song){ set(id, { err: tt(song ? 'svidGone' : K.lost(c.from)) }); return; }
+      var out = await S.video.assemble(c, parts, song, function(p){ bars[id] = p; paint(id); });
+      if(urls[id]){ try{ URL.revokeObjectURL(urls[id]); }catch(e){ __swallow(e, 'svid:revoke'); } delete urls[id]; }
+      K.blobs[id] = out;
+      var kept = true; try{ await idbSet('song-' + id, out); }catch(e){ kept = false; __swallow(e, 'svid:keep-out'); }
+      K.eachMsg(id, function(m, song){ delete m._sys; m.content = '🎬 ' + (song.title || tt('svidReady')); }); // ناتج مولَّد: وسمه يظهر تحته
+      set(id, { state: 'vdone', err: '', bytes: out.size, mixed: parts.length, unsaved: kept ? 0 : 1 });
+      if((c.clips || 0) < 2) redraw(); // نصّ الرسالة تغيّر
+    }catch(e){ __swallow(e, 'svid:mix'); var u = find(id); set(id, { err: tt(u && u.unsaved ? 'svidUnsaved' : 'svidEMix') }); }
+    finally{ if(was) live[id] = was; else delete live[id]; K.refresh(id); }
+  }
+  /** إعادة الرسم لا تُسقط ردًّا يُكتب الآن في المحادثة نفسها: فقاعته ليست من الرسائل فتُعاد في اللحظة نفسها */
+  function redraw(){
+    try{
+      if(typeof renderAll === 'function') renderAll(true);
+      var r = typeof __omranRuns !== 'undefined' && __omranRuns[String(state.currentId)], b = r && r.thinking;
+      if(b && !b.__gone && !b.isConnected && typeof messagesEl !== 'undefined' && messagesEl) messagesEl.appendChild(b);
+    }catch(e){ __swallow(e, 'svid:render'); }
+  }
+  /* صوت واحد في اللحظة: ما يوقف الأغنية (صوت الردود، مها، المكالمات، الأغنية نفسها) يوقف الفيديو */
+  var playing = null, hush = window.omranSongPause, sings = window.omranSongPlaying;
+  window.omranSongPlaying = function(){ return !!(sings && sings()) || !!(playing && !playing.paused && !playing.ended); };
+  window.omranSongPause = function(){ if(hush) hush(); try{ if(playing && !playing.paused) playing.pause(); }catch(e){ __swallow(e, 'svid:pause'); } };
+  function paint(id){ var w = K.mounted[id], i = w && w.__svBar; if(i){ i.style.width = Math.max(3, bars[id] || 0) + '%'; w.__svPct.textContent = (bars[id] || 0) + '%'; } }
+
+  /* ───── البطاقة ───── */
+  function row(box){ var r = el('div', 'omSgRow omSgActs'); box.appendChild(r); return r; }
+  function fileName(c){ return (String(c.title || 'om ai').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 60) || 'om ai') + '.mp4'; }
+  function err(box, c){ if(!c.err) return; var e = el('div', 'omSgErr', c.err); e.dir = 'auto'; e.setAttribute('role', 'alert'); box.appendChild(e); }
+  function form(box, c){
+    var more = !!c.clips;
+    var ta = el('textarea', 'omSgArea'); ta.style.minHeight = '84px'; ta.dir = 'auto'; ta.maxLength = MAX_DESC; ta.value = c.desc || ''; ta.placeholder = tt('svidPh'); ta.setAttribute('aria-label', tt(more ? 'svidAskMore' : 'svidAsk'));
+    var keep = 0;
+    ta.addEventListener('input', function(){ patch(c.id, { desc: ta.value }); clearTimeout(keep); keep = setTimeout(K.persist, 600); });
+    ta.addEventListener('keydown', function(ev){ ev.stopPropagation(); });
+    box.appendChild(el('div', 'omSgS', tt(more ? 'svidAskMore' : 'svidAsk'))); box.appendChild(ta);
+    if(!more) K.chips(box, c, 'shape', [['tall', '📱 ' + tt('svidTall')], ['wide', '🖥️ ' + tt('svidWide')]], tt('svidShape'));
+    if((c.lines || []).length) K.chips(box, c, 'words', [[true, tt('svidWordsOn')], [false, tt('svidWordsOff')]], tt('svidWords'));
+    if(!more) box.appendChild(el('div', 'omSgS', tt('svidNote')));
+    err(box, c);
+    var r = row(box), b = btn('omSgMain', '🎬 ' + priced(more ? 'svidMore' : 'svidMake'), function(){ make(c.id); }); r.appendChild(b);
+    if(more) r.appendChild(btn('', tt('svidBack'), function(){ set(c.id, { state: 'vdone', err: '' }); }));
+    if(!cost() && typeof window.omranLoadCosts === 'function') window.omranLoadCosts().then(function(){ b.textContent = '🎬 ' + priced(more ? 'svidMore' : 'svidMake'); }, function(e){ __swallow(e, 'svid:cost'); });
+  }
+  function done(box, c, w){
+    var v = el('video', 'omSgVideo'); v.controls = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'metadata';
+    v.style.aspectRatio = c.shape === 'wide' ? '16/9' : '9/16'; if(c.shape !== 'wide') v.style.maxWidth = '300px';
+    v.setAttribute('aria-label', c.title || tt('svidReady'));
+    v.addEventListener('play', function(){ if(playing === v) playing = null; try{ if(typeof stopAllSpeaking === 'function') stopAllSpeaking(); }catch(e){ __swallow(e, 'svid:hush'); } playing = v; });
+    var note = el('div', 'omSgS', ''); note.setAttribute('role', 'status');
+    var r = el('div', 'omSgRow omSgActs');
+    /* الملفّ ليس هنا (لم يُحفظ، أو جهاز آخر): المشهد يُستعاد من مهمّته ويُركَّب بلا دفع */
+    var gone = function(){
+      note.textContent = why[c.id] || tt('svidGone'); v.style.display = 'none';
+      if(!c.task && (c.tasks || []).length && !r.__re){ r.__re = 1; r.appendChild(btn('omSgMain', '🔁 ' + tt('svidRemix'), function(){ mix(c.id); })); }
+    };
+    K.blobOf({ id: c.id }).then(function(b){ if(!b){ gone(); return; } v.src = urls[c.id] || (urls[c.id] = URL.createObjectURL(b)); }, function(e){ __swallow(e, 'svid:load'); gone(); });
+    box.appendChild(v);
+    var withBlob = function(fn){ return function(){ K.blobOf({ id: c.id }).then(function(b){ if(b) fn(b); else gone(); }).catch(function(e){ __swallow(e, 'svid:blob'); }); }; };
+    box.appendChild(r);
+    r.appendChild(btn('omSgMain', tt('shareNextBtn'), withBlob(function(b){ window.omranShareMedia({ src: b, name: fileName(c), kind: 'video', download: function(){ msgSaveExport(b, fileName(c)); } }); })));
+    r.appendChild(btn('', '⬇️ ' + tt('officeDownload'), withBlob(function(b){ msgSaveExport(b, fileName(c)); })));
+    if(c.task) r.appendChild(btn('', tt('songCheck'), function(){ recheck(c.id); })); // مشهد جديد لم يصل بعد
+    else if((c.mixed || 0) < (c.clips || 0)) r.appendChild(btn('', '🔁 ' + tt('svidRemix'), function(){ mix(c.id); }));
+    else if((c.clips || 0) < MAX_CLIPS) r.appendChild(btn('', '➕ ' + tt('svidMore'), function(){ set(c.id, { state: 'vform', err: '' }); }));
+    if(c.unsaved) note.textContent = tt('svidUnsaved');
+    box.appendChild(note);
+  }
+  function wait(box, c, w){
+    var mixing = c.state === 'vmix';
+    if(c.err){
+      err(box, c); var r = row(box);
+      if(mixing){
+        r.appendChild(btn('omSgMain', '🔁 ' + tt('svidRemix'), function(){ mix(c.id); }));
+        r.appendChild(btn('', '⬇️ ' + tt('svidClip'), function(){ clipsOf(c).then(function(p){ if(p && p.length) msgSaveExport(p[p.length - 1], fileName(c)); }).catch(function(e){ __swallow(e, 'svid:clip'); }); }));
+      }
+      else r.appendChild(btn('omSgMain', tt('songCheck'), function(){ recheck(c.id); }));
+      if(c.bytes) r.appendChild(btn('', tt('svidBack'), function(){ set(c.id, { state: 'vdone', err: '' }); })); // الفيديو السابق لا يُحجب بتعثّر الجديد
+      return;
+    }
+    var h = el('div', 'omSgS', ''), say = el('span', '', tt(mixing ? 'svidMixing' : 'svidWorking')); say.setAttribute('role', 'status'); h.appendChild(say); box.appendChild(h); // النسبة خارج ما يُنطق
+    var bar = el('div', 'omSgBar'), i = el('i'); bar.appendChild(i); box.appendChild(bar);
+    if(mixing){ i.style.animation = 'none'; w.__svBar = i; w.__svPct = el('span', 'omSgTime', ''); h.appendChild(document.createTextNode(' ')); h.appendChild(w.__svPct); paint(c.id); }
+    box.appendChild(el('div', 'omSgS', tt(mixing ? 'svidMixingSub' : 'svidWorkingSub')));
+  }
+  function draw(box, c, w){
+    w.__svBar = null;
+    var h = el('div', 'omSgT', '🎬 ' + tt(c.state === 'vdone' ? 'svidReady' : 'svidTitle')); box.appendChild(h);
+    if(c.title){ var s = el('div', 'omSgS', '🎵 ' + c.title); s.dir = 'auto'; box.appendChild(s); }
+    if(c.state === 'vform') form(box, c); else if(c.state === 'vdone') done(box, c, w); else wait(box, c, w);
+  }
+  function recheck(id){
+    if(live[id]) return;
+    live[id] = 'gen'; set(id, { state: 'vgen', err: '' });
+    follow(id).catch(function(e){ __swallow(e, 'svid:resume'); }).then(function(){ delete live[id]; K.refresh(id); K.wallet(); });
+  }
+  /** بطاقة علقت من جلسة سابقة */
+  function resume(c){
+    if(live[c.id]) return;
+    if(c.state === 'vmix' && !c.err) patch(c.id, { err: tt('svidEMix') });
+    else if(c.state === 'vgen' && !c.err){
+      if(c.task && K.marked(c.id)) setTimeout(function(){ recheck(c.id); }, 0);
+      else if(!c.task) patch(c.id, { state: 'vform', err: tt('svidELost') });
+      else if(Date.now() - (c.t0 || 0) > OLD_MS) patch(c.id, { err: tt('songOffline') });
+    }
+  }
+
+  /** بطاقة فيديو جديدة تحت الأغنية — بلا خصم */
+  function open(sid, desc){
+    var s = find(sid), p = K.projOf(sid); if(!s || !p) return;
+    var c = null;
+    p.messages.forEach(function(m){ var x = m && m.cards && m.cards.kind === 'song' && m.cards.song; if(x && x.v && x.from === sid && x.state === 'vform' && !x.clips) c = x; });
+    if(c){ if(desc) set(c.id, { desc: desc, err: '' }); }
+    else{
+      c = { v: 1, id: 'sv' + K.newJob(), state: 'vform', from: sid, sid: s.sid || '', gift: s.gift || '', title: s.title || '', type: s.type, lines: s.lines || [], desc: desc || '', shape: 'tall', words: true, clips: 0 };
+      p.messages.push({ role: 'assistant', _sys: 'song', content: tt('svidIntro'), cards: { kind: 'song', song: c } });
+      p.updatedAt = Date.now(); K.touch(p); K.persist();
+      redraw();
+    }
+    show(c.id);
+    return c;
+  }
+  function show(id){ setTimeout(function(){ var m = K.mounted[id]; if(m && m.isConnected && m.scrollIntoView) m.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); }
+
+  /* ───── «سوّ لها فيديو خيل تركض» في المحادثة ───── */
+  var VID = '(?:ال)?(?:مقطع\\s+)?(?:[فڤ]ي?ديو كليب|[فڤ]ي?ديو|كليب)', END = '(?=$|[\\s:،,.!؟?])', PRON = '(?:لها|له|عليها|عليه|معها)';
+  var WANT = '(?:ابي|ابا|ابيك|اباك|ابغي|ابغا|ابغاك|اريد|اريدك|ودي|بغيت|نبي|نبغي|بدي|عايز|عاوز|احتاج|عطني|اعطني|ممكن|تقدر|تقدرين)';
+  var VERB = '(?:سو|سوي|سوو|سولي|سويلي|تسوي|تسويلي|اسوي|نسوي|اعمل|اعملي|تعمل|تعملي|اصنع|تصنع|انشي|انشئ|ولد|جهز|جهزلي|تجهز|طلع|طلعلي|تطلع|ركب|ركبلي|تركب|حط|حطي|تحط|ضيف|ضيفلي|تضيف|اضف|اضيف|صمم|تصمم)';
+  var DO = '(?:(?:والحين|والان)\\s+)?(?:(?:' + WANT + '\\s+)?' + VERB + '|' + WANT + ')(?:\\s+(?:لي|لنا))?';
+  /* أغنيته هو: معرّفة أو مضافة إليه. «لأغنية الأماكن» أغنية أخرى */
+  var NOUN = '(?:اغنيه|شيله|نشيد|انشوده)', THE = '(?:(?:هذي|هذه|هذا)\\s+(?:ال)?|هال|ال)' + NOUN;
+  var OF_SONG = '(?:(?:لل' + NOUN + '|(?:ل|علي\\s+|مع\\s+|حق\\s+)' + THE + ')|(?:ل|علي\\s+|مع\\s+|حق\\s+)(?:اغنيتي|شيلتي|انشودتي))';
+  var EN_DO = '(?:(?:i want|i need|we need|i would like|i\'d like)(?: you)?(?: to)? )?(?:(?:make|create|add|do|generate|produce|get|give)(?: me| us)? )?(?:an? |the )?(?:music )?(?:video|clip)(?: clip)? (?:for|to) ';
+  var EN_END = '(?=\\s*(?:$|[.,!:?]|(?:with|showing|where|of|about|please|now)\\b))';
+  var P_NAMED = [new RegExp('^' + DO + '\\s+' + OF_SONG + '\\s+' + VID + END), new RegExp('^' + DO + '\\s+' + VID + '\\s+' + OF_SONG + END), new RegExp('^(?:حول|حولي|سو|سوي|خل|خلي)\\s+(?:' + THE + '|اغنيتي|شيلتي)\\s+(?:الي\\s+|ل|ك)?' + VID + END),
+    new RegExp('^' + EN_DO + '(?:the|this|my) (?:song|nasheed)' + EN_END), new RegExp('^(?:turn|make) (?:the|this|my) (?:song|nasheed) (?:into )?an? (?:music )?video' + EN_END)];
+  var P_IT = [new RegExp('^' + DO + '\\s+' + PRON + '\\s+' + VID + END), new RegExp('^' + DO + '\\s+' + VID + '\\s+(?:(?:لها|عليها|معها)' + END + '|(?:له|عليه)(?=\\s*(?:$|[:،,.!؟?]|و?(?:فيه|يطلع|يكون|تطلع)\\s|عن\\s)))'),
+    new RegExp('^(?:سوها|سويها|خلها|خليها|حولها|حوليها|ابيها|ابغاها|اباها)\\s+(?:الي\\s+|ل)?' + VID + END), new RegExp('^' + EN_DO + '(?:it|this)' + EN_END), new RegExp('^(?:turn|make) it (?:into )?a (?:music )?video' + EN_END)];
+  var BARE = new RegExp('^' + VID + '\\s+' + OF_SONG + END); // «ممكن فيديو للأغنية؟»
+  var LEAD = /^[\s:،,.!]*(?:(?:و?(?:يطلع|يكون|تطلع|يظهر) فيه|و?فيه|عن|في|من|showing|with|where|about|of)(?=\s)\s*)?/;
+  var OTHERS = /^\s*(?:الوطني|القديمه|المشهوره|حق\s|(?:الجديده|الاخيره) حق\s|لل?فنان|من (?:ال)?يوتيوب|(?:اللي|الي|التي) (?:نزلت|سمعتها|غناها|غنتها)|of\s)/; // أغنية موجودة لغيره
+  var FILL = '(?:هذا|هذي|هذه|هاي|نفسها|(?:اللي|الي|التي) (?:سويتها|سويناها|فوق|قبل)|لو سمحتي?|من فضلك|تكفي|تكفون|الحين|الان|بسرعه|و?شكرا|مشكور|تسلم|الله (?:يعافيك|يخليك|يعطيك العافيه)|يا بطل|please|now|thanks|thank you(?: so much)?)';
+  var FILL_A = new RegExp('^[\\s:،,.!]*' + FILL + END), FILL_Z = new RegExp('(?:^|[\\s،,.!]+)' + FILL + '$'), TAIL = /[\s،,.!؟?]+$/;
+  /** يرجع {named, desc} أو null */
+  function askVideo(text){
+    var raw = String(text || '').trim(); if(!raw || raw.length > 700) return null;
+    var h0 = S.flat(raw), h = h0.replace(K.POLITE, ''), polite = h !== h0, m = null, named = false;
+    if(/[؟?]\s*$/.test(raw) && !polite) return null;
+    P_NAMED.forEach(function(x){ if(!m && (m = x.exec(h))) named = true; });
+    if(!m && polite && (m = BARE.exec(h))) named = true;
+    if(!m) P_IT.forEach(function(x){ if(!m) m = x.exec(h); });
+    if(!m) return null;
+    var rest = h.slice(m[0].length);
+    if(named && OTHERS.test(rest)) return null;
+    return { named: named, desc: scene(raw, rest) };
+  }
+  function scene(raw, rest){
+    var x, n;
+    /* المجاملة والإشارة («هذي»، «لو سمحت»، «الحين») ليست وصفًا يُدفع عليه */
+    while((x = FILL_A.exec(rest)) && x[0]) rest = rest.slice(x[0].length);
+    rest = rest.slice(LEAD.exec(rest)[0].length);
+    var own = K.rawFrom(raw, rest.length);
+    do{ n = rest.length; rest = rest.replace(TAIL, '').replace(FILL_Z, ''); }while(rest.length < n);
+    return rest.trim().length >= 3 ? K.rawTo(own, rest.length).trim().slice(0, MAX_DESC) : '';
+  }
+  /* v-music-upload: مع مقطعه المرفق يكفي «سوّ فيديو خيل تركض» أو «حوّله لفيديو» — المقصود هو المقطع. يرجع الوصف أو null */
+  var CLIP = '(?:(?:ل|لل|من|علي|مع|حق|ب)\\s*)?(?:(?:هذا|هذي|هذه|هال)\\s*)?(?:ال)?(?:مقطع|صوت|تسجيل|موسيقي|ملف|اغنيه|شيله|نشيد|انشوده|لحن)(?:\\s+(?:الموسيقي|الصوتي))?(?:\\s+(?:هذا|هذي|هذه)(?=$|[\\s:،,.!؟?]))?';
+  var EN_CLIP = '(?:(?:the|this|my) (?:song|clip|audio|music|track|file|recording|nasheed)(?: (?:file|clip))?|it|this|that)', Q_BARE = /(?:^|\s)(?:وين|وش|شو|ايش|ليش|متي|منو|لمنو|لمن|مين|بس|لكن|لا|مو|(?:ال)?كلمات\S*|but|what|who|where|why|is|was)(?=$|[\s،,.!؟?])/;
+  var P_CLIP = [new RegExp('^' + DO + '\\s+(?:' + CLIP + '\\s+)?' + VID + END), new RegExp('^(?:(?:' + WANT + '\\s+)?[اتن]?(?:حول|حولي|سو|سوي|خل|خلي|حط|حطي|ركب)(?:ه|ها|ي?لي|ي?له|ي?لها|يه|يها)?|(?:ابي|ابغا|ابا|اريد)(?:ه|ها))(?:\\s+(?:' + PRON + '|منها|منه))?(?:\\s+' + CLIP + ')?\\s+(?:الي\\s+|في\\s+|علي\\s+|ل|ك)?' + VID + END),
+    new RegExp('^(?:(?:i want|i need|i\'d like)(?: to)? )?(?:(?:please )?(?:make|create|add|do|generate|produce|turn|convert|change)(?: me| us| ' + EN_CLIP + ')?(?: into| to)? )(?:an? |the )?(?:music )?video(?: clip)?(?=$|[\\s:,.!?])'), /^(?:i want|i need|i'd like) (?:an? |the )?(?:music )?video(?: clip)?(?=$|[\s:,.!?])/],
+    P_BARE = [new RegExp('^' + VID + END), /^(?:an? |the )?(?:music )?video(?: clip)?(?=$|[\s:,.!?])/];
+  var OF_CLIP = new RegExp('^\\s*(?:' + CLIP + '|(?:لها|له|عليها|عليه|معها|معه)|(?:for|from|of|with|to|using) ' + EN_CLIP + ')' + END), ON_IT = /^\s*و?(?:اكتب|حط|مع)\s+(?:ال)?كلمات(?:ه|ها)?(?:\s+(?:عليه|عليها|فوقه|فيه))?(?=\s*(?:$|[،,.!؟?]))/;
+  var HAS_VID = new RegExp('(?:^|\\s)' + VID + END + '|\\bvideo\\b');
+  /** strict: جملة بعد البطاقة لا معها — الفيديو المذكور قد يكون غير فيديو المقطع */
+  function askClip(text, strict){
+    var raw = String(text || '').trim(), q = askVideo(raw); if(q) return q.desc;
+    if(!raw || raw.length > 700) return null;
+    var h0 = S.flat(raw), h = h0.replace(K.POLITE, ''), m = null;
+    P_CLIP.forEach(function(x){ if(!m) m = x.exec(h); });
+    if(!m && !(/[؟?]\s*$/.test(raw) && h === h0) && !Q_BARE.test(h)) P_BARE.forEach(function(x){ if(!m) m = x.exec(h); });
+    if(m) return scene(raw, h.slice(m[0].length).replace(OF_CLIP, '').replace(ON_IT, ''));
+    /* ذكر الفيديو بصيغة أخرى («يا عمران سو فيديو»، «use this in a video»): البطاقة المجّانيّة تسأله، لا سماع مدفوع */
+    return !strict && h.length <= 120 && !/[؟?]\s*$/.test(raw) && !Q_BARE.test(h) && HAS_VID.test(h) ? '' : null;
+  }
+  var ALL_VID = new RegExp('(^|\\s)' + VID + END + '|\\b(?:music )?video(?: clip)?\\b', 'g');
+  /** هل يقصد المقطع؟ «سو مقطع فيديو عن دبي» و«فيديو فيه صوت البحر» لا؛ «سو فيديو للمقطع» و«حوله لفيديو» نعم */
+  function ofClip(text){
+    var h = S.flat(text).trim(), x = h.replace(ALL_VID, ' ');
+    if(/يوتيوب|youtube|الوطني|المشهور|القديم|الاصلي/.test(h)) return false; // أغنية أخرى
+    return /(?:^|\s)(?:ل|ب|ع)?(?:ال|هال|لل)(?:مقطع|ملف|صوت|تسجيل|لحن|اغنيه|شيله|نشيد|انشوده|موسيقي)(?=[\s،,.!؟?]|$)/.test(x) || /(?:^|\s)(?:هذا|هذي|هذه) (?:ال)?(?:مقطع|ملف|صوت|تسجيل|لحن|اغنيه|شيله|نشيد)/.test(x)
+      || /(?:^|\s)(?:[اتن]?(?:حول|حولي|سو|سوي|سوي?ل|خل|خلي|ابي|ابغا|ابا|اريد)(?:ه|ها)|منه|منها)(?=\s)/.test(h) || /(?:^|\s)[اتن]?(?:سو|سوي|حط|حطي|ركب|ضيف|اعمل|صمم)\s+(?:له|لها|عليه|عليها)(?=\s)/.test(h) || /\s(?:له|لها)[\s،,.!؟?]*$/.test(h)
+      || /\b(?:for|from|of|with|to|using|turn|convert|make) (?:it|this|(?:the|this|my) (?:song|clip|audio|track|music|recording|file))(?=\s*(?:$|[,.!?]|into|to|a\b|with))/.test(x);
+  }
+  function send(text){
+    var q = askVideo(text), last = !q && (((getCurrent() || {}).messages || []).slice(-1)[0]), lc = last && ((last.cards && last.cards.kind === 'song' && last.cards.song) || (last._clip && find(last._clip)));
+    if(!q && lc && lc.own && ofClip(text)){ var cd = askClip(text, true); if(cd !== null) q = { named: true, desc: cd }; }
+    if(!q) return false;
+    var mode = String(window.__omMode || '');
+    if(mode === 'cc' || mode.indexOf('image') === 0 || window.__agentModeOn === true) return false; // وضع اختاره بنفسه (كالأغنية)
+    if((typeof pendingAttachments !== 'undefined' && pendingAttachments && pendingAttachments.length) || window.__chatEditRequest) return false;
+    var cur = getCurrent(), ms = (cur && cur.messages) || [], sid = '', soon = null, first = true;
+    for(var i = ms.length - 1; i >= 0 && i >= ms.length - 12 && !sid && !soon; i--){
+      var m = ms[i]; if(!m || m.role !== 'assistant') continue;
+      var c = (m.cards && m.cards.kind === 'song' && m.cards.song) || (m._clip && find(m._clip)); // v-music-upload: جواب عن مقطعه = المقطع نفسه
+      if(!c && first && !q.named) return false; // «سوّ لها فيديو» بعد شيء غير الأغنية = لذلك الشيء
+      if(c && c.v){ if(find(c.from)) sid = c.from; }
+      else if(c && c.state === 'done') sid = c.id;
+      else if(c) soon = c; // أحدث أغنية لم تُلحَّن بعد: بطاقة الفيديو تأتي بعدها، لا على أغنية أقدم
+      first = false;
+    }
+    if(!sid && !soon) return false;
+    ms.push({ role: 'user', content: text });
+    if(soon){ cur.updatedAt = Date.now(); set(soon.id, { video: q.desc || '1' }); show(soon.id); }
+    else if(!open(sid, q.desc)) return false;
+    K.clearPrompt(); renderAll(); K.persist();
+    return true;
+  }
+  /** «سوّ شيلة عن الخيل مع فيديو فيه خيل تركض» ← {song, desc}: الأغنية أوّلًا وبطاقة الفيديو بعدها */
+  function split(text){
+    var raw = String(text || ''), nl = raw.search(/\n/), head = nl < 0 ? raw : raw.slice(0, nl), h = S.flat(head);
+    var m = /\s+(?:و\s?(?:ابي|ابا|ابغي|ابغا|اريد|بغيت|ودي)\s+)?(ومعها\s+|معها\s+|ومع\s+|مع\s+|و\s?)(?:مقطع\s+)?(?:[فڤ]يديو كليب|[فڤ]يديو|كليب)(?=$|[\s:،,.!؟?])/.exec(h) || /\s+(with|and) (?:a )?(?:music )?(?:video(?: clip)?|clip)\b(?! (?:games?|gaming|gamer|cameras?|editing|editors?|production|studio|calls?|store|shop|on)\b)/.exec(h);
+    if(!m || (/^(?:و\s?|and)$/.test(m[1]) && /(?:صور|صوره|تصوير|مونتاج|photos?)$/.test(h.slice(0, m.index)))) return null; // «محلّ صور وفيديو»
+    var tail = h.slice(m.index + m[0].length), before = K.rawTo(head, m.index), after = tail ? K.rawFrom(head, tail.length) : '';
+    var d = /^\s*(?:و?(?:يطلع|يكون|تطلع|يظهر) فيه|و?فيه|عن|showing|with|where|about|of)\s+/.exec(tail), t = tail.replace(/^[\s:،,.!؟?]+/, '');
+    var hers = /^(?:لها|له)\s+/.exec(t), scene = d ? tail.slice(d[0].length) : hers ? t.slice(hers[0].length) : !t || /^[:：]/.test(tail) || K.isDesc(t) || new RegExp('^' + FILL + '$').test(t) ? '' : t;
+    /* «سو أغنية وفيديو عن دبي»: الموضوع للاثنين */
+    var both = scene && /(?:اغنيه|شيله|انشوده|نشيد|موسيقي|لحن|song|nasheed|anthem|jingle|lullaby)$/.test(h.slice(0, m.index)) && /^\s*(?:عن\s|ل\S{2}|about\s|for\s)/.test(tail);
+    return { song: before + (scene && !both ? '' : after) + (nl < 0 ? '' : raw.slice(nl)), desc: scene ? K.rawFrom(head, scene.length).trim().slice(0, MAX_DESC) : '' };
+  }
+
+  S.video = { draw: drawLine, engine: engine, fill: draw, resume: resume, open: open, send: send, split: split, ask: askVideo, askClip: askClip, redraw: redraw, loopArgs: loopArgs, finalArgs: finalArgs, cues: cues, durOf: durOf, assemble: assemble };
+})();
+/* ───────── v-music-upload: مقطع موسيقيّ من جهاز المستخدم (المالك ٢٦ ديسمبر ٢٠٢٦: «إذا أرسلت مقطع موسيقي… لا أستطيع تحميل المقطع الموسيقي») ─────────
+ * كان المرفق الصوتيّ يُرفض بـ«صيغة هذا الملفّ لا تُقرأ نصًّا — أرسله PDF أو DOCX…». الآن شريحة 🎵 (app-32 يصنعها)، وعند الإرسال:
+ *   بطاقة أغنية (app-45، own:1) يسمعها منها، ينزّلها، ويسوّي لها فيديو (app-46). الملفّ يبقى على جهازه ولا يُخصم شيء.
+ *   «سوّ فيديو خيل تركض» معها ← بطاقة الفيديو تُفتح بوصفه. وأيّ كلام آخر («وش يقول؟»، «اكتب الكلمات») ← يُسمع المقطع بمحرّك «شاهد الفيديو»
+ *   وبسعره القائم (نقطة + نقطتان لكلّ دقيقة)، والجواب رسالة تحت البطاقة. بلا كلام = البطاقة وحدها، وعليها زرّ «اكتب كلماته» بسعره.
+ * لا رابط إهداء لمقطع مرفوع: قد لا يملك حقّه. ١٤ لغة بمفاتيح au*. */
+(function(){
+  'use strict';
+  var S = window.__omranSong; if(!S || !S.kit) return;
+  var K = S.kit, el = K.el, btn = K.btn, tt = K.tt, find = K.find, said = {}, gone = {}, line = Promise.resolve(); // said: ما يُسمع الآن وحالته · line: طابور السماع · gone: ملفّه ليس على هذا الجهاز
+  function cost(sec){ var c = window.__omranCosts || {}, a = Number(c.video_watch_base), b = Number(c.video_watch_min); return a >= 0 && b > 0 ? a + b * Math.max(1, Math.ceil((sec || 0) / 60)) : 0; }
+  function priced(c){ var n = K.isOwner() ? 0 : cost(c.dur); if(n && !c.dur) n += '+'; /* مدّة لم يعرفها المتصفّح: السعر من هنا فأعلى */ return (c.q ? '🔁 ' + (c.q.length > 40 ? c.q.slice(0, 39) + '…' : c.q) : '📝 ' + tt('auListen')) + (n ? ' — ' + K.fill(tt('songPts'), { n: n }) : ''); }
+  function send(text){
+    var at = (typeof pendingAttachments !== 'undefined' && pendingAttachments) || [], a = at.filter(function(x){ return x && x.isAudioClip; })[0];
+    if(!a) return redo(text) || ask(text);
+    var asked = String(text || '').trim(); text = asked;
+    /* كلام لوضع آخر (صورة، كود) أو لملفّ آخر مرفق: المقطع بطاقة، والكلام يكمل طريقه — لا سماع مدفوع لسؤال ليس له */
+    var scene = text && S.video ? S.video.askClip(text) : null;
+    var away = !!text && scene === null && !HEAR.test(norm(text)) && (modeOn() || at.some(function(x){ return x && !x.isAudioClip && !x.error; }));
+    if(away) text = '';
+    var cur = getCurrent(), name = String(a.name || '').replace(/\.[a-z0-9]{2,4}$/i, '').trim().slice(0, 80);
+    if(!cur){ cur = { id: 'p_' + Date.now(), title: '', messages: [], code: '', codeType: 'html' }; state.projects.push(cur); state.currentId = cur.id; }
+    if(cur.messages.length === 0) cur.title = (text || name || '').slice(0, 30);
+    var id = 'sd' + K.newJob(), ext = (/\.([a-z0-9]{2,4})$/i.exec(a.name || '') || [])[1];
+    var um = { role: 'user', content: text || name || tt('songReady'), attachments: [{ name: a.name, isImage: false, isAudioClip: true, label: a.label, durationSec: Math.round(a.durationSec || 0) }] };
+    var ed = window.__chatEditRequest;
+    if(ed && ed.projectId === cur.id && ed.index >= 0 && ed.index < cur.messages.length) cur.messages.splice(ed.index, cur.messages.length - ed.index, um); else cur.messages.push(um);
+    cur.messages.push({ role: 'assistant', _sys: 'song', content: tt('auReady'), cards: { kind: 'song', song: { id: id, own: 1, state: 'done', title: name, lines: [], ext: String(ext || ((/webm|ogg|opus|wav|flac|aac|mp4|m4a/i.exec(a.mime || '') || ['mp3'])[0]).replace(/mp4/i, 'm4a')).toLowerCase(), mime: a.mime || '', dur: a.durationSec || 0, bytes: a.size } } });
+    K.blobs[id] = a.blob;
+    idbSet('song-' + id, a.blob).catch(function(e){ __swallow(e, 'clip:keep'); K.patch(id, { unsaved: 1 }); K.refresh(id); });
+    cur.updatedAt = Date.now(); cur.lastMsgWasImageEdit = false; window.__chatEditRequest = null;
+    try{ if(typeof setChatEditNotice === 'function') setChatEditNotice(false); }catch(e){ __swallow(e, 'clip:edit'); }
+    if(!away) K.clearPrompt();
+    pendingAttachments = at.filter(function(x){ return x !== a; }); renderAttachStrip();
+    document.body.classList.remove('omranWelcome');
+    renderAll(); K.persist();
+    if(scene !== null) S.video.open(id, scene);
+    else if(text) listen(id, text);
+    if(away) return send(asked); // بقيّة المقاطع بطاقات، ثمّ يكمل الكلام في طريقه العاديّ
+    if(pendingAttachments.some(function(x){ return x && x.isAudioClip; })) return send('');
+    return true;
+  }
+  function modeOn(){ var m = String(window.__omMode || ''); return m === 'cc' || m.indexOf('image') === 0 || window.__agentModeOn === true; }
+  function norm(x){ return S.flat(x).trim().replace(K.POLITE, ''); }
+  function clipOf(m){ return (m && ((m.cards && m.cards.kind === 'song' && m.cards.song) || (m._clip && find(m._clip)))) || null; }
+  /** «إعادة الرد» وتحرير السؤال: البطاقة تبقى ويُعاد السماع لها. كان الطريق العاديّ يقصّ البطاقة والجواب المدفوع */
+  function redo(text){
+    var ed = window.__chatEditRequest, cur = getCurrent(); text = String(text || '').trim();
+    if(!ed || !cur || ed.projectId !== cur.id || !text || pendingAttachments.length) return false;
+    var u = cur.messages[ed.index], n = cur.messages[ed.index + 1], c = clipOf(n), mine = !!u && (u.attachments || []).some(function(x){ return x && x.isAudioClip; });
+    if(!c || !c.own || (!mine && (modeOn() || !HEAR.test(norm(text))))) return false;
+    if(said[c.id]) return true;
+    var same = mine && text === String(u.content || '').trim() && text === c.title, at = ed.index + (n._clip ? 1 : 2); // أُرسل بلا كلام: نصّه اسم الملفّ لا سؤال
+    window.__chatEditRequest = null;
+    try{ if(typeof setChatEditNotice === 'function') setChatEditNotice(false); }catch(e){ __swallow(e, 'clip:redo'); }
+    K.clearPrompt();
+    var scene = same || !S.video ? null : S.video.askClip(text);
+    if(scene !== null){ u.content = text; cur.messages.splice(at); }
+    cur.updatedAt = Date.now(); K.touch(cur); renderAll(); K.persist();
+    if(scene !== null) S.video.open(c.id, scene);
+    else if(!same) listen(c.id, text, { u: u, tail: cur.messages.slice(at) });
+    return true;
+  }
+  /* المحرّك يوثّق MP3 وWAV وAAC وFLAC. غيرها (m4a من مسجّل الجوّال، ogg/opus من واتساب، webm) يُحوَّل هنا إلى WAV أحاديّ ١٦ ك.هرتز،
+     وهو كلّ ما يسمعه المحرّك أصلًا؛ وما تعذّر فكّه يُرسل كما هو ويحكم الخادم. */
+  async function plain(b, name, mime){
+    if(/\.(mp3|wav|aac|flac)$/i.test(name) || /^audio\/(mpeg|mp3|wav|x-wav|aac|flac)$/i.test(mime)) return null;
+    try{
+      var AC = window.OfflineAudioContext || window.webkitOfflineAudioContext, rate = 16000, d = await new AC(1, 1, rate).decodeAudioData(await b.arrayBuffer());
+      var n = d.length, ch = d.numberOfChannels, v = new DataView(new ArrayBuffer(44 + n * 2)), chans = [], i, k;
+      var str = function(at, x){ for(var q = 0; q < x.length; q++) v.setUint8(at + q, x.charCodeAt(q)); };
+      str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, d.sampleRate, true); v.setUint32(28, d.sampleRate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+      for(k = 0; k < ch; k++) chans.push(d.getChannelData(k));
+      for(i = 0; i < n; i++){ var x = 0; for(k = 0; k < ch; k++) x += chans[k][i]; x = Math.max(-1, Math.min(1, x / ch)); v.setInt16(44 + i * 2, x * 32767, true); }
+      return { blob: new Blob([v.buffer], { type: 'audio/wav' }), dur: d.duration };
+    }catch(e){ __swallow(e, 'clip:decode'); return null; }
+  }
+  /** يسمع المقطع ويكتب الجواب رسالةً (‎_clip يربطها بمقطعها: «سوّ لها فيديو» بعدها يعرف المقصود). واحد بعد واحد: للحساب رفع واحد مفتوح */
+  function listen(id, text, swap){
+    var c = find(id); if(!c || said[id]) return;
+    K.patch(id, { q: text }); K.persist(); // السؤال على البطاقة قبل كلّ شيء: يبقى لو طُلب الدخول أو أُغلقت الصفحة
+    if(!K.token()){ K.refresh(id); if(typeof window.requireLogin === 'function') window.requireLogin('guestLimit'); return; }
+    said[id] = tt('auUploading') + ' 0%'; K.refresh(id);
+    return (line = line.then(function(){ return hear(id, text, swap); }).catch(function(e){ __swallow(e, 'clip:line'); }));
+  }
+  /* رقم المهمّة لا يُمحى إلّا بالنجاح: انقطع الخطّ أو الدالّة بعد الخصم، فالإعادة تسأل الخادم عنها أوّلًا (بلا رفع ولا خصم ثانٍ، ولا حاجة
+     للملفّ نفسه). وما محاه الخادم يردّ not_found فيُرفع من جديد. swap: «إعادة الرد» — الجواب القديم يبقى حتّى ينجح الجديد */
+  async function hear(id, text, swap){
+    var out = '', c = find(id), cur = K.projOf(id), b = null;
+    if(!c || !cur){ delete said[id]; return; } // حُذفت المحادثة وهو ينتظر دوره: لا رفع ولا خصم
+    try{
+      b = await K.blobOf(c);
+      var job = c.jobQ === text ? c.job || '' : '', name = (c.title || 'audio') + '.' + (c.ext || 'mp3'), mime = c.mime || (b && b.type) || '', f = b, w = b && await plain(b, name, mime);
+      if(w){ f = w.blob; mime = 'audio/wav'; name = 'audio.wav'; }
+      if(!b && !job) out = '⚠️ ' + tt(K.lost(id));
+      else out = await window.omranWatchAnswer(cur, text, { isAudioClip: true, blob: f, size: f ? f.size : 0, mime: mime, name: name, durationSec: (w && w.dur) || c.dur || 0,
+        job: job, onJob: function(j){ K.patch(id, { job: j, jobQ: text }); K.persist(); } }, function(m){ said[id] = m; paint(id); });
+    }catch(e){ __swallow(e, 'clip:listen'); out = '⚠️ ' + tt('auFailed'); }
+    delete said[id];
+    var ok = !!out && out.indexOf('⚠️') !== 0, p = K.projOf(id);
+    if(!ok && !b && K.lost(id) === 'songGone') gone[id] = 1;
+    K.patch(id, ok ? { q: '', job: '', jobQ: '' } : { q: text });
+    if(p){
+      var m = { role: 'assistant', content: out, _clip: id }, ms = p.messages, ed = window.__chatEditRequest, k; if(ok) m._lv = level(text); else m._sys = 'song';
+      if(ok && swap && ms.indexOf(swap.u) !== -1){ swap.u.content = text; k = ms.indexOf(swap.tail[0]); ms = p.messages = ms.filter(function(x){ return swap.tail.indexOf(x) === -1; }); }
+      if(!(k >= 0)){
+        k = ms.length;
+        /* ردّ آخر يُكتب الآن في المحادثة: الجواب قبل سؤاله، فزرّ الإيقاف يحفظ ما كُتب حين يكون السؤال آخر رسالة */
+        if(typeof __omranRuns !== 'undefined' && __omranRuns[String(p.id)]){ while(k > 0 && ms[k - 1].role !== 'user') k--; k = k > 0 ? k - 1 : ms.length; }
+      }
+      ms.splice(k, 0, m); if(ed && ed.projectId === p.id && ed.index >= k) ed.index++;
+      p.updatedAt = Date.now(); K.touch(p);
+    }
+    K.persist(); K.refresh(id); K.wallet();
+    if(S.video) S.video.redraw(); else renderAll(true);
+  }
+  function paint(id){ var w = K.mounted[id]; if(w && w.__say) w.__say.textContent = said[id] || ''; }
+  /* «وش يقول؟» بعد بطاقة المقطع مباشرة: المزوّد لا يسمع الملفّ، فالسؤال يذهب للمقطع. السماع يُخصم، فالجملة كلّها تُطابَق من أوّلها
+     لآخرها: «اكتب لي كلمات تهنئة» و«وش يقول القانون…» و«اسمع، أنا زعلان» كلام عاديّ لا علاقة له بالمقطع */
+  var LYR, SAYS, HEAR = (function(){
+    var C = '(?:(?:هذا|هذي|هذه)\\s+(?:ال)?|هال|لل|ال)(?:مقطع|اغنيه|شيله|نشيد|انشوده|تسجيل|ملف|صوت|لحن|كليب|موسيقي)(?:\\s+(?:الصوتي|الموسيقي))?(?:\\s+(?:هذا|هذي|هذه))?', Q = '(?:وش|شو|ايش|شنو|ماذا|ايه)';
+    var W = '(?:(?:كلمات|كلام)(?:ه|ها)|(?:ال|هال)(?:كلمات|كلام)|(?:كلمات|كلام)\\s+' + C + '|(?:اللي\\s+)?(?:يقوله|تقوله|يقولها|يقولونه|يغنيه|تغنيه)|' + Q + '\\s+يقول)';
+    var L = '(?:الي\\s+|بال|لل|ل|ب)(?:ال)?(?:لغه\\s+)?(?:ال)?(?:عربي|انجليزي|انقليزي|انكليزي|فرنسي|هندي|اردو|اوردو|تركي|اسباني|فصحي)\\S*';
+    var Z = '(?:\\s+(?:(?:في|من|حق|ب)?\\s*' + C + '|' + L + '|كامله?|كلها|كله|بالضبط|لو سمحتي?|من فضلك|تكفي|هنا|فيه|فيها|مكتوبه|شكرا|الحين|لي|بسرعه))*[\\s؟?!.،]*$';
+    var V = '(?:(?:ابي|ابا|ابغي|ابغا|اريد|ودي)ك?\\s+)?(?:[ات]?(?:كتب|فرغ|طلع|ستخرج)|ت?ترجم)(?:لي|ي)?', GET = '(?:ابي|ابا|ابغي|ابغا|اريد|احتاج|هات|هاتي|عطني|اعطني)';
+    var EN = '(?: (?:please|of (?:it|this|the) ?(?:song|clip)?|in \\w+))*[\\s.!?]*$';
+    LYR = new RegExp('^(?:' + ['(?:(?:' + V.replace('|ت?ترجم', '') + '|' + GET + '|(?:' + Q + '|ما)(?:\\s+هي)?)(?:\\s+لي)?\\s+)?' + W + Z, '[ت]?فرغ(?:لي)?(?:ه|ها|\\s+(?:لي\\s+)?' + C + ')' + Z, '[ت]?حول(?:ه|ها|\\s+' + C + ')\\s+(?:الي\\s+|ل)(?:نص|كتابه|كلام)' + Z,
+      '(?:(?:what are|write|give me|get|show me)(?: down)?(?: me)? )?(?:the|its|his|her) (?:words|lyrics)' + EN, '(?:lyrics|transcribe(?: (?:it|this|the (?:song|clip|audio)))?)' + EN].join('|') + ')');
+    SAYS = new RegExp('^(?:' + Q + '\\s+(?:(?:اللي|قاعد|جالس|هو)\\s+)?[يت](?:قول|غني)|what(?: does| do|\'s| is| are)? \\w+(?: \\w+)? (?:say|sing))');
+    return new RegExp('^(?:' + [
+      Q + '\\s+(?:(?:اللي|قاعد|جالس|هو)\\s+)?(?:(?:يقول|يغني)(?:ون|ه)?(?:\\s+(?:المغني|المطرب|الفنان))?|(?:تقول|تغني)\\s+' + C + ')' + Z,
+      '(?:' + Q + '|ما)\\s+(?:هي\\s+)?(?:' + W + '|معني\\s+(?:' + C + '|' + W + '))' + Z, '(?:(?:' + V + '|' + GET + ')(?:\\s+لي)?\\s+)?' + W + Z,
+      '(?:ت?ترجم|[ت]?فرغ|[ت]?لخص)(?:لي)?(?:ه|ها|\\s+(?:لي\\s+)?' + C + ')' + Z, '[ت]?حول(?:ه|ها|\\s+' + C + ')\\s+(?:الي\\s+|ل)(?:نص|كتابه|كلام)' + Z,
+      'اسمع(?:ه|ها|\\s+' + C + ')\\s+و(?:قول|عطني|اكتب).{0,40}$', '(?:من|منو|مين)\\s+(?:هو\\s+)?(?:(?:اللي\\s+)?يغني(?:ها|ه)?|المغني|المطرب|الفنان|صاحب\\s+' + C + ')' + Z,
+      Q + '\\s+(?:اسم|نوع)\\s+' + C + Z, 'عن\\s+' + Q + '\\s+(?:تتكلم|يتكلم|تحكي|يحكي)(?:\\s+' + C + ')?' + Z,
+      "(?:what(?: does| do|'s| is| are)? (?:he|she|it|they|the singer|the song|the clip)(?: say(?:ing)?| sing(?:ing)?|(?= about))(?: about)?|what are the (?:words|lyrics)|(?:give me|get|show me) (?:the|its|his|her) (?:words|lyrics)|(?:write|translate|transcribe|summarize)(?: down)?(?: me)? (?:it|this|(?:the|its|his|her|this) (?:words|lyrics|song|clip|audio|track))|(?:the )?lyrics|transcribe|who is (?:singing|the singer)|who sings (?:it|this)|listen to (?:it|this|the (?:song|clip|audio|track)) and .{1,60})(?: (?:please|of (?:it|this|the) ?(?:song|clip)?|(?:in)?to \\w+|in \\w+))*[\\s.!?]*$"
+    ].join('|') + ')');
+  })();
+  var SINGER = /مغني|مطرب|فنان|صاحب|يغني|who (?:is|sings)/, FROM_TEXT = /ترجم|لخص|معني|هالكلام|translat|summar/;
+  /** ما كتبه الجواب: ٢ = الكلمات كاملة، ١ = ما يقوله المقطع. على رسالة الجواب نفسها، فحذفها أو تحريرها يعيد الزرّ */
+  function level(text){ var h = norm(text); return text === tt('auDefaultQ') || lyr(h) ? 2 : SAYS.test(h) && HEAR.test(h) ? 1 : 0; }
+  function lyr(h){ return LYR.test(h) && !SAYS.test(h); }
+  function known(id){ var p = K.projOf(id), n = 0; ((p && p.messages) || []).forEach(function(m){ if(m && m._clip === id && !m._sys) n = Math.max(n, m._lv || 0); }); return n; }
+  function ask(text){
+    var cur = getCurrent(), ms = (cur && cur.messages) || [], last = ms[ms.length - 1], c = clipOf(last), h = norm(text);
+    if(!c || !c.own || said[c.id] || h.length > 300 || !HEAR.test(h) || /^\s*أسمع/.test(text) || modeOn() || window.__chatEditRequest || pendingAttachments.length) return false;
+    /* الجواب فوق في المحادثة: «ترجمها» و«لخّصه» يجيبها المزوّد منه بلا سماع ولا خصم ثانٍ. والملفّ الغائب عن هذا الجهاز لا يُسمع أصلًا */
+    var n = known(c.id), after = last._clip && !last._sys;
+    if(gone[c.id] || (after && !SINGER.test(h) && (FROM_TEXT.test(h) || n === 2 || (n === 1 && !lyr(h))))) return false;
+    ms.push({ role: 'user', content: text }); cur.updatedAt = Date.now(); K.clearPrompt(); renderAll(); K.persist();
+    listen(c.id, text);
+    return true;
+  }
+  /** حُذفت المحادثة: ملفّات مقاطعه المرفوعة تُحذف من الجهاز معها، إلّا ما بقي في محادثة أخرى */
+  function forget(pid){
+    try{
+      var ids = {};
+      state.projects.forEach(function(p){ if(p.id === pid) (p.messages || []).forEach(function(m){ var c = clipOf(m); if(c && c.own) ids[c.id] = 1; }); });
+      state.projects.forEach(function(p){ if(p.id !== pid) (p.messages || []).forEach(function(m){ var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; if(c) delete ids[c.id]; }); });
+      Object.keys(ids).forEach(function(id){ delete K.blobs[id]; idbDel('song-' + id).catch(function(e){ __swallow(e, 'clip:del'); }); });
+    }catch(e){ __swallow(e, 'clip:forget'); }
+  }
+  function extra(box, c, acts, w){
+    if(said[c.id]){ var s = el('div', 'omSgS', said[c.id]); s.setAttribute('role', 'status'); w.__say = s; box.appendChild(s); }
+    else if(c.q || known(c.id) !== 2){
+      var b = btn('', priced(c), function(){ listen(c.id, c.q || tt('auDefaultQ')); }); acts.appendChild(b);
+      if(!cost() && typeof window.omranLoadCosts === 'function') window.omranLoadCosts().then(function(){ b.textContent = priced(c); }, function(e){ __swallow(e, 'clip:cost'); });
+    }
+    if(c.unsaved) box.appendChild(el('div', 'omSgS', tt('auUnsaved')));
+  }
+  S.clip = { extra: extra, listen: listen, cost: cost };
+  window.omranClipSend = send;
+  window.omranClipForget = forget;
+})();
+/* ───────── v-song-cloud: الأغنية على كلّ أجهزته (المالك ٢٦ ديسمبر ٢٠٢٦: «أبيها تشتغل على كل أجهزتي»، «الي اريده مجاني») ─────────
+ * بطاقة أغنية ملفّها على هذا الجهاز (ملحّنة أو مقطع مرفوع) تُرفع نسختها إلى حسابه في الخلفيّة، واحدة بعد واحدة، قطعًا (api/_lib/song-cloud.js).
+ * والجهاز الآخر لا يحتاج علامة في المحادثة: المعرّف نفسه يُسأل عنه عند التشغيل، ثمّ تبقى نسخته على الجهاز فلا تُنزَّل ثانية.
+ * الخادم بلا مفاتيح مخزن (pass، v-song-pass: «اشغله في الهاتف بدون مفتاح») = نسخة عابرة أسبوعًا: الجديدة تُرفع وحدها، والقديمة حين يطلبها جهاز. الحذف مع المحادثة، وما فات (بلا شبكة، من جهاز آخر، بطاقة سقطت
+ * بتعديل) يحذفه tidy مرّة في اليوم من محادثات الخادم — غياب البطاقة هنا ليس دليل حذف: الخروج من الحساب يفرّغها. ١٤ لغة بمفاتيح songCloud*. */
+(function(){
+  'use strict';
+  var S = window.__omranSong; if(!S || !S.kit) return;
+  var K = S.kit, API = '/api/media?action=song&op=', KEPT = 'aiapp_song_cloud', DAY = 'aiapp_song_cloud_at', WAIT = 'aiapp_song_wait', NEED = 'aiapp_song_need', STOP = 'aiapp_song_stop', MAX = 40 * 1024 * 1024, PART = 4 * 1024 * 1024; // = الخادم
+  var off = false, pass = 0, known = false, looked = 0, late = {}, have = {}, took = {}, more = false, full = 0, waitFor = -1, turn = 0, who = '', filling = null, busy = null, q = {}, silent = [], pump = null, fly = {}, todo = {}, since = 0, polling = false, at = {}, tried = {}, half = {}, line = Promise.resolve(), oldForget = window.omranClipForget; // at: go · done · full · big · pass
+  function list(k){ try{ var a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a.filter(function(x){ return typeof x === 'string'; }) : []; }catch(e){ __swallow(e, 'cloud:list'); return []; } }
+  function put(k, a){ try{ localStorage.setItem(k, JSON.stringify(a.slice(-800))); }catch(e){ __swallow(e, 'cloud:put'); } }
+  function post(op, body, raw, ms){
+    body.token = K.token();
+    return fetch(API + op, { method: 'POST', headers: { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' }, signal: AbortSignal.timeout(ms || 30000), body: raw ? new Blob([JSON.stringify(body) + '\n', raw]) : JSON.stringify(body) });
+  }
+  function kept(id){ return at[id] === 'done' || list(KEPT).indexOf(id) !== -1; }
+  function mark(id){ var a = list(KEPT); if(a.indexOf(id) === -1){ a.push(id); put(KEPT, a); } }
+  function say(id, st){ at[id] = st; var w = K.mounted[id]; if(w && w.__cloud) w.__cloud.textContent = text(id); }
+  function text(id){ var st = kept(id) ? 'done' : at[id]; return st ? '☁️ ' + K.tt({ go: 'songCloudGo', done: 'songCloudOk', full: 'songCloudFull', big: 'songCloudBig', pass: 'songPassOk', later: 'songPassLater' }[st]) : ''; }
+  async function local(id){ if(K.blobs[id]) return K.blobs[id]; try{ return (await K.here(id)) || null; }catch(e){ __swallow(e, 'cloud:idb'); return null; } }
+  /** how: ١ ضُغطت ▶ عليها في جهاز آخر · ٢ تعبر وحدها · لا شيء: جديدة هنا */
+  async function send(id, how){
+    var own = how === 2;
+    if(off || kept(id) || (!own && at[id] === 'pass') || !K.token() || !K.find(id)) return;
+    if(own && waitFor === looked) return; // انتهت حصّة اليوم أو سبقه غيره إلى المكان
+    var b = await local(id); if(!b || !b.size) return;
+    if(b.size > MAX && !pass){ say(id, 'big'); return; }
+    var net = typeof navigator !== 'undefined' && navigator.connection; // بيانات الجوّال: الأغنية نعم، والملفّ الكبير ينتظر الواي فاي
+    if(!how && b.size > 8 * 1024 * 1024 && net && (net.saveData || net.type === 'cellular')) return;
+    try{
+      var r = await post('keep', { auto: own ? 1 : 0, id: id, bytes: b.size, chat: String((K.projOf(id) || {}).id || ''), mime: String(b.type || '').split(';')[0] }), d = await K.json(r);
+      if(!r.ok) throw new Error('keep ' + r.status);
+      if(d.state === 'off'){ off = true; return; }
+      pass = d.pass || 0; known = true; rest();
+      if(d.state === 'go' && !own) say(id, 'go');
+      for(var bad = 0; d.state === 'go';){
+        if(!K.find(id)) return; // حُذفت المحادثة أو خرج من حسابه أثناء الرفع
+        var i = d.from, q = null;
+        try{ r = await post('part', { auto: own ? 1 : 0, id: id, i: i, bytes: b.size, mime: String(b.type || '').split(';')[0] }, b.slice(i * PART, (i + 1) * PART), 180000); q = r.ok ? await K.json(r) : null; if(!q && r.status < 500) throw Object.assign(new Error('part ' + r.status), { stop: 1 }); }
+        catch(e){ if(e.stop) throw e; __swallow(e, 'cloud:part'); }
+        if(q && q.state) d = q; else if(++bad > 3) throw new Error('part'); else await K.sleep(2000 * bad);
+      }
+      if(own){ // القديمة تعبر بصمت: لا وعد على بطاقتها بنسخة تبقى أسبوعًا
+        if(d.state === 'later'){ waitFor = looked; full++; }else full = 0;
+        return;
+      }
+      if(d.state !== 'later') delete late[id];
+      if(d.state === 'done' && d.pass) say(id, 'pass'); // عابرة أسبوعًا: لا علامة «محفوظة»
+      else if(d.state === 'done'){
+        mark(id); say(id, 'done');
+        if((K.find(id) || {}).unsaved){ K.patch(id, { unsaved: 0 }); K.persist(); K.refresh(id); }
+      }else say(id, d.state === 'full' || d.state === 'big' ? d.state : how === 1 && (late[id] = (late[id] || 0) + 1) > 1 ? 'later' : ''); // مرّة قد تكون جهازًا آخر يرفعها الآن
+    }catch(e){ __swallow(e, 'cloud:send'); if(!own) say(id, ''); }
+  }
+  /** بمفاتيح المخزن: بطاقات رُسمت قبل أن يُعرف نوع الحفظ تُرفع الآن؛ وبلا مفاتيح تنتظر أن تُطلب */
+  function rest(){ var ids = Object.keys(todo); todo = {}; if(!pass) ids.forEach(function(id){ line = line.then(function(){ return send(id); }); }); }
+  /** الملفّ · null ليس في حسابه · false تعذّر الآن · 'day' سقف تنزيل اليوم · 'ask' طُلبت من جهازه الآخر · 'big' لا تعبر. القطع التي وصلت تبقى: المحاولة التالية تكمل ولا تبدأ من جديد */
+  function get(c, auto){
+    var f = fly[c.id]; if(f) return auto || !f.auto ? f : f.then(function(b){ return b === 'day' || b === 'ask' ? get(c) : b; }); // حصّة النقل الصامت ليست حصّة ▶
+    f = fly[c.id] = fetchAll(c, auto).finally(function(){ delete fly[c.id]; }); f.auto = auto; return f;
+  } // ▶ والسؤال الدوريّ معًا كانا يضعان القطعة نفسها مرّتين
+  async function fetchAll(c, auto){
+    if(off || !K.token()) return null;
+    var h = half[c.id] || (half[c.id] = { parts: [], n: 1, type: '' }), bad = 0;
+    while(h.parts.length < h.n){
+      try{
+        var r = await post('pull', { auto: auto ? 1 : 0, id: c.id, i: h.parts.length }, null, 120000);
+        if(r.status === 429) return 'day';
+        if(r.status === 413){ delete half[c.id]; return 'big'; }
+        if(!r.ok && r.status < 500){ delete half[c.id]; if(r.status !== 404) return false; if((await K.json(r)).error !== 'asked') return null; return 'ask'; }
+        if(!r.ok) throw new Error('pull ' + r.status);
+        var p = await r.arrayBuffer(); h.n = Number(r.headers.get('X-Song-Parts')) || 1; h.type = r.headers.get('X-Song-Type') || ''; h.pass = Number(r.headers.get('X-Song-Pass')) || 0; h.parts.push(p);
+      }catch(e){ __swallow(e, 'cloud:get'); if(++bad > 2) return false; await K.sleep(1000 * bad); }
+    }
+    delete half[c.id]; if(!K.token() || !K.find(c.id)) return false; // خرج من حسابه أو حذفها أثناء التنزيل: لا تُكتب على الجهاز
+    if(h.pass){ pass = h.pass; var o = needs(); if(!(o[c.id] < 0)) o[c.id] = Date.now(); keepNeeds(o); } else { mark(c.id); say(c.id, 'done'); }
+    return new Blob(h.parts, { type: h.type });
+  }
+  /* ── v-song-pass: بلا مفتاح تعبر الأغنية القديمة بالطلب. ▶ هنا يسجّل الطلب ثمّ يسأل حتّى تصل؛ والجهاز الذي فيه الملفّ يرى الطلب حين
+     يُفتح أو يُرجع إليه أو يُلمس (وكلّ ثلاث دقائق وهو ظاهر) فيرفعها ── */
+  function waits(){ var o = {}; try{ o = JSON.parse(localStorage.getItem(WAIT) || '{}') || {}; }catch(e){ __swallow(e, 'cloud:waits'); } return o; }
+  function keepWaits(o){ try{ localStorage.setItem(WAIT, JSON.stringify(o)); }catch(e){ __swallow(e, 'cloud:keepwaits'); } }
+  /** ما تناديه البطاقة: كلّ ضغطة تجدّد الانتظار وتعيد السؤال السريع */
+  async function want(c){ var b = await get(c); if(b === 'ask'){ var o = waits(); o[c.id] = Date.now(); keepWaits(o); o = needs(); o[c.id] = -Date.now(); keepNeeds(o); back(); } return b; }
+  /** الانتظار يُحفظ: يكمل بعد قفل الهاتف وإعادة فتح الصفحة. كلّ ٦ ثوانٍ ثلاث دقائق، ثمّ كلّ دقيقة ما دام التطبيق ظاهرًا، حتّى يومين */
+  function back(){ since = Date.now(); if(!polling){ polling = true; poll().catch(function(e){ __swallow(e, 'cloud:poll'); }).then(function(){ polling = false; }); } }
+  async function poll(){
+    for(var n = 1, turn = 0;; n++){
+      var o = waits(), old = Object.keys(o).filter(function(id){ return Date.now() - o[id] > 172800000; });
+      if(old.length){ old.forEach(function(id){ delete o[id]; }); keepWaits(o); }
+      var ids = Object.keys(o).filter(K.find);
+      if(!ids.length || !K.token() || document.hidden) return;
+      await K.sleep(6000);
+      if(Date.now() - since > 180000 && n % 10) continue;
+      for(var i = 0; i < Math.min(5, ids.length); i++){ var c = K.find(ids[turn++ % ids.length]); if(c && !document.hidden) await arrive(c); } // خمس في الجولة، والتالية تكمل بعدها
+    }
+  }
+  async function arrive(c){
+    var id = c.id, had = !!(await local(id)), b = had || await get(c), w;
+    if(b === false || b === 'ask') return;
+    var o = waits(); delete o[id]; keepWaits(o);
+    if(had || K.blobs[id]) return; // وصلت بضغطة ▶
+    if(!b || typeof b === 'string'){ K.say(id, b === 'big' ? 'songPassBig' : b ? 'songCloudDay' : 'songGone'); return; }
+    K.blobs[id] = b; w = K.mounted[id]; if(w && w.__ui) w.__ui.note.textContent = '';
+    K.say(id, await Promise.race([K.stash(id, b), K.sleep(4000)]) ? 'songPassCame' : ''); // لا «انحفظت» إلّا بعد أن تُحفظ، ومخزن لا يردّ لا يحبسها
+    if(K.expected(id)) K.toggle(id).catch(function(e){ __swallow(e, 'cloud:play'); });
+  }
+  /* ── v-song-all: «اخر واحد يفتح والبقيه مايفتحون» — كانت كلّ أغنية قديمة تحتاج ▶ وحدها ثمّ رجوعًا للجهاز الآخر. الآن كلّ جهاز يذكر في سؤاله
+     المعتاد ما ينقصه من أغاني محادثاته (الأحدث أوّلًا، حتّى ٣٠)، فتُرفع له ثلاثًا في الجولة وتُحفظ عليه بلا ضغطة ── */
+  /** هاتف لا يقول نوع شبكته (iPhone) يُعامل كبيانات الجوّال: لا تُصرف باقته وهو لا يدري، و▶ تعمل عليه كما كانت */
+  function metered(){
+    var v = typeof navigator !== 'undefined' ? navigator : {}, n = v.connection || {}, ua = String(v.userAgent || '');
+    return !!n.saveData || n.type === 'cellular' || (!n.type && (/Android|iPhone|iPad|Mobile/i.test(ua) || (/Macintosh/.test(ua) && v.maxTouchPoints > 1)));
+  }
+  function keepNeeds(o){ try{ localStorage.setItem(NEED, JSON.stringify(o)); }catch(e){ __swallow(e, 'cloud:keepneeds'); } }
+  function needs(){ try{ return JSON.parse(localStorage.getItem(NEED) || '{}') || {}; }catch(e){ __swallow(e, 'cloud:needs'); return {}; } }
+  /** need: ما ينقص هذا الجهاز · got: ما وصله وحُفظ، فتتنحّى نسخته على الخادم للتالية · mine: ومنه ما ضُغطت ▶ عليه هنا (وقته سالب في السجلّ) */
+  async function lacks(){
+    var cs = [], seen = {}, miss = [], got = [], mine = [], was = needs(), add = {}, now = Date.now();
+    state.projects.slice().sort(function(a, b){ return (b.updatedAt || 0) - (a.updatedAt || 0); }).forEach(function(p){ (p.messages || []).slice().reverse().forEach(function(m){
+      var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; if(c && c.id && !c.v && c.state === 'done' && !seen[c.id]){ seen[c.id] = 1; cs.push(c.id); }
+    }); });
+    for(var i = 0; i < cs.length && i < 200 && miss.length < 120; i++){
+      var id = cs[i]; if(have[id] || was[id] === 0 || (K.blobs[id] && !was[id])) continue; // 0: كبيرة لا تعبر
+      var b = await Promise.race([idbGet('song-' + id).catch(function(e){ __swallow(e, 'cloud:bad'); return 'bad'; }), K.sleep(4000).then(function(){ return 'slow'; })]);
+      if(b === 'slow') return { need: [], got: [], mine: [] };
+      if(b === 'bad') continue; // سجلّ تالف: لا يُسكت الجهاز عن بقيّة أغانيه
+      if(b){ if(was[id]) (was[id] < 0 ? mine : got).push(id); else have[id] = 1; continue; }
+      if(K.blobs[id] || (was[id] && now - Math.abs(was[id]) > 1209600000)) continue; // سُئل عنها أسبوعين ولا جهاز فيه ملفّها
+      if(!was[id]) add[id] = now;
+      miss.push(id);
+    }
+    if(metered() || now < paused()) miss = [];
+    else{
+      var o = needs(); Object.keys(o).forEach(function(k){ if(!seen[k]) delete o[k]; }); for(var k in add) if(o[k] == null) o[k] = add[k]; keepNeeds(o);
+      if(miss.length > 30){ turn %= miss.length; miss = miss.slice(turn).concat(miss.slice(0, turn)); turn += 30; } // الخادم يسجّل أوّل ٣٠: أغانٍ ضاع ملفّها لا تحبس ما بعدها
+    }
+    return { need: miss, got: got.slice(0, 60), mine: mine.slice(0, 60) };
+  }
+  /** التوقّف ٦ ساعات يبقى بعد إعادة فتح الصفحة: هاتف بلا مساحة كان ينزّل أغنية ويرميها مع كلّ فتحة */
+  function paused(){ try{ return Number(localStorage.getItem(STOP)) || 0; }catch(e){ return 0; } }
+  function pause(ms){ try{ if(ms) localStorage.setItem(STOP, String(Date.now() + ms)); else localStorage.removeItem(STOP); }catch(e){ __swallow(e, 'cloud:pause'); } }
+  /** وصلت نسخة أغنية ناقصة: تُحفظ بصمت */
+  async function fill(ids){
+    for(var i = 0, n = 0; i < ids.length && Date.now() > paused(); i++){
+      var c = K.find(ids[i]); if(!c || document.hidden || !K.token()) break;
+      if(waits()[c.id]){ await arrive(c); if(await local(c.id)) n++; continue; } // ضغط ▶ عليها: برسالتها
+      if(metered() || took[c.id] || await local(c.id)) continue;
+      var b = await get(c, true); if(b === 'day'){ pause(21600000); break; }
+      if(!b || typeof b === 'string') continue;
+      if(!(await Promise.race([K.stash(c.id, b, true), K.sleep(4000)]))) pause(21600000); // هاتف بلا مساحة: لا تنزيل يتكرّر
+      else if(!K.token() || !K.find(c.id)) idbDel('song-' + c.id).catch(function(e){ __swallow(e, 'cloud:left'); }); // خرج من حسابه أثناء الحفظ
+      else{ took[c.id] = 1; n++; }
+    }
+    return n;
+  }
+  function hasSong(){ return state.projects.some(function(p){ return (p.messages || []).some(function(m){ var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; return c && !c.v && c.state === 'done'; }); }); }
+  /** مرّة واحدة في الطابور لكلّ أغنية: جولة ثانية قبل أن تنتهي الأولى كانت تعيد الصامتة بصفة جديدة فتمسح غيرها. وضغطة ▶ ترفع صفتها.
+      والصامتة في طابورها: لا تبدأ إلّا وطابور الجديدة والمضغوطة فارغ، فلا تنتظران على شبكة بطيئة إلّا أغنية واحدة */
+  function push(id, how){
+    if(how === 1 && at[id] === 'pass') delete at[id];
+    if(how === 2){ if(!q[id]){ q[id] = 2; silent.push(id); drain(); } return; }
+    var i = silent.indexOf(id), was = q[id]; q[id] = 1;
+    if(i !== -1) silent.splice(i, 1); else if(was) return; // تُرفع الآن: تُعاد بصفتها بعد أن تنتهي
+    line = line.then(function(){ return go(id); });
+  }
+  async function go(id){ try{ for(var h = 0; h !== q[id];){ h = q[id]; await send(id, h); } }catch(e){ __swallow(e, 'cloud:want'); } delete q[id]; }
+  function drain(){
+    if(!pump) pump = (async function(){
+      await null;
+      while(silent.length){
+        for(var l = null; l !== line;){ l = line; await l; }
+        var id = silent.shift(); if(!id) break;
+        await (line = go(id));
+      }
+    })().catch(function(e){ __swallow(e, 'cloud:drain'); }).then(function(){ pump = null; });
+  }
+  function look(gap){ return busy || (busy = seek(gap).finally(function(){ busy = null; })); }
+  async function seek(gap){
+    if(off || !K.token() || document.hidden || Date.now() - looked < gap || (known && !pass) || !hasSong()) return;
+    looked = Date.now();
+    try{
+      if(who !== K.token()){ if(who) pause(0); who = K.token(); have = {}; took = {}; } // حساب آخر، أو دخول بعد خروج مسح الجهاز
+      var L = await lacks(), r = await post('wants', L), d = await K.json(r); if(!r.ok) return;
+      pass = d.pass || 0; known = true;
+      rest();
+      var ids = Array.isArray(d.ids) ? d.ids : [], auto = d.auto || [], ready = d.ready || [], n = 0, o = needs();
+      if(pass && (L.got.length || L.mine.length || (d.big || []).length)){ L.got.concat(L.mine).forEach(function(id){ delete o[id]; have[id] = 1; }); (d.big || []).forEach(function(id){ o[id] = 0; }); keepNeeds(o); }
+      more = ready.length > 0;
+      if(ready.length && !filling) filling = fill(ready).catch(function(e){ __swallow(e, 'cloud:fill'); }).then(function(k){ filling = null; if(k) look(0); }); // يخبر الخادم بما استلم
+      ids.forEach(function(id){ if(K.find(id) && L.need.indexOf(id) === -1) push(id, 1); });
+      var room = Number(d.room) || 0, left = false;
+      if(pump) more = true; // دفعة سابقة لم تنتهِ: لا تتراكم
+      else if(!metered()) for(var i = 0; i < auto.length; i++){
+        var id = auto[i]; if(!K.find(id) || L.need.indexOf(id) !== -1 || q[id]) continue;
+        if(n >= 3 || room < 100000){ left = true; break; } // ثلاث في الجولة
+        var b = await local(id); if(!b || !b.size) continue;
+        if(b.size > room){ left = true; continue; } // كبيرة لا يسعها المكان الآن: لا تحبس ما بعدها
+        room -= b.size + 20000; n++; push(id, 2);
+      }
+      if(left && !n) full++;
+      more = more || (left && full < 5); // الجهاز الآخر المغلق لا يُسأل عنه كلّ دقيقة
+    }catch(e){ __swallow(e, 'cloud:look'); }
+  }
+  /* ── الحذف ── */
+  function drop(ids){
+    put(KEPT, list(KEPT).filter(function(x){ return ids.indexOf(x) === -1; })); ids.forEach(function(id){ delete at[id]; delete have[id]; });
+    line = line.then(async function(){ if(K.token()) for(var i = 0; i < ids.length; i += 40) await post('forget', { ids: ids.slice(i, i + 40) }, null, 120000); }).catch(function(e){ __swallow(e, 'cloud:drop'); });
+  }
+  async function tidy(){
+    try{
+      if(off || !K.token() || Date.now() - (Number(localStorage.getItem(DAY)) || 0) < 72000000) return;
+      var r = await post('tidy', {}, null, 120000), d = await K.json(r); if(!r.ok) return;
+      if(d.state === 'off'){ off = true; return; }
+      if(d.pass){ pass = d.pass; return; }
+      localStorage.setItem(DAY, String(Date.now()));
+      if(Array.isArray(d.ids)) put(KEPT, d.ids); // ما لم يعد في حسابه يُرفع ثانية حين تُرسم بطاقته
+    }catch(e){ __swallow(e, 'cloud:tidy'); }
+  }
+  window.omranClipForget = function(pid){
+    try{
+      var ids = {}, each = function(p, f){ (p.messages || []).forEach(function(m){ var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; if(c && !c.v && c.state === 'done') f(c.id); }); };
+      state.projects.forEach(function(p){ if(p.id === pid) each(p, function(id){ ids[id] = 1; }); });
+      state.projects.forEach(function(p){ if(p.id !== pid) each(p, function(id){ delete ids[id]; }); });
+      if(!off && Object.keys(ids).length) drop(Object.keys(ids));
+    }catch(e){ __swallow(e, 'cloud:gone'); }
+    if(typeof oldForget === 'function') oldForget(pid);
+  };
+  /* ── سطر البطاقة: رسمُها هو ما يضع ملفّها في طابور الرفع، مرّة لكلّ فتحة ── */
+  function add(box, c, w){
+    w.__cloud = K.el('div', 'omSgS omSgHint', text(c.id)); w.__cloud.setAttribute('role', 'status'); box.appendChild(w.__cloud);
+    if(waits()[c.id] && !K.blobs[c.id]) local(c.id).then(function(b){ if(!b && w.__ui && !w.__ui.hint.textContent) K.say(c.id, 'songPassAsk'); }); // ما زالت في الطريق بعد إعادة فتح الصفحة
+    if(off || kept(c.id) || tried[c.id] || !K.token()) return;
+    tried[c.id] = 1;
+    var fresh = !!K.blobs[c.id]; // سُوّيت أو أُرفقت الآن؛ والقديمة بلا مفتاح تنتظر أن يطلبها جهاز
+    // الجديدة لا تنتظر السؤال: قد تكتمل والصفحة مخفيّة فلا يُسأل. والقديمة تنتظر أوّل سؤال ينجح
+    line = line.then(function(){ return fresh || look(9000); }).then(function(){ if(!fresh && !known) todo[c.id] = 1; else if(!pass || fresh) return send(c.id); }).then(function(){ if(known && !pass) return tidy(); }).catch(function(e){ __swallow(e, 'cloud:line'); });
+  }
+  S.cloud = { line: add, get: want, wake: back, look: look, idle: function(){ return Promise.resolve(pump).then(function(){ return line; }); } };
+  if(list(KEPT).length) line = line.then(tidy);
+  if(typeof window.addEventListener === 'function'){
+    var used = Date.now(), here = function(){ if(!document.hidden){ look(9000); back(); } }, touch = function(){ used = Date.now(); look(50000); };
+    window.addEventListener('focus', here); document.addEventListener('visibilitychange', here);
+    ['pointerdown', 'keydown'].forEach(function(ev){ window.addEventListener(ev, touch, { passive: true, capture: true }); });
+    setTimeout(here, 6000); setInterval(function(){ look(more || Date.now() - used < 600000 ? 50000 : 170000); }, 60000);
+  }
 })();
 window.__omLatePartsOk = true;

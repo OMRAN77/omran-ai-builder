@@ -42,6 +42,7 @@ module.exports = async (req, res) => {
     try { last.chats = await require('./chat-mail.js').dailyDigest({ deadline: t0 + 150000 }); console.log('[email-sweep] chats ' + JSON.stringify(last.chats)); } catch (e) { last.chats = { error: String((e && e.message) || e).slice(0, 160) }; logError('email-sweep:chats', e); }
     // v-owner-inbox: الإيميل اليوميّ المجمّع لبلاغات المستخدمين — ما جدّ منذ آخر إرسال، وإلّا لا شيء
     try { last.inbox = await require('./owner-inbox.js').dailyDigest(); console.log('[email-sweep] inbox ' + JSON.stringify(last.inbox)); } catch (e) { last.inbox = { error: String((e && e.message) || e).slice(0, 160) }; logError('email-sweep:inbox', e); }
+    try { console.log('[email-sweep] song-cloud ' + (await require('./song-cloud.js').drain())); } catch (e) { logError('email-sweep:song-cloud', e); } // v-song-cloud: أغانٍ حُذفت والمخزن متوقّف
     /* v-mail-why: نتيجة آخر جرد فعليّ محفوظة (أرسل كم يومًا، أو فارغ، أو مطفأ، أو فشل ولماذا) — زرّ «جرّب البريد» في لوحة المالك يقرؤها.
        كانت في سجلّ Vercel وحده، فلا يُعرف أجرى الجرد أصلًا أم لم يجد محادثات أم رُفض الإرسال. */
     try { await require('./kv.js').kvPutJSON(LAST_KEY, compactRun(last)); } catch (e) { logError('email-sweep:last', e); }

@@ -44,7 +44,7 @@ test('٢. بالدفعات: ٤٥٠ مفتاحًا = طلبات قليلة لا �
   const kv = fakeKv(e);
   const out = await purgeOldShares(kv, {});
   assert.equal(out.deleted, 450);
-  assert.ok(kv.calls.length <= 6, 'طلبات: ' + kv.calls.length);
+  assert.ok(kv.calls.length <= 7, 'طلبات: ' + kv.calls.length); // v-song-pass: طلب واحد زائد لجرد نسخ الأغاني العابرة
 });
 
 test('٢ب. التنظيف التلقائيّ يعرف رسالة Upstash الحقيقيّة «DB capacity quota exceeded»، وحدّ الطلبات ليس امتلاءً', () => {
@@ -72,5 +72,5 @@ test('٣. عمر الصور ٧ أيّام، والمسار للمالك وحده
   const b = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(b.includes("window.purgeOldMedia = async function(){") && b.includes("'/api/system?action=health&purge=media&token='"));
   assert.ok(b.includes("__b.textContent = 'نظّف الآن';")); // v-formal-account: بلا 🧹
-  assert.ok(read('index.html').includes('partials-settings.js?v=716'));
+  assert.ok(read('index.html').includes('partials-settings.js?v=717'));
 });

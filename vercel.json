@@ -452,6 +452,10 @@
       "destination": "/room.html"
     },
     {
+      "source": "/song",
+      "destination": "/api/media?action=song&op=page"
+    },
+    {
       "source": "/tools",
       "destination": "/tools/index.html"
     },

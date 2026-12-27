@@ -326,7 +326,7 @@ function renderAttachStrip(){
       } else {
         const name = document.createElement('span');
         name.className = 'name';
-        name.textContent = (a.isVideoWatch ? '🎬 ' + (a.label || a.name) : a.name) + (a.pending ? ' ⏳' : (a.error ? ' ⚠️' : ''));
+        name.textContent = (a.isVideoWatch || a.isAudioClip ? (a.isAudioClip ? '🎵 ' : '🎬 ') + (a.label || a.name) : a.name) + (a.pending ? ' ⏳' : (a.error ? ' ⚠️' : ''));
         chip.appendChild(name);
       }
       /* v-paste-attach: عرض محتوى المرفق النصّي في تبويب «الكود» قبل الإرسال */
@@ -1479,14 +1479,28 @@ function omranFilesToTool(files, tool){
 async function omranIngestFiles(files, opts){
   files = Array.from(files || []);
   opts = opts || {};
-  for(const file of files){
+  for(let file of files){
+    let hold = null;
+    const settle = (att) => { const i = pendingAttachments.indexOf(hold); if(i !== -1) pendingAttachments.splice(i, 1, ...(att ? [att] : [])); hold = null; }; // شالها المستخدم وهي ⏳ = لا ترجع
     try{
+      /* v-music-upload: شريحة ⏳ حتّى يُقرأ الملفّ وتُعرف مدّته، فمن ضغط «إرسال» قبلها يُطلب منه الانتظار بدل أن يضيع ملفّه. وapp-32 في
+         الجزء المؤجّل، فمن أرفق قبل وصوله رُفض ملفّه بـ«أرسله PDF»: تُقرأ البايتات أوّلًا (الحقل يُمسح) ثمّ يُنتظر. */
+      if(/^(?:audio|video)\//i.test(file.type || '') || /\.(?:mp3|m4a|aac|og[ga]|opus|wav|flac|mp4|m4v|mov|webm|3gp)$/i.test(file.name || '')){
+        hold = { name: file.name, isImage: false, pending: true, text: '' };
+        pendingAttachments.push(hold); renderAttachStrip();
+        if(window.__omLateReady === false && file.size <= 104857600){
+          file = new File([await file.arrayBuffer()], file.name, { type: file.type || '' });
+          await new Promise((r) => { if(window.__omLateReady !== false) return r(); window.addEventListener('om:late-ready', r, { once: true }); setTimeout(r, 15000); });
+        }
+      }
       /* v-video-watch: الفيديو كان يسقط في الفرع الأخير فيُقرأ نصًّا ثنائيًّا ويُرسل مرفقًا نصّيًّا — صار شريحة 🎬 تُشاهَد
          وتُسمَع عند الإرسال (app-32؛ حدّه ١٠٠MB لا حدّ المرفقات ٢٥MB). */
-      if(typeof window.omranIsVideoFile === 'function' && window.omranIsVideoFile(file)){
-        pendingAttachments.push(await window.omranVideoAttachment(file));
+      if(typeof window.omranIsVideoFile === 'function' && (window.omranIsVideoFile(file) || window.omranIsAudioFile(file))){ // v-music-upload: والصوت شريحة 🎵
+        const att = await window.omranVideoAttachment(file);
+        if(hold) settle(att); else pendingAttachments.push(att);
         continue;
       }
+      if(hold) settle();
       if(file.size > MAX_ATTACH_FILE_BYTES){
         console.error('attach file too large', file.name, file.size);
         pendingAttachments.push({ name: file.name, isImage: false, error: true, text: '⚠️ ' + file.name + ': ' + t('attachTruncated') });
@@ -1556,6 +1570,7 @@ async function omranIngestFiles(files, opts){
       }
     }catch(err){
       console.error('attach read error', err);
+      if(hold) settle();
       /* v-attach-huawei: الفشل الصامت كان يترك الشريط فاضيًا بلا كلمة — شريحة خطأ مرئيّة + بلاغ تشخيصيّ */
       pendingAttachments.push({ name: (file && file.name) || 'file', isImage: false, error: true, text: '⚠️ ' + t('attachReadFail') + ((file && file.name) ? ' (' + file.name + ')' : '') });
       omranPickerDiag('read-failed', null, err);
@@ -2625,6 +2640,7 @@ async function omranApplyChatImgBudget(lastTurn, imgs, turns){
   try{ textChars = new Blob([JSON.stringify(turns || [])]).size; }catch(e){ textChars = JSON.stringify(turns || []).length * 2; }
   const b = await omranChatImgBudget(imgs, textChars);
   if(b.images.length) lastTurn.images = b.images;
+  if(b.images.some(g => g && g.previous)) lastTurn.content = String(lastTurn.content || '') + '\n\n' + OMRAN_PREV_IMG_NOTE; // v-two-images: الملاحظة إن بقيت السابقة
   if(b.dropped){
     let t = String(lastTurn.content || '');
     if(b.droppedMemory) t = t.replace(/\n*\[ملاحظة للنموذج: الصورة memory\.png[^\]]*\]/, '');
@@ -3943,6 +3959,30 @@ function omranOwnerUndoIsImage(messages){
     return false;
   }catch(e){ __swallow(e, 'ui:owner-undo'); return false; }
 }
+/* v-two-images (المالك ١٤ ديسمبر «شوفلي المشكله»): هل في آخر n رسائل صورة (مرفق حقيقيّ أو رسمة بالرمز __IMG_n__ أو رابط /i/)؟
+   شرط إرفاق الصورة السابقة مع صورة جديدة — صورة قديمة بعيدة لا تُعاد. */
+function omranRecentImageTurn(messages, n){
+  try{
+    const list = Array.isArray(messages) ? messages.slice(-(n || 6)) : [];
+    return list.some((m) => !!m && ((Array.isArray(m.attachments) && m.attachments.some(a => a && a.isImage && !a._fromMemory))
+      || (m.role === 'assistant' && /__IMG_\d+__|\(\s*\/i\/[\w-]+\.(?:jpe?g|png|webp)\s*\)/i.test(String(m.content || '')))));
+  }catch(e){ __swallow(e, 'ui:recent-image'); return false; }
+}
+const OMRAN_PREV_IMG_NOTE = '[ملاحظة للنموذج: مع هذه الرسالة صورتان — الأولى previous.png هي آخر صورة سابقة في المحادثة أرفقها التطبيق، والأخيرة هي ما أرفقه المستخدم الآن. إن طلب (الآن أو في رسالة سابقة) وضع المرفقة داخل السابقة — باركود أو شعار أو ختم أو توقيع — فاستدعِ edit_image مرّة واحدة بـbase: "previous" وpaste {x, y, w} (مركز اللصق وعرضه نسبًا من السابقة، مقيسة ممّا تراه فيها)، وضع في instruction ما يتغيّر غير ذلك ومعه إزالة ما سيغطّيه اللصق، أو اتركها فارغة للّصق وحده. لا تطلب إرسال الصورة مرّة أخرى. وإن لم تكن الرسالة عن السابقة فتجاهلها ولا تذكرها.]';
+/* v-two-images: صورة جديدة وحيدة بعد صورة حديثة في المحادثة (ملصق ثمّ باركوده) — كانت الجديدة تكتب فوق lastEditedImage، والخادم يُسقط
+   صور الأدوار السابقة (v-image-stale)، فلا يرى النموذج إلّا واحدة ويطلب الأخرى في كلّ دور. تُلتقط السابقة قبل الكتابة فوقها، وتُرسل
+   مع الجديدة في دور المحادثة وحده (omranPrevFirst) — لا مسارات التعديل المحلّيّة، فتلك تعدّ الصور للدمج. */
+function omranPrevImageForChat(cur, imageAttachments){
+  try{
+    const fresh = (imageAttachments || []).filter(a => a && a.dataUrl && !a._fromMemory);
+    const pb = cur && cur.lastEditedImage && cur.lastEditedImage.b64;
+    if(fresh.length !== 1 || !pb || String(fresh[0].dataUrl).split(',')[1] === pb || !omranRecentImageTurn(cur.messages, 6)) return null;
+    const mime = cur.lastEditedImage.mime || 'image/png';
+    return { dataUrl: 'data:' + mime + ';base64,' + pb, mime: mime, name: 'previous.png', fromMemory: true, previous: true };
+  }catch(e){ __swallow(e, 'upload:prev-image'); return null; }
+}
+/* صور الدور الأخير: السابقة أوّلًا والمرفقة تبقى الأخيرة (مرجع الأدوات)؛ الميزانيّة بعدها تُسقط صورة الذاكرة أوّلًا، والملاحظة في omranApplyChatImgBudget. */
+function omranPrevFirst(imgs, prev){ if(prev && Array.isArray(imgs) && imgs.length === 1) imgs.unshift(prev); return imgs; }
 function omranPrevTurnHadImage(messages){
   try{
     const list = Array.isArray(messages) ? messages : [];
@@ -6056,8 +6096,8 @@ async function __sendPromptCore(){
     return;
   }
   /* v-video-watch: فيديو مرفق = يُشاهَد ويُسمَع (app-32) — قبل بوّابات الوسائط كي لا يُفهم «وش يقول في الفيديو؟» طلبَ إنشاء فيديو. */
-  const __vwAtt = pendingAttachments.find(a => a && a.isVideoWatch);
-  if(typeof window.omranVideoWriteSend === 'function' && omranVideoWriteGate(text, __vwAtt)){ await window.omranVideoWriteSend(text, __vwAtt); return; } if(__vwAtt && typeof window.omranVideoWatchSend === 'function'){ await window.omranVideoWatchSend(text, __vwAtt); return; }
+  const __vwAtt = pendingAttachments.find(a => a && a.isVideoWatch); if(!__vwAtt && typeof window.omranClipSend === 'function' && window.omranClipSend(text)) return; /* v-music-upload: مقطع صوت ← بطاقته (app-47) */
+  if(typeof window.omranVideoWriteSend === 'function' && omranVideoWriteGate(text, __vwAtt)){ await window.omranVideoWriteSend(text, __vwAtt); return; } if(__vwAtt && typeof window.omranVideoWatchSend === 'function'){ await window.omranVideoWatchSend(text, __vwAtt); return; } if(typeof window.omranSongSend === 'function' && window.omranSongSend(text)) return; /* v-song */
 
   /* v-media-gate: طبقتان قبل أيّ مسار وسائط كلماتيّ — (١) كلام «عن» الوسائط = لا إنشاء؛ (٢) وإلّا المصنّف الرخيص
      على الخادم. يُستدعى فقط حين تحوي الرسالة كلمة وسائط وبلا صورة مرفقة؛ تعذّره = null فتحكم التعابير المضيَّقة. */
@@ -6363,7 +6403,7 @@ async function __sendPromptCore(){
   // عند إعادة التوليد نعيد استخدام مرفقات السؤال الأصلي؛ وعند التحرير مع
   // مرفقات جديدة نعتمد الجديدة. هكذا لا تضيع الصورة/الملف بصمت.
   const attachmentsForMsg = pendingAttachments.length ? pendingAttachments.slice() :
-    (__editedOriginal && Array.isArray(__editedOriginal.attachments) ? __editedOriginal.attachments.slice() : []);
+    (__editedOriginal && Array.isArray(__editedOriginal.attachments) ? __editedOriginal.attachments.filter(a => !(a && a.isAudioClip)) : []); // v-music-upload: بلا بايتات ولا نصّ — كان يصل المزوّد «undefined»
   /* v-regen-fullfile: المرفق المحفوظ معاينة ٦٠٠٠ حرف (v-attach-light) — إعادة التوليد والتحرير
      كانت ترسلها للنموذج فيقول «الملفّ مقطوع». النصّ الكامل يُستعاد من IndexedDB في نسخة. */
   for(let __i = 0; __i < attachmentsForMsg.length; __i++){
@@ -6374,7 +6414,7 @@ async function __sendPromptCore(){
       if(typeof __full === 'string' && __full.length > String(__a.text || '').length) attachmentsForMsg[__i] = Object.assign({}, __a, { text: __full });
     }catch(e){ __swallow(e, 'upload:regen-fullfile'); }
   }
-  const imageAttachments = attachmentsForMsg.filter(a => a.isImage);
+  const imageAttachments = attachmentsForMsg.filter(a => a.isImage); const __prevForChat = omranPrevImageForChat(cur, imageAttachments); // v-two-images: قبل أن يكتب المرفق فوق lastEditedImage
   const textAttachments = attachmentsForMsg.filter(a => !a.isImage);
   /* v-file-analyze: ملف نصّي/كودي مرفق بلا أمر بناء صريح = طلب تحليل لا بناء.
      بدونه كان وجود كود سابق في المشروع (cur.code) يكفي لتصنيف الرسالة بناءً،
@@ -6668,7 +6708,7 @@ function __friendlyErr(e){
     }
     // 🖼️ تعديل الصور بالأوامر النصية: صورة مرفقة + طلب تعديل → Gemini يرجع الصورة معدّلة
     // Follow-up edits on the same image work too ("زين، الحين كبّر الخط").
-    const __imgEditRe = /(?:^|[\s،,.!؟?()"'«»])(?:تعديل|عدل|عدّل|شيل|ابعد|أبعد|غير|غيّر|ضيف|أضف|اضف|حط|امسح|احذف|ازل|أزل|اجعل|خل|لون|لوّن|كبر|كبّر|صغر|صغّر|زخرف|اكتب|ارسم|حسن|حسّن|حول|حوّل|صمم|صمّم|نسق|نسّق|رتب|رتّب|ديكور|سوي|سوّي|سولي|دمج|ادمج|أدمج)|سو لي|\b(?:edit|change|add|put|remove|erase|make|recolor|write|draw|enhance|convert|transform|redesign|restyle|decor|merge|combine)\b/i; // v720: مطابقة على بداية كلمة فقط — «ادخل» ليست «خل» و«احوله» تبقى تمر عبر استثناء المواضيع
+    const __imgEditRe = /(?:^|[\s،,.!؟?()"'«»])(?:تعديل|عدل|عدّل|شيل|ابعد|أبعد|غير|غيّر|ضيف|أضف|اضف|حط|امسح|احذف|ازل|أزل|اجعل|خل|لون|لوّن|كبر|كبّر|صغر|صغّر|زخرف|اكتب|ارسم|حسن|حسّن|حول|حوّل|صمم|صمّم|نسق|نسّق|رتب|رتّب|ديكور|سوي|سوّي|سولي|دمج|ادمج|أدمج)|(?:^|[\s،,.!؟?()"'«»])(?:ضع|ركّ?ب|لبّ?س)(?:ها|ه|ي|لي)?(?=$|[\s،,.!؟?])|سو لي|\b(?:edit|change|add|put|remove|erase|make|recolor|write|draw|enhance|convert|transform|redesign|restyle|decor|merge|combine)\b/i; // v720: مطابقة على بداية كلمة فقط — «ادخل» ليست «خل» و«احوله» تبقى تمر عبر استثناء المواضيع
     const __srcImg = imageAttachments.length ? imageAttachments[imageAttachments.length - 1] : null;
     // v-no-img-on-paste (أمر المالك: «الصور بالطلب أو تعديل صورة مرفقة فقط»):
     // نصّ ملصوق طويل (قصّة/شرح/تقرير) بلا صورة مرفقة وبلا طلب صريح للصورة = يُمنع
@@ -7553,7 +7593,7 @@ function __showImgLoading(el, ar, en, key){ /* v-img-edit-label: key = مفتا�
          وتعليمة «الصورة مرفقة» تُرسل بلا صورة فيؤلّف النموذج وصفًا. صور هذا الدور
          (المرفقة أو المستدعاة من الذاكرة) تُلحق بالدور الأخير. */
       const __turnImgs = (__lastM && __lastM.apiImages && __lastM.apiImages.length) ? __lastM.apiImages
-        : ((__lastM === __nextUserMessage) ? imageAttachments.filter(function(a){ return a && a.isImage && a.dataUrl; }).slice(0, 6).map(function(a){ return { dataUrl: a.dataUrl, mime: a.mime || 'image/png', name: a.name || '', fromMemory: !!a._fromMemory }; }) : []);
+        : ((__lastM === __nextUserMessage) ? imageAttachments.filter(function(a){ return a && a.isImage && a.dataUrl; }).slice(0, 6).map(function(a){ return { dataUrl: a.dataUrl, mime: a.mime || 'image/png', name: a.name || '', fromMemory: !!a._fromMemory }; }) : []); omranPrevFirst(__turnImgs, __lastM === __nextUserMessage ? __prevForChat : null); // v-two-images
       if(__lastTurn && __lastTurn.role === 'user' && !cur.adMode && __turnImgs.length) await omranApplyChatImgBudget(__lastTurn, __turnImgs, __turns); // v-chat-img-budget
 
       __turns.forEach(m => apiMessages.push(m));

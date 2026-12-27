@@ -19,6 +19,7 @@ function load(action) {
     case 'file': return require('./_lib/file-share.js'); // ملفات عامّة (فيديو وغيره)
     case 'social-publish': return require('./_lib/social-publish.js'); // v-director-publish — «انشر في حساباتي» من مخرج التطبيق (المالك وحده)
     case 'video-erase': return require('./_lib/video-erase.js'); // v-director-erase — «امسح اسم أو كتابة» بالذكاء في المخرج (المالك وحده)
+    case 'song': return require('./_lib/song.js'); // v-song — «لحّن كلماتي» وصفحة الإهداء ‎/song‎
     default: return null;
   }
 }
@@ -31,5 +32,6 @@ module.exports = withErrorCapture('media', async (req, res) => {
     res.status(404).json({ error: 'unknown media route: ' + action });
     return;
   }
+  require('./_lib/edit-mail.js').watch(req, res, action); // v-edit-mail-now: تعديل ناجح من أيّ أداة يصل المالك بإيميله
   return handler(req, res);
 });
