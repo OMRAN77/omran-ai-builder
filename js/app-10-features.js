@@ -178,7 +178,7 @@ window.postWithConfirm = postWithConfirm;
 
 // --- AppGallery 7.5: طلب قراءة سياسة الخصوصية صراحةً عند أول إطلاق ---
 // نافذة سفلية مرة واحدة في العمر: رابط السياسة + زر موافقة. الموافقة تُحفظ
-// محليًا فلا تُعرض ثانية. لا تحجب شيئًا سواها ولا تجمع أي بيانات.
+// محليًا فلا تُعرض ثانية. لا تحجب شيئًا سواها ولا تجمع أي بيانات شخصيّة (v-funnel: الموافقة تزيد عدّادًا مجهولًا).
 (function privacyFirstLaunch(){
   var KEY = 'aiapp_privacy_ack';
   try { if (localStorage.getItem(KEY) === '1') return; } catch(e){ return; }
@@ -201,7 +201,7 @@ window.postWithConfirm = postWithConfirm;
   wrap.addEventListener('click', function(ev){
     if (ev.target && ev.target.id === 'privacyAgreeBtn') {
       try { localStorage.setItem(KEY, '1'); } catch(e){ __swallow(e, 'ui:privacy-ack'); }
-      wrap.remove();
+      if(typeof omranFunnelMark === 'function') omranFunnelMark('consent'); wrap.remove(); // v-funnel: عدّاد مجهول واحد عند الموافقة — لا هويّة ولا محتوى
     }
   });
 })();
@@ -331,12 +331,15 @@ window.addEventListener('appinstalled', () => {
 /* v-qr-one: الباركود الواحد (/app ← download.html) يفتح التطبيق بـ?install=1 على أيّ جهاز: زرّ «تثبيت التطبيق» عائم
    أعلى الشاشة بنصّ install الموجود في الـ١٤ لغة، ونقره = زرّ التثبيت نفسه (نافذة المتصفّح أو خطوات جهازه).
    لا يظهر داخل التطبيق المثبّت ولا داخل تطبيق هواوي (الرابط يفتح فيه بفلتر autoVerify، وWebView ليس standalone —
-   جسره OmranRender أو علم المتجر يدلّان عليه)، ويُحذف install من الرابط كي لا يعود مع التحديث (ref يبقى لمن يقرؤه). */
+   جسره OmranRender أو علم المتجر يدلّان عليه)، ويُحذف install من الرابط كي لا يعود مع التحديث.
+   v-ref-stores: وref معه — حفظه app-01 قبله في aiapp_pending_ref ولا شيء آخر يقرؤه من الرابط، وبقاء ‎/?ref=omran‎ كان يعيد
+   تحويل رابط المالك إلى صفحة المتاجر مع كلّ تحديث (سحب الصفحة، وإعادة التحميل بعد كلّ نشر) فيعود هذا الزرّ والتعريف. */
 (function(){
   try {
     const here = new URL(location.href);
     if(here.searchParams.get('install') !== '1') return;
     here.searchParams.delete('install');
+    here.searchParams.delete('ref');
     history.replaceState(history.state, '', here.pathname + here.search + here.hash);
     const root = document.documentElement;
     if(isStandalone() || window.OmranRender || (root && root.classList.contains('store-safe'))) return;
@@ -381,10 +384,13 @@ window.addEventListener('appinstalled', () => {
    والخطوتان زرّان أساسيّان — .btn العاديّ في الوضع الأسود نصّ بلا صندوق. */
 (function(){
   // المالك ٦ نوفمبر: المجموعة om-ai-testers (أيّ أحد ينضمّ) مضافة لمسار Alpha المغلق، والتطبيق في بلي com.omran.aibuilder
-  const PLAY_TEST = { group: 'https://groups.google.com/g/om-ai-testers', optIn: 'https://play.google.com/apps/testing/com.omran.aibuilder' };
+  /* v-groups-ban (المالك ١٢ ديسمبر بلقطة: «Banned content warning — om ai testers has been identified as containing spam, malware…»):
+     جوجل حظرت المجموعة، فالبطاقة كانت تودّي الناس لتحذير «برمجيّات خبيثة» باسم التطبيق. متوقّفة لين ترجع المجموعة بعد طلب المراجعة —
+     للإرجاع احذف «paused: true» (ومثله صنف paused في android.html). */
+  const PLAY_TEST = { paused: true, group: 'https://groups.google.com/g/om-ai-testers', optIn: 'https://play.google.com/apps/testing/com.omran.aibuilder' };
   const SEEN = 'aiapp_play_invite_x', SESSION = 'aiapp_play_invite_s';
   try {
-    if(!PLAY_TEST.group || !PLAY_TEST.optIn) return;
+    if(PLAY_TEST.paused || !PLAY_TEST.group || !PLAY_TEST.optIn) return;
     const ua = navigator.userAgent || '';
     if(!/Android/i.test(ua) || /HUAWEI|HarmonyOS|HONOR|HuaweiBrowser|HMSCore/i.test(ua) || /;\s*wv\)/.test(ua)) return;
     if(localStorage.getItem(SEEN) === '1' || sessionStorage.getItem(SESSION) === '1') return;
@@ -559,6 +565,9 @@ window.addEventListener('appinstalled', () => {
     let started = false;
     const click = () => {
       try {
+        /* v-open-late (٩ ديسمبر): v-fast-boot نقل أدوات الفيديو والاستوديوهات إلى app.late.js — b.click() قبل جاهزيّتها يقع على زرّ
+           بلا معالج (app-98-late لا يمسك إلّا نقرات المستخدم)، فكانت صفحات /tools/video تفتح الرئيسيّة بلا الأداة */
+        if(window.__omLateReady === false){ window.addEventListener('om:late-ready', click, { once: true }); return; }
         const b = document.getElementById(id);
         const paused = (typeof OMRAN_PAUSED_TOOLS !== 'undefined' && Array.isArray(OMRAN_PAUSED_TOOLS)) ? OMRAN_PAUSED_TOOLS : [];
         if(!b || paused.indexOf(id) >= 0 || getComputedStyle(b).display === 'none') return;
@@ -579,6 +588,9 @@ window.addEventListener('appinstalled', () => {
 })();
 
 /* ---------- Share App button ---------- */
+/* v-talk-room (المالك ٢٣ نوفمبر: «اتصال نفس الي في اللعبه»): «غرفة الربع» صفحة مستقلّة ‎/room‎ — صوت وكتابة بين الناس مباشرة (WebRTC) */
+const btnTalkRoom = $('#btnTalkRoom');
+if(btnTalkRoom){ btnTalkRoom.onclick = () => { window.location.href = '/room'; }; }      // v-rab3-calls: straight to the calls (ربعك وزرّا الصوت والفيديو) — no in-between page
 const btnShareApp = $('#btnShareApp');
 if(btnShareApp){
   btnShareApp.onclick = async () => {
@@ -823,7 +835,7 @@ btnToggleHistory.onclick = () => {
     /* v-tools-groups3 (المالك ٥ سبتمبر): تجميع منطقي بثلاثة عناوين — إنشاء / أعمال / حياة يومية — بدل شبكة مكدّسة */
     { title: 'grpCreate', ids: ['btnPortraitStyle','btnQuickTemplates','btnVideoMaker','btnDesignAI','btnFashionAI','btnStudioAI'] },
     { title: 'grpBusiness', ids: ['btnAdStudio','btnStocks','btnExpense','btnCV','btnDocs','btnEmailAssist','btnConstruction'] },
-    { title: 'grpLife', ids: ['btnQibla','btnOmranTV','btnOmranEdu','btnReligion','btnGov','btnFeedback'] }
+    { title: 'grpLife', ids: ['btnQibla','btnOmranTV','btnOmranEdu','btnReligion','btnGov','btnTalkRoom','btnFeedback'] }
   ];
   // v433: مجموعات الإبداع/الأقسام/الأدوات في مربع الأدوات المنفصل (تبويب الأدوات)
   const ptPopup = document.getElementById('sectionsToolsPopup');
@@ -874,7 +886,8 @@ btnToggleHistory.onclick = () => {
     btnAgentMode:   'Robot/3D/robot_3d.png',
     btnInstall:     'Mobile%20phone/3D/mobile_phone_3d.png',
     btnShareApp:    'Outbox%20tray/3D/outbox_tray_3d.png',
-    btnFeedback:    'Speech%20balloon/3D/speech_balloon_3d.png'
+    btnFeedback:    'Speech%20balloon/3D/speech_balloon_3d.png',
+    btnTalkRoom:    'Speaking%20head/3D/speaking_head_3d.png' // v-talk-room
   };
   function stpApply3d(b, id){
     const path = STP_ICONS[id];
@@ -1157,7 +1170,9 @@ btnToggleHistory.onclick = () => {
     box.style.cssText = 'background:#12151d; border-radius:14px; max-width:560px; width:100%; max-height:80vh; display:flex; flex-direction:column; overflow:hidden;';
     const head = document.createElement('div');
     head.style.cssText = 'display:flex; align-items:center; gap:10px; padding:14px 16px; font-size:14px; font-weight:700;';
-    head.innerHTML = '<span>🕰️ ' + (isAr ? 'آلة الزمن — إصدارات المشروع' : 'Time Machine — project versions') + '</span><span style="flex:1;"></span>';
+    /* v-i18n-14: آلة الزمن كانت عربيّ/إنجليزيّ فقط — نصوصها عبر __bT (القاموس __BI) وتاريخها بلغة الواجهة */
+    const __tmT = (a, e) => ((typeof window.__bT === 'function') ? window.__bT(a, e) : (isAr ? a : e));
+    head.innerHTML = '<span>🕰️ ' + __tmT('آلة الزمن — إصدارات المشروع', 'Time Machine — project versions') + '</span><span style="flex:1;"></span>';
     const closeBtn = document.createElement('button');
     closeBtn.textContent = '✖';
     closeBtn.style.cssText = 'background:none; border:none; color:#fff; cursor:pointer; font-size:15px;';
@@ -1167,14 +1182,14 @@ btnToggleHistory.onclick = () => {
     const body = document.createElement('div');
     body.style.cssText = 'overflow:auto; flex:1; padding:0 16px 16px;';
     if(!hist.length){
-      body.innerHTML = '<div style="color:#98a0b3; padding:12px 0;">' + (isAr ? 'لا توجد إصدارات محفوظة بعد — كل تعديل على الكود ينحفظ هنا تلقائيًا.' : 'No saved versions yet — every code change is saved here automatically.') + '</div>';
+      body.innerHTML = '<div style="color:#98a0b3; padding:12px 0;">' + __tmT('لا توجد إصدارات محفوظة بعد — كل تعديل على الكود ينحفظ هنا تلقائيًا.', 'No saved versions yet — every code change is saved here automatically.') + '</div>';
     }
     hist.forEach((h, idx) => {
       const isCurrent = cur.code === h.code;
       const row = document.createElement('div');
       row.style.cssText = 'display:flex; align-items:center; gap:10px; padding:10px 0; font-size:13px;';
       const d = new Date(h.ts);
-      const when = d.toLocaleString(isAr ? 'ar-AE' : 'en-GB', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+      const when = d.toLocaleString(isAr ? 'ar-AE' : ((typeof lang !== 'undefined' && lang && lang !== 'en') ? (({ zh:'zh-CN', fil:'fil-PH' })[lang] || lang) : 'en-GB'), { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
       const info = document.createElement('span');
       info.style.cssText = 'flex:1; color:' + (isCurrent ? 'var(--accent2,#00e0b8)' : '#e8eaf1') + ';';
       info.textContent = (isCurrent ? '✅ ' : '') + when + ' — ' + Math.round(h.code.length / 1024) + 'KB';
@@ -1184,13 +1199,13 @@ btnToggleHistory.onclick = () => {
         diffB.className = 'btn';
         diffB.style.cssText = 'font-size:12px; padding:5px 10px;';
         diffB.textContent = '🔀';
-        diffB.title = isAr ? 'الفروقات' : 'Diff';
+        diffB.title = __tmT('الفروقات', 'Diff');
         diffB.onclick = () => showCodeDiff(cur.code, h.code, when);
         row.appendChild(diffB);
         const restB = document.createElement('button');
         restB.className = 'btn';
         restB.style.cssText = 'font-size:12px; padding:5px 10px;';
-        restB.textContent = isAr ? '↩️ استرجاع' : '↩️ Restore';
+        restB.textContent = __tmT('↩️ استرجاع', '↩️ Restore');
         restB.onclick = () => {
           cur.code = h.code;
           cur.codeType = h.codeType || 'html';
@@ -1657,7 +1672,7 @@ $('#history').addEventListener('click', () => {
       /* v-edu-selfhost: مستودع omran-edu غير موصول بالنشر التلقائي — الصفحة
          المحدثة تُستضاف هنا (edu-old/) فتنشر مع التطبيق، والخلفية تبقى على
          النشر القديم الشغال (CORS مفتوح). */
-      frame.src = '/edu-old/index.html?v=15k'; /* الدفعة ٥: بلا أسماء الأصوات وEsc يغلقه */ /* v-gold-unify */ /* v-edu-14: كسر الكاش بعد إضافة اللغات */
+      frame.src = '/edu-old/index.html?v=15l'; /* الدفعة ٥: بلا أسماء الأصوات وEsc يغلقه */ /* v-gold-unify */ /* v-edu-14: كسر الكاش بعد إضافة اللغات */
     }
     /* v-edu-hub-polish (تدقيق ١٨–١٩ أكتوبر): العنوان «التعليم» كان يتكرّر فوق رأس الإطار — نأخذ اسم صفّه المترجم في المركز،
        ونرفع data-i18n كي لا تعيده الترجمة. الفتح المباشر بلا مركز يبقى كما هو. */
@@ -1890,3 +1905,113 @@ function openShareModal(project){
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ arm(); setTimeout(arm, 1200); });
   else { arm(); setTimeout(arm, 1200); }
 })();
+/* v-funnel (المالك ٢١ نوفمبر ٢٠٢٦، على أرقامه «١٠ آلاف متابع ← ١٥٠ دخول ← ٨ مشتركين»: «نجرب، ركّب» عن قياس يبيّن المسار من المتابع إلى
+   التسجيل): عدّاد داخليّ مجهول للزائر الجديد — زيارة ← موافقة ← أوّل رسالة ← دخول بحساب — حسب المصدر ونوع الجهاز. يُرسل كلّ حدث مرّة واحدة
+   في عمر المتصفّح إلى /api/system?action=funnel (api/_lib/funnel.js): أعداد فقط، بلا هويّة ولا كوكيز ولا طرف ثالث.
+   لا يُعدّ: من وافق أو دخل قبل اليوم (متصفّح قديم)، والتطبيق المثبّت وأغلفة المتاجر (إفصاحها لا يتغيّر)، والزواحف والمتصفّحات الآليّة،
+   ومن فعّل «عدم التتبّع». المصدر يُحفظ في المتصفّح عند أوّل زيارة (aiapp_src) فتُنسب المراحل التالية إليه.
+   الدالّتان omranFunnelSource وomranFunnelPlatform نسخة حرفيّة في download.html (صفحة /app تعدّ الزائر قبل أن يغادر إلى متجره) —
+   اختبار funnel يثبت التطابق. مُلحق بآخر هذا الجزء: الخريطة عند سقفها فلا جزء جديد، والأسطر قبله لا تنزاح. */
+function omranFunnelSource(search, ua, referrer, host){
+  var q = String(search || ''), u = String(ua || '');
+  var m = /[?&](?:src|utm_source)=([^&#]*)/i.exec(q);
+  if(m){
+    var named = '';
+    try{ named = decodeURIComponent(m[1]).toLowerCase(); }catch(e){ named = ''; /* guard-ok — ترميز مكسور = مصدر غير معروف */ }
+    var alias = { tt: 'tiktok', tiktok: 'tiktok', ig: 'instagram', insta: 'instagram', instagram: 'instagram', snap: 'snapchat', snapchat: 'snapchat', yt: 'youtube', youtube: 'youtube', fb: 'facebook', facebook: 'facebook', meta: 'facebook', x: 'x', twitter: 'x', wa: 'whatsapp', whatsapp: 'whatsapp', tg: 'telegram', telegram: 'telegram', linkedin: 'linkedin', google: 'google' };
+    return Object.prototype.hasOwnProperty.call(alias, named) ? alias[named] : 'other';
+  }
+  if(/musical_ly|BytedanceWebview|TikTok|trill_/i.test(u)) return 'tiktok';
+  if(/Instagram/i.test(u)) return 'instagram';
+  if(/Snapchat/i.test(u)) return 'snapchat';
+  if(/FBAN|FBAV|FB_IAB|FB4A/.test(u)) return 'facebook';
+  if(/Twitter/i.test(u)) return 'x';
+  if(/LinkedInApp/i.test(u)) return 'linkedin';
+  var r = /^https?:\/\/([^\/?#:]+)/i.exec(String(referrer || ''));
+  var h = r ? r[1].toLowerCase().replace(/^www\./, '') : '';
+  if(h && h !== String(host || '').toLowerCase().replace(/^www\./, '')){
+    if(/(^|\.)tiktok\.com$/.test(h)) return 'tiktok';
+    if(/(^|\.)instagram\.com$/.test(h)) return 'instagram';
+    if(/(^|\.)snapchat\.com$/.test(h)) return 'snapchat';
+    if(/(^|\.)(youtube\.com|youtu\.be)$/.test(h)) return 'youtube';
+    if(/(^|\.)(facebook\.com|fb\.com|messenger\.com)$/.test(h)) return 'facebook';
+    if(/(^|\.)(twitter\.com|x\.com)$|^t\.co$/.test(h)) return 'x';
+    if(/(^|\.)(whatsapp\.com|wa\.me)$/.test(h)) return 'whatsapp';
+    if(/(^|\.)(t\.me|telegram\.org|telegram\.me)$/.test(h)) return 'telegram';
+    if(/(^|\.)(linkedin\.com|lnkd\.in)$/.test(h)) return 'linkedin';
+    if(/(^|\.)google\.[a-z.]+$/.test(h)) return 'google';
+    if(/(^|\.)(bing\.com|duckduckgo\.com|yahoo\.com|yandex\.[a-z.]+|baidu\.com|ecosia\.org|brave\.com)$/.test(h)) return 'search';
+    return 'other';
+  }
+  if(h) return 'site';
+  if(/[?&]ref=[a-zA-Z0-9_-]{3,64}(?:[&#]|$)/.test(q)) return 'invite';
+  return 'direct';
+}
+function omranFunnelPlatform(ua, touch){
+  var u = String(ua || '');
+  if(/iPhone|iPad|iPod/i.test(u) || (/Macintosh/.test(u) && touch > 1)) return 'ios';
+  if(/Android|HarmonyOS/i.test(u)) return 'android';
+  return 'desktop';
+}
+/* من لا يُعدّ إطلاقًا: زاحف أو متصفّح آليّ، «عدم التتبّع»، التطبيق المثبّت وأغلفة المتاجر. أيّ خطأ في الكشف = لا عدّ. */
+function omranFunnelQuiet(ua, search){
+  try{
+    if(/bot|crawl|spider|slurp|headless|lighthouse|pagespeed|prerender|preview/i.test(String(ua || ''))) return true;
+    if(navigator.webdriver === true || navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true) return true;
+    if(/[?&]store=/.test(String(search || ''))) return true;
+    if((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true) return true;
+    return typeof omranLikelyApp === 'function' && !!omranLikelyApp();
+  }catch(e){ __swallow(e, 'funnel:quiet'); return true; }
+}
+function omranFunnelSend(ev, src, plat){
+  var body = JSON.stringify({ e: ev, s: src, p: plat });
+  try{ if(navigator.sendBeacon && navigator.sendBeacon('/api/system?action=funnel', body)) return; }catch(e){ __swallow(e, 'funnel:beacon'); }
+  try{ fetch('/api/system?action=funnel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function(e){ __swallow(e, 'funnel:fetch'); }); }
+  catch(e){ __swallow(e, 'funnel:send'); }
+}
+/* حالة المتصفّح في aiapp_fn: غائبة = لم يُفحص بعد؛ «-» = لا يُعدّ أبدًا؛ «v» ثمّ حرف لكلّ مرحلة أُرسلت (t متجر، c موافقة، m رسالة، a حساب).
+   المراحل تُحسب لمن عُدّ زائرًا جديدًا وحده، فلا تزيد مرحلة على الزيارات. العلامة تُكتب قبل الإرسال: تخزين لا يُكتب = لا عدّ متكرّر. */
+function omranFunnelMark(ev){
+  try{
+    var code = { store: 't', consent: 'c', msg: 'm', account: 'a' }[ev];
+    var st = localStorage.getItem('aiapp_fn');
+    if(!code || !st || st.charAt(0) !== 'v' || st.indexOf(code) !== -1) return false;
+    var sp = String(localStorage.getItem('aiapp_src') || '').split('|');
+    localStorage.setItem('aiapp_fn', st + code);
+    omranFunnelSend(ev, sp[0] || 'direct', sp[1] || 'desktop');
+    return true;
+  }catch(e){ __swallow(e, 'funnel:mark'); return false; }
+}
+(function omranFunnelBoot(){
+  try{
+    if(localStorage.getItem('aiapp_fn') !== null) return;
+    var ua = navigator.userAgent || '';
+    var old = localStorage.getItem('aiapp_privacy_ack') === '1' || !!localStorage.getItem('aiapp_auth_token') || !!localStorage.getItem('aiapp_username');
+    if(old || omranFunnelQuiet(ua, location.search || '')){ localStorage.setItem('aiapp_fn', '-'); return; }
+    var src = omranFunnelSource(location.search || '', ua, document.referrer || '', location.hostname || '');
+    var plat = omranFunnelPlatform(ua, navigator.maxTouchPoints || 0);
+    localStorage.setItem('aiapp_src', src + '|' + plat);
+    localStorage.setItem('aiapp_fn', 'v');
+    omranFunnelSend('visit', src, plat);
+  }catch(e){ __swallow(e, 'funnel:boot'); }
+})();
+/* لوحة المالك: أسطر المسار تُلحق بصندوق الإحصائيات بعد رسمه — طلب منفصل (admin-stats كما هو)، والرمز في الجسم لا في العنوان.
+   T وltr دالّتا ترجمة اللوحة وعزل الاتّجاه (ownT وownLtr في app-01-boot-auth). تحديث ثانٍ قبل وصول الأوّل = يُهمَل الأوّل. */
+function omranFunnelLines(d, T, ltr){
+  var row = function(label, o){ return '  • ' + T('ownerFunnelRow', { src: label, v: o.visit || 0, t: o.store || 0, c: o.consent || 0, m: o.msg || 0, a: o.account || 0 }); };
+  if(!d || !d.total || !d.total.visit) return [T('ownerFunnelEmpty')];
+  var lines = [T('ownerFunnelTitle', { n: d.days })];
+  lines.push(row(T('ownerFunnelAll'), d.total));
+  (d.bySource || []).forEach(function(s){ lines.push(row(ltr(s.src), s)); });
+  if((d.byPlatform || []).length) lines.push('');
+  (d.byPlatform || []).forEach(function(p){ lines.push(row('📱 ' + ltr(p.plat), p)); });
+  return lines;
+}
+function omranFunnelPanel(box, T, ltr, token){
+  if(!box) return null;
+  var seq = box.__fnSeq = (box.__fnSeq || 0) + 1;
+  return fetch('/api/system?action=funnel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'report', days: 30, token: token || '' }) })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(d){ if(d && box.__fnSeq === seq) box.textContent = box.textContent + '\n\n' + omranFunnelLines(d, T, ltr).join('\n'); })
+    .catch(function(e){ __swallow(e, 'funnel:panel'); });
+}

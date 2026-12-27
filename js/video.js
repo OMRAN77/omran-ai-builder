@@ -456,14 +456,20 @@
       /* v-director-upload: صندوق «ارفع فيديو جاهز» — بشكل صندوق «تحسين الفيديو»، والفيديو المرفوع يأخذ مكان فيديو المخرج تحته */
       +'<label class="vmk-cl-drop vmk-dir-up" id="vdUp"><input type="file" accept="video/*" id="vdUpFile"><span class="vmk-cl-plus">+</span><span class="vmk-cl-pick"></span><small class="vmk-cl-lim"></small></label>'
       +'<label class="vmk-dir-ec" id="vdEcBox"><input type="checkbox" id="vdEc"><span></span></label>' /* v-director-endcard: «أضف باركود التطبيق في آخر الفيديو» */
+      +'<div class="vmk-dir-er" id="vdErRow" hidden><button type="button" id="vdErBtn"></button><button type="button" id="vdErUndo" hidden></button><small class="vmk-er-note" id="vdErNote"></small></div>' /* v-director-erase */
       +'<p class="vmk-dir-msg" id="vdUpMsg"></p>'
-      +'<div class="vmk-dir-res" id="vdRes"><video id="vdVideo" controls playsinline></video><div class="vmk-dir-acts"><a class="vmk-dir-dl" id="vdDl" download="omran-app-director.mp4"></a><button type="button" class="vmk-dir-dl vmk-pub-btn" id="vdPubBtn"></button></div>'
+      +'<div class="vmk-dir-res" id="vdRes"><video id="vdVideo" controls playsinline></video>'
+        /* v-director-erase: محرّر المربّعات — لقطة من الأصل يُرسم عليها، وشريط لاختيار اللقطة */
+        +'<div class="vmk-er" id="vdEr" hidden><p class="vmk-er-hint" id="vdErHint"></p><canvas id="vdErCv" width="16" height="9"></canvas><input type="range" id="vdErT" min="0" max="1000" value="0">'
+        +'<div class="vmk-er-acts"><button type="button" class="vmk-er-go" id="vdErFree"></button><button type="button" class="vmk-er-go" id="vdErAi"></button><button type="button" id="vdErClear"></button><button type="button" id="vdErClose"></button></div></div>'
+        +'<div class="vmk-dir-acts"><a class="vmk-dir-dl" id="vdDl" download="omran-app-director.mp4"></a><button type="button" class="vmk-dir-dl vmk-pub-btn" id="vdPubBtn"></button></div>'
         /* v-director-publish: لوحة «انشر في حساباتي» — النصّ والمنصّات الموصولة ثمّ «انشر الآن» */
         +'<div class="vmk-pub" id="vdPub" hidden><label class="vmk-pub-cap"><span></span><textarea id="vdPubCap" rows="3" maxlength="2200"></textarea></label>'
-        +'<div class="vmk-pub-plats" id="vdPubPlats"></div><button type="button" class="vmk-pub-go" id="vdPubGo"></button><p class="vmk-pub-msg" id="vdPubMsg"></p><ul class="vmk-pub-res" id="vdPubRes"></ul></div></div>';
+        +'<div class="vmk-pub-plats" id="vdPubPlats"></div><button type="button" class="vmk-pub-go" id="vdPubGo"></button><button type="button" class="vmk-pub-snap" id="vdPubSnap"><span class="vmk-pub-snap-t"></span></button><p class="vmk-pub-msg" id="vdPubMsg"></p><ul class="vmk-pub-res" id="vdPubRes"></ul></div></div>';
     var tabs=id('vmkTabs'); if(tabs&&tabs.parentNode===card) card.insertBefore(box,tabs.nextSibling); else card.appendChild(box);
     var ls=box.querySelector('#vdLang'); DR_LANGS.forEach(function(l){ var o=document.createElement('option'); o.value=l[0]; o.textContent=l[1]; ls.appendChild(o); });
     ls.value=DR_LANGS.some(function(l){ return l[0]===drUiLang(); })?drUiLang():'ar';
+    ls.addEventListener('change',function(){ ls.dataset.picked='1'; }); /* v-trends-lang: اختيار المالك يثبت، وإلّا تتبع لغة الواجهة (syncDirector) */
     var ms=box.querySelector('#vdMin'); for(var i=1;i<=10;i++){ var o=document.createElement('option'); o.value=String(i); o.textContent=String(i); ms.appendChild(o); } ms.value='2';
     box.querySelector('#vdRef').addEventListener('change',function(e){ var f=e.target.files&&e.target.files[0]; if(f) drPickRef(f); });
     box.querySelector('#vdGo').addEventListener('click',drRun);
@@ -472,8 +478,11 @@
     var kT=document.createElement('option'); kT.value='timed'; box.querySelector('#vdKind').appendChild(kT); /* v-director-timed: النوع الثالث «بتوقيتي» */
     tlInit(box.querySelector('#vdTl'));
     box.querySelector('#vdPubBtn').addEventListener('click',pbToggle); box.querySelector('#vdPubGo').addEventListener('click',pbGo); /* v-director-publish */
+    box.querySelector('#vdPubSnap').addEventListener('click',pbSnap); /* v-pub-snap */
+    box.querySelector('#vdPubSnap').insertBefore(pbLogo('snapchat'),box.querySelector('.vmk-pub-snap-t')); /* v-pub-logos */
     upBind(box.querySelector('#vdUp'),box.querySelector('#vdUpFile')); /* v-director-upload */
     box.querySelector('#vdEc').addEventListener('change',function(e){ ecToggle(!!e.target.checked); }); /* v-director-endcard */
+    erBind(box); /* v-director-erase */
     box.querySelector('#vdKind').addEventListener('change',syncDirector); /* v-director-story: القصّة حدّها ٣٠٠٠ حرف وبلا مدّة ولا صورة مرجع */
   }
   function drStory(){ return ((id('vdKind')||{}).value==='story'); }
@@ -557,6 +566,7 @@
     if(tlTotal()>TL_MAX){ tlErr(L('vdTlOver')); return; }
     if(typeof window.__vmkTimelineRun!=='function'){ drMsg(L('vdFail'),true,'timeline engine missing'); return; }
     var clips=tlClipCount();
+    if(ER.busy&&ER.paid&&!window.confirm(L('vdErLose'))) return; /* v-director-erase: التوليد يلغي المسح — والمدفوع الجاري لا يضيع بلا سؤال (مراجعة) */
     if(!window.confirm(drT('vdTlConfirm',{c:clips,t:tlFmt(tlTotal()),lo:clips*2,hi:clips*5}))) return; /* إنفاق حقيقيّ: موافقة لكلّ تشغيلة */
     var my=++DR.run, res=id('vdRes');
     DR.busy=true; upEnd(); syncDirector(); drMsg(''); if(res) res.classList.remove('has'); tlLinks([]);
@@ -589,13 +599,32 @@
      في المخرج»، واختار «انشر في حساباتي»): زرّ تحت الفيديو الجاهز يفتح لوحة — النصّ المرافق (فارغ عمدًا: ملاحظات التوليد ليست وصفًا للعامّة)
      والمنصّات الموصولة كما يراها الخادم، ثمّ «انشر الآن» بموافقة صريحة لكلّ نشر (علنيّ ولا يُسحب). الفيديو يُرفع من الجهاز مباشرة إلى هدف مؤقّت
      يصدره الخادم (مرّة لكلّ فيديو)، والخادم ينشر بخدمة النشر نفسها التي يستعملها بوت التسويق، ثمّ استطلاع حتّى تقول كلّ منصّة كلمتها. ═══ */
+  /* v-social-direct-keep: رجوع الربط يحمل ?socpub=… — يُحفظ ويُمحى من العنوان، ويُقال في اللوحة عند أوّل فتح إن لم ينجح (السبب بين قوسين كعادة اللوحة) */
+  var PB_BACK='';
+  try{ var pbBk=(typeof location==='undefined')?null:/[?&]socpub=([a-z0-9_.\-]{1,40})/i.exec(location.search||''); if(pbBk){ PB_BACK=pbBk[1]; history.replaceState(null,'',location.pathname+location.hash); localStorage.setItem('aiapp_socpub_back',PB_BACK+'|'+Date.now()); /* v-socpub-switch: تبويب المخرج الذي فتح الربط يسمعها */ } }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:socpub'); }
   var PB={busy:false,plats:null,reauth:[],loading:false,src:'',id:'',vid:'',at:0,reqs:{},rows:{},own:{},sent:{},poll:0,gen:0,ticking:false,xhr:null};
-  var PB_NAMES={instagram:'Instagram',facebook:'Facebook',tiktok:'TikTok',youtube:'YouTube',x:'X',threads:'Threads'};
+  var PB_NAMES={instagram:'Instagram',facebook:'Facebook',tiktok:'TikTok',youtube:'YouTube',linkedin:'LinkedIn',x:'X',threads:'Threads',telegram:'Telegram',whatsapp:'WhatsApp'}; /* v-social-net: LinkedIn · v-socpub-three: تيليجرام وواتساب (إلى جوّال المالك) */
+  /* v-pub-logos (المالك ٢٨ نوفمبر: «في نفس المكان الاسامي مع الشعارات الاصليه»): شعار كلّ منصّة جنب اسمها في اللوحة — رسوم simple-icons ‏16.38.1
+     (CC0) بلون المنصّة؛ LinkedIn ليس فيها (حُذف بطلبه) فيُرسم «in» على أزرقه. عناصر SVG تُبنى بـcreateElementNS لا HTML. */
+  var PB_LOGO={instagram:["linear-gradient(45deg,#feda75,#fa7e1e 30%,#d62976 55%,#962fbf 80%,#4f5bd5)","M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077","#fff"],facebook:["#0866FF","M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z","#fff"],tiktok:["#000","M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z","#fff"],youtube:["#FF0000","M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z","#fff"],x:["#000","M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z","#fff"],threads:["#000","M18.263 11.097c-.03-3.486-1.92-5.586-5.111-5.586-2.13 0-3.922.963-4.863 2.499l2.062 1.438c.535-.843 1.272-1.543 2.628-1.543 1.528 0 2.318.85 2.544 2.431a15 15 0 0 0-2.236-.173c-4.125 0-6.068 1.867-6.068 4.336s1.943 3.99 4.804 3.99c3.139 0 5.013-2.115 5.781-4.735.798.361 1.348 1.204 1.348 2.47 0 3.387-3.907 5.232-7.22 5.232-4.885 0-8.077-3.207-8.077-8.424 0-6.392 4.223-10.487 9.9-10.487 3.808 0 5.69 1.671 6.97 3.914l2.108-1.475C21.44 2.078 18.331 0 13.663 0 6.227 0 1.168 5.277 1.168 12.934c0 7 4.953 11.066 10.856 11.066 4.878 0 9.809-2.846 9.809-7.716 0-2.545-1.46-4.231-3.569-5.187m-6.33 4.855c-1.077 0-2.026-.512-2.026-1.453 0-1.483 1.822-1.934 3.606-1.934.678 0 1.34.045 1.927.173-.422 1.927-1.671 3.215-3.508 3.214Z","#fff"],snapchat:["#FFFC00","M12.206.793c.99 0 4.347.276 5.93 3.821.529 1.193.403 3.219.299 4.847l-.003.06c-.012.18-.022.345-.03.51.075.045.203.09.401.09.3-.016.659-.12 1.033-.301.165-.088.344-.104.464-.104.182 0 .359.029.509.09.45.149.734.479.734.838.015.449-.39.839-1.213 1.168-.089.029-.209.075-.344.119-.45.135-1.139.36-1.333.81-.09.224-.061.524.12.868l.015.015c.06.136 1.526 3.475 4.791 4.014.255.044.435.27.42.509 0 .075-.015.149-.045.225-.24.569-1.273.988-3.146 1.271-.059.091-.12.375-.164.57-.029.179-.074.36-.134.553-.076.271-.27.405-.555.405h-.03c-.135 0-.313-.031-.538-.074-.36-.075-.765-.135-1.273-.135-.3 0-.599.015-.913.074-.6.104-1.123.464-1.723.884-.853.599-1.826 1.288-3.294 1.288-.06 0-.119-.015-.18-.015h-.149c-1.468 0-2.427-.675-3.279-1.288-.599-.42-1.107-.779-1.707-.884-.314-.045-.629-.074-.928-.074-.54 0-.958.089-1.272.149-.211.043-.391.074-.54.074-.374 0-.523-.224-.583-.42-.061-.192-.09-.389-.135-.567-.046-.181-.105-.494-.166-.57-1.918-.222-2.95-.642-3.189-1.226-.031-.063-.052-.15-.055-.225-.015-.243.165-.465.42-.509 3.264-.54 4.73-3.879 4.791-4.02l.016-.029c.18-.345.224-.645.119-.869-.195-.434-.884-.658-1.332-.809-.121-.029-.24-.074-.346-.119-1.107-.435-1.257-.93-1.197-1.273.09-.479.674-.793 1.168-.793.146 0 .27.029.383.074.42.194.789.3 1.104.3.234 0 .384-.06.465-.105l-.046-.569c-.098-1.626-.225-3.651.307-4.837C7.392 1.077 10.739.807 11.727.807l.419-.015h.06z","#fff"],telegram:["#fff","M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z","#26A5E4"],whatsapp:["#25D366","M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z","#fff"]};
+  /* v-socpub-three: شعارا تيليجرام وواتساب آخر PB_LOGO — مسارا share-sheet.js نفسهما (simple-icons، CC0) */
+  function pbLogo(p){
+    if(typeof document.createElementNS!=='function') return document.createTextNode(''); /* بيئة بلا SVG: الاسم وحده */
+    var s=document.createElement('span'); s.className='vmk-pub-logo'; s.setAttribute('aria-hidden','true');
+    var L0=PB_LOGO[p], NS='http://www.w3.org/2000/svg', g=document.createElementNS(NS,'svg'); g.setAttribute('viewBox','0 0 24 24');
+    if(p==='linkedin'){ s.style.background='#0A66C2'; var t=document.createElementNS(NS,'text'); t.setAttribute('x','12'); t.setAttribute('y','19'); t.setAttribute('text-anchor','middle'); t.setAttribute('font-size','20'); t.setAttribute('font-weight','800'); t.setAttribute('font-family','Arial,sans-serif'); t.setAttribute('fill','#fff'); t.textContent='in'; g.appendChild(t); }
+    else if(L0){ s.style.background=L0[0]; var d=document.createElementNS(NS,'path'); d.setAttribute('d',L0[1]); d.setAttribute('fill',L0[2]); if(p==='snapchat'){ d.setAttribute('stroke','#000'); d.setAttribute('stroke-width','1.2'); } g.appendChild(d); }
+    else return document.createTextNode('');
+    if(p==='tiktok'||p==='x'||p==='threads') s.classList.add('is-dark');
+    s.appendChild(g); return s;
+  }
   var PB_FRESH=5*3600*1000; /* v-director-publish-guard: الملفّ المرفوع يعيش ٦ ساعات عند الخادم وخدمة النشر تجلبه في الخلفيّة — بعد ٥ يُرفع من جديد */
   function pbApi(op,body){
     return fetch('/api/media?action=social-publish&op='+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({token:drTok()},body||{}))})
       .then(function(r){ return r.json().catch(function(){ return {ok:false,error:'http',status:r.status}; }); });
   }
+  /* v-socpub-note: أين وقفت اللوحة قبل أن يصل النشر الخادم — مرحلة ورمز في سجلّه، فيُعرف السبب بلا لقطة من المالك */
+  function pbNote(stage,why){ pbApi('note',{stage:stage,why:String(why||'').slice(0,120)}).catch(function(){ return null; }); }
   function pbMsg(t,err,why){
     var m=id('vdPubMsg'); if(!m) return;
     m.textContent=(t||'')+(why?' ('+String(why).slice(0,200)+')':''); /* السبب الحقيقيّ بين قوسين: اللوحة للمالك وحده */
@@ -611,7 +640,7 @@
   /* v-director-publish-guard: فيديو جديد = لوحة من الصفر — نصّ السابق ونتيجته ومنصّاته لا تُعرض تحته (كان التصفير عند فتح اللوحة وحده،
      فلوحة مفتوحة تُبقي «نزل» ونصّ الفيديو السابق تحت الجديد). يُنادى حيث يتغيّر DR.out. */
   function pbNewVideo(keep){
-    PB.gen++; PB.reqs={}; PB.rows={}; PB.own={}; PB.sent={}; PB.vid=''; clearTimeout(PB.poll);
+    PB.gen++; PB.reqs={}; PB.rows={}; PB.own={}; PB.sent={}; PB.vid=''; PB.fbHint=false; clearTimeout(PB.poll);
     if(PB.xhr){ var x=PB.xhr; PB.xhr=null; try{ x.abort(); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:609'); /* guard-ok — رفع انتهى أو لا يُلغى */ } } /* رفع الفيديو القديم يُلغى: «انشر الآن» لا يبقى مقفلًا عليه */
     pbRes([]); pbMsg(''); var c=id('vdPubCap'); if(c&&!keep) c.value='';
     var b=id('vdPubPlats'); if(b&&!keep) b.textContent=''; pbPlats(); /* المنصّات كلّها مؤشَّرة من جديد — إلّا الفيديو نفسه بالباركود أو بدونه
@@ -619,7 +648,7 @@
   }
   function pbToggle(){
     var p=id('vdPub'); if(!p) return;
-    p.hidden=!p.hidden;
+    p.hidden=!p.hidden; PB.fbHint=false;
     if(!p.hidden){ pbLoad(); var c=id('vdPubCap'); if(c&&!PB.busy) c.focus(); }
   }
   function pbLoad(){
@@ -628,11 +657,20 @@
     PB.loading=true; if(!PB.plats){ if(!pbKeep()) pbMsg(''); pbPlats(); } syncDirector();
     pbApi('accounts').then(function(d){
       PB.loading=false; var keep=pbKeep(); /* رسالة رفع أو نشر قائم أو منتهٍ لا تُمسح */
-      if(d&&d.ok){ PB.plats=d.on||[]; PB.reauth=d.reauth||[]; if(!keep) pbMsg(PB.plats.length?'':L('vdPubNoAcc'),!PB.plats.length); }
-      else if(!keep) pbMsg(pbErr(d),true,pbWhy(d)); /* القائمة السابقة تبقى؛ وبلا قائمة يعيد الفتح التالي السؤال (مفتاح أُضيف بعدها) */
-      pbPlats(); syncDirector();
-    }).catch(function(e){ PB.loading=false; if(!pbKeep()) pbMsg(L('vdPubFail'),true,String((e&&e.message)||e)); pbPlats(); syncDirector(); });
+      if(d&&d.ok){ PB.plats=d.on||[]; PB.reauth=d.reauth||[]; PB.connect=d.connect||[]; PB.why=String(d.why||''); PB.whyBy=d.whyBy||{}; PB.who=d.who||{}; PB.relink=d.relink||[]; PB.fbPages=Array.isArray(d.fbPages)?d.fbPages:[]; if(PB.fbHint&&PB.fbPages.length>1){ PB.fbHint=false; PB.fbOpen=true; } /* v-fb-page-pick: رجع من الربط بأكثر من صفحة — القائمة تُفتح له */ if(!keep) pbMsg(PB.plats.length?(PB.fbHint?L('vdPubFbPages'):''):L('vdPubNoAcc'),!PB.plats.length); /* وبصفحة واحدة يبقى الشرح: كان يُمسح لحظة رجوعه من نافذة فيسبوك */ }
+      if(d&&d.ok&&PB_BACK){ var bk=PB_BACK, now=PB.backNow; PB_BACK=''; PB.backNow=false; var bp=/^(linkedin|youtube|tiktok|x|threads)-/.exec(bk); if(!/(^|-)ok$/.test(bk)) PB.fbHint=false; if(!/(^|-)ok$/.test(bk)&&(!keep||now)) pbMsg(drT('vdPubReauth',{p:bp?PB_NAMES[bp[1]]:'Instagram / Facebook'}),true,bp?bk.slice(bp[0].length):bk); } /* الربط ما اكتمل: يقولها مرّة مع رمز السبب */
+      else if(!(d&&d.ok)&&!keep) pbMsg(pbErr(d),true,pbWhy(d)); /* v-fb-page-pick: «else» كانت تتبع شرط الرجوع من الربط فتكتب «ما قدر ينشر» بعد كلّ سؤال ناجح ·  القائمة السابقة تبقى؛ وبلا قائمة يعيد الفتح التالي السؤال (مفتاح أُضيف بعدها) */
+      pbPlats(); syncDirector(); pbAgain();
+    }).catch(function(e){ PB.loading=false; if(!pbKeep()) pbMsg(L('vdPubFail'),true,String((e&&e.message)||e)); pbPlats(); syncDirector(); pbAgain(); });
   }
+  function pbAgain(){ if(PB.again){ PB.again=false; setTimeout(pbLoad,0); } } /* نتيجة ربط وصلت والسؤال في الطريق: سؤال بعده بالحساب الجديد */
+  /* v-socpub-who (المالك ٣ ديسمبر: «شوف اي حساب مربوط في هذيل كلهم»): اسم الحساب المربوط (القناة، اليوزر، الصفحة) جنب المنصّة — بيانات لا نصّ واجهة */
+  function pbWho(el,p,swap){ var w=String((PB.who||{})[p]||''); if(!w&&!swap) return; var sm=document.createElement('small'); sm.className='vmk-pub-who'; sm.textContent=w||L('vdPubSwitch');
+    /* v-socpub-switch: الموصول الذي يربطه التطبيق — الاسم نفسه (أو «غيّر الحساب» بلا اسم) يفتح ربطه من جديد فيُختار حساب آخر؛ لا يقلب خانة المنصّة (داخل label)، والربط في تبويب جديد (pbConnect) فلا يُقطع نشر ولا متابعته */
+    if(swap){ sm.className+=' is-swap'; sm.setAttribute('role','button'); sm.tabIndex=0; sm.title=L('vdPubSwitch'); sm.setAttribute('aria-label',(w?w+' — ':'')+L('vdPubSwitch')); if(p==='facebook'&&(PB.fbPages||[]).length>1) sm.setAttribute('aria-expanded',PB.fbOpen?'true':'false');
+      var go=function(e){ if(e){ e.preventDefault(); e.stopPropagation(); } if(p==='facebook') pbFbPick(); else pbConnect(p); };
+      sm.onclick=go; sm.onkeydown=function(e){ if(e&&(e.key==='Enter'||e.key===' ')) go(e); }; }
+    el.appendChild(sm); }
   function pbKeep(){ return PB.busy||Object.keys(PB.reqs).length>0||Object.keys(PB.rows).length>0; }
   function pbPlats(){
     var box=id('vdPubPlats'); if(!box) return;
@@ -643,10 +681,78 @@
       var l=document.createElement('label'), c=document.createElement('input'), st=PB.sent[p];
       c.type='checkbox'; c.value=p; c.checked=!st&&!off[p]; c.disabled=!!st; /* أخذ هذا الفيديو (نزل أو ينتظر): لا يُرسل له مرّة ثانية */
       if(st) l.className='is-sent';
-      l.appendChild(c); l.appendChild(document.createTextNode((PB_NAMES[p]||p)+(st?' · '+L(st==='ok'?'vdPubOk':'vdPubWait'):''))); box.appendChild(l);
+      l.appendChild(c); l.appendChild(pbLogo(p)); l.appendChild(document.createTextNode((PB_NAMES[p]||p)+(st?' · '+L(st==='ok'?'vdPubOk':'vdPubWait'):''))); pbWho(l,p,(PB.relink||[]).indexOf(p)>=0); box.appendChild(l);
     });
-    (PB.reauth||[]).forEach(function(p){ var s=document.createElement('span'); s.className='off'; s.textContent=drT('vdPubReauth',{p:PB_NAMES[p]||p}); box.appendChild(s); });
+    (PB.reauth||[]).forEach(function(p){
+      var s=document.createElement('span'); s.className='off'; var pw=(PB.connect||[]).indexOf(p)>=0?String((PB.whyBy||{})[p]||''):''; s.appendChild(pbLogo(p)); s.appendChild(document.createTextNode(drT('vdPubReauth',{p:PB_NAMES[p]||p})+(pw?' ('+pw+')':''))); /* v-social-direct-why: السبب رمزًا جنب المنصّة دائمًا */
+      /* v-social-direct: المنصّة التي يربطها التطبيق بنفسه — الضغط يفتح ربطها (نصّ «يحتاج إعادة ربط» نفسه، فلا نصّ جديد) */
+      pbWho(s,p);
+      if((PB.connect||[]).indexOf(p)>=0){ s.setAttribute('role','button'); s.tabIndex=0; s.style.cursor='pointer'; s.style.textDecoration='underline'; s.onclick=function(){ pbConnect(p); }; }
+      box.appendChild(s);
+    });
+    pbFbBox(box);
   }
+  /* v-fb-page-pick (المالك ١١ ديسمبر: فيسبوك على صفحة OM Ai و«أبغى النشر يصير من…» حسابه الآخر، و«إنستغرام بروحه»): اسم حساب فيسبوك يفتح
+     قائمة الصفحات التي منحها للتطبيق (أسماؤها بيانات) ليختار صفحة النشر — إنستغرام لا يتغيّر. صفحة واحدة أو لا قائمة: يُقال له أنّ النشر
+     التلقائيّ للصفحات وحدها ثمّ يُفتح الربط ليمنح صفحاته كلّها. آخر القائمة «غيّر الحساب» (النصّ القائم) للربط من جديد. */
+  function pbFbPick(){
+    if((PB.fbPages||[]).length>1){ PB.fbOpen=!PB.fbOpen; PB.fbHint=false; pbPlats(); pbFbFocus(PB.fbOpen); return; }
+    if(!pbKeep()) pbMsg(L('vdPubFbPages'));
+    PB.fbAsk=true; pbConnect('facebook');
+  }
+  /* pbPlats تعيد بناء الصفّ فيضيع تركيز لوحة المفاتيح: يرجع لأوّل صفحة تُختار أو لاسم فيسبوك */
+  function pbFbFocus(open){ var bx=id('vdPubPlats'); if(!bx||!bx.querySelector) return; var f=open?bx.querySelector('.vmk-pub-pick-b:not(:disabled)'):null; if(!f){ var i=bx.querySelector('input[value="facebook"]'); f=i&&i.parentNode&&i.parentNode.querySelector?i.parentNode.querySelector('.vmk-pub-who'):null; } if(f&&f.focus){ try{ f.focus(); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:fb-focus'); } } }
+  /* فيديو فيسبوك ما زال يُعالَج أو النشر جارٍ: الصفحة لا تُبدَّل تحته */
+  function pbFbHold(){ return !!(PB.fbBusy||PB.busy||(PB.sent||{}).facebook==='wait'); }
+  function pbFbBox(box){
+    var list=PB.fbPages||[]; if(!PB.fbOpen||list.length<2||(PB.plats||[]).indexOf('facebook')<0) return;
+    var w=document.createElement('div'); w.className='vmk-pub-pick'; w.setAttribute('role','group'); w.setAttribute('aria-label',PB_NAMES.facebook);
+    w.appendChild(pbLogo('facebook'));
+    list.forEach(function(pg){
+      var b=document.createElement('button'); b.type='button'; b.className='vmk-pub-pick-b'+(pg.cur?' is-cur':''); b.textContent=String(pg.name||pg.id||'');
+      b.setAttribute('aria-pressed',pg.cur?'true':'false'); b.disabled=!!pg.cur||pbFbHold();
+      b.onclick=function(){ pbFbSet(String(pg.id||'')); };
+      w.appendChild(b);
+    });
+    var r=document.createElement('button'); r.type='button'; r.className='vmk-pub-pick-b is-relink'; r.textContent=L('vdPubSwitch'); r.disabled=!!PB.fbBusy;
+    r.onclick=function(){ PB.fbOpen=false; pbPlats(); if(!pbKeep()) pbMsg(L('vdPubFbPages')); PB.fbAsk=true; pbConnect('facebook'); };
+    w.appendChild(r); box.appendChild(w);
+  }
+  function pbFbSet(pid){
+    if(pbFbHold()||!pid) return; /* ضغطة ثانية والطلب في الطريق: لا تبديلان — ولا تبديل ونشر فيسبوك جارٍ */
+    PB.fbBusy=true; PB.fbHint=false; pbPlats();
+    pbApi('meta-page',{id:pid}).then(function(d){
+      PB.fbBusy=false;
+      if(d&&d.ok){ PB.fbOpen=false; if(PB.loading) PB.again=true; else pbLoad(); }
+      else { pbPlats(); var ne=String((d&&d.error)||''); if(ne==='no_page'||ne==='reauth') pbMsg(drT('vdPubReauth',{p:PB_NAMES.facebook}),true,pbWhy(d)); /* الصفحة ما عادت ممنوحة: ربط من جديد — لا «ما قدر ينشر» */ else if(!pbKeep()) pbMsg(pbErr(d),true,pbWhy(d)); } /* غيره (شبكة): لا يغطّي نتيجة نشر قائمة */
+    }).catch(function(e){ PB.fbBusy=false; pbPlats(); if(!pbKeep()) pbMsg(L('vdPubFail'),true,String((e&&e.message)||e)); });
+  }
+  /* v-social-net: كلّ منصّة تفتح ربطها — Meta لإنستغرام وفيسبوك، والباقي بمنصّته؛ لا يُتبع إلّا رابط https على الموقع الذي سمّاه الخادم لصفحة ربطها */
+  function pbConnect(p){
+    var fbAsk=!!PB.fbAsk; PB.fbAsk=false; /* v-fb-page-pick: طلب الشرح لهذا النداء وحده */
+    if(PB.linking) return; /* ضغطة ثانية والرابط في الطريق: لا تبويب ثانٍ */
+    var meta=(p==='instagram'||p==='facebook');
+    /* v-socpub-switch (مراجعة مستقلّة): الربط في الصفحة نفسها كان يضيّع الفيديو (blob في الذاكرة) ونصّه، ويقطع متابعة نشر جارٍ — ونشر لينكد إن وX
+       وإنستغرام لا يكتمل إلّا بها. على الحاسوب: تبويب جديد يُفتح في الضغطة نفسها (بعدها يحجبه المتصفّح)، ونتيجة الربط تصل هذا التبويب (pbLinkBack).
+       الجوّال كما كان (الصفحة نفسها). */
+    var de=(typeof document!=='undefined'&&document.documentElement)||null, mob=!!(de&&de.classList&&de.classList.contains('mobile-ui'));
+    var w=null, tab=!mob&&typeof window!=='undefined'&&typeof window.open==='function';
+    if(tab){ try{ w=window.open('about:blank','_blank'); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:link-open'); } if(!w){ pbMsg(L('vdPubFail'),true,'popup'); return; } try{ w.opener=null; }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:link-opener'); } }
+    var shut=function(){ if(w) try{ w.close(); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:link-close'); } };
+    PB.linking=true;
+    pbApi(meta?'meta-connect':'net-connect',meta?{}:{platform:p}).then(function(d){ PB.linking=false; var u=String((d&&d.url)||''), h=String((d&&d.host)||''); if(d&&d.ok&&/^[a-z0-9.-]+$/.test(h)&&u.indexOf('https://'+h+'/')===0){ if(w){ PB.linkAt=Date.now(); PB.fbHint=fbAsk&&p==='facebook'; /* v-fb-page-pick: الشرح ينتظر رجوع ربط فيسبوك هذا وحده — لا ربطًا لم يُفتح ولا منصّة أخرى */ w.location.href=u; } else location.href=u; } else { shut(); pbMsg(pbErr(d),true,pbWhy(d)); } })
+      .catch(function(e){ PB.linking=false; shut(); pbMsg(L('vdPubFail'),true,String((e&&e.message)||e)); });
+  }
+  /* v-socpub-switch: رجوع الربط من التبويب الآخر — صفحة الرجوع تكتب نتيجتها (localStorage يصل تبويبات الموقع كلّها)، فيسأل هذا التبويب الحسابات
+     ويقول الفشل ولو فوق نتيجة نشر؛ والعودة لهذا التبويب تحدّث الحسابات أيضًا. فقط التبويب الذي فتح ربطًا، وفي عشر دقائق (عمر حالة الربط) */
+  function pbLinking(){ return !!PB.linkAt&&Date.now()-PB.linkAt<600000; }
+  function pbLinkBack(v){ if(v){ PB_BACK=v; PB.backNow=true; PB.linkAt=0; } if(PB.loading) PB.again=true; else pbLoad(); }
+  try{ if(typeof window!=='undefined'&&typeof window.addEventListener==='function'){
+    window.addEventListener('storage',function(ev){ var v=ev&&ev.key==='aiapp_socpub_back'?String(ev.newValue||'').split('|')[0]:''; if(/^[a-z0-9_.\-]{1,40}$/i.test(v)&&pbLinking()) pbLinkBack(v); }); /* شكل ?socpub نفسه — لا نصّ غيره */
+    window.addEventListener('focus',function(){ if(pbLinking()) pbLinkBack(''); });
+  } }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:link-listen'); }
+
+
   function pbPut(url,mime,blob,at){
     return new Promise(function(res,rej){
       var x=new XMLHttpRequest(), bad=function(){ rej({error:'upload',status:x.status}); };
@@ -658,12 +764,21 @@
       PB.xhr=x; x.send(blob);
     });
   }
+  /* v-pub-snap (المالك ٢٨ نوفمبر: «انا شغلي في الكمبوتر… يستوي من الكمبوتر من التطبيق بروحه»): سناب لا يسمح بالنشر من التطبيقات بلا موافقته
+     (Public Profile API بقائمة سماح)، فأقصى الممكن من الحاسوب: ينزّل الفيديو المعروض ويفتح صفحة رفع سناب في لسان جديد — المالك يسحب الملفّ
+     ويختار «قصّتي» أو Spotlight. الفتح داخل الضغطة نفسها فلا يحجبه المتصفّح. لا خادم ولا مفتاح. */
+  function pbSnap(){
+    if(!DR.out||EC.busy) return;
+    var a=document.createElement('a'); a.href=DR.out; a.download='om-ai-snapchat.mp4'; a.rel='noopener'; document.body.appendChild(a); a.click(); a.remove();
+    window.open('https://profile.snapchat.com/','_blank','noopener');
+    pbMsg(L('vdPubSnapMsg'));
+  }
   function pbRes(list){
     var ul=id('vdPubRes'); if(!ul) return;
     ul.textContent='';
     (list||[]).forEach(function(r){
       var li=document.createElement('li'); li.className='is-'+r.state;
-      var b=document.createElement('b'); b.textContent=PB_NAMES[r.platform]||r.platform; li.appendChild(b);
+      var b=document.createElement('b'); b.appendChild(pbLogo(r.platform)); b.appendChild(document.createTextNode(PB_NAMES[r.platform]||r.platform)); li.appendChild(b);
       var s=document.createElement('span'); s.textContent=L(r.state==='ok'?'vdPubOk':(r.state==='fail'?'vdPubNo':'vdPubWait')); li.appendChild(s);
       if(r.url){ var a=document.createElement('a'); a.href=r.url; a.target='_blank'; a.rel='noopener'; a.textContent=L('vdPubOpen'); li.appendChild(a); }
       if(r.error){ var sm=document.createElement('small'); sm.dir='auto'; sm.textContent=r.error; li.appendChild(sm); }
@@ -671,12 +786,13 @@
     });
   }
   async function pbGo(){
-    if(PB.busy||EC.busy||!drOwner()||!DR.out) return; /* v-director-endcard: لا نشر أثناء إضافة الباركود (يُرفع الأصل بدلها) */
+    if(PB.busy||EC.busy||ER.busy||!drOwner()||!DR.out){ pbNote('skip',(PB.busy?'busy ':'')+(EC.busy?'endcard ':'')+(ER.busy?'erase ':'')+(DR.out?'':'novideo')); return; } /* v-director-endcard: لا نشر أثناء إضافة الباركود (يُرفع الأصل بدلها) — ولا أثناء مسح الكتابة (v-director-erase) */
+    PB.fbHint=false; /* ضغط «انشر»: شرح ربط فيسبوك أدّى غرضه — لا يرجع فوق رسائل النشر */
     var capEl=id('vdPubCap'), cap=String((capEl||{}).value||'').trim();
     var picked=[].map.call((id('vdPubPlats')||document).querySelectorAll('input:checked'),function(c){ return c.value; }).filter(function(p){ return !PB.sent[p]; });
-    if(!cap){ pbMsg(L('vdPubNeedCap'),true); if(capEl) capEl.focus(); return; }
-    if(!picked.length){ pbMsg(L('vdPubPick'),true); return; }
-    if(!window.confirm(drT('vdPubConfirm',{p:pbNames(picked)}))) return; /* علنيّ ولا يُسحب: موافقة لكلّ نشر */
+    if(!cap){ pbNote('nocap'); pbMsg(L('vdPubNeedCap'),true); if(capEl) capEl.focus(); return; }
+    if(!picked.length){ pbNote('nopick'); pbMsg(L('vdPubPick'),true); return; }
+    if(!window.confirm(drT('vdPubConfirm',{p:pbNames(picked)}))){ pbNote('cancel'); return; } /* علنيّ ولا يُسحب: موافقة لكلّ نشر */
     var at=DR.out; /* الفيديو الذي وافق عليه: إن جاء فيديو جديد أثناء الرفع لا يُنشر القديم ولا تُرسم نتيجته تحت الجديد */
     PB.busy=true; syncDirector(); /* نتائج النشر السابق ومتابعته تبقى: النشر الجديد يضيف ولا يقطع */
     try{
@@ -705,7 +821,7 @@
         if(d&&d.error==='no_file'&&!up){ PB.id=''; continue; } /* انتهى عمر الملفّ عند الخادم ولم يُنشر شيء: رفع واحد من جديد في الضغطة نفسها */
         break;
       }
-      if(pbUnknown(d)){ pbMsg(L('vdPubSlow'),true,pbWhy(d)); return; } /* ما نعرف هل وصل: لا «ما قدر ينشر» ولا وعد بمتابعة بلا طلب — الضغطة التالية يحسمها حجز الخادم */
+      if(pbUnknown(d)){ pbNote('slow',pbWhy(d)); pbMsg(L('vdPubSlow'),true,pbWhy(d)); return; } /* ما نعرف هل وصل: لا «ما قدر ينشر» ولا وعد بمتابعة بلا طلب — الضغطة التالية يحسمها حجز الخادم */
       if(!d||!d.ok) throw (d||{error:'publish'});
       var already=d.already||[], sent=d.again?[]:picked.filter(function(p){ return already.indexOf(p)<0; }), hold=d.held||{};
       sent.concat(already).forEach(function(p){ if(!PB.sent[p]) PB.sent[p]='wait'; });
@@ -718,9 +834,10 @@
       if(!d.again) pbTrack(String(d.request||''),sent);
     }catch(e){
       if(at!==DR.out) return;
+      pbNote('fail',pbWhy(e)||String((e&&e.message)||e));
       pbMsg(pbErr(e),true,pbWhy(e)||String((e&&e.message)||e));
       try{ __swallow(e,'director:publish'); }catch(x){ typeof __swallow === 'function' && __swallow(x, 'video:714'); /* guard-ok — لا مسجّل */ }
-    }finally{ PB.busy=false; syncDirector(); }
+    }finally{ PB.busy=false; if(PB.fbOpen) pbPlats(); /* أزرار الصفحات قُفلت والنشر جارٍ: تُفتح حين ينتهي */ syncDirector(); }
   }
   /* v-director-publish-guard: كلّ طلب نشر يُتابَع حتّى تقول منصّاته كلمتها — نشرٌ ثانٍ (منصّة أخرى أو إعادة ما فشل) لا يقطع متابعة
      الأوّل (كانت منصّاته تبقى «ينتظر» معطّلة للأبد)، والنتيجة صفّ لكلّ منصّة من أيّ طلب. مؤقّت واحد يسأل عن المعلَّق كلّه. */
@@ -766,7 +883,8 @@
       if(!PB.busy){ /* رسالة الرفع الجاري لا تُغطّى */
         if(lost) pbMsg(L('vdPubLost'),true);
         else if(slow) pbMsg(L('vdPubSlow'));
-        else if(!Object.keys(PB.reqs).length){ var all=pbRowList(), ok=all.filter(function(x){ return x.state==='ok'; }).length; pbMsg(drT('vdPubDone',{ok:ok,n:all.length}),!ok); }
+        else if(!Object.keys(PB.reqs).length){ var all=pbRowList(), ok=all.filter(function(x){ return x.state==='ok'; }).length; pbMsg(drT('vdPubDone',{ok:ok,n:all.length}),!ok);
+          if(ok<all.length) pbLoad(); /* v-meta-publish-reason: ما نزل شيء ← الحسابات تُسأل من جديد (رسالة النتيجة تبقى: pbKeep) فمنصّة رفضت بصلاحيّة أو توكن ميّت تنقلب «يحتاج إعادة ربط» بزرّها بلا إغلاق اللوحة */ }
       }
     }finally{ PB.ticking=false; pbPoll(); }
   }
@@ -791,13 +909,15 @@
   function upMsg(t,err){ var m=id('vdUpMsg'); if(!m) return; m.textContent=t||''; m.className='vmk-dir-msg'+(err?' err':''); }
   /* v-director-endcard: توليد جديد في المخرج يترك المرفوع (drReset يخفيه): إضافة الباركود الجارية تُلغى (كانت تقفل «انشر الآن» على فيديو
      المخرج ورسالتها تبقى تحت الصندوق)، وروابطه والملفّ المبنيّ في الذاكرة (حتّى ٥٠٠ ميغا) تُترك للتحرير؛ المعروض يحرّره التوليد حين ينتهي */
-  function upEnd(){ ecDrop(DR.out); upMsg(''); DR.file=null; DR.fileUrl=''; }
+  function upEnd(){ erDrop(DR.out); ecDrop(DR.out); upMsg(''); DR.file=null; DR.fileUrl=''; } /* v-director-erase: المسح الجاري يُلغى والأصل المحفوظ يُحرَّر */
   function upPick(f){
     if(!f||!drOwner()||DR.busy||PB.busy) return;
     var type=upType(f);
     if(!type||!(f.size>0)){ upMsg(L('vdUpBadType'),true); return; }
     if(f.size>UP_MAX_MB*1048576){ upMsg(drT('vdPubBig',{n:UP_MAX_MB}),true); return; }
     if(upShown()&&DR.out!==DR.fileUrl&&!window.confirm(L('vdUpReplace'))) return; /* فيديو المخرج المعروض: يُحمَّل أوّلًا */
+    if(ER.busy&&ER.paid&&!window.confirm(L('vdErLose'))) return; /* v-director-erase: مسح بالذكاء مدفوع وجارٍ لا يضيع بلا سؤال */
+    erDrop(DR.out); /* v-director-erase: المسح الجاري يُلغى والأصل المحفوظ يُحرَّر */
     ecDrop(DR.out); /* v-director-endcard: إضافة جارية لملفّ سابق تُلغى وروابطه تُحرَّر */
     if(DR.out){ try{ URL.revokeObjectURL(DR.out); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:up-revoke'); /* guard-ok — رابط زال */ } }
     DR.file=f; DR.fileType=type; DR.fileUrl=DR.out=URL.createObjectURL(f); pbNewVideo();
@@ -808,6 +928,7 @@
     drMsg(''); upMsg('');
     if(pub&&pub.hidden){ pub.hidden=false; pbLoad(); } /* المقصود النشر: اللوحة تُفتح مع الفيديو (بلا تركيز — لوحة مفاتيح الجوّال تغطّي الفيديو) */
     EC.src={file:f,type:type,url:DR.out}; /* v-director-endcard: الأصل محفوظ — إطفاء الخيار يعيده */
+    ER.orig=EC.src; /* v-director-erase: المسح من الأصل دائمًا، و«رجّع الأصل» يعيده */
     syncDirector();
     try{ if(res&&res.scrollIntoView) res.scrollIntoView({block:'nearest'}); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:up-scroll'); /* guard-ok — متصفّح بلا خيارات التمرير */ }
     if(ecPref()) ecStart(); /* v-director-endcard: الخيار مشغَّل = يُضاف الباركود فورًا والنشر ينتظره */
@@ -904,7 +1025,7 @@
   }
   function ecEven(n){ n=Math.round(n); return Math.max(2,n-(n%2)); }
   /* الخطّة: «سريع» = لصق بلا إعادة ترميز حين تطابق البطاقة الملفّ تمامًا، وإلّا إعادة ترميز كاملة بحدود الجهاز */
-  function ecPlan(p,size,mob){
+  function ecPlan(p,size,mob,slow){ /* slow (v-director-erase): المسح يعيد الترميز دائمًا — حدود البطيء ومقاس مخرجه */
     var v=p.streams.filter(function(x){ return x.kind==='v'&&!x.pic; })[0], a=p.streams.filter(function(x){ return x.kind==='a'; })[0]||null;
     if(!v||!v.w||!v.h) return {ok:false,why:'novideo'};
     var swap=(p.rot===90||p.rot===270), pl={ok:true,dur:p.dur,rot:p.rot,v:v,a:a,fps:ecFps(v),w:v.w,h:v.h,dw:swap?v.h:v.w,dh:swap?v.w:v.h,order:(a&&a.i<v.i)?'av':'va'};
@@ -916,6 +1037,7 @@
     else if(a&&p.atb!==a.sr) why='atb'; /* مقياس زمن الصوت غير معدّل العيّنة (أو لم يُقرأ): اللصق يمدّ صوت البطاقة أضعافًا */
     else if(!((v.i===0&&(!a||a.i===1))||(a&&a.i===0&&v.i===1))) why='order'; /* الدمج يطابق الدفقات بترتيبها */
     else if(v.w%2||v.h%2) why='odd';
+    if(!why&&slow) why='erase';
     pl.fast=!why; pl.why=why;
     var MB=1048576;
     if(pl.fast){ if(size>(mob?250:500)*MB) return {ok:false,why:'heavy'}; return pl; }
@@ -1134,7 +1256,7 @@
     EC.src=null; EC.out=null; EC.skip=null;
   }
   async function ecStart(){
-    var src=EC.src; if(!src||!drOwner()||!ecMine()||DR.busy||PB.busy) return;
+    var src=EC.src; if(!src||!drOwner()||!ecMine()||DR.busy||PB.busy||ER.busy) return; /* أثناء مسح الكتابة لا: يبدأ بعده على الممسوح */
     if(EC.out&&EC.out.of===src.file){ ecShow(EC.out.file,'video/mp4',EC.out.url); upMsg(L('vdEcDone')); return; } /* أُضيف قبل: بلا إعادة */
     ecCancel(); var my=++EC.run; EC.busy=true; EC.skip=null; ecPct(0); syncDirector();
     try{
@@ -1157,10 +1279,417 @@
   function ecToggle(on){
     if(ecLocked()){ syncDirector(); return; }
     ecSetPref(on); EC.skip=null;
-    if(!ecMine()||DR.busy||PB.busy){ syncDirector(); return; }
+    if(!ecMine()||DR.busy||PB.busy||ER.busy){ syncDirector(); return; } /* أثناء المسح: التفضيل وحده، والمسح يبدأ الباركود بعده إن كان مشغَّلًا */
     if(on){ ecStart(); return; }
     ecCancel(); upMsg('');
     if(DR.out!==EC.src.url) ecShow(EC.src.file,EC.src.type,EC.src.url); else syncDirector();
+  }
+  /* ═══ v-director-erase (المالك ١١ نوفمبر: «تنضيف الفيديو قبل النشر يعني علي اسم ولا كتابه اي شي اقدر اشيلها»، ثمّ «شوف الارخص» و«ابد»):
+     «امسح اسم أو كتابة» تحت صندوق الرفع: لقطة من الفيديو المرفوع يرسم عليها المالك مربّعات، فتُمسح من الفيديو كلّه قبل النشر —
+     «مجانًا» في الجهاز (delogo يملأ المربّع من حوافه، بأداة الفيديو نفسها وفي ترميز واحد)، أو «بالذكاء»: شريط حول المربّعات يُقطَّع
+     مقاطع ≤١٩٧ إطارًا ويُرفع مع قناعه (أسود = امسح) إلى نموذج مسح عند المزوّد بمفتاح التطبيق (٥ سنت للمقطع، بموافقة لكلّ تشغيل وسقف
+     يوميّ في الخادم — api/_lib/video-erase.js)، ثمّ تُركَّب النتيجة داخل المربّعات وحدها بحواف ناعمة (النموذج يعيد رسم الشريط كلّه)،
+     والمقطع الذي لا يرجع يُمسح مجانًا. الناتج H.264/AAC يصير مصدر الباركود (مساره السريع)، والأصل يبقى: «رجّع الأصل» يعيده. ═══ */
+  var ER={run:0,busy:false,ff:null,xhr:null,boxes:[],orig:null,out:null,v:null,drag:null,t:0,dur:0,paid:false,note:null};
+  var ER_MAXB=8, ER_CH=197, ER_CENTS=5, ER_MAXCH=30;
+  function erStale(my){ if(my!==ER.run) throw {code:'stale'}; }
+  function erKill(){
+    var f=ER.ff, x=ER.xhr; ER.ff=null; ER.xhr=null;
+    if(x){ try{ x.abort(); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:er-abort'); /* guard-ok — رفع انتهى */ } }
+    if(f){ try{ f.terminate(); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:er-kill'); /* guard-ok — العامل انتهى */ } }
+  }
+  function erCancel(){ ER.run++; erKill(); ER.busy=false; ER.paid=false; }
+  function erRevoke(u,keep){ if(u&&u!==keep){ try{ URL.revokeObjectURL(u); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:er-revoke'); /* guard-ok — رابط زال */ } } }
+  /* ملفّ جديد أو توليد: المسح الجاري يُلغى والمحرّر يُغلق، والأصل المحفوظ يُحرَّر إن لم يكن مصدر الباركود (ecDrop يحرّر ذاك والممسوح) */
+  function erDrop(keep){
+    erCancel(); erShut();
+    if(ER.orig&&!(EC.src&&EC.src.url===ER.orig.url)) erRevoke(ER.orig.url,keep);
+    ER.orig=null; ER.out=null; ER.boxes=[]; ER.dur=0; ER.note=null;
+  }
+  function erShown(){ return !!(ER.orig&&ecMine()); } /* المعروض فيديو مرفوع: أصله أو ممسوحه، بالباركود أو بدونه */
+  function erLock(){ return DR.busy||PB.busy||ER.busy||ecLocked(); } /* رُفع المعروض للنشر: لا تبديل بعده (كالباركود) */
+  function erSay(k,p,x){ upMsg(drT(k,Object.assign({p:Math.max(0,Math.min(99,Math.round(p)))},x||{}))); }
+  function erName(n){ var b=String(n||'video').replace(/\.[A-Za-z0-9]{2,4}$/,'').replace(/[\\/:*?"<>|]+/g,'_').slice(-100)||'video'; return b+'-clean.mp4'; }
+  function erFpsNum(f){ var m=/^(\d+)\/(\d+)$/.exec(String(f)); return m?(+m[1])/(+m[2]):(+f||30); }
+  function erPad(i){ return ('00'+i).slice(-3); }
+  function erSleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+  /* مربّع (نسب من اللقطة) ← بكسلات الإطار كما يدخل المرشّحات (بعد الدوران، قبل SAR) بهامش صغير يغطّي حواف الحروف المنعَّمة،
+     وداخل الإطار ببكسل على الأقلّ من كلّ جهة — delogo على الحافّة نفسها يرفض السلسلة كلّها («Logo area is outside of the frame») */
+  function erPx(b,W,H){
+    var p=Math.max(2,Math.round(Math.min(W,H)*0.006));
+    var x=Math.floor(b.x*W+1e-6)-p, y=Math.floor(b.y*H+1e-6)-p, x2=Math.ceil((b.x+b.w)*W-1e-6)+p, y2=Math.ceil((b.y+b.h)*H-1e-6)+p; /* ٠٫٥٥×٧٢٠ = ٣٩٦٫٠٠٠٠٠٠١ لا يصير ٣٩٧ */
+    x=Math.max(1,Math.min(W-3,x)); y=Math.max(1,Math.min(H-3,y)); x2=Math.max(x+2,Math.min(W-1,x2)); y2=Math.max(y+2,Math.min(H-1,y2));
+    return {x:x,y:y,w:x2-x,h:y2-y};
+  }
+  function erDelogo(rects){ return rects.map(function(r){ return 'delogo=x='+r.x+':y='+r.y+':w='+r.w+':h='+r.h; }).join(','); }
+  /* المجّانيّ: ترميز واحد بمقاس البطيء ومصفوفته ووسومه (كالباركود)، والصوت AAC ستيريو ٤٨ك — فيأخذ الباركود بعده مساره السريع */
+  function erFreeArgs(pl,input,boxes){
+    var M=ecMatrix(pl), rects=boxes.map(function(b){ return erPx(b,pl.dw,pl.dh); });
+    var args=['-hide_banner','-y','-i',input,'-filter_complex','[0:'+pl.v.i+']'+erDelogo(rects)+',scale='+pl.ow+':'+pl.oh+':in_color_matrix='+M+':out_color_matrix='+M+',setsar=1,fps='+pl.fps+',format=yuv420p[v]','-map','[v]'];
+    if(pl.a) args.push('-map','0:'+pl.a.i);
+    args.push('-c:v','libx264','-preset','ultrafast','-crf','20','-pix_fmt','yuv420p'); args.push.apply(args,ecTags(pl));
+    if(pl.a) args.push('-c:a','aac','-b:a','160k','-ar','48000','-ac','2');
+    args.push('-movflags','+faststart','er_out.mp4');
+    return args;
+  }
+  /* الشريط للذكاء: حول المربّعات بهامش سياق، بنسبة مقاس النموذج (٦٧٢×٣٨٤ أو مقلوبه) وأدنى ٤٤٨×٢٥٦، داخل الإطار وبأبعاد زوجيّة؛
+     ومقاس الإرسال مضاعفات ١٦ بلا تكبير. المربّعات داخله بنسبه هو */
+  function erBand(boxes,W,H){
+    var px=boxes.map(function(b){ return erPx(b,W,H); });
+    var x0=Math.min.apply(null,px.map(function(r){ return r.x; })), y0=Math.min.apply(null,px.map(function(r){ return r.y; }));
+    var x1=Math.max.apply(null,px.map(function(r){ return r.x+r.w; })), y1=Math.max.apply(null,px.map(function(r){ return r.y+r.h; }));
+    var tall=(y1-y0)>(x1-x0), ar=tall?384/672:672/384, m=Math.round(Math.max(24,0.06*Math.max(x1-x0,y1-y0))); /* هامش صغير: الشريط العريض تمدّه النسبة نفسها، وكلّ هامش زائد يصغّر ما يرجع داخل المربّع */
+    var w=Math.max(x1-x0+2*m,tall?256:448), h=Math.max(y1-y0+2*m,tall?448:256);
+    if(w/h<ar) w=Math.round(h*ar); else h=Math.round(w/ar);
+    w=Math.min(W-(W%2),ecEven(w)); h=Math.min(H-(H%2),ecEven(h));
+    var x=Math.round((x0+x1)/2-w/2), y=Math.round((y0+y1)/2-h/2);
+    x=Math.max(0,Math.min(W-w,x)); y=Math.max(0,Math.min(H-h,y)); x-=x%2; y-=y%2;
+    var k=Math.min(1,(tall?384:672)/w,(tall?672:384)/h), SW=Math.max(64,Math.round(w*k/16)*16), SH=Math.max(64,Math.round(h*k/16)*16);
+    return {x:x,y:y,w:w,h:h,SW:SW,SH:SH,rects:px.map(function(r){ return {x:(r.x-x)/w,y:(r.y-y)/h,w:r.w/w,h:r.h/h}; })};
+  }
+  /* الشريط مقاطع بالضبط: مفتاح كلّ ١٩٧ إطارًا والمقسِّم يقطع عنده (هامش زمنيّ يمنع ضياع القطع بتقريب الوقت) */
+  function erBandArgs(pl,input,B){
+    var M=ecMatrix(pl), k=ER_CH;
+    return ['-hide_banner','-y','-i',input,'-filter_complex','[0:'+pl.v.i+']crop='+B.w+':'+B.h+':'+B.x+':'+B.y+',scale='+B.SW+':'+B.SH+':in_color_matrix='+M+':out_color_matrix='+M+',setsar=1,fps='+pl.fps+',format=yuv420p[v]',
+      '-map','[v]','-an','-c:v','libx264','-preset','ultrafast','-crf','12','-pix_fmt','yuv420p','-g',String(k),'-keyint_min',String(k),'-sc_threshold','0',
+      '-force_key_frames','expr:eq(mod(n,'+k+'),0)','-f','segment','-segment_time',(k/erFpsNum(pl.fps)).toFixed(6),'-segment_time_delta','0.05','-reset_timestamps','1','erb_%03d.mp4'];
+  }
+  function erSnap(n){ return Math.min(197,Math.max(69,69+Math.ceil(Math.max(0,n-69)/8)*8)); } /* قيم النموذج: ٦٩، ٧٧ … ١٩٧ */
+  /* قناع المقطع (أسود = امسح، أبيض = يبقى): صورة واحدة بمقاس الإرسال تتكرّر بعدد إطاراته، بلا فقد (qp 0) — رماديّ الحواف يقرؤه
+     النموذج «منطقة متأثّرة» */
+  function erMaskPng(B){
+    var c=document.createElement('canvas'); c.width=B.SW; c.height=B.SH; var x=c.getContext('2d');
+    x.fillStyle='#fff'; x.fillRect(0,0,B.SW,B.SH); x.fillStyle='#000';
+    B.rects.forEach(function(r){ x.fillRect(Math.floor(r.x*B.SW),Math.floor(r.y*B.SH),Math.ceil(r.w*B.SW)+1,Math.ceil(r.h*B.SH)+1); });
+    return ecPng(c);
+  }
+  function erMaskArgs(pl,L,name){ return ['-hide_banner','-y','-loop','1','-framerate',pl.fps,'-i','erm.png','-frames:v',String(L),'-vf','format=yuv420p','-c:v','libx264','-preset','ultrafast','-qp','0','-pix_fmt','yuv420p','-r',pl.fps,name]; }
+  /* نتائج المقاطع شريطًا واحدًا بعدد إطارات الأصل: كلّ نتيجة تُقصّ إلى طول مقطعها (النموذج يكمّل القصير بتكرار آخر إطار)، والأقصر منه
+     يُمدّ زمنيًّا؛ والمقطع الذي لم يرجع شريطه الأصليّ ممسوحًا مجانًا */
+  function erJoinArgs(pl,segs,B){
+    var args=['-hide_banner','-y'], fc=[], fpsN=erFpsNum(pl.fps);
+    segs.forEach(function(s){ args.push('-i',s.r||s.n); });
+    segs.forEach(function(s,j){
+      var pre='['+j+':v]scale='+B.SW+':'+B.SH+',setsar=1,format=yuv420p,';
+      if(!s.r) pre+=erDelogo(B.rects.map(function(r){ return erPx(r,B.SW,B.SH); }))+',';
+      else if(s.rf<s.f) pre+='setpts=N*'+(s.f/s.rf/fpsN).toFixed(6)+'/TB,fps='+pl.fps+',';
+      fc.push(pre+'trim=end_frame='+s.f+',setpts=PTS-STARTPTS[s'+j+']');
+    });
+    /* fps بعد setpts: concat يحمل معدّل مدخلاته إلى الوصلة (نتائج بـ١٢ إطارًا تبقى «١٢» بعد setpts) فيكرّر ‎-r‎ أوّل الإطارات ويتأخّر الممسوح
+       ٢–٤ إطارات عن الفيديو كلّه — مقيس على النواة الحقيقيّة (مراجعة مستقلّة) */
+    fc.push(segs.map(function(s,j){ return '[s'+j+']'; }).join('')+'concat=n='+segs.length+':v=1:a=0,setpts=N/('+fpsN.toFixed(6)+'*TB),fps='+pl.fps+'[v]');
+    return args.concat(['-filter_complex',fc.join(';'),'-map','[v]','-c:v','libx264','-preset','ultrafast','-crf','12','-pix_fmt','yuv420p','-r',pl.fps,'erj.mp4']);
+  }
+  /* التركيب: الأصل بمقاس المخرج، والشريط فوقه بقناع ناعم داخل المربّعات وحدها (era.png — قناة الأخضر كاملة المدى ٠–٢٥٥ بلا تحويل) */
+  /* القناع صورة تتكرّر أطول من الفيديو، وoverlay يكمل حتّى ينتهي آخر مدخلَيه (مقيس: ١٥ ث لفيديو ١٣) — alphamerge ينتهي بالشريط،
+     والمخرج بعدد إطارات الأصل (n = مجموع المقاطع، من السلسلة نفسها) */
+  function erCompArgs(pl,input,B,n){
+    var qx=pl.ow/pl.dw, qy=pl.oh/pl.dh, bw=ecEven(B.w*qx), bh=ecEven(B.h*qy), bx=Math.round(B.x*qx), by=Math.round(B.y*qy), M=ecMatrix(pl);
+    bx=Math.max(0,Math.min(pl.ow-bw,bx)); by=Math.max(0,Math.min(pl.oh-bh,by));
+    var fc=['[0:'+pl.v.i+']scale='+pl.ow+':'+pl.oh+':in_color_matrix='+M+':out_color_matrix='+M+',setsar=1,fps='+pl.fps+',format=yuv420p[base]',
+      '[1:v]scale='+bw+':'+bh+',setsar=1,format=yuva420p[b]','[2:v]scale='+bw+':'+bh+',format=gbrp,extractplanes=g[al]','[b][al]alphamerge=shortest=1[ba]',
+      '[base][ba]overlay=x='+bx+':y='+by+':format=yuv420:eof_action=repeat,format=yuv420p[v]'];
+    var args=['-hide_banner','-y','-i',input,'-i','erj.mp4','-loop','1','-framerate',pl.fps,'-t',String(Math.ceil((pl.dur||0)+1)),'-i','era.png','-filter_complex',fc.join(';'),'-map','[v]','-frames:v',String(n)];
+    if(pl.a) args.push('-map','0:'+pl.a.i);
+    args.push('-c:v','libx264','-preset','ultrafast','-crf','20','-pix_fmt','yuv420p'); args.push.apply(args,ecTags(pl));
+    if(pl.a) args.push('-c:a','aac','-b:a','160k','-ar','48000','-ac','2');
+    args.push('-movflags','+faststart','er_out.mp4'); /* المخرج ينتهي بنهاية الأصل (overlay)، والصوت الأقصر لا يقصّ الصورة */
+    return {args:args,w:bw,h:bh};
+  }
+  function erAlphaPng(B,w,h){
+    var c=document.createElement('canvas'); c.width=w; c.height=h; var x=c.getContext('2d'), f=Math.max(1,Math.round(Math.min(w,h)*0.012)), g=Math.ceil(f*2.5);
+    x.fillStyle='#000'; x.fillRect(0,0,w,h); x.filter='blur('+f+'px)'; x.fillStyle='#fff';
+    /* الحافّة الناعمة كلّها خارج المربّع: التعبئة تكبر ٢٫٥σ فأضلاع المربّع ≥ ٩٩٪ (وزواياه ≥ ٩٨٪) — كانت تكبر σ وحدها فحافّته ٨٤٪ وحرف عليها يطلّ (مراجعة) */
+    B.rects.forEach(function(r){ x.fillRect(r.x*w-g,r.y*h-g,r.w*w+2*g,r.h*h+2*g); });
+    return ecPng(c);
+  }
+  function erApi(op,body){
+    return fetch('/api/media?action=video-erase&op='+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({token:drTok()},body||{}))})
+      .then(function(r){ return r.json().catch(function(){ return {ok:false,error:'http',status:r.status}; }); });
+  }
+  function erPut(url,ctype,data,prog){
+    return new Promise(function(res,rej){
+      var x=new XMLHttpRequest(), bad=function(){ rej({code:'upload',status:x.status}); };
+      x.open('PUT',url,true); x.timeout=600000; x.setRequestHeader('Content-Type',ctype);
+      x.upload.onprogress=function(e){ if(e.lengthComputable) prog(e.loaded); };
+      x.onload=function(){ if(x.status>=200&&x.status<300) res(); else bad(); };
+      x.onerror=bad; x.ontimeout=bad; x.onabort=bad;
+      ER.xhr=x; x.send(new Blob([data],{type:ctype}));
+    });
+  }
+  async function erFetch(u){ /* عبر وسيط التنزيل عندنا (كالتحسين الاحترافيّ): جلب رابط المزوّد مباشرة يخزّنه عامل الخدمة */
+    var px=(typeof window.__omranProxyVideoUrl==='function')?window.__omranProxyVideoUrl(String(u||'')):'';
+    if(!/^\/api\//.test(px||'')) throw new Error('no proxy');
+    var tk=drTok(), r=await fetch(px,tk?{headers:{Authorization:'Bearer '+tk}}:undefined);
+    if(!r.ok) throw new Error('proxy '+r.status);
+    return new Uint8Array(await (await r.blob()).arrayBuffer());
+  }
+  /* عدد إطارات ملفّ بحزمه بلا فكّ. ملفّ تالف يفشل أمره فيبقى erc.txt السابق — كان يُعدّ إطاراته فيدخل التالف الدمج ويُسقطه (مقيس في
+     التطبيق نفسه): الفشل صفر، والسطر المرفوض (DISCARD) لا يُعدّ */
+  async function erFrames(ff,name,my){
+    try{ await ff.deleteFile('erc.txt'); }catch(e){ e=null; /* guard-ok — أوّل عدّ: لا ملفّ سابق (لا يُسجَّل في ملاحظات النظام) */ }
+    erStale(my);
+    var ret=await ff.exec(['-hide_banner','-y','-i',name,'-map','0:v:0','-c','copy','-f','framecrc','erc.txt']); erStale(my);
+    var n=0;
+    if(ret===0){ try{ (new TextDecoder().decode(await ff.readFile('erc.txt')).match(/^0,.*$/gm)||[]).forEach(function(l){ var fl=/F=0x([0-9a-f]+)/i.exec(l); if(!(fl&&parseInt(fl[1],16)&4)) n++; }); }catch(e){ n=0; /* guard-ok — بلا إطارات */ } }
+    erStale(my); return n;
+  }
+  /* مدّة دفق الفيديو وحده بلا فكّ (framecrc): Duration الحاوية يمتدّ بأطول دفق — صوت أطول من الفيديو كان يرفض فيديو يسعه الحدّ
+     (مراجعة ثانية). تُقاس من صفر الحاوية حتّى نهاية آخر حزمة معروضة، كما يعدّ الشريط: فيديو يبدأ متأخّرًا (جوّال يبدأ صوته أوّلًا) يكرّر
+     الشريط أوّل إطاره عبر الفجوة، وما قبل الصفر لا يدخله — كانت من أوّل حزمة فيفوت المتأخّر حتّى بعد الترميز (مراجعة ثالثة).
+     0 = لم تُعرف: الفحص بعد ترميز الشريط يكفي */
+  async function erVidSpan(ff,input,vi,my){ /* vi: دفق الفيديو الذي يرمَّز منه الشريط (لا صورة غلاف) */
+    try{ await ff.deleteFile('erc.txt'); }catch(e){ e=null; /* guard-ok — لا ملفّ سابق (لا يُسجَّل في ملاحظات النظام) */ }
+    erStale(my);
+    var ret=await ff.exec(['-hide_banner','-y','-i',input,'-map','0:'+vi,'-c','copy','-f','framecrc','erc.txt']); erStale(my);
+    var tb=null, hi=-Infinity;
+    if(ret===0){ try{
+      var txt=new TextDecoder().decode(await ff.readFile('erc.txt'));
+      tb=/^#tb 0: (\d+)\/(\d+)/m.exec(txt);
+      (txt.match(/^0,.*$/gm)||[]).forEach(function(l){
+        var fl=/F=0x([0-9a-f]+)/i.exec(l); if(fl&&parseInt(fl[1],16)&4) return; /* حزم القصّ لا تُعرض */
+        var q=l.split(','), pts=+q[2], d=+q[3]; if(!isFinite(pts)||Math.abs(pts)>9e15) return; /* بلا توقيت */
+        hi=Math.max(hi,pts+(d>0?d:0));
+      });
+    }catch(e){ tb=null; /* guard-ok — بلا عدّ: الفحص بعد الترميز */ } }
+    erStale(my);
+    return (tb&&+tb[2]>0&&hi>0)?hi*(+tb[1])/(+tb[2]):0;
+  }
+  async function erAi(ff,input,pl,boxes,my,up,setSpan,log){
+    var B=erBand(boxes,pl.dw,pl.dh), segs=[], i;
+    /* أكثر من ٣٠ مقطعًا (حدّ الخادم): يُقال قبل ترميز الشريط وبرسالته — كانت «ما قدرت» عامّة بعده (مراجعة). مدّة الحاوية حدّ أعلى بلا
+       تكلفة، وإن تجاوزته فمدّة دفق الفيديو نفسه (الحاوية تمتدّ بأطول دفق — مراجعة ثانية)؛ وإطاران سماحًا لتقريب الطرفين: ما فات يقوله
+       الفحص بعد الترميز */
+    var fpsN=erFpsNum(pl.fps), over=function(sec){ return Math.ceil((Math.round(sec*fpsN)-2)/ER_CH)>ER_MAXCH; };
+    if(over(pl.dur||0)&&over(await erVidSpan(ff,input,pl.v.i,my))) throw {code:'long'};
+    setSpan([6,14,pl.dur||0,'vdErWork']);
+    if(await ff.exec(erBandArgs(pl,input,B))!==0) throw {code:'band',log:log.slice(-6).join(' | ')};
+    erStale(my);
+    var names=((await ff.listDir('/'))||[]).map(function(d){ return d.name; }).filter(function(n){ return /^erb_\d{3}\.mp4$/.test(n); }).sort();
+    erStale(my);
+    for(i=0;i<names.length;i++){ var fr=await erFrames(ff,names[i],my); if(fr>0) segs.push({n:names[i],f:fr}); }
+    if(!segs.length) throw {code:'band'};
+    if(segs.length>ER_MAXCH) throw {code:'long'};
+    var n=segs.length, cents=n*ER_CENTS;
+    if(!window.confirm(drT('vdErConfirm',{n:n,c:cents}))) throw {code:'declined'}; /* إنفاق: موافقة لكلّ تشغيل بالعدد والسعر */
+    erStale(my);
+    await ff.writeFile('erm.png',await erMaskPng(B)); erStale(my);
+    var masks={}, files=segs.map(function(s){ return s.n; }), mi={};
+    for(i=0;i<segs.length;i++){ var L=segs[i].f; if(masks[L]) continue; masks[L]='erm_'+L+'.mp4'; if(await ff.exec(erMaskArgs(pl,L,masks[L]))!==0) throw {code:'mask'}; erStale(my); mi[L]=files.length; files.push(masks[L]); }
+    var datas=[]; for(i=0;i<files.length;i++){ datas.push(await ff.readFile(files[i])); erStale(my); }
+    var st=await erApi('start',{files:datas.map(function(d){ return {size:d.length,type:'video/mp4'}; }),chunks:segs.map(function(s,j){ return {v:j,m:mi[s.f],frames:s.f}; })});
+    erStale(my);
+    if(!st||!st.ok||!st.ups||st.ups.length!==datas.length) throw {code:(st&&st.error==='cap')?'cap':'ai',why:pbWhy(st)};
+    var total=datas.reduce(function(a,d){ return a+d.length; },0)||1, sent=0;
+    for(i=0;i<datas.length;i++){ await erPut(st.ups[i].put,st.ups[i].ctype||'video/mp4',datas[i],function(l){ up('vdErUp',15+20*(sent+l)/total); }); ER.xhr=null; sent+=datas[i].length; erStale(my); }
+    /* الإرسال آمن تكراره: الخادم يحفظ «يُرسل» قبل الإرسال ويعيد حالته بعده بلا إرسال ثانٍ. فالجواب الضائع (انقطاع، صفحة خطأ، retry،
+       busy) يُعاد، وما لم يُحسم يدخل الاستطلاع الذي يعيد الإرسال ما دامت «لم تُرسل» — كان يُرمى فيضيع ما دُفع (مراجعة مستقلّة).
+       الحاسم بلا صرف يُقال ويرجع «غير مدفوع»: السقف والملفّات الغائبة (بعد إعادة) لا تصدر إلّا لمهمّة لم تُرسل، والمهمّة الغائبة لا شيء
+       يُنتظر منها. ورفض الرمز أو الحساب أو الخدمة يصدر قبل قراءة المهمّة: حاسم ما لم يسبقه جواب ضائع، وبعده ربّما أرسلها الضائع فيُعاد
+       كالانقطاع (مراجعة ثانية) */
+    ER.paid=true; /* من هنا قد يُصرف: ملفّ جديد أو توليد في المخرج يسأل قبل أن يضيّعه */
+    var res=null, tries=0, nu=0, unsure=false, dead=function(r){ ER.paid=false; return {code:(r&&r.error==='cap')?'cap':'ai',why:pbWhy(r)}; };
+    var final=function(r){
+      var e=String((r&&r.error)||'');
+      if(e==='cap'||e==='not_found') return true;
+      if(e==='not_uploaded'){ unsure=false; return ++nu>=2; } /* المهمّة لم تُرسل بعد: الضائع قبلها لم يرسل */
+      if(!e||/^(retry|busy|http)$/.test(e)){ unsure=true; return false; }
+      return !unsure;
+    };
+    for(;;){
+      res=await erApi('submit',{id:st.id}).catch(function(){ return null; }); erStale(my);
+      if(res&&res.ok) break;
+      if(final(res)) throw dead(res);
+      if(++tries>4){ res={ok:true,state:'upload'}; break; } /* لم يُحسم: الاستطلاع يسأل */
+      await erSleep(String((res&&res.error)||'')==='not_uploaded'?3000:2500*tries); erStale(my); /* المرفوع للتوّ قد يتأخّر ظهوره عند المزوّد */
+    }
+    var t0=Date.now();
+    while(!/^(done|partial|failed)$/.test(String(res&&res.state))&&Date.now()-t0<1800000){ /* نصف ساعة حدّ الانتظار: ما رجع يُستعمل والباقي يُمسح مجانًا */
+      await erSleep(4000); erStale(my);
+      var op=String(res&&res.state)==='upload'?'submit':'status'; /* لم يصل الإرسال بعد: يُعاد (آمن) */
+      var r2=await erApi(op,{id:st.id}).catch(function(){ return null; }); erStale(my);
+      /* أُرسل الآن (أو أرسله جواب ضائع قبله): نصف الساعة من الإرسال لا من قبله — المزوّد يكمل خلال ٣٠ د منه، وما أُرسل متأخّرًا كان يُدفع
+         ثمّ يُترك (مراجعة ثانية) */
+      if(r2&&r2.ok){ if(op==='submit') t0=Date.now(); res=r2; }
+      else if(op==='submit'&&final(r2)) throw dead(r2);
+      var fin=((res&&res.chunks)||[]).filter(function(c){ return c.state!=='running'&&c.state!=='unknown'; }).length;
+      up('vdErWait',35+40*fin/n,{d:fin,n:n});
+    }
+    var urls={}; ((res&&res.chunks)||[]).forEach(function(c){ if(c&&c.state==='done'&&c.url) urls[c.i]=c.url; });
+    for(i=0;i<n;i++){
+      if(urls[i]){
+        try{
+          var nm='err_'+erPad(i)+'.mp4'; await ff.writeFile(nm,await erFetch(urls[i])); erStale(my);
+          var rf=await erFrames(ff,nm,my); if(rf>0){ segs[i].r=nm; segs[i].rf=rf; }
+        }catch(e){ if(e&&e.code==='stale') throw e; typeof __swallow === 'function' && __swallow(e, 'video:er-fetch'); /* guard-ok — هذا المقطع يُمسح مجانًا */ }
+      }
+      up('vdErJoin',75+5*(i+1)/n);
+    }
+    setSpan([80,86,pl.dur||0,'vdErJoin']);
+    if(await ff.exec(erJoinArgs(pl,segs,B))!==0) throw {code:'join',log:log.slice(-6).join(' | ')};
+    erStale(my);
+    var cp=erCompArgs(pl,input,B,segs.reduce(function(a,s){ return a+s.f; },0));
+    await ff.writeFile('era.png',await erAlphaPng(B,cp.w,cp.h)); erStale(my);
+    setSpan([86,99,pl.dur||0,'vdErJoin']);
+    if(await ff.exec(cp.args)!==0) throw {code:'comp',log:log.slice(-6).join(' | ')};
+    return {some:segs.filter(function(s){ return !s.r; }).length,n:n};
+  }
+  /* المسار كلّه لملفّ واحد ← File mp4 ممسوح. نسخة أداة خاصّة به تُنهى بعده */
+  async function erMake(file,boxes,mode,my,say){
+    var shown=0, up=function(k,v,x){ if(my===ER.run&&v>=shown){ shown=v; say(k,v,x); } };
+    var mod=await import('/ffmpeg/lib/index.js'); erStale(my);
+    var ff=new mod.FFmpeg(); ER.ff=ff;
+    await Promise.race([ff.load({coreURL:'/ffmpeg/core/ffmpeg-core.js',wasmURL:'/ffmpeg/core/ffmpeg-core.wasm',classWorkerURL:'/ffmpeg/lib/worker.js'}),
+      new Promise(function(_,rej){ setTimeout(function(){ rej(new Error('ffmpeg load timeout')); },120000); })]);
+    erStale(my); up('vdErWork',3);
+    var log=[], span=[0,0,0,'vdErWork'];
+    ff.on('log',function(e){ log.push((e&&e.message)||''); if(log.length>400) log.shift(); });
+    ff.on('progress',function(e){ var t=(+(e&&e.time)||0)/1e6; if(t>0&&t<1e9&&span[2]>0) up(span[3],span[0]+(span[1]-span[0])*Math.min(1,t/span[2])); });
+    await ff.createDir('/erin');
+    await ff.mount('WORKERFS',{blobs:[{name:'input',data:file}]},'/erin');
+    var input='/erin/input';
+    log=[]; await ff.exec(['-hide_banner','-i',input]); erStale(my);
+    var info=ecParse(log.join('\n')), mob=ecMob(), pl=ecPlan(info,file.size,mob,true);
+    if(!pl.ok) throw {code:pl.why!=='heavy'?'probe':((mob&&ecPlan(info,file.size,false,true).ok)?'heavy':'big')};
+    up('vdErWork',5);
+    var r={some:0,n:0};
+    if(mode==='ai') r=await erAi(ff,input,pl,boxes,my,up,function(s){ span=s; },log);
+    else { span=[5,99,pl.dur||0,'vdErWork']; if(await ff.exec(erFreeArgs(pl,input,boxes))!==0) throw {code:'enc',log:log.slice(-6).join(' | ')}; }
+    erStale(my);
+    var data=await ff.readFile('er_out.mp4'); erStale(my);
+    if(!(data&&data.length>1000)) throw {code:'empty'};
+    if(data.length>UP_MAX_MB*1048576) throw {code:'big'};
+    return {file:new File([data],erName(file.name),{type:'video/mp4'}),some:r.some,n:r.n};
+  }
+  async function erStart(mode){
+    var o=ER.orig; if(!o||!drOwner()||!erShown()||erLock()) return;
+    if(!ER.boxes.length){ upMsg(L('vdErNeedBox'),true); return; }
+    var boxes=ER.boxes.map(function(b){ return {x:b.x,y:b.y,w:b.w,h:b.h}; });
+    ecCancel(); erCancel(); var my=++ER.run; ER.busy=true; ER.note=null; erShut(); erSay('vdErWork',0); syncDirector(); /* الباركود الجاري يتوقّف: يُضاف بعد المسح على الممسوح */
+    try{
+      var r=await erMake(o.file,boxes,mode,my,erSay);
+      if(my!==ER.run||ER.orig!==o) return;
+      var url=URL.createObjectURL(r.file), prev=ER.out, card=EC.out;
+      ER.out={of:o.file,file:r.file,url:url}; EC.out=null; EC.src={file:r.file,type:'video/mp4',url:url}; EC.skip=null; /* الممسوح مصدر الباركود */
+      ER.busy=false; erKill();
+      ER.note=r.some?{t:drT('vdErSome',{f:r.some,n:r.n}),err:false}:null; /* الملاحظة تبقى تحت الزرّ: رسالة الباركود تغطّي رسالة المسح فورًا */
+      ecShow(r.file,'video/mp4',url);
+      if(prev) erRevoke(prev.url,url); if(card) erRevoke(card.url,url);
+      upMsg(r.some?'':L('vdErDone')); /* النتيجة في الملاحظة وحدها — كانت مرّتين تحت الزرّ حين لا يغطّيها الباركود (مراجعة ثانية) */
+      if(ecPref()) ecStart();
+    }catch(e){
+      if(my!==ER.run||(e&&e.code==='stale')) return;
+      var code=String((e&&e.code)||''), msg=code==='declined'?'':(code==='heavy'?L('vdErHeavy'):(code==='cap'?L('vdErCap'):(code==='long'?L('vdErLong'):L('vdErFail'))));
+      ER.note=msg?{t:msg,err:true}:null; upMsg(''); /* الخطأ في الملاحظة وحدها (مراجعة ثانية) */
+      if(!/^(declined|heavy|big|cap|long)$/.test(code)){ try{ __swallow(e,'director:erase '+code+' '+String((e&&(e.why||e.message))||'')+' '+String((e&&e.log)||'')); }catch(x){ typeof __swallow === 'function' && __swallow(x, 'video:er-log'); /* guard-ok — لا مسجّل */ } }
+      /* المسح أوقف الباركود الجاري (ecCancel أعلاه): يرجع على المعروض — كان يُنسى بعد الرفض أو الفشل والخيار مؤشَّر فيُنشر بدونه (مراجعة) */
+      ER.busy=false; ER.paid=false; erKill();
+      if(ecPref()&&EC.src&&!(EC.out&&EC.out.of===EC.src.file)&&EC.skip!==EC.src.file) ecStart();
+    }finally{
+      if(my===ER.run){ ER.busy=false; ER.paid=false; erKill(); syncDirector(); }
+    }
+  }
+  function erUndo(){ /* «رجّع الأصل»: الأصل مصدر الباركود من جديد، والمربّعات تبقى لتعديلها */
+    var o=ER.orig, cl=ER.out; if(!o||!cl||!erShown()||erLock()) return;
+    ecCancel(); var card=EC.out; ER.out=null; ER.note=null; EC.out=null; EC.src=o; EC.skip=null; upMsg('');
+    ecShow(o.file,o.type,o.url); erRevoke(cl.url,o.url); if(card) erRevoke(card.url,o.url);
+    if(ecPref()) ecStart();
+  }
+  /* المحرّر: لقطة من الأصل (مشغّل خاصّ به لا المعروض — قد يتبدّل تحته) على لوحة، يُرسم عليها بالسحب، وزرّ الحذف في ركن كلّ مربّع */
+  function erOpen(){
+    var p=id('vdEr'); if(!p||!erShown()||erLock()) return;
+    var vid=id('vdVideo'); try{ if(vid){ vid.pause(); ER.t=+vid.currentTime||0; } }catch(e){ ER.t=0; /* guard-ok — مشغّل بلا وقت */ }
+    var h=id('vdErHint'); if(h) h.classList.remove('err');
+    p.hidden=false; erFrame(); syncDirector();
+  }
+  function erShut(){
+    var p=id('vdEr'); if(p) p.hidden=true; ER.drag=null;
+    var v=ER.v; ER.v=null;
+    if(v){ v.onseeked=v.onloadedmetadata=v.onerror=null; v.removeAttribute('src'); try{ v.load(); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:er-shut'); /* guard-ok — بلا مصدر */ } if(v.parentNode) v.parentNode.removeChild(v); }
+  }
+  function erFrame(){
+    var o=ER.orig; if(!o) return;
+    var v=ER.v;
+    var seek=function(){
+      var d=+v.duration||0, t=Math.max(0,Math.min(Math.max(0,d-0.05),ER.t||0));
+      v.onseeked=function(){ erPaint(0); };
+      try{ v.currentTime=t; }catch(e){ erPaint(0); /* guard-ok — يرسم الحاضر */ }
+    };
+    if(v&&v.__src===o.url){ seek(); return; }
+    if(v) erShut();
+    v=ER.v=document.createElement('video'); v.__src=o.url; v.muted=true; v.playsInline=true; v.preload='auto';
+    v.onloadedmetadata=function(){ if(ER.v!==v) return; ER.dur=+v.duration||0; var rg=id('vdErT'); if(rg) rg.value=String(Math.round(Math.min(1,(ER.t||0)/(ER.dur||1))*1000)); syncDirector(); seek(); };
+    v.onerror=function(){ if(ER.v===v){ var h=id('vdErHint'); if(h){ h.textContent=L('vdErNoFrame'); h.classList.add('err'); } } };
+    var p=id('vdEr'); if(p) p.appendChild(v); v.style.display='none'; /* بعض المتصفّحات لا تفكّ إطارًا لمشغّل خارج الصفحة */
+    v.src=o.url;
+  }
+  function erPaint(tries){
+    var cv=id('vdErCv'), v=ER.v; if(!cv||!v) return;
+    var vw=v.videoWidth||0, vh=v.videoHeight||0; if(!vw||!vh) return;
+    var k=Math.min(1,960/vw), cw=Math.max(2,Math.round(vw*k)), ch=Math.max(2,Math.round(vh*k));
+    if(cv.width!==cw||cv.height!==ch){ cv.width=cw; cv.height=ch; }
+    var x=cv.getContext('2d'); x.clearRect(0,0,cw,ch);
+    try{ x.drawImage(v,0,0,cw,ch); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:er-draw'); /* guard-ok — لا إطار بعد */ }
+    var ok=true; try{ ok=x.getImageData(cw>>1,ch>>1,1,1).data[3]>0; }catch(e){ ok=true; /* guard-ok — لوحة لا تُقرأ: يكفي ما رُسم */ }
+    if(!ok&&(tries||0)<40){ setTimeout(function(){ erPaint((tries||0)+1); },50); return; } /* إطار لم يجهز يُرسم شفّافًا (درس الباركود) */
+    erBoxes(x,cw,ch);
+  }
+  function erBoxes(x,cw,ch){
+    var all=ER.boxes.slice(); if(ER.drag) all.push(erNorm(ER.drag));
+    x.lineWidth=Math.max(2,Math.round(cw/320));
+    all.forEach(function(b,i){
+      var bx=b.x*cw, by=b.y*ch, bw=b.w*cw, bh=b.h*ch;
+      x.fillStyle='rgba(232,194,122,.28)'; x.fillRect(bx,by,bw,bh);
+      x.setLineDash([8,5]); x.strokeStyle='#f2d164'; x.strokeRect(bx,by,bw,bh); x.setLineDash([]);
+      if(i<ER.boxes.length){ var r=erHandle(cw), hx=bx+bw, hy=by; /* زرّ الحذف: دائرة في الركن العلويّ */
+        x.fillStyle='rgba(20,16,8,.85)'; x.beginPath(); x.arc(hx,hy,r,0,Math.PI*2); x.fill();
+        x.strokeStyle='#fff'; x.beginPath(); x.moveTo(hx-r*0.45,hy-r*0.45); x.lineTo(hx+r*0.45,hy+r*0.45); x.moveTo(hx+r*0.45,hy-r*0.45); x.lineTo(hx-r*0.45,hy+r*0.45); x.stroke(); }
+    });
+  }
+  function erHandle(cw){ return Math.max(9,Math.round(cw/48)); }
+  function erNorm(d){ return {x:Math.min(d.x0,d.x1),y:Math.min(d.y0,d.y1),w:Math.abs(d.x1-d.x0),h:Math.abs(d.y1-d.y0)}; }
+  function erPt(cv,e){ var r=cv.getBoundingClientRect(); return {x:Math.max(0,Math.min(1,(e.clientX-r.left)/(r.width||1))),y:Math.max(0,Math.min(1,(e.clientY-r.top)/(r.height||1))),px:r.width||1}; }
+  /* لمسة على زرّ حذف مربّع ← رقمه، وإلّا -1 (بنسب اللوحة؛ نصف القطر بالبكسل المعروض) */
+  function erHit(pt,cw,ch){
+    var r=erHandle(cw)*1.4;
+    for(var i=ER.boxes.length-1;i>=0;i--){ var b=ER.boxes[i], dx=(pt.x-(b.x+b.w))*cw, dy=(pt.y-b.y)*ch; if(dx*dx+dy*dy<=r*r) return i; }
+    return -1;
+  }
+  function erRedraw(){ var cv=id('vdErCv'); if(cv&&ER.v&&ER.v.videoWidth) erPaint(40); }
+  function erBind(box){
+    var cv=box.querySelector('#vdErCv'), rg=box.querySelector('#vdErT');
+    box.querySelector('#vdErBtn').addEventListener('click',function(){ var p=id('vdEr'); if(p&&!p.hidden){ erShut(); syncDirector(); } else erOpen(); });
+    box.querySelector('#vdErUndo').addEventListener('click',erUndo);
+    box.querySelector('#vdErFree').addEventListener('click',function(){ erStart('free'); });
+    box.querySelector('#vdErAi').addEventListener('click',function(){ erStart('ai'); });
+    box.querySelector('#vdErClear').addEventListener('click',function(){ ER.boxes=[]; erRedraw(); syncDirector(); });
+    box.querySelector('#vdErClose').addEventListener('click',function(){ erShut(); syncDirector(); });
+    var tm=0; rg.addEventListener('input',function(){ ER.t=(+rg.value||0)/1000*(ER.dur||0); clearTimeout(tm); tm=setTimeout(erFrame,80); });
+    cv.addEventListener('pointerdown',function(e){
+      if(e.button>0||erLock()||!ER.v) return;
+      var pt=erPt(cv,e), hit=erHit(pt,cv.width,cv.height);
+      if(hit>=0){ ER.boxes.splice(hit,1); erRedraw(); syncDirector(); e.preventDefault(); return; }
+      if(ER.boxes.length>=ER_MAXB) return;
+      ER.drag={x0:pt.x,y0:pt.y,x1:pt.x,y1:pt.y}; try{ cv.setPointerCapture(e.pointerId); }catch(x){ typeof __swallow === 'function' && __swallow(x, 'video:er-cap'); /* guard-ok — بلا التقاط */ }
+      e.preventDefault();
+    });
+    cv.addEventListener('pointermove',function(e){ if(!ER.drag) return; var pt=erPt(cv,e); ER.drag.x1=pt.x; ER.drag.y1=pt.y; erRedraw(); });
+    var end=function(){ var d=ER.drag; if(!d) return; ER.drag=null; var b=erNorm(d); if(b.w>0.01&&b.h>0.01&&ER.boxes.length<ER_MAXB) ER.boxes.push(b); erRedraw(); syncDirector(); };
+    cv.addEventListener('pointerup',end); cv.addEventListener('pointercancel',function(){ ER.drag=null; erRedraw(); });
+  }
+  function erSync(box){
+    var row=box.querySelector('#vdErRow'), ed=box.querySelector('#vdEr'); if(!row||!ed) return;
+    var shown=erShown(), lock=erLock(); row.hidden=!shown;
+    if(!shown&&!ed.hidden) erShut();
+    var b=box.querySelector('#vdErBtn'), u=box.querySelector('#vdErUndo');
+    b.textContent=L('vdErBtn'); b.disabled=lock; u.textContent=L('vdErUndo'); u.hidden=!(ER.out&&EC.src&&EC.src.url===ER.out.url); u.disabled=lock;
+    var h=box.querySelector('#vdErHint'); if(!h.classList.contains('err')) h.textContent=L('vdErHint');
+    var nt=box.querySelector('#vdErNote'); if(nt){ nt.textContent=ER.note?ER.note.t:''; nt.className='vmk-er-note'+(ER.note&&ER.note.err?' err':''); }
+    /* بلا سعر على الزرّ: الإطارات لا تُعرف قبل الفحص (٦٠ إطارًا = ضعف تقدير ٣٠)، والموافقة تقول العدد والسعر الحقيقيّين قبل أيّ صرف (مراجعة) */
+    var nb=!ER.boxes.length, fr=box.querySelector('#vdErFree'), ai=box.querySelector('#vdErAi');
+    fr.textContent=L('vdErFree'); fr.disabled=lock||nb; ai.textContent=L('vdErAi'); ai.disabled=lock||nb;
+    box.querySelector('#vdErClear').textContent=L('vdErClear'); box.querySelector('#vdErClear').disabled=nb||lock;
+    box.querySelector('#vdErClose').textContent=L('vdErClose');
   }
   function syncDirector(){
     var box=id('vmkDirector'); if(!box) return;
@@ -1168,6 +1697,9 @@
     var story=drStory(), rq=box.querySelector('#vdReq');
     rq.placeholder=story?L('vdPhStory'):L('vdPh'); /* v-director-story: الحقل ٣٠٠٠ في النوعين — لصق قصّة قبل اختيار «قصة» كان يُقصّ عند ٦٠٠ ولا يرجع */
     var labs=box.querySelectorAll('.vmk-dir-row label>span'); labs[0].textContent=L('vdLang'); labs[1].textContent=L('vdSpeaker'); labs[2].textContent=L('vdMinutes'); labs[3].textContent=L('vdVoiceLabel');
+    /* v-trends-lang (المالك ١٤ نوفمبر: «أريده بكلّ اللغات»): لغة الفيديو كانت تُضبط مرّة عند أوّل فتح — تبديل الواجهة بعدها يتركها
+       على القديمة فيخرج الفيديو عربيًّا بواجهة إنجليزيّة. تتبع الواجهة ما لم يخترها المالك بنفسه ولا تتغيّر أثناء التوليد. */
+    var dl=box.querySelector('#vdLang'), dul=uiLang(); if(!DR.busy&&!dl.dataset.picked&&dl.value!==dul&&DR_LANGS.some(function(l){ return l[0]===dul; })) dl.value=dul;
     var vo=box.querySelector('#vdVoice'); vo.options[0].textContent=L('vdVoiceOn'); vo.options[1].textContent=L('vdVoiceOff'); box.querySelector('#vdSpeaker').disabled=(vo.value==='off');
     var sp=box.querySelector('#vdSpeaker'); sp.options[0].textContent=L('vdMaha')||'مها'; sp.options[1].textContent=L('vdAbdullah')||'عبدالله';
     box.querySelector('.vmk-dir-ref span').textContent=L('vdRef');
@@ -1182,7 +1714,7 @@
     if(timed) box.querySelector('.vmk-dir-head p').textContent=L('vdSubTimed');
     tlSync();
     box.querySelector('#vdPubBtn').textContent=L('vdPubBtn'); box.querySelector('.vmk-pub-cap>span').textContent=L('vdPubCap'); /* v-director-publish */
-    box.querySelector('#vdPubCap').placeholder=L('vdPubPh'); var pg=box.querySelector('#vdPubGo'); pg.textContent=L('vdPubGo'); pg.disabled=PB.busy||PB.loading||!(PB.plats&&PB.plats.length)||EC.busy;
+    box.querySelector('#vdPubCap').placeholder=L('vdPubPh'); var pg=box.querySelector('#vdPubGo'); var ps=box.querySelector('#vdPubSnap'); ps.querySelector('.vmk-pub-snap-t').textContent=L('vdPubSnap'); ps.disabled=!DR.out||EC.busy; pg.textContent=L('vdPubGo'); pg.disabled=PB.busy||PB.loading||!(PB.plats&&PB.plats.length)||EC.busy;
     var uz=box.querySelector('#vdUp'), uf=box.querySelector('#vdUpFile'); /* v-director-upload */
     if(uz&&uf){
       var um=upMine(); uz.classList.toggle('has',um); uz.querySelector('.vmk-cl-pick').textContent=um?String(DR.file.name||''):L('vdUpBtn'); uz.querySelector('.vmk-cl-lim').textContent=drT('vdUpHint',{n:UP_MAX_MB});
@@ -1194,6 +1726,8 @@
       ec.checked=ecPref()&&!(EC.src&&EC.skip===EC.src.file); /* فشل أو ثقل لهذا الملفّ: يظهر مطفأً (التفضيل المحفوظ لا يتغيّر) */
       ec.disabled=DR.busy||PB.busy||ecLocked(); eb.classList.toggle('off',ec.disabled);
     }
+    if(ER.busy){ pg.disabled=true; if(ec){ ec.disabled=true; eb.classList.add('off'); } } /* v-director-erase: لا نشر ولا تبديل أثناء المسح */
+    erSync(box);
   }
   /* v-app-director-motion (المالك: «خل فيه حركة فيديو عشان اعرف ان الفيديو يتولد»): شاشة حيّة أثناء التوليد — ضوء يتحرّك وشريط لقطات،
      وما يكتبه المخرج مشهدًا مشهدًا، ونماذج الأنماط تظهر فيها بحركة كاميرا فور توليدها، مع عدّاد وقت وشريط تقدّم كلّيّ. تعمل أثناء التوليد فقط. */
@@ -1355,6 +1889,27 @@
   }
   function drFail(code){ return Object.assign(new Error(code),{code:code}); }
   function drPlanCall(body){ return drJson('/api/ai?action=app-director-plan',body); }
+  /* v-director-ideas + v-director-app-looks (المالك ١٨ ديسمبر: «سويت ٣ فيديوهات وكلهم نفس الافكار… ويعيد اخر شي الكلام… بي استايل ١ الخلفيه
+     الداكنه»): رقم لكلّ فيديو (يبدأ عشوائيًّا على الجهاز ثمّ +١) يختار به الخادم توجيهًا إخراجيًّا (زاوية وخطّاف ونبرة وخاتمة) والجسرُ مظهرًا من
+     مظاهر التطبيق نفسه (ثيم أو خلفيّة أو ثلاثيّة)، وآخر ستّة فيديوهات تُرسل ليختلف عنها الجديد. عرض التطبيق وحده — القصّة كلام المالك حرفيًّا. */
+  var DRV_KEY='aiapp_vd_variant', DRH_KEY='aiapp_vd_history';
+  function drVariant(){
+    var n=NaN; try{ n=parseInt(localStorage.getItem(DRV_KEY),10); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:drv-read'); /* guard-ok — تخزين ممنوع */ }
+    if(!(n>=0)) n=Math.floor(Math.random()*1000);
+    try{ localStorage.setItem(DRV_KEY,String(n+1)); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:drv-save'); /* guard-ok — تخزين ممنوع: رقم عشوائيّ كلّ مرّة */ }
+    return n;
+  }
+  function drHistory(){
+    try{ var a=JSON.parse(localStorage.getItem(DRH_KEY)||'[]'); return Array.isArray(a)?a.slice(-6):[]; }
+    catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:drh-read'); /* guard-ok — سجلّ تالف = بلا سجلّ */ return []; }
+  }
+  function drRemember(plan){
+    var sc=(plan&&plan.scenes)||[], said=sc.filter(function(s){ return s.narration; });
+    var e={title:String(plan.title||'').slice(0,100),idea:String(plan.idea||'').slice(0,200),hook:said.length?String(said[0].narration).slice(0,140):'',
+      end:said.length>1?String(said[said.length-1].narration).slice(0,140):'',screens:sc.filter(function(s){ return s.type==='screen'; }).map(function(s){ return s.target; }).slice(0,4)};
+    try{ localStorage.setItem(DRH_KEY,JSON.stringify(drHistory().concat([e]).slice(-6))); }catch(x){ typeof __swallow === 'function' && __swallow(x, 'video:drh-save'); /* guard-ok — السجلّ تحسين لا شرط */ }
+  }
+  try{ window.__drVariety={variant:drVariant,history:drHistory,remember:drRemember}; }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:drv-expose'); /* guard-ok — بيئة بلا window */ }
   async function drRun(){
     if(DR.busy||!drOwner()) return;
     if(drTimed()) return drTimedRun(); /* v-director-timed */
@@ -1362,6 +1917,7 @@
     if(!drStory()&&req.length>600){ drMsg(L('vdTooLong'),true); return; } /* «عرض التطبيق» طلب قصير — الطويل قصّة، لا قصّ صامت عند ٦٠٠ */
     var lang=id('vdLang').value||'ar', speaker=id('vdSpeaker').value||'female', minutes=parseInt(id('vdMin').value,10)||2;
     var voiceOn=((id('vdVoice')||{}).value!=='off'), capDir=(lang==='ar'||lang==='ur')?'rtl':'ltr', story=drStory();
+    if(ER.busy&&ER.paid&&!window.confirm(L('vdErLose'))) return; /* v-director-erase: الزرّ وCtrl+Enter — المسح المدفوع الجاري لا يضيع بلا سؤال (مراجعة) */
     var my=++DR.run, tk=drTok();
     DR.busy=true; DR.lang=lang; upEnd(); syncDirector(); drReset(); drStageStart();
     try{
@@ -1376,6 +1932,7 @@
       var labels=await drLabels(lang); if(my!==DR.run) return;
       var base={request:req,lang:lang,speaker:speaker,minutes:minutes,voice:voiceOn,token:tk,labels:labels};
       if(story) base.kind='story'; /* v-director-story: القصّة كاملة بكلام المالك، والخادم يقسّمها حرفيًّا */
+      var look=null; if(!story){ look=drVariant(); base.variant=look; base.avoid=drHistory(); } /* v-director-ideas: الأجزاء التالية تأخذ الرقم نفسه */
       var pr=await drPlanCall(base); if(my!==DR.run) return;
       if(!pr.ok||!pr.json||!pr.json.plan){ drStep('plan','err'); throw drFail('plan '+pr.status+(pr.json&&pr.json.error?' '+pr.json.error:'')+(pr.json&&pr.json.diag?' · '+pr.json.diag:'')); }
       var plan=pr.json.plan, parts=pr.json.parts||1, cat=pr.json.catalog||{screens:[],styles:{}}, screens={}; (cat.screens||[]).forEach(function(s){ screens[s.id]=s; });
@@ -1405,6 +1962,7 @@
         return o;
       });
       drStep('plan','ok',plan.title+' · '+drT('vdScene',{i:scenes.length,n:scenes.length})+(backup?' · '+backup:''));
+      if(!story) drRemember(plan);
       /* ٢) التعليق أوّلًا (v-app-director-voice-first — لقطة المالك «voice 15/15 401» بعد أن وُلّدت النماذج): الصوت أرخص وأسرع من الصور،
          فمزوّد صوت يرفض (مفتاح مرفوض، رصيد منتهٍ) يُعلَن قبل الصرف على النماذج، ونصّ ردّ الخادم نفسه في سطر السبب.
          حدّ الطلبات في الدقيقة (فيديو ١٠ دقائق = ٧٥ طلبًا): الرفض العابر يوقف العاملَين معًا مهلة تتصاعد ثمّ يعيد حتّى ستّ مرّات؛
@@ -1495,6 +2053,7 @@
       /* ٤) المانيفست إلى الجسر مباشرة (رمز المهمّة وعنوان الجسر أُخذا في الخطوة ٠) */
       drStep('shots','on');
       var manifest={lang:lang,title:plan.title,scenes:scenes.map(function(s){ return {type:(s.type==='story'?'style_sample':s.type),target:s.target,text:(s.type==='screen'?s.cap:s.text),sub:s.sub,steps:s.steps||undefined,image:s.image||undefined,mime:s.mime||undefined,audio:s.audio||undefined,seconds:s.seconds}; })};
+      if(look!==null) manifest.look=look; /* v-director-app-looks: الجسر يلبس التطبيق مظهرًا من مظاهره بهذا الرقم (الجسر القديم يتجاهله) */
       var post;
       try{ post=await fetch(bridge+'/render',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},auth),body:JSON.stringify(manifest)}); }
       catch(e){ drStep('shots','err'); throw drFail('bridge offline (browser)'); } /* الخادم وصله قبل قليل: المتصفّح هو من مُنع (أصل الصفحة أو الشبكة) */
@@ -2100,5 +2659,8 @@
     wasOpen=open;
     if(open) enhance();
   }).observe(M,{attributes:true,attributeFilter:['style']});
+  /* v-trends-lang: تبديل اللغة والصانع مفتوح كان يترك نصوصه (الأقسام، «شاهد: كيف تسوي فيديو»، المخرج) بالقديمة حتّى يُغلق ويُفتح.
+     enhance تُعاد عند كلّ تغيّر في إظهاره أصلًا — فتُعاد هنا أيضًا. */
+  try{ new MutationObserver(function(){ if(M.style.display&&M.style.display!=='none') enhance(); }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']}); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'video:lang'); /* guard-ok — بلا مراقب تُحدَّث النصوص عند الفتح التالي */ }
   G.forEach(function(d){ var s=id(d[0]); if(s) s.addEventListener('change',sync); });
 })();

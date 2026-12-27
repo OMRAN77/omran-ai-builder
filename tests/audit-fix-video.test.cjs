@@ -265,6 +265,7 @@ test('cli-video-2 (أ): فيديو القوالب بتعليق صوتيّ يرس
     muxNarrationAny: async (b) => b, cleanNarrationText: (x) => x, getNarrationGender: () => 'female', getNarrationSpeed: () => 'fast',
     URL: { createObjectURL: () => 'blob:x' }, resultEl: { style: {} }, downloadEl: { style: {} }, autoSaveVideo() {}, dlName: () => 'v.webm', JSON,
     authGet: (k) => (k === 'aiapp_auth_token' ? 'tok-sub-1' : null), window: { getGuestId: () => 'g_guest_9' },
+    narrLang: () => 'ar', // v-trends-lang: لغة الراوي (الدالّة تُقتطع وحدها هنا)
   };
   vm.createContext(ctx);
   vm.runInContext(TTS_HELPERS + '\n' + extractBlock(VIDEO, 'async function runCanvasOnly('), ctx);
@@ -333,6 +334,7 @@ function trendsMake(clip) {
     ui: (k) => k, status: (s) => statuses.push(s), setBusyFlag() {}, priceOnce: async () => {}, clipInSequence: clip,
     show: async (t, urls) => { urls.forEach((u) => els.vtOut.appendChild({ kind: 'video', src: u })); },
     errText: (e) => 'ERR:' + (e.code || e.message), localStorage: { getItem: () => null, setItem() {} }, busy: false, preConfirmed: false, Object, String, parseInt, Math,
+    lg: () => 'ar', // v-trends-lang: لغة الواجهة تُرسل مع الترند
   };
   vm.createContext(ctx);
   vm.runInContext(extractBlock(TRENDS, 'async function make(t){'), ctx);
@@ -517,9 +519,10 @@ test('cli-video-6 (ب): سطور «المحرّك مزدحم، إعادة الم
 
 test('srv-video-4 (د): الواجهة تعرض حدّ اليوم بنصّ الـ١٤ لغة القائم (portraitLimitReached) لا «تعذّر التحليل»', () => {
   const s = read('js/app-32-video-watch.js');
-  const fn = s.slice(s.indexOf('function errText(d){'), s.indexOf('var lastWatch'));
+  const fn = s.slice(s.indexOf('function errText(d, att){'), s.indexOf('/* v-owner-solo-all'));
   const box = { t: (k) => 'T:' + k };
-  vm.runInNewContext(fn + '\nthis.errText = errText;', box);
+  vm.runInNewContext(s.slice(s.indexOf('function tx('), s.indexOf('function isVideoFile(')) + fn + '\nthis.errText = errText;', box);
   assert.equal(box.errText({ error: 'limit' }), 'T:portraitLimitReached');
   assert.equal(box.errText({ error: 'failed' }), 'T:vwFailed');
+  assert.equal(box.errText({ error: 'failed' }, { isAudioClip: true }), 'T:auFailed');
 });

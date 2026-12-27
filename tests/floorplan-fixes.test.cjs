@@ -98,7 +98,7 @@ test('٣. اسم الغرفة ومساحتها وأبعادها مقروءة ع�
 });
 
 test('٤. الحزمة مبنيّة من الجزء', () => {
-  const b = read('js/app.bundle.js');
+  const b = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(b.includes("if (res.status === 402) throw new Error('limit');"), 'المخطّط داخل الحزمة');
   assert.ok(b.includes(".rn{font-size:12px;font-weight:700;text-align:center;padding:0 3px;line-height:1.25;color:#1b1b1b}"), 'CSS المحرّر داخل الحزمة');
 });

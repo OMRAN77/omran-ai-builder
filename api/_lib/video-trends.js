@@ -860,6 +860,66 @@ const TRENDS = {
      "frame": "photorealistic vertical still from a fixed camera in an ordinary open-air parking lot by day: a young man in casual streetwear striding in from the left in slow motion, mid-step, with a calm, natural face",
      "gender": "m"
    }
+ },
+ "lonelywalk": {
+   "engine": "veo",
+   "ratio": "720:1280",
+   "photo": "req",
+   "kind": "none",
+   "prompt": "Vertical comedy shot in a cold village lane at dusk: warmly dressed couples sit close together around small fires on both sides, sharing blankets and tea. The person from the reference image walks alone down the middle toward the camera in a worn, torn grey coat, hugging themselves and shivering, glancing left and right at the cosy couples. Reaching the foreground, they look straight into the lens with a dry, resigned expression, breathe out a small cloud of cold air, and keep walking. Face, hair and any headwear exactly as in the reference. One continuous shot, bouncy playful folk comedy tune, wind and crackling fire, photorealistic.",
+   "scenes": null,
+   "preview": {
+     "frame": "photorealistic vertical still in a cold village lane at dusk: a young man in a worn, torn grey coat walking alone toward the camera, hugging himself and shivering with a dry, resigned look into the lens, warmly dressed couples sitting close around small fires on both sides",
+     "gender": "m"
+   }
+ },
+ "chestroll": {
+   "engine": "veo",
+   "ratio": "720:1280",
+   "photo": "req",
+   "kind": "none",
+   "prompt": "Locked vertical phone camera at chest height in a clean bright room. The person from the reference image, in their own clothes, is framed from the knees up, faces the camera the whole time and dances one catchy routine on the beat: rolls both hands over each other in front of the chest, rolls the arms out to each side, raises both hands up beside the head, then sways the hips lightly from side to side with a confident smile, and repeats the sequence. Natural motion, the camera never moves. Face, hair and any headwear exactly as in the reference, face clearly visible throughout. Upbeat Latin-pop dance beat, one continuous shot, photorealistic.",
+   "scenes": null,
+   "preview": {
+     "frame": "photorealistic vertical full-body still of a smiling young man in casual clothes dancing in a clean bright room, both hands rolling over each other in front of his chest, feet in frame",
+     "gender": "m"
+   }
+ },
+ "babysway": {
+   "engine": "veo",
+   "ratio": "720:1280",
+   "photo": "req",
+   "kind": "none",
+   "prompt": "Locked vertical phone camera in a cosy living room. The person from the reference image, exactly as they are, same face, same age and in their own clothes, is framed from the knees up and faces the camera the whole time, performing the cute wobbling sway dance on the beat: knees bouncing, shoulders rocking from side to side, arms swinging and pointing, then a confident final pose with arms crossed and a big grin. Face, hair and any headwear exactly as in the reference, face clearly visible throughout. One continuous shot, catchy upbeat pop-dance tune, photorealistic.",
+   "scenes": null,
+   "preview": {
+     "frame": "photorealistic vertical still of a smiling young man in casual clothes framed from the knees up in a cosy living room, mid sway dance with shoulders tilted and arms out, facing the camera",
+     "gender": "m"
+   }
+ },
+ "panelcut": {
+   "engine": "veo",
+   "ratio": "720:1280",
+   "photo": "req",
+   "kind": "none",
+   "prompt": "Two-part vertical transition. Part one: a handheld selfie in a bedroom at home, the person from the reference image in their own top lip-syncs to the beat, then raises both index fingers beside the top of the head like little horns. On the beat they push two plain white panels shut in front of the lens like double doors. Then the video cuts to part two and their outfit changes: the same person on a windy city street at night, glass towers and traffic lights behind, in an oversized black leather jacket over modest clothes, walking toward the camera with a confident look, one hand on the jacket collar. Same face, hair and any headwear in both parts. Punchy electronic beat, photorealistic.",
+   "scenes": null,
+   "preview": {
+     "frame": "photorealistic vertical night still on a windy city street with glass towers and traffic lights: a confident young woman in a headscarf and an oversized black leather jacket over modest clothes walking toward the camera, one hand on the jacket collar",
+     "gender": "w"
+   }
+ },
+ "sharkswim": {
+  "engine": "veo",
+  "ratio": "720:1280",
+  "photo": "req",
+  "kind": "none",
+  "prompt": "Underwater selfie video in one continuous shot, clear turquoise sea over a coral reef, sunlight shafts from the surface: the person from the reference image swims holding the camera at arm's length, smiling at the lens, their face large and clearly lit. They wear simple swimwear (swim shorts or a swimsuit) unless the user direction names other clothing, such as a hijab or a wetsuit, then exactly that. Calmly gliding past them: a huge spotted whale shark right beside them, a hammerhead shark and a striped tiger shark behind. They give a thumbs up as the sharks pass peacefully. No diving mask over the face, photorealistic, calm underwater sound.",
+  "scenes": null,
+  "preview": {
+   "frame": "photorealistic vertical underwater selfie in clear turquoise water over a coral reef with sun rays from above: a smiling young man in swim shorts giving a thumbs up, a huge spotted whale shark gliding right beside him and a hammerhead shark behind",
+   "gender": "m"
+  }
  }
 };
 /* v-trend-extra: الحدّ ٢٤٠ ← ٤٠٠ — المالك يكتب أكثر من جملة («دمج الكلمات») */
@@ -934,7 +994,22 @@ function sceneParams(key, params) {
   else if (p.oneClip && !(Array.isArray(p.scenes) && p.scenes.length) && clean(p.extra)) { p.scenes = [p.extra]; p.extra = ''; }
   return p;
 }
-/** يبني أمر الفيديو لترند معيّن. params: {name, text, sceneIndex, scenes, oneClip, extra, hasImage, people, bg}
+/* v-trends-lang (المالك ١٤ نوفمبر: «إذا أسوّي أيّ فيديو فقط بالعربي… أريده بكلّ اللغات الموجودة»): القوالب تقول «says in Arabic»
+   و«Gulf Arabic dialect» و«Arabic narration» حرفًا، فيتكلّم الفيديو عربيًّا بأيّ لغة واجهة ولو كتب المستخدم كلامه بالإنجليزيّة.
+   params.lang (لغة الواجهة من العميل) من اللغات الثلاث عشرة الأخرى = الكلام المسموع بها؛ والتهنئتان المكتوبتان بالعربيّة بصيغتهما
+   العالميّة. بلا لغة أو بالعربيّة = القالب كما كان حرفيًّا (المحادثة لا ترسلها). الخطّ العربيّ موضوعه الحروف العربيّة فلا يُمسّ. */
+const SPEECH_LANGS = { en: 'English', fr: 'French', es: 'Spanish', tr: 'Turkish', ru: 'Russian', zh: 'Mandarin Chinese', hi: 'Hindi', ur: 'Urdu', bn: 'Bengali', ne: 'Nepali', ml: 'Malayalam', id: 'Indonesian', fil: 'Filipino' };
+function speechLang(key, prompt, lang) {
+  const L = SPEECH_LANGS[String(lang || '').toLowerCase()];
+  if (!L || key === 'calligraphy') return prompt;
+  return prompt
+    .replace(/\bin Gulf Arabic dialect\b/g, 'in ' + L)
+    .replace(/\bin Arabic\b/g, 'in ' + L)
+    .replace(/\bArabic narration\b/g, L + ' narration')
+    .replace(/'عيد مبارك \{name\}'/g, "'Eid Mubarak, {name}'")
+    .replace(/'رمضان مبارك \{name\}'/g, "'Ramadan Mubarak, {name}'");
+}
+/** يبني أمر الفيديو لترند معيّن. params: {name, text, sceneIndex, scenes, oneClip, extra, hasImage, people, bg, lang}
  *  scenes (ترند المشاهد): نصّ المستخدم لكلّ مشهد، أو رقم مشهد افتراضيّ لم يُعدَّل (فيبقى أمره الإنجليزيّ).
  *  oneClip (المحادثة): مشاهد المستخدم كلّها لقطات في مقطع واحد (sceneCount ١) — بلاها المشهد الأوّل الافتراضيّ.
  *  opts.cap (من الخادم وحده): سقف الأمر الذي تُحسب منه مساحة «اكتب اللي تبيه» — veo-create يمرّر حدّه الحقيقيّ. */
@@ -944,7 +1019,7 @@ function buildTrendPrompt(key, params, opts) {
   const p = sceneParams(key, params);
   const name = clean(p.name) || clean(p.text) || '';
   const text = clean(p.text) || clean(p.name) || '';
-  let prompt = t.prompt;
+  let prompt = speechLang(key, t.prompt, p.lang);
   let n = 1;
   if (t.scenes && t.scenes.length) {
     const list = Array.isArray(p.scenes) ? p.scenes.slice(0, 50).map((e) => (Number.isInteger(e) && e >= 0 && e < t.scenes.length) ? t.scenes[e]
@@ -1065,8 +1140,10 @@ function buildTrendPrompt(key, params, opts) {
    <IMAGE_REF_0> داخل النصّ (بلا وسم «يقرّر النموذج كيف يستعملها» — توثيق المزوّد). الافتراضيّ كما كان. */
 /* v-two-people: `people` (اختياريّ) — صورة فيها شخصان أو أكثر (عدّهم كشف الوجوه في أوّل الإطار): القفلان بصيغة الجمع،
    كلّ واحد بوجهه ولا تبادل بينهم. بلا عدد = المفرد كما كان حرفيًّا. */
-function withIdentityLock(promptText, max, subject, people) {
+/* v-video-speech-pace: tail (اختياريّ) = قاعدة توقيت الكلام — بعد الوصف وقبل سطر القفل (القفل آخرًا كما كان)، ويُقصّ الوصف لا هي، والطول ≤ الحدّ */
+function withIdentityLock(promptText, max, subject, people, tail) {
   const cap = max || 1500;
+  const t = String(tail || '');
   const n = Math.max(1, Math.min(3, parseInt(people, 10) || 1));
   const pre = n > 1
     ? 'MAIN CHARACTERS: the ' + n + ' real people in ' + (subject || 'the attached reference photo') + ' — keep each person\'s own exact face (face shape, eyes, eyebrows, nose, lips, jawline, beard, skin tone, hair) in every shot, never swapped or merged. '
@@ -1074,20 +1151,140 @@ function withIdentityLock(promptText, max, subject, people) {
   const post = n > 1
     ? ' IDENTITY (mandatory): every person who appears is one of these same ' + n + ' real people from the photo, each with their own face — never a different, prettier or generic face; someone who knows them must recognize every one of them instantly.'
     : ' IDENTITY (mandatory): whenever a person appears, it is this same real person from the photo — never a different, prettier or generic face; someone who knows them must recognize them instantly.';
-  const body = String(promptText || '').trim().slice(0, Math.max(0, cap - pre.length - post.length));
+  const body = String(promptText || '').trim().slice(0, Math.max(0, cap - pre.length - post.length - t.length)) + t;
   return pre + body + post;
 }
 /* v-photo-as-is: الصورة نفسها أوّل إطار — قفل محايد بلا «شخص حقيقيّ» ولا «واقعيّ» (كانا يحوّلان الكرتون والأفاتار إنسانًا):
    الصورة تبقى صورة، والرسم يبقى رسمًا، والمنتج يبقى منتجًا؛ والوصف يحدّد الحركة والمكان والكاميرا وحدها لا الشكل. */
-function withPhotoLock(promptText, max, subject) {
+function withPhotoLock(promptText, max, subject, tail) {
   const cap = max || 1500;
+  const t = String(tail || ''); // v-video-speech-pace: كقفل الهويّة
   /* مراجعة ٢٧ أكتوبر: بطول قفل الهويّة أو أقصر (حدود VEO_FREE_IMAGE_MAX قيست عليه — كلام الممثّل و«بلا ترجمة» لا يُقصّان)، وبلا «وجه» ولا
      «IDENTITY» (صورة منتج لا يُخترع لها شخص — v-ai-video-speed) */
   /* v-video-identity-pose (المالك ٣ نوفمبر: «تغير ملامح الشخصية» — صورته ووجهه نازل للجوال و«يطالع الكاميرا» فاخترع المحرّك وجهًا أماميًّا):
      أيّ التفات نحو الكاميرا صغير وبطيء من زاوية الصورة نفسها — ما لم تُظهره الصورة لا يُرسم من جديد دفعة واحدة. والطول كما كان ≤ قفل الهويّة. */
   const pre = 'MAIN SUBJECT: whoever or whatever is in ' + (subject || 'the attached image') + ' — keep it exactly as shown (look, proportions, colours, clothes, art style) in every shot; the description sets action, place, camera — any turn to the camera is small and slow. ';
   const post = ' SUBJECT (mandatory): the same throughout — a photo stays a photo, a drawing a drawing, never more realistic or generic.';
-  const body = String(promptText || '').trim().slice(0, Math.max(0, cap - pre.length - post.length));
+  const body = String(promptText || '').trim().slice(0, Math.max(0, cap - pre.length - post.length - t.length)) + t;
   return pre + body + post;
 }
-module.exports = { TRENDS, buildTrendPrompt, withIdentityLock, withPhotoLock, splitScenes, sceneParams, MAX_SCENES };
+/* v-video-speech-pace (المالك ١٧ نوفمبر ٢٠٢٦: «اصلح مسار الفيديوهات السينمائي وفيديو سريع — الاصوات تتراكب على بعضها، وثاني شي
+   الكلام غير متناسق»): المقطعان اللذان صنعهما صباحها («سينمائي» ١٠ث و٨ث، حوار أمّ وبنت عن اليوم الوطني) فُرّغا بـWhisper محلّيًّا:
+   ستّة أدوار في ١٠ ثوانٍ بلا وقفة بين المتكلّمين والصوتان معًا عند ١٫٧ث، وآخر جملة مقطوعة عند نهاية المقطع في الاثنين.
+   الجذر: الوصف الحرّ يصل المحرّك (Omni في «سينمائي»، H3 في «سريع» — كلاهما يولّد الكلام بنفسه) بلا أيّ قاعدة لتوقيت الكلام،
+   والمقطع ٥–١٠ ثوانٍ، فيحشر الحوار كلّه فيه. هنا قاعدة قصيرة تُلحق بالوصف حين يطلب كلامًا: صوت واحد في كلّ لحظة ووقفة بين
+   الأدوار، والجملة كاملة بنطق متّزن ومتزامنة مع شفتي المتكلّم، والكلام ينتهي قبل آخر ثانية بقدر ما تتّسع له المدّة — وإن لم يتّسع
+   فجمل أقلّ كاملة لا جمل مسرعة أو مقطوعة. بلا كلام في الوصف = الأمر كما كان حرفيًّا. الترندات لها قوالبها فلا تمرّ هنا. */
+
+/* (v-video-speech-pace) التشكيل والتطويل يُحذفان قبل البحث («يتكلّم» = «يتكلم») */
+function speechPlain(s) { return String(s || '').replace(/[\u064B-\u065F\u0670\u0640]/g, ''); }
+
+/* كلام بين علامتي تنصيص (حرفان فأكثر)، أو سطر يبدأ باسم متكلّم ونقطتين («الأم: …»، «Mom: …») */
+const QUOTED = /«[^»]{2,}»|"[^"]{2,}"|“[^”]{2,}”|'[^'\n]{2,}'/;
+const SPEAKER_LINE = /(^|\n)\s*[^\s:：\n][^:：\n]{0,24}[:：]\s*\S/;
+/* أفعال الكلام وأسماؤه — بالعربيّة بلا تشكيل، وبالإنجليزيّة كلمةً كاملة (الغناء ليس حوارًا فلا يدخل). الإيجاب الكاذب لا يضرّ: القاعدة
+   مشروطة «إن تكلّم أحد» */
+const AR_SPEECH = /(يقول|تقول|قال|قالت|يسأل|تسأل|سأل|يجيب|تجيب|أجاب|يرد|ترد|يتكلم|تتكلم|يتحدث|تتحدث|يتحاور|تتحاور|حوار|محادثة|دردشة|يسولف|تسولف|سوالف|يحكي|تحكي|يخاطب|تخاطب|ينادي|تنادي|يهمس|تهمس|يرحب|ترحب|كلام|ينطق|تنطق|بصوت)/;
+const EN_SPEECH = /\b(say|says|said|saying|asks?|asked|answers?|answered|repl(?:y|ies|ied)|talks?|talking|speaks?|speaking|spoken|dialog(?:ue)?|conversation|chat(?:s|ting)?|narrat\w*|voice-?over|whispers?|shouts?|greets?)\b/i;
+
+function hasSpeech(desc) {
+  const s = speechPlain(desc);
+  if (!s.trim()) return false;
+  return QUOTED.test(s) || SPEAKER_LINE.test(s) || AR_SPEECH.test(s) || EN_SPEECH.test(s);
+}
+
+/* كم كلمة تتّسع لها المدّة بنطق متّزن مع وقفات بين الأدوار: ~١٫٧ كلمة في الثانية، وثانية أخيرة بلا كلام
+   (المقطع ٨ث اليوم: ثلاث جمل ١٣ كلمة لم تتّسع وقُطعت آخرها) */
+/* v-video-full-dialogue: lead = ثواني الصمت المحجوزة (ثانية للمقطع الجديد؛ تمديد فيديو جارٍ بلا افتتاح = EXTEND_SAY_LEAD: ١٦ كلمة في ١٠ث) */
+const EXTEND_SAY_LEAD = 0.5;
+/* v-video-say-natural (المالك ١٩ نوفمبر عن فيديو «سريع» بحواره كاملًا: «التوقيت خل التوقيت على حسب الكلام مش محدد» — الكلمة تُمطّ قرابة
+   ثانية: ٤٤ كلمة في ٣٢ث): المحرّك يملأ المدّة التي نطلبها بالكلام، فمدّة أطول من حاجته = نطق ممطوط. الحساب بنطق طبيعيّ ووقفة بين
+   الأدوار: SAY_RATE كلمة في الثانية داخل الدور، و SAY_GAP ثانية بين كلّ دورين، و lead صمت الأوّل والآخر (كان ١٫٧ كلمة/ث للكلّ بلا
+   عدّ للأدوار). sayRoom = ما تتّسع له المدّة بوحدة «كلمات + وقفة لكلّ دور»؛ ودور بكلماته يأخذ منها w + SAY_GAP × SAY_RATE. */
+const SAY_RATE = 2.2, SAY_GAP = 0.4;
+function sayRoom(seconds, lead) { return (seconds - (lead > 0 ? lead : 1) + SAY_GAP) * SAY_RATE; }
+/* أقصى كلمات دور واحد تتّسع لها المدّة (للقاعدة في الأمر وللاختبارات) */
+function wordBudget(seconds, lead) { return Math.max(4, Math.floor(sayRoom(seconds, lead) - SAY_GAP * SAY_RATE + 1e-9)); }
+/* v-video-say-natural (المالك: «اللهجه مش امارتيه»): الكلام العربيّ بلكنة إماراتيّة ما لم يطلب الوصف لهجة أو لكنة بعينها */
+const HAS_ARABIC = /[ء-ي]/;
+const ASKS_ACCENT = /لهج|لكنة|فصح|accent|dialect/i;
+
+/* «ممثل يتكلم» (احتياطه يمرّ بـveo-create): كلامه بالحرف ومدّته كلامه — قالبه في app-11-video.js («saying exactly these Arabic words»)
+   لا يمرّ بالقاعدة: «جمل أقلّ» تناقض «بالحرف»، ولا يُقصّ له شيء (video-photo-identity ٥ب) */
+const ACTOR_EXACT = /saying exactly these (?:Arabic )?words/i;
+
+/* القاعدة نفسها لكلّ محرّك؛ بالإنجليزيّة (المحرّكات تطيع أوامر التوقيت بها أدقّ) وقصيرة (< ٤٨٠ حرفًا) لأنّها تدخل حدّ الوصف القديم
+   نفسه (١٥٠٠/٢٠٠٠) فيُقصّ لها من وصف طويل */
+function speechPace(desc, seconds, lead) {
+  if (!hasSpeech(desc) || ACTOR_EXACT.test(String(desc || ''))) return '';
+  const s = Math.max(3, Math.min(15, Math.round(Number(seconds) || 8)));
+  return ' If anyone speaks in this ' + s + '-second clip: one voice at a time — each speaker finishes before the next starts,'
+    + ' with a short pause (and any camera cut) between turns; no narrator or background voices over them.'
+    + ' Each line is spoken complete and clear at a natural pace, as written, lip-synced to the speaker on screen.'
+    + ((HAS_ARABIC.test(String(desc)) && !ASKS_ACCENT.test(speechPlain(desc))) ? ' Arabic in an Emirati Gulf accent, word for word.' : '')
+    + ' All speech ends before the last second: every line is said, in order — never overlap two voices or cut a line off.';
+}
+
+/* بلا صورة (لا قفل): الوصف ثمّ القاعدة داخل حدّ الوصف نفسه — يُقصّ الوصف لا هي (مع صورة تدخل القفل نفسه: withIdentityLock/withPhotoLock tail) */
+function fitPace(text, pace, cap) {
+  const t = String(text || '').trim();
+  return pace ? t.slice(0, Math.max(0, cap - pace.length)) + pace : t;
+}
+
+/* v-video-dialogue-fit (المالك ١٧ نوفمبر بعد #1341: «كأنّي في سوق السمك… الحوار ليس بالدقّة والحوار سريع» — مقطعه «سريع» من النسخة
+   الجديدة: ست جمل (~٢٦ كلمة) في ١٠ث بلا وقفة. القاعدة في الأمر لا تكفي: المحرّك يقرأ كلّ حوار يجده في الوصف. اختار «مقطع واحد مع
+   تنبيه»): أدوار الحوار في الوصف — سطر «اسم: كلام»، أو كلام بين تنصيص — تُعدّ كلماتها، ويصل المحرّك منها بالترتيب ما تتّسع له المدّة
+   (wordBudget، والأوّل دائمًا)، والباقي يُحذف من الوصف (السطر كلّه، أو الجملة التي فيها التنصيص). المشهد والوصف كما هما.
+   الدالّة نفسها حرفيًّا في js/app-11-video.js — العميل ينبّه بها قبل الخصم («سيُقال إلى: …») — واختبار video-dialogue-fit يقارن النصّين. */
+/* v-video-dialogue-clips: قارئ أدوار الحوار وحده — يشترك فيه القصّ (fitDialogue) وتوزيع الحوار على مقاطع (planDialogue في العميل).
+   كلّ دور: موضعه في الوصف (a..b)، وكلماته w، ونصّه said، وما يسبقه lead («الأم: » أو «والأم ترد: ») وعلامتا تنصيصه. */
+function dialogueTurns(desc) {
+  const s = String(desc || '');
+  const turns = [];
+  if (/saying exactly these (?:Arabic )?words/i.test(s)) return turns; // «ممثل يتكلم»: كلامه بالحرف
+  const words = (x) => String(x || '').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  /* v-video-full-dialogue: عناوين المشهد («🇦🇪 مشهد قصير: أحب وطني»، «الشخصيات: طفلة وأمها») ليست كلامًا — كانت تُحسب أدوارًا فتأكل من
+     ميزانيّة الكلام وتطيل التوليدة. العنوان يُقارن بحروفه وحدها (بلا رموز ولا تشكيل) */
+  const notSpeaker = /^(?:المكان|(?:ال)?مشهد(?: \S+){0,2}|الزمان|الوقت|الكاميرا|التصوير|الأسلوب|الستايل|الإضاءة|الموسيقى|الخلفية|ملاحظة|(?:ال)?شخصيات|العنوان|الوصف|الفكرة|scene(?: \S+){0,2}|setting|location|place|time|camera|shot|style|lighting|music|background|note|characters?|cast|title|description)$/i;
+  const label = (x) => String(x).replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  let off = 0;
+  for (const line of s.split('\n')) {
+    /* سطر فيه تنصيصان فأكثر («البنت تسأل: «…» والأم ترد: «…»») = عدّة أدوار تُعدّ بتنصيصاتها، لا دور واحد باسم قبل النقطتين */
+    const m = (line.match(/«[^»]+»|"[^"]+"|“[^”]+”/g) || []).length < 2 && /^\s*([^\s:：][^:：]{0,24}?)\s*[:：]\s*(\S.*)$/.exec(line);
+    if (m && !/\d$/.test(m[1]) && !notSpeaker.test(label(m[1]))) {
+      turns.push({ a: off, b: Math.min(s.length, off + line.length + 1), w: words(m[2].replace(/[«»"“”]/g, ' ')), said: m[2].trim(), lead: m[1].trim() + ': ', open: '', close: '', line: true });
+    } else {
+      const re = /«([^»]+)»|"([^"]+)"|“([^”]+)”/g;
+      let q, prev = off;
+      while ((q = re.exec(line))) {
+        const qa = off + q.index, before = s.slice(prev, qa);
+        const cut = Math.max(before.lastIndexOf('.'), before.lastIndexOf('؟'), before.lastIndexOf('?'), before.lastIndexOf('!'), before.lastIndexOf('،'));
+        const said = (q[1] || q[2] || q[3]).trim(), from = cut >= 0 ? prev + cut + 1 : prev;
+        turns.push({ a: from, b: qa + q[0].length, w: words(said), said, lead: s.slice(from, qa).replace(/^\s+/, ''), open: q[0][0], close: q[0][q[0].length - 1], line: false });
+        prev = qa + q[0].length;
+      }
+    }
+    off += line.length + 1;
+  }
+  return turns;
+}
+function fitDialogue(desc, seconds, lead) {
+  const s = String(desc || '');
+  const sec = Math.max(3, Math.min(15, Math.round(Number(seconds) || 8)));
+  /* v-video-say-natural: نطق طبيعيّ (٢٫٢ كلمة/ث) ووقفة ٠٫٤ث بين الأدوار — budget بوحدة «كلمات + ٠٫٨٨ لكلّ دور» */
+  const budget = (sec - (lead > 0 ? lead : 1) + 0.4) * 2.2;
+  const turns = dialogueTurns(s);
+  const res = { text: s, budget, turns: turns.length, kept: 0, dropped: 0, words: turns.reduce((n, t) => n + t.w, 0), keptWords: 0, last: '' };
+  let used = 0, kept = 0, room = 0;
+  for (const t of turns) { if (kept && room + t.w + 0.4 * 2.2 > budget + 1e-9) break; room += t.w + 0.4 * 2.2; used += t.w; kept++; }
+  res.kept = kept; res.keptWords = used; res.last = kept ? turns[kept - 1].said : '';
+  if (kept === turns.length) return res;
+  let out = s;
+  for (let i = turns.length - 1; i >= kept; i--) out = out.slice(0, turns[i].a) + out.slice(turns[i].b);
+  res.text = out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/[ \t]{2,}/g, ' ').trim();
+  res.dropped = turns.length - kept;
+  return res;
+}
+
+module.exports = { TRENDS, buildTrendPrompt, withIdentityLock, withPhotoLock, splitScenes, sceneParams, MAX_SCENES, SPEECH_LANGS,
+  hasSpeech, speechPace, wordBudget, sayRoom, SAY_RATE, SAY_GAP, EXTEND_SAY_LEAD, fitPace, fitDialogue, dialogueTurns }; // v-video-speech-pace · v-video-dialogue-fit · v-video-dialogue-clips

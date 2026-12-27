@@ -133,7 +133,7 @@ test('٥. الواجهة: السطر أعلى النافذة، والمعرض ن
   assert.match(b, /btn && !btn\.disabled\) btn\.click\(\)/);
   assert.match(b, /class="mini-mic-btn" data-target="cxBriefText"/, 'المايك المشترك لا مايك جديد');
   // الحزمة مبنيّة
-  assert.ok(read('js/app.bundle.js').includes("box.id = 'cxBrief'"), 'الجزء داخل الحزمة');
+  assert.ok((read('js/app.bundle.js') + read('js/app.late.js')).includes("box.id = 'cxBrief'"), 'الجزء داخل الحزمة');
 });
 
 test('٦. النصوص بالـ14 لغة وبلا اسم مزوّد', () => {

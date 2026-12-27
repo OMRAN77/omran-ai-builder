@@ -123,7 +123,98 @@ export function validateManifest(m) {
     } else return { ok: false, error: 'scene_' + i + '_type' };
     out.push(sc);
   }
-  return { ok: true, manifest: { lang, dir, title: clip(m.title, 120), scenes: out } };
+  const manifest = { lang, dir, title: clip(m.title, 120), scenes: out };
+  const look = lookNumber(m.look); /* v-director-app-looks: رقم الفيديو من عدّاد العميل؛ بلاه (عميل قديم، القصّة) = الإخراج القديم حرفيًّا */
+  if (look !== null) manifest.look = look;
+  return { ok: true, manifest };
+}
+
+/* ───────── مظهر الفيديو من التطبيق نفسه (v-director-app-looks) ─────────
+   المالك ١٨ ديسمبر: «سويت ٣ فيديوهات وكلهم نفس… بي استايل ١ يعني الخلفيه الداكنه السوداء… مايغير في الخلفيات والا الـ3D»، ثمّ:
+   «كل شي الي موجود في التطبيق هذا الي اريده… مااريدك تسويلي اي شي خارجي». فلا ألوان ولا خلفيّات مصمَّمة هنا: قبل التصوير يلبس
+   التطبيق مظهرًا من مظاهره هو — ثيم (الإعدادات ← خلفيّات الشاشة ← الثيمات)، أو صورة من خلفيّات الشاشة، أو خلفيّة ثلاثيّة الأبعاد
+   متحرّكة — بدوالّه هو (خلفيات.طبّق / applyBg3D)، والقوائم تُقرأ من التطبيق وقت التصوير (ثيم أو خلفيّة جديدة تدخل وحدها).
+   كلّ فيديو نوع غير الذي قبله (ثيم ← خلفيّة ← ثلاثيّة)، وداخل النوع خطوة أوّليّة فلا يتكرّر مظهر حتّى تمرّ كلّها.
+   بطاقات العناوين تُرسم فوق خلفيّة التطبيق نفسها بخطّه وألوانه (زجاج فقاعات المحادثة على الصور، css/خلفيات.css)، لا صفحة سوداء. */
+/** رقم الفيديو: عدد صحيح غير سالب، وإلّا null (الشكل القديم) */
+export function lookNumber(n) {
+  if (n === null || n === undefined || n === '' || typeof n === 'boolean') return null;
+  const v = Number(n);
+  return Number.isInteger(v) && v >= 0 && v <= 1e9 ? v : null;
+}
+function gcd(a, b) { while (b) { const t = a % b; a = b; b = t; } return a; }
+/** خطوة أوّليّة مع العدد قرب ٠٫٦١٨ منه: k → (k·s) mod N يمرّ على الكلّ قبل أن يتكرّر (كعدّاد الأزياء وأنماط الصور) */
+export function strideFor(total) {
+  if (total <= 2) return 1;
+  let s = Math.max(1, Math.round(total * 0.618));
+  while (gcd(s, total) !== 1) s++;
+  return s;
+}
+export const LOOK_KINDS = ['skin', 'wall', 'fx'];
+/** مظهر الفيديو رقم n من خيارات التطبيق { skins, walls, fx } — null إن لم يكن رقم أو لا خيارات */
+export function pickAppLook(n, opts) {
+  const v = lookNumber(n);
+  if (v === null || !opts) return null;
+  const lists = { skin: opts.skins, wall: opts.walls, fx: opts.fx };
+  const kinds = LOOK_KINDS.filter((k) => Array.isArray(lists[k]) && lists[k].length);
+  if (!kinds.length) return null;
+  const kind = kinds[v % kinds.length], list = lists[kind], round = Math.floor(v / kinds.length);
+  return { kind, id: String(list[(round * strideFor(list.length)) % list.length]) };
+}
+/** الانتقالات: مجموعة لكلّ فيديو من انتقالات ffmpeg 5.1 (xfade)، و~ = باتّجاه القراءة */
+export const TRANSITION_SETS = [['fade', 'smooth~'], ['wipe~', 'fade'], ['circleopen', 'fade'], ['slideup', 'fade', 'slidedown'], ['radial', 'dissolve'], ['diagtl', 'smoothup', 'diagbr']];
+/** يعمل داخل صفحة التطبيق: ثيماته وخلفيّاته من شبكة «خلفيّات الشاشة» التي يبنيها هو، وخلفيّاته الثلاثيّة المرسومة على الجهاز
+    (مكتبات Vanta من شبكات خارجيّة وWebGL بلا معالج رسوميّ في الجسر — تُترك) */
+export async function appLookOptions() {
+  var out = { skins: [], walls: [], fx: [] };
+  try { if (window.خلفيات && window.خلفيات.افتح) await window.خلفيات.افتح(); } catch (e) { /* بلا شبكة = بلا ثيمات وصور */ }
+  document.querySelectorAll('#bgImgGrid .bgImgOpt').forEach(function (b) {
+    var f = b.dataset.file || '';
+    if (!f || b.classList.contains('bgImgAdd') || b.classList.contains('bgImgCustom')) return;
+    if (f.indexOf('ثيم:') === 0) out.skins.push(f.slice(4)); else out.walls.push(f);
+  });
+  try { out.fx = BG3D_EFFECTS.filter(function (e) { return e.lib === 'custom'; }).map(function (e) { return e.id; }); } catch (e) { /* بلا ثلاثيّة */ }
+  return out;
+}
+/** يعمل داخل صفحة التطبيق: يلبسه المظهر المختار بدوالّه ويحفظه على الجهاز، فكلّ تحميل بعده في السياق نفسه يعود به */
+export async function applyAppLook(c) {
+  var B = window.خلفيات;
+  if (c.kind === 'fx') { await applyBg3D(c.id); }
+  else if (c.kind === 'skin') { B.طبّق(B.ثيم(c.id)); }
+  else {
+    var r = await fetch('/assets/' + encodeURIComponent('خلفيات') + '/' + encodeURIComponent('فهرس.json'));
+    var e = ((await r.json()).صور || []).filter(function (x) { return x.ملف === c.id; })[0];
+    if (!e) throw new Error('no wallpaper ' + c.id);
+    B.طبّق(e);
+  }
+  return { bgimg: localStorage.getItem('aiapp_bgimg') || '', bg3d: localStorage.getItem('aiapp_bg3d') || '' };
+}
+/** يعمل داخل صفحة التطبيق: بطاقة العنوان فوق خلفيّته — واجهته تختفي وتبقى خلفيّته (#bgImgLayer / #vantaBg)، والنصّ بخطّه
+    ولون كتابته ولونه المميّز، على زجاج فقاعات المحادثة الذي يضعه هو فوق الصور (داكن أو فاتح حسب الخلفيّة) */
+export function addTitleCard(arg) {
+  var text = arg[0], sub = arg[1], dir = arg[2], brand = arg[3] || 'om ai';
+  ['__dirCard', '__dirCardCss'].forEach(function (id) { var e = document.getElementById(id); if (e) e.remove(); }); /* داخل المتصفّح: لا يُنادى غيرها */
+  var light = document.documentElement.classList.contains('bgimg-light');
+  var glass = light ? 'background:rgba(255,255,255,.68);border:1px solid rgba(0,0,0,.1)' : 'background:rgba(10,10,12,.58);border:1px solid rgba(255,255,255,.12)';
+  var st = document.createElement('style'); st.id = '__dirCardCss';
+  st.textContent = 'body>*:not(#bgImgLayer):not(#vantaBg):not(#__dirCard){visibility:hidden!important}' +
+    '#__dirCard{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;pointer-events:none}' +
+    '#__dirCard .p{max-width:1000px;margin:0 80px;padding:44px 64px;border-radius:28px;' + glass + ';box-shadow:0 30px 80px -30px rgba(0,0,0,.7);text-align:center;display:flex;flex-direction:column;align-items:center;gap:22px}' +
+    '#__dirCard .t{font-weight:800;font-size:' + (String(text || '').length > 28 ? 52 : 68) + 'px;line-height:1.3;color:var(--text,#fff)}' +
+    '#__dirCard .l{width:220px;height:4px;border-radius:4px;background:var(--accent,#e8c27a)}' +
+    '#__dirCard .s{font-weight:500;font-size:28px;line-height:1.55;color:var(--muted,var(--text,#ccc))}' +
+    '#__dirCard .b{position:fixed;bottom:36px;inset-inline-end:48px;font-weight:700;font-size:20px;color:var(--accent,#e8c27a)}';
+  document.head.appendChild(st);
+  var d = document.createElement('div'); d.id = '__dirCard'; d.dir = dir;
+  var p = document.createElement('div'); p.className = 'p';
+  var t = document.createElement('div'); t.className = 't'; t.textContent = text || ''; p.appendChild(t);
+  var l = document.createElement('div'); l.className = 'l'; p.appendChild(l);
+  if (sub) { var s = document.createElement('div'); s.className = 's'; s.textContent = sub; p.appendChild(s); }
+  var b = document.createElement('div'); b.className = 'b'; b.textContent = brand;
+  d.appendChild(p); d.appendChild(b); document.body.appendChild(d);
+}
+export function removeTitleCard() {
+  ['__dirCard', '__dirCardCss'].forEach(function (id) { var e = document.getElementById(id); if (e) e.remove(); });
 }
 
 /* ───────── أوامر ffmpeg (نقيّة) ─────────
@@ -170,20 +261,24 @@ export function isWide(size) { return !!(size && size.w > 0 && size.h > 0 && Mat
 /** امتداد ملفّ الصوت من محتواه: RIFF/WAVE = wav (الصوت الاحتياطيّ)، وغيره mp3 */
 export function audioExtOf(buf) { return (buf && buf.length >= 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WAVE') ? 'wav' : 'mp3'; }
 /* الانتقال: ذوبان حول بطاقات العناوين، وانزلاق ناعم باتّجاه القراءة كلّ ثالث مشهد */
-function transitionFor(i, scenes, dir) {
+function transitionFor(i, scenes, dir, look) {
   if (scenes[i].type === 'title' || scenes[i - 1].type === 'title') return 'fade';
+  if (look != null) { /* v-director-app-looks: مجموعة انتقالات لكلّ فيديو */
+    const set = TRANSITION_SETS[look % TRANSITION_SETS.length], t = set[i % set.length];
+    return t.endsWith('~') ? t.slice(0, -1) + (dir === 'rtl' ? 'right' : 'left') : t;
+  }
   if (i % 3 === 1) return dir === 'rtl' ? 'smoothright' : 'smoothleft';
   return 'fade';
 }
 /** مرشّح فيديو المقطع i: حركته من الإطار lead (مقدّمته ظهرت في ذوبان سابقه) ثمّ ذوبان في مقدّمة التالي إن وُجد.
     التحويل إلى yuv420p مرّة على الصورة الواحدة قبل تكرارها (perspective لا يقبل RGB المرصوص، ويرسم 4:2:0 بنصف كلفة RGB المستويّ) */
-export function sceneVideoFilter(scenes, index, dir) {
+export function sceneVideoFilter(scenes, index, dir, look) {
   const s = scenes[index], next = scenes[index + 1];
   const F = slotFrames(s), lead = index > 0 ? XF : 0;
   const own = '[0:v]' + fitFilter(fitType(s), 'a') + ',format=yuv420p,' + zoomFilter(MOTIONS[index % MOTIONS.length], F + lead, lead, F) + ',format=yuv420p';
   if (!next) return own + '[v]';
   const nx = '[1:v]' + fitFilter(fitType(next), 'b') + ',format=yuv420p,' + zoomFilter(MOTIONS[(index + 1) % MOTIONS.length], slotFrames(next) + XF, 0, XF) + ',format=yuv420p';
-  return own + '[own];' + nx + '[nx];[own][nx]xfade=transition=' + transitionFor(index + 1, scenes, dir) + ':duration=' + XFADE + ':offset=' + ((F - XF) / FPS).toFixed(3) + '[v]';
+  return own + '[own];' + nx + '[nx];[own][nx]xfade=transition=' + transitionFor(index + 1, scenes, dir, look) + ':duration=' + XFADE + ':offset=' + ((F - XF) / FPS).toFixed(3) + '[v]';
 }
 /** أمر مقطع واحد: صورته (+ صورة التالي للذوبان) + صوته أو صمت → مقطع 1080p30 بطول خانته بالضبط.
     v-app-director-watchdog — opts.light: إعادة خفيفة بعد قتل المقطع (الذاكرة): صورته ثابتة بلا حركة ولا ذوبان (مدخل واحد)، وخيط واحد
@@ -200,7 +295,7 @@ export function sceneArgs(scenes, index, files, dir, opts) {
   if (hasNext) args.push('-threads', '1', '-i', files.nextImage);
   if (files.audio) args.push('-threads', '1', '-i', files.audio);
   /* الصورة تُصغَّر مرّة ثمّ تُنسخ إطاراتها بطول الخانة (tpad) — بلا هذا يخرج المقطع إطارًا واحدًا (ثبت بالتشغيل: nb_frames=1) */
-  const vf = light ? '[0:v]' + fitFilter(fitType(s), 'a') + ',scale=' + OUT_W + ':' + OUT_H + ',fps=' + FPS + ',tpad=stop_mode=clone:stop_duration=' + (slotFrames(s) / FPS).toFixed(3) + ',format=yuv420p[v]' : sceneVideoFilter(scenes, index, dir);
+  const vf = light ? '[0:v]' + fitFilter(fitType(s), 'a') + ',scale=' + OUT_W + ':' + OUT_H + ',fps=' + FPS + ',tpad=stop_mode=clone:stop_duration=' + (slotFrames(s) / FPS).toFixed(3) + ',format=yuv420p[v]' : sceneVideoFilter(scenes, index, dir, opts && opts.look);
   const fc = vf + ';' + (files.audio ? '[' + (hasNext ? 2 : 1) + ':a]aresample=44100,' : 'anullsrc=r=44100:cl=stereo,') + 'aformat=sample_fmts=fltp:channel_layouts=stereo' + (files.audio ? ',apad' : '') + '[a]';
   /* الإعدادات واحدة في كلّ المقاطع (الملفّ الشخصيّ والمستوى وطول المجموعة) كي يصحّ لصقها بلا إعادة ترميز.
      خيطان ونظر ١٠ ومرجع واحد (قيس محلّيًّا على لقطة ٣٨٤٠×٢١٦٠: −١٧٪ ذاكرة و−٤٠٪ وقتًا بلا فرق مرئيّ على صور ثابتة) */
@@ -226,7 +321,7 @@ export function buildFfmpegArgs(manifest, dir) {
   const segs = sc.map((s, i) => {
     const out = join(d, 'seg_' + i + '.mp4');
     const files = { image: sceneImage(s, i, d), nextImage: i < sc.length - 1 ? sceneImage(sc[i + 1], i + 1, d) : '', audio: s.audio ? join(d, 'audio_' + i + '.' + (s.audioExt || 'mp3')) : '', out };
-    return { index: i, out, needs: [i].concat(i < sc.length - 1 ? [i + 1] : []), inputs: { image: files.image, audio: files.audio }, args: sceneArgs(sc, i, files, manifest.dir), light: sceneArgs(sc, i, files, manifest.dir, { light: true }) };
+    return { index: i, out, needs: [i].concat(i < sc.length - 1 ? [i + 1] : []), inputs: { image: files.image, audio: files.audio }, args: sceneArgs(sc, i, files, manifest.dir, { look: manifest.look }), light: sceneArgs(sc, i, files, manifest.dir, { light: true }) };
   });
   const out = join(d, 'video.mp4'), list = join(d, 'concat.txt');
   return { segments: segs, list, listText: concatList(segs.map((x) => x.out)), join: { out, args: concatArgs(list, out, false) }, fallback: { out, args: concatArgs(list, out, true) }, total: totalSeconds(sc) };
@@ -249,11 +344,15 @@ export function titleCardHtml(o) {
 }
 /** شريط تعليق يُحقن في صفحة التطبيق قبل اللقطة (نصّ المشهد القصير) ثمّ يُزال — يعمل داخل المتصفّح */
 export function addCaption(arg) {
-  var t = arg[0], dir = arg[1], bottom = arg[2];
+  var t = arg[0], dir = arg[1], bottom = arg[2], app = arg[3];
   var old = document.getElementById('__dirCap'); if (old) old.remove();
   if (!t) return;
   var d = document.createElement('div'); d.id = '__dirCap'; d.dir = dir; d.textContent = t;
-  d.style.cssText = 'position:fixed;left:50%;bottom:' + (bottom || 56) + 'px;transform:translateX(-50%);z-index:2147483647;max-width:72vw;padding:10px 24px;border-radius:' + (String(t).length > 48 ? '18px' : '999px') + ';background:rgba(7,8,12,.84);border:1px solid rgba(232,194,122,.55);color:#f6e7c3;font:700 20px/1.45 Tajawal,system-ui,sans-serif;box-shadow:0 20px 50px -20px rgba(0,0,0,.9);pointer-events:none;text-align:center';
+  /* v-director-app-looks (app): ألوان التطبيق الحاليّة — لونه المميّز وخطّه، وزجاج فقاعاته داكنًا أو فاتحًا؛ بلاها الشريط القديم */
+  var light = app && document.documentElement.classList.contains('bgimg-light');
+  var look = app ? (light ? 'background:rgba(255,255,255,.82);border:1px solid var(--accent,#999);color:#101114' : 'background:rgba(10,10,12,.78);border:1px solid var(--accent,#e8c27a);color:#f4f5f8') + ';font:700 20px/1.45 ' + (getComputedStyle(document.body).fontFamily || 'Tajawal,system-ui,sans-serif')
+    : 'background:rgba(7,8,12,.84);border:1px solid rgba(232,194,122,.55);color:#f6e7c3;font:700 20px/1.45 Tajawal,system-ui,sans-serif';
+  d.style.cssText = 'position:fixed;left:50%;bottom:' + (bottom || 56) + 'px;transform:translateX(-50%);z-index:2147483647;max-width:72vw;padding:10px 24px;border-radius:' + (String(t).length > 48 ? '18px' : '999px') + ';' + look + ';box-shadow:0 20px 50px -20px rgba(0,0,0,.9);pointer-events:none;text-align:center';
   document.body.appendChild(d);
 }
 /** مستطيل القصّ حول عنصر: يُوسَّع إلى ١٦:٩ مع هامش ويُحصر في الشاشة — null إن غاب العنصر */
@@ -517,9 +616,36 @@ export function createRenderer(cfg) {
     const fc = (s.steps || []).find((st) => st.focus);
     let clipRect = null;
     if (fc) clipRect = await pg.evaluate(focusRect, fc.focus).catch(() => null);
-    await pg.evaluate(addCaption, [s.text || '', m.dir, clipRect ? Math.round(VIEW_H - (clipRect.y + clipRect.height)) + Math.round(clipRect.height * 0.08) : 56]).catch(() => null);
+    await pg.evaluate(addCaption, [s.text || '', m.dir, clipRect ? Math.round(VIEW_H - (clipRect.y + clipRect.height)) + Math.round(clipRect.height * 0.08) : 56, m.look != null]).catch(() => null);
     await pg.waitForTimeout(300);
     await pg.screenshot(Object.assign({ path: file }, SHOT, clipRect ? { clip: clipRect } : {}));
+  }
+  /* v-director-app-looks: بطاقة العنوان في صفحة التطبيق فوق خلفيّته (المظهر الذي لبسه الفيديو) — الصفحة الرئيسيّة تبقى محمَّلة
+     (state.key '[]' = مشهد الرئيسيّة بلا خطوات) فلا تُعاد بين بطاقتين، والبطاقة تُزال بعد اللقطة */
+  async function shootAppCard(pg, s, m, file, state) {
+    await pg.bringToFront();
+    if (state.key !== '[]') {
+      state.key = '';
+      await pg.goto(c.appUrl + '/', { waitUntil: 'load' });
+      await pg.waitForTimeout(1800);
+      await pg.evaluate(cleanPage);
+      state.key = '[]';
+    }
+    await pg.evaluate(addTitleCard, [s.text || s.target || '', s.sub || '', m.dir, 'om ai']);
+    try { await pg.evaluate(() => document.fonts.ready); } catch (e) { /* خطّ النظام يكفي */ }
+    await pg.waitForTimeout(300);
+    await pg.screenshot(Object.assign({ path: file }, SHOT));
+    await pg.evaluate(removeTitleCard).catch(() => null);
+  }
+  /** يلبس التطبيق مظهر الفيديو قبل أوّل لقطة: الخيارات من التطبيق، والاختيار برقم الفيديو، والتطبيق بدوالّه — يعيد وصف المظهر */
+  async function dressApp(pg, look) {
+    await pg.goto(c.appUrl + '/', { waitUntil: 'load' });
+    await pg.waitForTimeout(1500);
+    const pick = pickAppLook(look, await pg.evaluate(appLookOptions));
+    if (!pick) throw new Error('the app offered no looks');
+    await pg.evaluate(applyAppLook, pick);
+    await pg.waitForTimeout(400);
+    return pick.kind + ' ' + pick.id;
   }
   /* v-app-director-watchdog (لقطة المالك ١٢ أكتوبر: «يصوّر شاشات التطبيق · المشهد ١ من ٤» ربع ساعة بلا خطأ): page.evaluate بلا مهلة في
      Playwright، ومهلة المهمّة ٥٥ دقيقة — فمشهد واحد يعلّق يُسكت المهمّة كلّها. كلّ مشهد بمحاولتيه تحت مهلة واحدة؛ مَن يتجاوزها تُغلق صفحته
@@ -551,25 +677,40 @@ export function createRenderer(cfg) {
       let page = await newAppPage();
       let card = await newCardPage();
       const state = { key: '' };
+      const appLook = m.look != null;
+      if (appLook) { /* مظهر تعذّر لبسه لا يُسقط الفيديو: يكمل بمظهر التطبيق الافتراضيّ وسببه في السجلّ */
+        try { j.look = await withDeadline(dressApp(page, m.look), c.sceneTimeoutMs, 'app look'); jlog(j, 'app look ' + j.look); }
+        catch (e) {
+          jlog(j, 'app look failed: ' + String(e && e.message || e).split('\n')[0].slice(0, 160) + ' — default look');
+          if (e && e.timeout) { await withDeadline(page.close(), 10000, 'close').catch(() => null); page = await newAppPage(); }
+        }
+        state.key = '';
+      }
+      const shoot = (s, file) => (s.type === 'title' ? (appLook ? shootAppCard(page, s, m, file, state) : shootCard(card, s, m, file)) : shootScreen(page, s, m, file, state));
       for (const { s, i } of todo) {
         const file = join(d, 'shot_' + i + '.png');
         const t0 = Date.now(), deadline = t0 + c.sceneTimeoutMs;
         let ok = false, lastErr = '', timedOut = false;
         for (let attempt = 1; attempt <= 2 && !ok; attempt++) {
           try {
-            await withDeadline(s.type === 'title' ? shootCard(card, s, m, file) : shootScreen(page, s, m, file, state), deadline - Date.now(), 'scene ' + i);
+            await withDeadline(shoot(s, file), deadline - Date.now(), 'scene ' + i);
             ok = true;
           } catch (e) { lastErr = String(e && e.message || e).split('\n')[0].slice(0, 160); state.key = ''; if (e && e.timeout) { timedOut = true; break; } }
         }
         if (timedOut) { /* الصفحة العالقة تُغلق وتُفتح غيرها؛ إغلاق يعلّق هو الآخر لا يُنتظر أكثر من ١٠ ثوانٍ */
           jlog(j, 'scene ' + i + ' (' + s.type + ' ' + (s.target || '') + ') ' + lastErr + ' — closing the stuck page');
-          if (s.type === 'title') { await withDeadline(card.close(), 10000, 'close').catch(() => null); card = await newCardPage(); }
+          if (s.type === 'title' && !appLook) { await withDeadline(card.close(), 10000, 'close').catch(() => null); card = await newCardPage(); }
           else { await withDeadline(page.close(), 10000, 'close').catch(() => null); page = await newAppPage(); }
         }
         if (!ok) {
           jlog(j, 'scene ' + i + ' (' + s.type + ' ' + (s.target || '') + ') capture failed twice: ' + lastErr + ' — title card instead');
           /* بطاقة بنصّ المشهد؛ إن تعذّرت هي أيضًا تحت مهلتها فالمتصفّح نفسه معطوب والمهمّة تفشل بسببها معلنةً (لا صمت) */
-          await withDeadline(shootCard(card, s, m, file), c.sceneTimeoutMs, 'scene ' + i + ' title card');
+          let carded = false;
+          if (appLook) { /* بطاقة فوق خلفيّة التطبيق أوّلًا، ثمّ البطاقة القديمة إن تعذّرت */
+            try { await withDeadline(shootAppCard(page, Object.assign({}, s, { type: 'title' }), m, file, state), c.sceneTimeoutMs, 'scene ' + i + ' app card'); carded = true; }
+            catch (e) { state.key = ''; if (e && e.timeout) { await withDeadline(page.close(), 10000, 'close').catch(() => null); page = await newAppPage(); } }
+          }
+          if (!carded) await withDeadline(shootCard(card, s, m, file), c.sceneTimeoutMs, 'scene ' + i + ' title card');
           j.fallbacks++;
         }
         const ms = Date.now() - t0;
@@ -738,7 +879,7 @@ export function createRenderer(cfg) {
       if (queue.length >= c.maxQueued) { json(res, 429, { error: 'busy' }); return true; }
       const j = { id: auth.jobId, user: auth.user, state: 'queued', step: 'queued', done: 0, total: v.manifest.scenes.length, manifest: v.manifest, createdAt: Date.now(), stepAt: Date.now(), expiresAt: 0, seconds: 0, lastLog: [] };
       jobs.set(j.id, j); queue.push(j);
-      jlog(j, 'job ' + j.id + ' queued: ' + v.manifest.scenes.length + ' scenes, lang ' + v.manifest.lang);
+      jlog(j, 'job ' + j.id + ' queued: ' + v.manifest.scenes.length + ' scenes, lang ' + v.manifest.lang + (v.manifest.look != null ? ', look ' + v.manifest.look : ''));
       json(res, 202, publicState(j));
       drain();
       return true;

@@ -191,7 +191,7 @@ test('٦. الخادم والصورة: /render قبل بوّابة السرّ ا
   assert.ok(srv.includes("appUrl: String(env.DIRECTOR_APP_URL || 'https://omran-ai-builder.vercel.app')") && srv.includes("ffmpeg: env.FFMPEG_BIN || 'ffmpeg'"));
   assert.ok(srv.includes("if (req.method === 'POST' && url.pathname === '/chat')") && srv.includes("url.pathname.startsWith('/runs/')"), 'مسارا /chat و/runs كما هما');
   const docker = read('cc-bridge/Dockerfile');
-  assert.ok(/python3 python3-pip ffmpeg fonts-noto-core/.test(docker) && docker.includes('COPY policy.mjs git.mjs watch.mjs server.mjs render.mjs entrypoint.sh ./'));
+  assert.ok(/python3 python3-pip ffmpeg fonts-noto-core/.test(docker) && docker.includes('COPY policy.mjs git.mjs watch.mjs server.mjs render.mjs pub.mjs entrypoint.sh ./'));
   const pol = read('cc-bridge/policy.mjs');
   assert.ok(!/render/.test(pol), 'سياج أدوات Claude Code لم يُلمس');
   assert.ok(!/console\.log\([^)]*(token|secret)/i.test(read('cc-bridge/render.mjs')), 'لا رمز ولا سرّ في السجلّ');
@@ -342,7 +342,8 @@ test('٨. v-app-director-watchdog (الجسر، بلا متصفّح): سبب ا�
   } finally { fs.rmSync(work, { recursive: true, force: true }); }
   // المصدر: مهلة المشهد بمحاولتيه، الصفحة العالقة تُغلق، وبطاقة العنوان تحت مهلة هي الأخرى
   const src = read('cc-bridge/render.mjs');
-  assert.ok(src.includes("await withDeadline(s.type === 'title' ? shootCard(card, s, m, file) : shootScreen(page, s, m, file, state), deadline - Date.now(), 'scene ' + i);"));
+  /* v-director-app-looks: المشهد يُصوَّر عبر shoot() — بلا رقم فيديو كما كان حرفيًّا (بطاقة أو لقطة)، وبرقم البطاقة في صفحة التطبيق */
+  assert.ok(src.includes("await withDeadline(shoot(s, file), deadline - Date.now(), 'scene ' + i);") && src.includes("const shoot = (s, file) => (s.type === 'title' ? (appLook ? shootAppCard(page, s, m, file, state) : shootCard(card, s, m, file)) : shootScreen(page, s, m, file, state));"));
   assert.ok(src.includes("if (e && e.timeout) { timedOut = true; break; }") && src.includes("— closing the stuck page") && src.includes("await withDeadline(page.close(), 10000, 'close').catch(() => null); page = await newAppPage();"));
   assert.ok(src.includes("await withDeadline(shootCard(card, s, m, file), c.sceneTimeoutMs, 'scene ' + i + ' title card');") && src.includes('if (!(c.sceneTimeoutMs > 0)) c.sceneTimeoutMs = LIMITS.sceneTimeoutMs;'));
   assert.ok(src.includes('if (active > 0) return;') && src.includes("encode(seg, seg.light, ' (light retry)')") && src.includes('retry.push(seg)'), 'الإعادة بعد الجارية ووحدها');

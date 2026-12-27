@@ -17,6 +17,9 @@ const SPEC = {
   MONITOR_KEY:            ['core',    'المراقبة الخارجية'],
   UPSTASH_REDIS_REST_URL: ['core',    'قاعدة البيانات'],
   UPSTASH_REDIS_REST_TOKEN:['core',   'قاعدة البيانات'],
+  CLOUDFLARE_TURN_KEY_ID: ['feature', 'غرفة الربع: خوادم الترحيل (TURN) للشبكات التي تمنع الاتّصال المباشر — بدونه STUN وحده (v-talk-room-turn)'],
+  CLOUDFLARE_TURN_API_TOKEN:['feature','غرفة الربع: رمز مفتاح TURN (يبقى في الخادم؛ المتصفّح يأخذ بيانات قصيرة العمر)'],
+  TURN_DAILY_CAP:         ['tunable', 'بديل: ٤٠٠ — بيانات TURN في اليوم (حماية من تجاوز الباقة المجّانيّة؛ بعده STUN وحده)'],
   GEMINI_API_KEY:         ['feature', 'المحرّك الأساسي'],
   OPENAI_API_KEY:         ['feature', 'محرّك بديل'],
   ANTHROPIC_API_KEY:      ['feature', 'محرّك بديل'],
@@ -68,6 +71,8 @@ const SPEC = {
   VIDEO_ENHANCE_CAP_CENTS:['tunable', 'بديل: ١٠٠٠ — سقف صرفنا اليوميّ عند المزوّد بالسنت (يوم UTC)؛ ٠ يغلق'],
   VIDEO_ENHANCE_TALL_OK:  ['tunable', 'طبقات (بفواصل) تحقّق المالك من سعر مخرجها الطوليّ — بدونها المخرج الطوليّ للمالك وحده'],
   VIDEO_ENHANCE_UNTRIP:   ['tunable', 'الرمز المكتوب في سجلّ المالك لإعادة الفتح بعد القاطع (مهمّة فاقت تقديرها ثلاث مرّات)'],
+  // v-director-erase: «امسح اسم أو كتابة» بالذكاء في مخرج التطبيق (المالك وحده) — بمفتاح FAL_KEY نفسه، ٥ سنتات للمقطع
+  VIDEO_ERASE_CAP_CENTS:  ['tunable', 'بديل: ٢٠٠ — سقف صرف مسح الكتابة اليوميّ عند المزوّد بالسنت (يوم UTC، ٥ للمقطع)؛ ٠ يغلقه'],
   // v-trend-face-swap: تبديل وجه إطار ترندات Omni بوجه صورة الشخص — بمفتاح FAL_KEY نفسه؛ الأربعة لها بديل آمن في face-swap.js. تشغيله إنفاق بموافقة المالك
   TREND_FACE_SWAP:        ['tunable', 'بديل: off — off لا أحد · owner المالك وحده · on الجميع'],
   FACE_SWAP_MODEL:        ['tunable', 'بديل: fal-ai/flux-2/klein/9b/edit/lora (وبلا LoRA: fal-ai/flux-2/klein/9b/edit)'],
@@ -84,6 +89,12 @@ const SPEC = {
   RUNWAY_API_KEY_3:       ['tunable', 'الفيديو — مفتاح احتياطي'],
   AZURE_SPEECH_KEY:       ['feature', 'الصوت'],
   AZURE_SPEECH_REGION:    ['feature', 'الصوت'],
+  // v-song: «لحّن كلماتي» — بمفتاح GEMINI_API_KEY نفسه؛ الخمسة لها بديل آمن في song.js وsong-share.js
+  SONG:                   ['tunable', 'بديل: شغّال للجميع — off يوقف توليد الأغاني (الروابط المنشورة تبقى)'],
+  SONG_MODEL:             ['tunable', 'بديل: lyria-4 — محرّك الأغاني'],
+  SONG_TEXT_MODEL:        ['tunable', 'بديل: gemini-flash-latest — كتابة الكلمات وفحصها'],
+  SONG_CAP_CENTS:         ['tunable', 'بديل: ١٠٠٠ — سقف صرف الأغاني اليوميّ بالسنت (يوم UTC، ١٠ للأغنية)؛ ٠ يغلق'],
+  SONG_STORE_MB:          ['tunable', 'بديل: ٦٠ — سقف ما تشغله الأغاني المشارَكة ونسخ الاسترجاع في قاعدة البيانات (م.ب)'],
   // v-allah-tafkhim: الكلام العربيّ بصوتَي مها وعبدالله من Gemini (يفخّم لفظ الجلالة)، وصوت Azure احتياط تلقائيّ
   MAHA_VOICE:             ['tunable', 'azure يرجع صوت مها/عبدالله العربيّ إلى Azure القديم — بلا ضبط شغّال ما دام GEMINI_API_KEY موجودًا'],
   MAHA_VOICE_CAP_CENTS:   ['tunable', 'بديل: ٣٠٠ — سقف صرف صوت مها العربيّ اليوميّ بالسنت (يوم UTC)؛ بعده صوت Azure، و٠ يغلقه'],

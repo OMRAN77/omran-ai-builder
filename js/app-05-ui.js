@@ -434,7 +434,7 @@ function omranLoadHeic2Any(){
   if(__omranHeicLoading) return __omranHeicLoading;
   __omranHeicLoading = new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = '/js/vendor/heic2any.min.js?v=1';
+    s.src = '/js/vendor/heic2any.min.js?v=2';
     s.onload = resolve; s.onerror = () => { __omranHeicLoading = null; reject(new Error('load-failed')); };
     document.head.appendChild(s);
   });
@@ -1159,7 +1159,7 @@ function openCapabilitiesMenu(anchorBtn){
     var b = document.createElement('button');
     b.type = 'button';
     b.textContent = it.icon + '  ' + it.label;
-    b.onclick = function(e){ e.stopPropagation(); openFeatureById(it.id); closeMsgMoreMenu(); };
+    b.onclick = function(e){ e.stopPropagation(); if(!(typeof window.omranToolInChat === 'function' && window.omranToolInChat(it.id))) openFeatureById(it.id); closeMsgMoreMenu(); }; /* v-tool-dock */
     menu.appendChild(b);
   });
   document.body.appendChild(menu);
@@ -1620,7 +1620,40 @@ function omranPreviewInject(code){
   if(m){ const i = m.index + m[0].length; return s.slice(0, i) + OMRAN_PREVIEW_SHIM + s.slice(i); }
   return OMRAN_PREVIEW_SHIM + s;
 }
-function omranSetPreview(frame, code){ frame.srcdoc = omranPreviewInject(code); }
+function omranSetPreview(frame, code){ omranSandboxWrite(frame, omranPreviewInject(code)); }
+/* v-sandbox-origin (تقييم الأمان ٦٫٥: «CSP يسمح بأيّ سكربت من أيّ موقع»): srcdoc يرث سياسة CSP الصفحة الأمّ، فكانت سياسة التطبيق
+   مفتوحة (script-src https:) لأنّ معاينات المستخدم تحتاج أيّ CDN. الكود الذي يشغّل كود المستخدم (المعاينة، القوالب، «جرّبه لي»،
+   التشغيل التجريبيّ، الإصلاح الذاتيّ، مختبر التعليم) صار يحمّل /sandbox.html — وثيقة بسياستها الخاصّة (vercel.json، ومعها
+   ترويسة sandbox تعزلها ولو فُتحت وحدها) — ويرسل لها الكود برسالة فتكتبه مكانها. فصار للتطبيق قائمة مصادر سكربت محدّدة.
+   الإطار يبقى بلا allow-same-origin (يُنزع إن وُجد)، والكود يُرسل لإطاره هو فقط (event.source)، وإعادة تحميل التطبيق داخل
+   المعاينة (location.reload) تعيد طلبه فيُرسل من جديد. srcdoc يُعاد تعيينه لاحقًا (صورة، تفريغ) يغلب src كما كان. */
+const OMRAN_SANDBOX_URL = '/sandbox.html';
+const __omSbFrames = new Set();
+function omranSandboxWrite(frame, html){
+  if(!frame) return;
+  try{
+    if(!frame.hasAttribute('sandbox')) frame.setAttribute('sandbox', 'allow-scripts');
+    else if(frame.sandbox && frame.sandbox.contains('allow-same-origin')) frame.sandbox.remove('allow-same-origin');
+  }catch(e){ __swallow(e, 'ui:sandbox-attr'); }
+  frame.__omSbHtml = String(html == null ? '' : html);
+  __omSbFrames.add(frame);
+  if(frame.hasAttribute('srcdoc')) frame.removeAttribute('srcdoc');
+  frame.src = OMRAN_SANDBOX_URL; // نفس القيمة تعيد التحميل: وثيقة نظيفة لكلّ كود
+}
+window.omranSandboxWrite = omranSandboxWrite;
+window.addEventListener('message', function(e){
+  const d = e.data;
+  if(!d || d.omSbReady !== 1 || !e.source) return;
+  for(const f of __omSbFrames){
+    if(f.contentWindow === e.source){
+      if(f.hasAttribute('srcdoc') || typeof f.__omSbHtml !== 'string') return; // استُبدل بمحتوى آخر
+      f.__omSbSeen = true;
+      try{ e.source.postMessage({ omSbHtml: f.__omSbHtml }, '*'); }catch(err){ __swallow(err, 'ui:sandbox-post'); }
+      return;
+    }
+    if(f.__omSbSeen && !f.isConnected) __omSbFrames.delete(f); // إطارات أُزيلت (التشغيل التجريبيّ، الإصلاح)
+  }
+});
 window.omranSetPreview = omranSetPreview;
 
 function renderCodeAndPreview(){
@@ -1811,7 +1844,7 @@ $('#btnDeleteAll').onclick = () => {
   if(!confirm(t('confirmDeleteAll'))) return;
   // v381: حذف كل المحادثات عبر chats_delete (tombstone) — ما يمسح السيرفر بالكامل.
   const __allIds = state.projects.map(p => p.id).filter(Boolean);
-  try{ __allIds.forEach(id => { if(window.chatsMarkDeleted) chatsMarkDeleted(id); }); }catch(err){ __swallow(err, "misc:app-05-ui#5"); }
+  try{ __allIds.forEach(id => { if(window.chatsMarkDeleted) chatsMarkDeleted(id); if(typeof window.omranClipForget === 'function') window.omranClipForget(id); }); }catch(err){ __swallow(err, "misc:app-05-ui#5"); }
   state.projects = [];
   const id = 'p_' + Date.now();
   state.projects.push({id, title: t('defaultProjectTitle'), messages: [], code: ''});
@@ -2097,6 +2130,7 @@ $('#btnDeleteAll').onclick = () => {
     if(!confirm(t('confirmDeleteChat'))) return;
     const __delId = state.currentId;
     try{ if(window.chatsMarkDeleted) chatsMarkDeleted(__delId); }catch(err){ __swallow(err, "misc:app-05-ui#12"); }
+    if(typeof window.omranClipForget === 'function') window.omranClipForget(__delId); // v-music-upload
     state.projects = state.projects.filter(p => p.id !== __delId);
     if(!state.projects.length){
       state.projects.push({id: 'p_' + Date.now(), title: t('defaultProjectTitle'), messages: [], code: ''});
@@ -2220,7 +2254,8 @@ $('#btnDeleteAll').onclick = () => {
   const previewWrap = $('#templatePreviewWrap');
   const previewFrame = $('#templatePreviewFrame');
   let pendingTpl = null;
-  function currentLang(){ const L = (typeof lang !== 'undefined') ? lang : 'ar'; return ['ar','en','fr','hi','ur','bn','ne'].includes(L) ? L : 'en'; }
+  /* v-i18n-14: القوالب كانت سبع لغات والباقي إنجليزيّ — templates-data.js صار بالأربع عشرة */
+  function currentLang(){ const L = (typeof lang !== 'undefined') ? lang : 'ar'; return ['ar','en','fr','es','tr','ru','zh','hi','ur','bn','ne','ml','id','fil'].includes(L) ? L : 'en'; }
   function renderTemplates(){
     if(typeof TEMPLATES === 'undefined') return;
     const L = currentLang();
@@ -2241,7 +2276,7 @@ $('#btnDeleteAll').onclick = () => {
   }
   function showTemplatePreview(tpl){
     pendingTpl = tpl;
-    previewFrame.srcdoc = tpl.code;
+    omranSandboxWrite(previewFrame, tpl.code); // v-sandbox-origin
     grid.style.display = 'none';
     previewWrap.style.display = 'block';
   }
@@ -2443,15 +2478,46 @@ const FT_WEIGHT_KEYS = ['fontWeightThin', 'fontSizeNormal', 'fontSizeMedium', 'f
   /* v-collapse-top: أيقونة اللوحة المقسومة (طلب المالك) بدل السهم */
   ro.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>';
   document.body.appendChild(ro);
-  function setWA(collapsed){
+  function setWA(collapsed, persist){
     wa.classList.toggle('waCollapsed', collapsed);
     if(rz) rz.classList.toggle('waCollapsed', collapsed);
     document.body.classList.toggle('waCollapsedMode', collapsed);
+    if(persist === false) return;
     try{ localStorage.setItem('waCollapsed', collapsed ? '1' : '0'); }catch(e){ __swallow(e, "save:app-05-ui#17"); }
   }
-  btn.onclick = () => setWA(true);
-  ro.onclick = () => setWA(false);
-  window.waAutoExpand = function(){ if(wa.classList.contains('waCollapsed')) setWA(false); };
+  /* v-wa-empty-hide (تقييم الواجهة: «لوحة المعاينة فاضية وتاخذ ثلث الشاشة»): على الكمبيوتر تُطوى اللوحة تلقائيًّا ما دامت
+     لا تعرض شيئًا (حالة الفراغ في تبويب المعاينة بلا مؤشّر توليد)، وتنفرد وحدها أوّل ما يظهر فيها شيء — كود أو صورة أو مؤشّر
+     بناء أو تبويب آخر. الطيّ التلقائيّ لا يُكتب في التخزين (تفضيل المستخدم كما هو)، وزرّ ▯ يفتحها يدويًّا ويثبّتها للجلسة،
+     وزرّ الطيّ اليدويّ يبقى كما كان. المراقبة بـMutationObserver على عناصر الحالة نفسها، فلا يحتاج كلّ مسار يعرض شيئًا أن يتذكّرها. */
+  let waAutoHidden = false, waPinnedOpen = false;
+  function waIsEmpty(){
+    try{
+      const es = document.getElementById('emptyState');
+      const sp = document.getElementById('emptyStateSpinner');
+      const pv = document.getElementById('panel-preview');
+      if(!es || !pv || !pv.classList.contains('active')) return false;
+      if(es.style.display === 'none' || (sp && sp.style.display !== 'none' && sp.style.display !== '')) return false;
+      return !(typeof previewFrame !== 'undefined' && previewFrame && previewFrame._imageView);
+    }catch(e){ __swallow(e, 'ui:wa-empty'); return false; }
+  }
+  function waAutoFit(){
+    try{
+      if(document.documentElement.classList.contains('mobile-ui')) return;
+      const collapsed = wa.classList.contains('waCollapsed');
+      if(waIsEmpty()){
+        if(!collapsed && !waPinnedOpen){ setWA(true, false); waAutoHidden = true; }
+      } else if(collapsed && waAutoHidden){ setWA(false, false); waAutoHidden = false; }
+    }catch(e){ __swallow(e, 'ui:wa-autofit'); }
+  }
+  window.omranWaAutoFit = waAutoFit;
+  btn.onclick = () => { waAutoHidden = false; waPinnedOpen = false; setWA(true); };
+  ro.onclick = () => { waAutoHidden = false; waPinnedOpen = true; setWA(false); };
+  window.waAutoExpand = function(){ waAutoHidden = false; if(wa.classList.contains('waCollapsed')) setWA(false); };
+  try{
+    const mo = new MutationObserver(waAutoFit);
+    ['emptyState', 'emptyStateSpinner', 'previewFrame'].forEach((id) => { const el = document.getElementById(id); if(el) mo.observe(el, { attributes:true, attributeFilter:['style'] }); });
+    document.querySelectorAll('#panels > .panel').forEach((el) => mo.observe(el, { attributes:true, attributeFilter:['class'] }));
+  }catch(e){ __swallow(e, 'ui:wa-observe'); }
   try{
     omranBuildCodeViewerBar();
     setTimeout(omranPlaceTabsMenu, 0);
@@ -2491,6 +2557,7 @@ const FT_WEIGHT_KEYS = ['fontWeightThin', 'fontSizeNormal', 'fontSizeMedium', 'f
     setTimeout(window.omranMoveCodeActionsToMenu, 1600);
   }catch(e){ __swallow(e, 'ui:code-viewer-bar'); }
   try{ if(localStorage.getItem('waCollapsed') === '1' && !document.documentElement.classList.contains('mobile-ui')) setWA(true); }catch(e){ __swallow(e, "ui:app-05-ui#18"); }
+  waAutoFit();
   // كود جديد يوصل → اللوحة تفتح تلقائيًا
   try{
     if(typeof renderCodeAndPreview === 'function'){

@@ -86,6 +86,6 @@ test('٥. الأوسمة مرفوعة والحزمة مبنيّة', () => {
   assert.ok(tag(html, '/js/design-sels.js') >= 575, 'design-sels.js');
   assert.ok(tag(html, '/js/design-gen.js') >= 613, 'design-gen.js');
   assert.ok(tag(html, '/js/video.js') >= 450, 'video.js');
-  const b = read('js/app.bundle.js');
+  const b = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(b.includes('if(inTool && !overImage(el, cs)){') && b.includes("wrap.className = 'om3-skip';") && b.includes('imgWrap.appendChild(info);'), 'الحزمة');
 });

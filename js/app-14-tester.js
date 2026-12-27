@@ -138,7 +138,7 @@ window.updateVersionLabel();
         }
       };
       window.addEventListener('message', self._onMsg);
-      f.srcdoc = html;
+      omranSandboxWrite(f, html); // v-sandbox-origin
       document.body.appendChild(f);
 
       setTimeout(function () {

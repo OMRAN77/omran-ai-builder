@@ -82,12 +82,12 @@ async function putImage(data, mime, w, h, ttlSec, fixedId) {
   if (!ok && fixedId && id === fixedId) return putImage(data, mime, w, h, ttlSec); // v-agent-img: أجزاء ناقصة من محاولة سابقة تحجز البصمة يومًا — معرّف عشوائيّ بدلها
   return ok ? id : '';
 }
-async function delImage(id) {
+async function delImage(id, opts) { // opts.strict: تعذّر الحذف يرمي (v-song)
   const k = KEY(String(id || ''));
-  const raw = await kvGetRaw(k);
+  const raw = await kvGetRaw(k, opts);
   const n = raw && String(raw).indexOf('chunks:') === 0 ? (parseInt(String(raw).split(':')[1], 10) || 0) : 0;
-  for (let i = 0; i < n; i++) await KV.kvDel(k + ':' + i);
-  await KV.kvDel(k);
+  for (let i = 0; i < n; i++) await KV.kvDel(k + ':' + i, opts);
+  await KV.kvDel(k, opts);
 }
 
 module.exports = async (req, res) => {
