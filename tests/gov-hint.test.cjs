@@ -37,7 +37,7 @@ const doc = { createElement: (t) => new El(t), createTextNode: (v) => new TextNo
 const hs = state.lastIndexOf('\n', state.indexOf('ملاحظة تلقائية آخر الرد'));
 const he = state.indexOf('messagesEl.appendChild(bubbleCol);', hs);
 assert.ok(hs > 0 && he > hs, 'كتلة الملاحظة موجودة');
-const hintFn = new Function('m', 'mIdx', 'cur', 'capabilityHintFor', 'document', 'lang', 'bubbleCol', 'openFeatureById', '__swallow', 't', state.slice(hs, he));
+const hintFn = new Function('m', 'mIdx', 'cur', 'capabilityHintFor', 'document', 'lang', 'bubbleCol', 'openFeatureById', '__swallow', 't', 'window', state.slice(hs, he));
 
 // القواميس الحقيقيّة (app-03 للعربيّة والإنجليزيّة، وi18n/*.js للبقيّة فوق الإنجليزيّ كما في الصفحة) — v-cap-hint-i18n
 const vm = require('node:vm');
@@ -55,12 +55,12 @@ const D = (() => {
 const tFor = (l) => (k) => (D[l][k] !== undefined ? D[l][k] : k);
 
 /** يرسم ملاحظة ردّ على رسالة المستخدم ثمّ يمرّ عليها المنظّف كما في الصفحة، ويرجع النصّ الظاهر (أو null بلا ملاحظة). */
-function renderHint(userText, lng) {
+function renderHint(userText, lng, win = {}) {      // win: نافذة الصفحة — بلا omranToolInChat يُفتح الأداة كالسابق (v-tool-dock)
   const bubbleCol = new El('div');
   const m = { role: 'assistant', content: 'جواب' };
   const opened = [];
   let err = null;
-  hintFn(m, 1, { messages: [{ role: 'user', content: userText }, m] }, CAP.capabilityHintFor, doc, lng, bubbleCol, (id) => opened.push(id), (e) => { err = e; }, tFor(lng));
+  hintFn(m, 1, { messages: [{ role: 'user', content: userText }, m] }, CAP.capabilityHintFor, doc, lng, bubbleCol, (id) => opened.push(id), (e) => { err = e; }, tFor(lng), win);
   assert.equal(err, null, 'لا خطأ في بناء الملاحظة');
   const note = bubbleCol.childNodes[0];
   if (!note) return null;
@@ -87,6 +87,9 @@ test('٢. الاقتراحات الأخرى باقية وتفتح أداتها',
   assert.equal(CAP.capabilityHintFor('حلل هذا العقد').id, 'btnDocs');
   assert.equal(CAP.capabilityHintFor('ما حكم الصيام').id, 'btnReligion');
   assert.deepEqual(renderHint('حلل هذا العقد', 'ar').opened, ['btnDocs']);
+  const docked = [];      // v-tool-dock: الأداة تُفتح داخل المحادثة فلا تُفتح شاشتها
+  assert.deepEqual(renderHint('حلل هذا العقد', 'ar', { omranToolInChat: (id) => { docked.push(id); return true; } }).opened, []);
+  assert.deepEqual(docked, ['btnDocs']);
 });
 
 test('٣. بعد منظّف الإيموجي تبقى المسافة بين نصّ الملاحظة والرابط (عربيّ وإنجليزيّ) ولا إيموجي ظاهر', () => {
