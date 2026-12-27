@@ -32,6 +32,8 @@ const TYPES = {
   pop: 'a modern pop song with piano, soft synths, bass and drums and a memorable chorus',
   ad: 'a short catchy advertising jingle, bright and upbeat, with a hook that repeats the main line',
 };
+/* v-song-tail: «بالعود» — العود يقود. علم من العميل لا نصّ */
+const OUD = 'a traditional Emirati oud session (jalsa): the oud leads throughout with a short solo oud introduction and oud phrases between verses, only light Khaleeji hand percussion (mirwas, tabl) behind it, no synthesizers and no electronic instruments';
 const VOICES = { male: 'a male lead vocalist', female: 'a female lead vocalist', group: 'a group of singers in unison' };
 const MOODS = { happy: 'joyful and celebratory', calm: 'calm and gentle', sad: 'sad and emotional', strong: 'energetic and powerful', love: 'tender and loving' };
 const pick = (map, v, dflt) => (Object.prototype.hasOwnProperty.call(map, String(v || '')) ? String(v) : dflt);
@@ -100,7 +102,7 @@ function tongue(lyrics, type) {
 }
 function buildPrompt(o) {
   const secs = seconds(o.sections, o.type);
-  return 'Create a ' + secs + '-second song: ' + TYPES[o.type] + '. Mood: ' + MOODS[o.mood] + '. Vocals: ' + VOICES[o.voice] + ' singing ' + tongue(o.sections.map((s) => s.lines.join(' ')).join(' '), o.type) + '.\n'
+  return 'Create a ' + secs + '-second song: ' + (!o.oud || o.type === 'nasheed' ? TYPES[o.type] : o.type === 'gulf' ? OUD : TYPES[o.type] + ', with a prominent oud') + '. Mood: ' + MOODS[o.mood] + '. Vocals: ' + VOICES[o.voice] + ' singing ' + tongue(o.sections.map((s) => s.lines.join(' ')).join(' '), o.type) + '.\n'
     + 'Sing the lyrics below exactly as written, every word, in this order. Do not add, translate, replace or skip any words, and do not add spoken parts. Start singing within the first 8 seconds. Every word must be clearly intelligible above the music.\n\n'
     + 'Lyrics:\n' + o.sections.map((s) => '[' + s.tag + ']\n' + s.lines.join('\n')).join('\n\n');
 }
@@ -312,7 +314,7 @@ async function opCreate(req, res, body, user, t0) {
       return;
     }
     if (!pay.owner) ticket = await require('./image-hold.js').openTicket(user, cost, pay);
-    const out = await compose(buildPrompt({ sections, type, voice, mood }), Math.max(60000, FN_BUDGET_MS - (Date.now() - t0)));
+    const out = await compose(buildPrompt({ sections, type, voice, mood, oud: body.oud === 1 }), Math.max(60000, FN_BUDGET_MS - (Date.now() - t0)));
     if (out.fail) {
       if (!out.billed) { await release(kv, held); held = null; }
       await giveBack();
