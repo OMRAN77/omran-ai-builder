@@ -38,7 +38,7 @@ const TYPES = {
 /* v-song-tail: «عود مع إيقاع» (oud: 1). علم من العميل لا نصّ */
 const OUD = 'a traditional Emirati oud session (jalsa): the oud leads throughout with a short solo oud introduction and oud phrases between verses, only light Khaleeji hand percussion (mirwas, tabl) behind it, no synthesizers and no electronic instruments';
 /* «فقط عود»: صوت وعود، ولا شيء غيرهما */
-const SOLO = 'an intimate, close-miked live recording of just the voice and one plucked Arabic oud, in the style of a quiet traditional Emirati oud gathering. Voice and oud alone from the first second to the last: a short oud introduction, gentle oud accompaniment under the singing, solo oud phrases between verses and an oud ending, in a slow, free tempo that follows the words';
+const SOLO = 'an intimate, close-miked live recording of just the voice and one plucked Arabic oud, in the style of a quiet traditional Emirati oud gathering. Voice and oud alone from the first second to the last: a short oud introduction, gentle oud accompaniment under the singing, solo oud phrases between verses and an oud ending';
 const VOICES = { male: 'a male lead vocalist', female: 'a female lead vocalist', group: 'a group of singers in unison' };
 /* v-song-gulf-voice: لهجات البطاقة. قوائم ثابتة، بلا اسم فنّان */
 const DIALECTS = { ae: 'Emirati', sa: 'Saudi', kw: 'Kuwaiti', qa: 'Qatari', bh: 'Bahraini', om: 'Omani' };
@@ -58,7 +58,8 @@ const AR = {
     ad: 'أغنية إعلان قصيرة مشرقة وسريعة، بلازمة تكرر الجملة الأساسية',
   },
   lead: 'جلسة عود %: العود يقود من أولها إلى آخرها، بمقدمة عود قصيرة وعزف عود بين المقاطع، ومعه إيقاع خليجي خفيف من المرواس والطبل',
-  solo: 'تسجيل حي هادئ وقريب للصوت البشري وعود واحد. من أول ثانية إلى آخر ثانية يُسمع الصوت وأوتار العود وحدهما: مقدمة عود قصيرة، ثم عزف عود رقيق يرافق الغناء، وعود منفرد بين المقاطع، وخاتمة عود. السرعة متمهلة وحرة تتبع الكلام',
+  solo: 'تسجيل حي هادئ وقريب للصوت البشري وعود واحد. من أول ثانية إلى آخر ثانية يُسمع الصوت وأوتار العود وحدهما: مقدمة عود قصيرة، ثم عزف عود رقيق يرافق الغناء، وعود منفرد بين المقاطع، وخاتمة عود',
+  slow: 'السرعة متمهلة وحرة تتبع الكلام',
   extra: { shela: 'القصيدة تُنشد إنشادًا متمهلًا', rap: 'الكلمات تُؤدى موزونة كالراب فوق العود', kids: 'أداء بسيط يسهل على الأطفال ترديده', ad: 'أغنية إعلان قصيرة بلازمة تكرر الجملة الأساسية', pop: 'لازمة تعلق في البال' },
   moods: { happy: 'فرح واحتفال', calm: 'هدوء ورقة', sad: 'حزن وتأثر', strong: 'حماس وقوة', love: 'حب وحنان' },
   soft: { happy: 'دفء وابتسامة', strong: 'فخر وتعبير قوي' },
@@ -72,10 +73,11 @@ const norm = (s) => String(s || '')
   .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
   .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
   .toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').trim();
-/** أسطر نظيفة: بلا رموز تحكّم ولا وسوم أقسام يكتبها المستخدم ([Verse]) — الأقسام يضعها الخادم. السطر الفارغ فاصل مقطع. */
+/** أسطر نظيفة: بلا رموز تحكّم ولا وسوم أقسام ([Verse]، [لازمة]) — الأقسام يضعها الخادم. وما بين القوسين من كلامه يبقى. السطر الفارغ فاصل مقطع. */
+const LABEL = /^(?:ال)?(?:مقطع|بيت|لازمه|كورس|كوبليه|مقدمه|خاتمه|جسر|مذهب)(?: \S+)?$/;
 function cleanLyrics(s) {
-  return String(s == null ? '' : s).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b\u2028\u2029\ufeff]+/g, ' ')
-    .split('\n').map((l) => l.replace(/\[[^\]\n]*\]/g, ' ').replace(/[*#_`<>[\]]+/g, ' ').replace(/[ \t]+/g, ' ').trim())
+  return String(s == null ? '' : s).replace(/\r\n?/g, '\n').replace(/[\u200b\ufeff]/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]+/g, ' ')
+    .split('\n').map((l) => l.replace(/\[([^\]\n]*)\]/g, (m, x) => (/[\u0621-\u064A]/.test(x) && !LABEL.test(norm(x)) ? ' ' + x + ' ' : ' ')).replace(/[*#_`<>[\]]+/g, ' ').replace(/[ \t]+/g, ' ').trim())
     .join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 const clip = (s, n) => { const a = Array.from(String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()); return a.slice(0, n).join('').trim(); };
@@ -102,7 +104,8 @@ function splitSections(lyrics) {
   }
   return stanzas.map((lines, i) => ({ tag: i % 2 ? 'Chorus' : 'Verse', lines }));
 }
-/** أقسام الفاحص تُقبل فقط إن كانت كلمات المستخدم نفسها بترتيبها (التشكيل وحده يُضاف) — وإلّا نصّ المستخدم كما هو. */
+/** من الفاحص التقسيم والتشكيل وحدهما (v-song-words): كلمات صاحبها بترتيبها، وكلّ حرف وعلامة وتشكيل كتبه يبقى كما كتبه؛ يُشكَّل ما لم يشكّله. اختلفت كلمة = نصّه كما هو. */
+const VOWELS = /[\u0610-\u061A\u064B-\u065F\u0670\u0640]/g, WORD = /[\p{L}\p{N}\p{M}]+/gu;
 function trustSections(sections, lyrics) {
   if (!Array.isArray(sections) || !sections.length) return null;
   const out = sections.map((s) => ({
@@ -110,7 +113,20 @@ function trustSections(sections, lyrics) {
     lines: (Array.isArray(s && s.lines) ? s.lines : []).map((l) => cleanLyrics(l).replace(/\n+/g, ' ')).filter(Boolean),
   })).filter((s) => s.lines.length);
   const got = norm(out.map((s) => s.lines.join(' ')).join(' ')), want = norm(lyrics);
-  return got && got === want ? out : null;
+  if (!got || got !== want) return null;
+  const own = lyrics.split(/\s+/).filter(Boolean), count = (t) => (t.match(WORD) || []).length;
+  for (const s of out) {
+    const keep = [];
+    for (const l of s.lines) {
+      const his = l.match(WORD) || [], line = []; let n = 0, k = 0;
+      while (own.length && n < his.length) { n += count(own[0]); line.push(own.shift()); }
+      while (own.length && !count(own[0])) line.push(own.shift()); // علامة وحدها بعد الكلمة
+      if (n !== his.length) return null;
+      if (line.length) keep.push(line.join(' ').replace(WORD, (w) => { const v = his[k++]; return w.replace(VOWELS, '') === w && v.replace(VOWELS, '') === w ? v : w; }));
+    }
+    s.lines = keep;
+  }
+  return own.length ? null : out.filter((s) => s.lines.length);
 }
 /** أغنية قصيرة (بيت ولازمة) تُعاد لازمتها في الختام: بلا ذلك يملأ المحرّك الفراغ بكلمات من عنده. */
 function arrange(sections, type) {
@@ -124,19 +140,25 @@ function seconds(sections, type) {
   const est = Math.round((12 + words * (type === 'rap' ? 0.8 : 1.15)) / 5) * 5; // الراب أسرع: الطول الزائد يملؤه المحرّك بكلمات من عنده
   return Math.max(45, Math.min(type === 'ad' ? 60 : 150, est));
 }
-function tongue(lyrics, type) {
+/* حرف مزخرف أو من لوحة فارسيّة («ھلا»، «روحی») لا يجعل القصيدة فارسيّة: لغة أخرى = حروفها الخاصّة، أو كلماتها مع حرف منها */
+const FOREIGN_RE = /[\u0671-\u067D\u067F-\u0685\u0687-\u0697\u0699-\u06A8\u06AA-\u06AE\u06B0-\u06BD\u06C0-\u06CB\u06CD-\u06D3\u06D5]/, FARSI_RE = /(?:^|\s)(?:است|براي|كه|مي|تو|بود|از|نيست|چرا|هست|شد|خود)(?=\s|$)/g;
+function isArabic(lyrics) {
   const ar = (lyrics.match(/[\u0600-\u06FF]/g) || []).length, all = (lyrics.match(/\p{L}/gu) || []).length || 1;
-  if (ar / all < 0.6 || /[\u0679\u067E\u0686\u0688\u0691\u06A9\u06AF\u06BA\u06BE\u06C1\u06CC\u06D2]/.test(lyrics)) return 'in the exact language the lyrics are written in, with native pronunciation';
-  return type === 'nasheed' ? 'in Arabic with clear classical pronunciation' : 'in Arabic with an authentic Gulf (Emirati) accent';
+  if (ar / all < 0.6 || FOREIGN_RE.test(lyrics)) return false;
+  return !/[\u067E\u0686\u0698\u06A9\u06AF\u06CC]/.test(lyrics) || new Set(norm(lyrics.replace(/ک/g, 'ك').replace(/ی/g, 'ي')).match(FARSI_RE)).size < 2;
 }
-/* كلمات مصريّة أو شاميّة أو مغربيّة واضحة ولم يختر لهجة: تبقى كما كانت، لا تُنطق خليجيّة */
-const OTHER_RE = /(?:^|\s)(?:عايز|عاوز|عايزه|ازاي|دلوقتي|كده|اوي|النهارده|بحبك|مفيش|هلق|هيك|بدي|كتير|منيح|بزاف|ديالي|دابا|واش|كيفاش|برشا)(?=\s|$)/;
-const isArabic = (lyrics) => /^in Arabic/.test(tongue(String(lyrics).replace(/[\u0686\u06AF]/g, 'ج'), 'gulf')); // «شلونچ» خليجيّة: چ وگ وحدهما ليستا لغة أخرى
+function tongue(lyrics, type) {
+  if (!isArabic(lyrics)) return 'in the exact language the lyrics are written in, with native pronunciation';
+  return type === 'nasheed' ? 'in Arabic with clear classical pronunciation' : 'in Arabic, in the dialect the lyrics are written in';
+}
+/* قصيدة مصريّة أو شاميّة أو مغربيّة واضحة (كلمتان مختلفتان فأكثر) ولم يختر لهجة: تبقى كما هي. كلمة وحدها («بحبك»، «برشا») لا تُخرج قصيدة خليجيّة من صوتها */
+const OTHER_RE = /(?:^|\s)(?:عايز|عاوز|عايزه|عايزة|ازاي|إزاي|دلوقتي|كده|كدة|اوي|أوي|النهارده|النهاردة|بحبك|مفيش|هلق|هيك|بدي|كتير|منيح|بزاف|ديالي|دابا|واش|كيفاش|برشا)(?=\s|$)/g;
+const elsewhere = (lyrics) => new Set((lyrics.replace(VOWELS, '').replace(/[^\p{L}\p{N}]+/gu, ' ').match(OTHER_RE) || []).map((w) => norm(w))).size > 1;
 const singing = (o) => (o.type === 'rap' ? ' rapping ' : ' singing ');
-const isGulf = (o, lyrics) => o.type !== 'nasheed' && isArabic(lyrics) && !(!o.dial && OTHER_RE.test(norm(lyrics)));
+const isGulf = (o, lyrics) => o.type !== 'nasheed' && isArabic(lyrics) && (!!o.dial || !elsewhere(lyrics));
 function gulfPrompt(o, secs) {
   const d = pick(DIALECTS, o.dial, 'ae'), L = LANDS[d], rap = o.type === 'rap', solo = o.oud === 2 && o.type !== 'dj', x = solo && AR.extra[o.type];
-  const kind = !o.oud ? AR.types[o.type] : solo ? AR.solo + (x ? '. ' + x : '') : o.type === 'gulf' ? AR.lead.replace('%', L[1]) : AR.types[o.type] + '، والعود بارز فيها';
+  const kind = !o.oud ? AR.types[o.type] : solo ? AR.solo + '. ' + (!x || o.type === 'shela' ? AR.slow + (x ? '. ' + x : '') : x) : o.type === 'gulf' ? AR.lead.replace('%', L[1]) : AR.types[o.type] + '، والعود بارز فيها';
   return 'أغنية مدتها ' + secs + ' ثانية: ' + kind + '. الجو: ' + ((solo && AR.soft[o.mood]) || AR.moods[o.mood]) + '.\n'
     + 'الصوت: ' + (rap ? AR.rappers : AR.voices)[o.voice].replace(/\$(\d)/g, (m, i) => L[i]) + '. ' + (rap ? 'الأداء' : 'الغناء') + ' باللهجة ال' + L[1] + ' كما يتكلمها أهل ' + L[3] + ' في بيوتهم'
     + (o.plain ? '' : (d === 'om' ? '' : '، والجيم معطشة خليجية، والقاف في الكلام الدارج مثل حرف گ') + '، والثاء والذال والظاء من طرف اللسان'
@@ -146,10 +168,10 @@ function gulfPrompt(o, secs) {
 }
 function buildPrompt(o) {
   const secs = seconds(o.sections, o.type);
-  const lyrics = o.sections.map((s) => s.lines.join(' ')).join(' '), local = (s) => (o.dial && isArabic(lyrics) ? s.replace('Emirati', DIALECTS[pick(DIALECTS, o.dial, 'ae')]) : s);
+  const lyrics = o.sections.map((s) => s.lines.join(' ')).join(' ');
   if (isGulf(o, lyrics)) return gulfPrompt(o, secs);
   const kind = (o.type === 'rap' || o.type === 'dj') && !isArabic(lyrics) ? TYPES[o.type].replace(/(?:Gulf Arabic|Arabic|Khaleeji) /g, '') : TYPES[o.type]; // «make it a rap» فوق كلمات إنجليزيّة: إيقاع بلا هويّة عربيّة
-  return 'Create a ' + secs + '-second song: ' + local(!o.oud || o.type === 'nasheed' ? kind : o.oud === 2 && o.type !== 'dj' ? SOLO + (o.type === 'shela' ? '; the poem is chanted slowly' : o.type === 'rap' ? '; the verses are rapped rhythmically over the oud' : o.type === 'kids' ? '; simple and easy for children to sing along to' : o.type === 'ad' ? '; a short catchy advertising song with a hook that repeats the main line' : o.type === 'pop' ? '; with a memorable chorus' : '') : o.type === 'gulf' ? OUD : kind + ', with a prominent oud') + '. Mood: ' + ((o.oud === 2 && o.type !== 'dj' && o.type !== 'nasheed' && SOFT[o.mood]) || MOODS[o.mood]) + '. Vocals: ' + VOICES[o.voice] + singing(o) + (o.plain ? local(tongue(lyrics, o.type)) : isArabic(lyrics) && o.type !== 'nasheed' ? 'in Arabic, in the dialect the lyrics are written in' : tongue(lyrics, o.type)) + '.\n'
+  return 'Create a ' + secs + '-second song: ' + (!o.oud || o.type === 'nasheed' ? kind : o.oud === 2 && o.type !== 'dj' ? SOLO + (o.type === 'shela' ? '; the poem is chanted slowly' : o.type === 'rap' ? '; the verses are rapped rhythmically over the oud' : o.type === 'kids' ? '; simple and easy for children to sing along to' : o.type === 'ad' ? '; a short catchy advertising song with a hook that repeats the main line' : o.type === 'pop' ? '; with a memorable chorus' : '; in a slow, free tempo that follows the words') : o.type === 'gulf' ? OUD : kind + ', with a prominent oud') + '. Mood: ' + ((o.oud === 2 && o.type !== 'dj' && o.type !== 'nasheed' && SOFT[o.mood]) || MOODS[o.mood]) + '. Vocals: ' + VOICES[o.voice] + singing(o) + tongue(lyrics, o.type) + '.\n'
     + (o.type === 'rap' ? 'Rap' : 'Sing') + ' the lyrics below exactly as written, every word, in this order. Do not add, translate, replace or skip any words, and do not add ' + (o.type === 'rap' ? 'ad-libs' : 'spoken parts') + '. Start' + singing(o) + 'within the first 8 seconds. Every word must be clearly intelligible above the music.\n\n'
     + 'Lyrics:\n' + o.sections.map((s) => '[' + s.tag + ']\n' + s.lines.join('\n')).join('\n\n');
 }
@@ -193,7 +215,7 @@ async function writeLyrics(o) {
     'Request: ' + JSON.stringify(o.topic),
   ].join('\n'), { temperature: 0.9, timeoutMs: 28000 });
   if (!d) return null;
-  if (d.blocked) return { refuse: 'unsafe' };
+  if (d.blocked) return null; // حجبه المرشّح ولم يحكم عليه أحد بالسبّ: «ما قدرت أكتب الكلمات» لا اتّهام
   const refuse = ['quran', 'unsafe'].indexOf(String(d.refuse || '')) !== -1 ? String(d.refuse) : '';
   if (refuse) return { refuse };
   const lyrics = cleanLyrics(d.lyrics).slice(0, MAX_LYRICS);
@@ -280,7 +302,7 @@ async function compose(prompt, timeoutMs) {
 }
 
 /* ───── الردود ───── */
-const REFUSE = { quran: 'song_quran', unsafe: 'song_unsafe', copy: 'song_copy', blocked: 'song_blocked' };
+const REFUSE = { quran: 'song_quran', unsafe: 'song_unsafe', blocked: 'song_blocked' };
 function sendSong(res, meta, buf) {
   const head = Buffer.from(JSON.stringify(meta) + '\n', 'utf8');
   res.setHeader('Content-Type', 'application/octet-stream');

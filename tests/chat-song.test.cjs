@@ -396,6 +396,20 @@ test('٣٢ رُفضت الأغنية: كلماته كما كتبها وزرّ و
   assert.doesNotMatch(AR.songEBlocked, /غيّر/); for (const l of LANGS) assert.doesNotMatch(read('i18n/' + l + '.js'), /songFixAsk|songFixGo/, l);
 });
 
+test('٣٥ مراجعة قبل النشر: النفي بأيّ صيغة ليس طلب إيقاع، والآلة المسمّاة تبقى، والبطاقة لا تنسى عودها، و«كلمات غيرها» لا تمسّ قصيدة كتبها', async () => {
+  const P = 'يا نور عيني يا سماها\nيا نجمة الليل وضياها\nروحي تهيم في هواها\nوالقلب ما ينسى رضاها';
+  const run = (ms, q) => { const a = app({ projects: [{ id: 'p', messages: ms }] }); assert.ok(a.win.omranSongSend(q), q); const m = a.state.projects[0].messages; return m[m.length - 1].cards.song; };
+  const want = { 2: ['سوها اغنية بالعود وما ابي ايقاع', 'سوها اغنية بالعود لا ايقاع ولا طبل', 'سوها اغنية بالعود ولا تحط ايقاع', 'سوها اغنية بالعود بليا ايقاع', 'سوها اغنية بالعود بدون دف', 'سوها اغنية بالعود بدون بيانو', 'سوها اغنية بالعود بدون أي ايقاع أو طبول أو دفوف', 'make it a song with the oud, no drums', 'سوها اغنية فيها عود', 'سولي اغنية ومعاها عود', 'سولي اغنية جلسة عود', 'سوها اغنية عود هادي', 'سوها اغنية بآلة العود', 'make it a song with Arabic oud'],
+    1: ['سوها اغنية بالعود والطبلة', 'سوها اغنية بالعود والمرواس', 'سوها اغنية بالعود مع تصفيق', 'سوها اغنية بالعود والموسيقى', 'سوها اغنية بالعود مع آلات ثانية', 'make it a song with oud and rhythm', 'سوها اغنية بالعود والكمان بدون طبل', 'سوها راب بالعود'], 0: ['سوها اغنية بدون عود', 'سوها اغنية بدون ايقاع'] };
+  for (const k in want) for (const q of want[k]) { const s = run([], P + '\n' + q); assert.equal(s.oud || 0, +k, q); assert.equal(s.lyrics, P, q); }
+  assert.equal(run([], 'سوي أغنية حب وعود').oud || 0, 0, 'وعود لا آلة');
+  const card = (o) => [{ role: 'user', content: P + '\nلحنها' }, { role: 'assistant', _sys: 'song', content: 'جهّزت لك بطاقة الأغنية', cards: { kind: 'song', song: Object.assign({ id: 'sg1', state: 'form', lyrics: P, type: 'gulf', voice: 'female', mood: 'love', oud: 2 }, o) } }];
+  for (const [o, q, k] of [[{}, 'لحنها بدون ايقاع', 2], [{ oud: 1 }, 'لحنها بدون ايقاع', 2], [{}, 'لحنها بصوت اماراتي', 2], [{}, 'سوها اغنية بصوت رجال', 2], [{}, 'ابيها بدون عود', 0], [{}, 'ابيها عود مع ايقاع', 1], [{ type: 'rap', oud: 0 }, 'ابيها بالعود', 1], [{ type: 'rap', oud: 0 }, 'ابيها عود فقط', 2], [{ type: 'rap' }, 'ابيها بصوت بنت', 2], [{}, 'سوها راب', 1]]) assert.equal(run(card(o), q).oud || 0, k, q + JSON.stringify(o));
+  let n = 0; const a = app({ server: (c) => (c.op === 'write' ? J({ lyrics: 'كلمات من عندنا\nرقم ' + ++n, title: 'ت' }) : J({ ok: true })) });
+  a.win.omranSongSend('سوي اغنية عن الأم'); await until(() => a.song().lyrics, 'كُتبت'); let c = a.card(a.song()); c.btn(AR.songRewrite).fire('click'); await until(() => /رقم 2/.test(a.song().lyrics || ''), 'غيرها');
+  c = a.card(a.song()); const ta = c.all((x) => x.tagName === 'TEXTAREA')[0]; ta.value = P; ta.fire('input'); c.btn(AR.songRewrite).fire('click'); await new Promise((r) => setTimeout(r, 20)); assert.equal(n, 2); assert.equal(a.song().lyrics, P);
+});
+
 test('٣ الإرسال: بطاقة بلا خصم، والضيف لا يفقد نصّه، والصورة المرفقة ووضع الوكيل ليسا أغنية', async () => {
   const a = app(); assert.equal(a.win.omranSongSend('وش أخبارك'), false); assert.equal(a.state.projects.length, 0);
   assert.equal(a.win.omranSongSend('لحّن هذي الكلمات:\nسطر أوّل\nسطر ثاني'), true);

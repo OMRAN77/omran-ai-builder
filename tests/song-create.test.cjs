@@ -345,6 +345,18 @@ test('٢٢ المالك: «الصوت مش خليجي مصري طلع … الع
   assert.doesNotMatch(S.buildPrompt({ sections: S.splitSections('my sunny day\nin the city'), type: 'gulf', voice: 'male', mood: 'happy', oud: 2 }), /drum|percussion|clap|celebrat/);
 });
 
+test('٢٣ مراجعة قبل النشر: كلمة أو حرف مزخرف لا يُخرج قصيدة خليجيّة من صوتها، والفاحص لا يبدّل حرفًا ولا علامة ولا تشكيلًا كتبه', async () => {
+  const S = require('../api/_lib/song.js'), head = (l, o) => S.buildPrompt(Object.assign({ sections: S.splitSections(l), type: 'gulf', voice: 'male', mood: 'happy' }, o)).split('Lyrics:')[0];
+  for (const l of ['آوي إلى حضنك وأرتاح\nيا بعد روحي وعمري', 'بدى ليلي طويل بلاك\nيا بعد روحي وعمري', 'فازت برشا والعيال فرحانين\nيا بعد روحي', 'قلبي بحبك يا بلادي\nفوق السحاب اسمك علم', 'يا ھلا يا ھلا بالغالي\nيا بعد روحي وعمري', 'يا بعد روحی وعمري\nوين رايح يا غالي']) assert.match(head(l), /باللهجة الإماراتية/, l);
+  for (const plain of [false, true]) { assert.match(head('عايز اقولك بحبك اوي\nانت حبيبي وروحي', { plain }), /in the dialect the lyrics are written in/); assert.match(head('عايز اقولك بحبك اوي\nانت حبيبي وروحي', { plain, dial: 'kw' }), /باللهجة الكويتية/); }
+  assert.doesNotMatch(head('دل من تنها بود\nگل من چرا رفت از خانه'), /الإماراتية/); assert.doesNotMatch(head('میں تم سے پیار کرتا ہوں\nیہ دل تمہارا ہے'), /الإماراتية/);
+  const his = 'سأل القلب عنك وأنا علي بابك\nيا حياة الروح، يا آمال قلبي!\nيا حُبّ قلبي؟ [يا ليل يا عين]', sung = async (lyrics, lines) => { let out; await inWorld({ text: { refuse: '', title: 'ت', sections: [{ tag: 'verse', lines }] } }, async (w) => { const r = await w.call('create', Object.assign({}, good, { lyrics })); assert.equal(r.code, 200); out = w.log.engine[0].body.input.split('Lyrics:\n')[1]; }); return out; };
+  const a = await sung(his, ['سال القَلْب عنك وانا على بابك', 'يا حياه الرُّوح يا امال قلبي', 'يا حَبّ قلبي يا ليل يا عين']);
+  for (const x of ['سأل القَلْب عنك وأنا علي بابك', 'يا حياة الرُّوح، يا آمال قلبي!', 'يا حُبّ قلبي؟ يا ليل يا عين']) assert.ok(a.includes(x), x + ' ⇐ ' + a);
+  const b = await sung(his, ['سأل القلب عنك وأنا عند بابك', 'يا حياة الروح يا آمال قلبي', 'يا حب قلبي يا ليل يا عين']); assert.ok(b.includes('علي بابك') && !b.includes('عند'));
+  assert.equal(S.cleanLyrics('[Verse 1]\nيا حبي\u200bبي وينك\n[لازمة]\nتعال [Chorus] لا تروح'), 'يا حبيبي وينك\n\nتعال لا تروح');
+});
+
 test('١٤ السعر من جدول النقاط، وليس في رصيد «صور وفيديو»، والمتغيّرات موصوفة', () => {
   const fs = require('fs'), read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
   assert.equal(require('../api/_lib/points.js').COSTS.song, 20);
