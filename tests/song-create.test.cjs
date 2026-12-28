@@ -380,6 +380,14 @@ test('٢٥ عطل الأغنية يترك رمزه في سجلّ الخادم (�
   } finally { if (old) require.cache[f] = old; else delete require.cache[f]; }
 });
 
+test('٢٦ بطاقة المالك تحمل رمز العطل (وحالته المحفوظة كذلك)، وغيره لا يرى رمزًا', async () => {
+  const eng = { engine: async () => ({ status: 400, body: { error: { code: 'recitation', message: 'copyright ' + LYR } } }) }, why = '400 recitation known / 400 recitation known';
+  await inWorld(Object.assign({ user: 'boss' }, eng), async (w) => { const r = await w.call('create', good); assert.deepEqual(r.json, { error: 'song_copy', why }); assert.deepEqual((await w.call('status', { job: JOB })).json, { state: 'failed', error: 'song_copy', why }); });
+  await inWorld({ user: 'boss', text: null }, async (w) => { assert.deepEqual((await w.call('create', good)).json, { error: 'unavailable', why: 'checker no answer' }); });
+  await inWorld({ user: 'boss', engine: async () => { throw new TypeError('x ' + LYR); } }, async (w) => { assert.deepEqual((await w.call('create', good)).json, { error: 'unavailable', why: 'crash TypeError' }); });
+  await inWorld(eng, async (w) => { assert.deepEqual((await w.call('create', good)).json, { error: 'song_copy' }); assert.deepEqual((await w.call('status', { job: JOB })).json, { state: 'failed', error: 'song_copy' }); });
+});
+
 test('١٤ السعر من جدول النقاط، وليس في رصيد «صور وفيديو»، والمتغيّرات موصوفة', () => {
   const fs = require('fs'), read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
   assert.equal(require('../api/_lib/points.js').COSTS.song, 20);

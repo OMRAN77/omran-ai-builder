@@ -411,6 +411,15 @@ test('٣٥ مراجعة قبل النشر: النفي بأيّ صيغة ليس �
   c = a.card(a.song()); const ta = c.all((x) => x.tagName === 'TEXTAREA')[0]; ta.value = P; ta.fire('input'); c.btn(AR.songRewrite).fire('click'); await new Promise((r) => setTimeout(r, 20)); assert.equal(n, 2); assert.equal(a.song().lyrics, P);
 });
 
+test('٣٦ المالك أرسل بطاقته ثلاث مرّات بلا سبب: الرمز فيها نفسها، ويختفي مع المحاولة التالية، ولا يظهر بلا رمز', async () => {
+  const L = 'يا أمي يا نور البيت\nيا ريحة العود والطيب\nسلامتك يا الغالية'; let n = 0;
+  const a = app({ owner: true, server: (c) => (c.op === 'create' ? (++n === 1 ? J({ error: 'song_copy', why: '400 recitation known' }, 422) : n === 2 ? J({ error: 'unavailable' }, 503) : framed({ title: 'نور', lines: [], ack: 1 })) : J({ ok: true })) });
+  a.win.omranSongSend('لحّن هذي الكلمات:\n' + L); const go = () => a.card(a.song()).btn(AR.songMake).fire('click'), txt = () => a.card(a.song()).textContent;
+  go(); await until(() => a.song().err, 'رفض'); assert.ok(txt().includes(AR.songECopy) && txt().includes('🩺 400 recitation known'));
+  go(); await until(() => a.song().err === 'songEFail', 'عطل'); assert.ok(txt().includes('🩺 503 unavailable') && !txt().includes('recitation')); go(); await until(() => a.song('done'), 'غُنّيت');
+  const b = app({ server: (c) => (c.op === 'create' ? J({ error: 'unavailable' }, 503) : J({ ok: true })) }); b.win.omranSongSend('لحّن هذي الكلمات:\n' + L); b.card(b.song()).btn(AR.songMake).fire('click'); await until(() => b.song().err, 'عطل'); assert.ok(!b.card(b.song()).textContent.includes('🩺'));
+});
+
 test('٣ الإرسال: بطاقة بلا خصم، والضيف لا يفقد نصّه، والصورة المرفقة ووضع الوكيل ليسا أغنية', async () => {
   const a = app(); assert.equal(a.win.omranSongSend('وش أخبارك'), false); assert.equal(a.state.projects.length, 0);
   assert.equal(a.win.omranSongSend('لحّن هذي الكلمات:\nسطر أوّل\nسطر ثاني'), true);
