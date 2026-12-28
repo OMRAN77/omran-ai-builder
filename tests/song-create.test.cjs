@@ -366,6 +366,20 @@ test('٢٤ المالك: قصيدة منشورة حجبها المحرّك وق�
   await inWorld({ engine: async (n) => (n === 1 ? copy : undefined) }, async (w) => { const r = await w.call('create', good); assert.ok(r.code === 200 || r.json.error === 'song_copy'); });
 });
 
+test('٢٥ عطل الأغنية يترك رمزه في سجلّ الخادم (بلا كلمات ولا اسم)، وقصيدة معروفة يقطع الفاحص ترديدها تصل المحرّك', async () => {
+  const f = require.resolve('../api/_lib/log-error.js'), old = require.cache[f], seen = [], m = new Module(f);
+  m.exports = { logErrorAndFlush: async (scope, err, meta) => { seen.push([scope, err.message, JSON.stringify(meta)]); } }; m.loaded = true; require.cache[f] = m;
+  const run = async (o) => { seen.length = 0; let r; await inWorld(o, async (w) => { r = await w.call('create', good); r.left = w.balance; r.engine = w.log.engine.length; }); assert.ok(!/أمي|sara|يا نور/.test(JSON.stringify(seen)), 'لا كلمات ولا اسم'); return r; };
+  try {
+    await run({ engine: async () => ({ status: 400, body: { error: { code: 'recitation', message: 'Blocked due to copyright: ' + LYR } } }) }); assert.deepEqual(seen.map((x) => x.slice(0, 2)), [['song/engine-1', '400 recitation known'], ['song/engine-2', '400 recitation known']]);
+    await run({ engine: async () => ({ status: 200, body: { promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } } }) }); assert.match(seen[0][1], /^200 .*PROHIBITED_CONTENT/);
+    await run({ engine: async () => ({ status: 404, body: { error: { status: 'NOT_FOUND', message: 'model x not found' } } }) }); assert.deepEqual(seen.map((x) => x[1]), ['404 NOT_FOUND']);
+    let r = await run({ text: null }); assert.equal(r.code, 503); assert.deepEqual(seen.map((x) => x.slice(0, 2)), [['song/checker', 'no answer']]); assert.equal(r.left, 100);
+    r = await run({ text: { raw: { candidates: [{ finishReason: 'RECITATION' }] } } }); assert.equal(r.code, 200); assert.equal(r.engine, 1); assert.deepEqual(seen, []);
+    r = await run({ engine: async () => { throw new Error('socket ' + LYR); } }); assert.equal(r.left, 100); assert.equal(seen[0][0], 'song/crash');
+  } finally { if (old) require.cache[f] = old; else delete require.cache[f]; }
+});
+
 test('١٤ السعر من جدول النقاط، وليس في رصيد «صور وفيديو»، والمتغيّرات موصوفة', () => {
   const fs = require('fs'), read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
   assert.equal(require('../api/_lib/points.js').COSTS.song, 20);
