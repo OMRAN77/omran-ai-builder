@@ -150,6 +150,7 @@ test('٢٠ المحادثة الرئيسيّة تعرف أنّ التطبيق ي
   const N = require('../api/_lib/song-note.js'), chat = read('api/_lib/chat.js'), u = (c) => ({ role: 'user', content: c }), as = { role: 'assistant', content: 'x' };
   assert.ok(N.turnNote('قالوا طبيبك في أم القيوين سولي اغنيه بالعود', []).includes('لا تقل إنّه لا توجد أداة')); assert.ok(N.turnNote('ابدا', [u('سولي اغنيه'), as, u('ابدا')])); assert.equal(N.turnNote('ابدا', [u('كم سعر الذهب'), as, u('ابدا')]), ''); assert.equal(N.turnNote('كم سعر الذهب', []), '');
   assert.equal(chat.split("require('./song-note.js').turnNote(lastUserText, messages)").length, 2); assert.ok(chat.includes('.concat(__songNote ? [__songNote] : [])'), 'ذيل الدور'); assert.ok(chat.includes("/* v-gulf-lexicon */ + __songNote"), 'السلسلة المجّانيّة');
+  for (const x of ['لا تبحث عنها في الويب ولا بأيّ أداة', 'ولا تسأل من كتبها', 'ولا تقترح بدلها', 'وإن كان يسأل هو عن أغنية أو شاعر']) assert.ok(N.turnNote('ونتي ونات معتلي\nسولي اياها اغنيه', []).includes(x), x); assert.ok(chat.includes('ولا لقصيدة أو كلمات أغنية ألصقها'), 'قاعدة البحث');
   const a = app({ server: () => J({ error: 'x' }, 500) }); a.win.omranSongSend('سوّ أغنية بالعود بهالكلمات:\nيا دار زايد يا فخرنا\nيا موطن الأجداد'); a.card(a.song()).btn(AR.songMake).fire('click'); await until(() => a.calls.some((c) => c.op === 'create'), 'أُرسلت'); assert.equal(a.calls.find((c) => c.op === 'create').body.oud, 2);
 });
 

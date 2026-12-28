@@ -256,9 +256,10 @@ test('١٣ كتابة الكلمات: مجّانيّة بحصّة يوميّة،
   await inWorld({ writeGate: { allowed: false, reason: 'limit' } }, async (w) => { assert.equal((await w.call('write', { topic: 'أغنية' })).json.error, 'song_write_limit'); });
 });
 
-test('١٥ لا يمرّ شيء بلا فاحص: حجبه = رفض، وتعثّره = حكم مختصر مرّة، وتعذّره = لا تلحين ولا خصم', async () => {
+test('١٥ الفاحص يُسأل دائمًا: حجبه مرّتين لا يوقف كلمات صاحبها (تصل المحرّك بحروفها)، وتعثّره = حكم مختصر مرّة، وتعذّره = لا تلحين ولا خصم', async () => {
   for (const raw of [{ promptFeedback: { blockReason: 'SAFETY' } }, { candidates: [{ finishReason: 'PROHIBITED_CONTENT' }] }]) {
-    await inWorld({ text: { raw } }, async (w) => { const r = await w.call('create', good); assert.equal(r.json.error, 'song_blocked', 'حجب الفاحص ليس اتّهامًا بالسبّ'); assert.equal(w.log.spends + w.log.engine.length, 0); });
+    await inWorld({ text: { raw } }, async (w) => { const r = await w.call('create', good); assert.equal(r.code, 200, 'المالك: «فقط يبني الاغنيه»'); assert.equal(w.log.text, 2); assert.equal(w.log.engine.length, 1); for (const l of good.lyrics.split('\n').filter(Boolean)) assert.ok(w.log.engine[0].body.input.includes(l), l); });
+    await inWorld({ text: { raw }, engine: async () => ({ status: 400, body: { error: { message: 'Input blocked', code: 'prohibited_content' } } }) }, async (w) => { const r = await w.call('create', good); assert.equal(r.json.error, 'song_blocked'); assert.equal(w.balance, 100); });
   }
   await inWorld({ text: null }, async (w) => { const r = await w.call('create', good); assert.equal(r.code, 503); assert.equal(w.log.text, 2); assert.equal(w.log.spends + w.log.engine.length, 0); });
   let n = 0; // قصيدة معروفة: ترديدها يُقطع (RECITATION) والحكم وحده يمرّ
