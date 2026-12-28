@@ -166,7 +166,24 @@ function gulfPrompt(o, secs) {
     + (rap ? 'أدِّ' : 'غنِّ') + ' الكلمات التالية كما هي مكتوبة، كل كلمة وبالترتيب نفسه، من غير زيادة ولا حذف ولا تبديل. ابدأ خلال أول 8 ثوانٍ، وكل كلمة واضحة فوق العزف.\n\n'
     + 'Lyrics:\n' + o.sections.map((s) => '[' + s.tag + ']\n' + s.lines.join('\n')).join('\n\n');
 }
+/* v-song-tune (محرّك الغناء يوقف القصيدة المنشورة ولا يعرف صاحبها): عزف بلا غناء يغنّي عليه صاحبها بصوته. لا كلمة منها في الوصف — طولها وحده يقدّر المدّة */
+const TUNES = {
+  gulf: 'a modern Khaleeji (Gulf Arabic) backing track with oud, qanun, strings, Khaleeji hand percussion (mirwas, tabl) and hand claps',
+  shela: 'a Gulf Arabian sheila backing track: driving frame drums with light melodic accompaniment',
+  rap: 'a modern Gulf Arabic hip-hop beat: deep 808 bass, crisp hi-hats, punchy snare and a catchy melodic loop',
+  dj: TYPES.dj,
+  kids: 'a cheerful, simple children\'s backing track with ukulele, xylophone, light percussion and hand claps',
+  pop: 'a modern pop backing track with piano, soft synths, bass and drums',
+  ad: 'a short, bright and upbeat advertising jingle backing track',
+};
+const LONE = 'a solo performance on one plucked Arabic oud, a close-miked live recording in the style of a quiet traditional Gulf Arabian oud gathering. The oud alone from the first second to the last, in a slow, free tempo';
+function tunePrompt(o) {
+  const solo = o.oud === 2 && o.type !== 'dj', secs = o.sections.length ? seconds(o.sections, o.type) : o.type === 'ad' ? 30 : 120;
+  return 'Create a ' + secs + '-second instrumental: ' + (solo ? LONE : !o.oud ? TUNES[o.type] : o.type === 'gulf' ? OUD : TUNES[o.type] + ', with a prominent oud') + '. Regional style: ' + DIALECTS[pick(DIALECTS, o.dial, 'ae')] + '. Mood: ' + ((solo && SOFT[o.mood]) || MOODS[o.mood]) + '.\n'
+    + 'Instrumental only, no vocals. It accompanies a singer who will record over it later: a short introduction, one simple singable melody that repeats for every verse, a slightly lifted refrain, short instrumental phrases between verses, and a clear ending.';
+}
 function buildPrompt(o) {
+  if (o.voice === 'none') return tunePrompt(o);
   const secs = seconds(o.sections, o.type);
   const lyrics = o.sections.map((s) => s.lines.join(' ')).join(' ');
   if (isGulf(o, lyrics)) return gulfPrompt(o, secs);
@@ -348,7 +365,8 @@ async function opCreate(req, res, body, user, t0) {
   const kv = require('./kv.js'), points = require('./points.js'), share = require('./song-share.js');
   const cost = points.COSTS.song;
   const lyrics = cleanLyrics(body.lyrics);
-  if (norm(lyrics).length < MIN_LYRICS) { res.status(400).json({ error: 'song_no_lyrics' }); return; }
+  const type = pick(TYPES, body.type, 'gulf'), mute = body.voice === 'none' && type !== 'nasheed'; // v-song-tune؛ والنشيد أصوات بلا آلات فلا عزف له
+  if (!mute && norm(lyrics).length < MIN_LYRICS) { res.status(400).json({ error: 'song_no_lyrics' }); return; }
   if (lyrics.length > MAX_LYRICS) { res.status(400).json({ error: 'song_too_long', max: MAX_LYRICS }); return; }
   if (!jobOk(body.job)) { res.status(400).json({ error: 'bad_job' }); return; }
   if (isQuran(lyrics)) { res.status(422).json({ error: 'song_quran' }); return; }
@@ -357,7 +375,7 @@ async function opCreate(req, res, body, user, t0) {
     const gate = points.requireConfirmation(body, cost, 'أغنية');
     if (gate) { res.status(gate.status).json(gate.payload); return; }
   }
-  const type = pick(TYPES, body.type, 'gulf'), voice = pick(VOICES, body.voice, 'male'), mood = pick(MOODS, body.mood, 'happy');
+  const voice = mute ? 'none' : pick(VOICES, body.voice, 'male'), mood = pick(MOODS, body.mood, 'happy');
   const jk = jobKey(user, body.job), lk = lockKey(user);
   /* القفلان قبل أيّ صرف: المعرّف نفسه لا يُدفع مرّتين (إعادة إرسال بعد انقطاع)، وأغنية واحدة في كلّ لحظة لكلّ حساب */
   try {
@@ -382,11 +400,11 @@ async function opCreate(req, res, body, user, t0) {
     if (!(await points.canAfford(user, [['song', cost]]))) { await failJob(402, { error: 'points_insufficient', needed: cost }); return; }
     const tries = await require('./_usage.js').checkAndConsumeCustom(body.token, null, null, 'song-create', CREATE_DAILY);
     if (!tries || !tries.allowed) { const full = !!(tries && tries.reason === 'limit'); await failJob(full ? 429 : 503, { error: full ? 'song_full' : 'unavailable' }, 'tries'); return; }
-    const rv = await review(lyrics, { type, dial: pick(DIALECTS, body.dial, '') });
+    const rv = mute ? { refuse: '', title: '', sections: null } : await review(lyrics, { type, dial: pick(DIALECTS, body.dial, '') });
     if (!rv) { await note('checker', 'no answer'); await failJob(503, { error: 'unavailable' }, 'checker no answer'); return; }
     const left = () => FN_BUDGET_MS - (Date.now() - t0);
     if (rv.refuse) { await failJob(422, { error: REFUSE[rv.refuse] }); return; }
-    let sections = arrange(rv.sections || splitSections(lyrics), type);
+    let sections = lyrics ? arrange(rv.sections || splitSections(lyrics), type) : [];
     held = await reserve(kv);
     if (!held) { await failJob(503, { error: 'song_full' }, 'daily cap'); return; }
     pay = await points.spendPoints(user, cost, 'song');
@@ -405,7 +423,7 @@ async function opCreate(req, res, body, user, t0) {
     if (out.fail) await note('engine-1', out.why);
     if (out.fail && out.again && left() > 120000) {
       const plain = out.again === 'plain';
-      if (plain) spec.sections = arrange(splitSections(lyrics), type); else await new Promise((ok) => setTimeout(ok, 1500));
+      if (plain) { if (!mute) spec.sections = arrange(splitSections(lyrics), type); } else await new Promise((ok) => setTimeout(ok, 1500));
       const b = await compose(buildPrompt(Object.assign(spec, { plain })), left() - 25000).catch((e) => { console.error('[song] second: ' + (e && e.message)); return null; });
       if (!b || b.fail) { whys.push((b ? b.why : 'timeout or network') || 'none'); await note('engine-2', whys[1]); }
       if (!b) out.billed = true; // مهلة أو شبكة: ربّما حوسبنا
@@ -413,16 +431,17 @@ async function opCreate(req, res, body, user, t0) {
       else out = b;
       if (!out.fail) sections = spec.sections;
     }
+    if (out.fail && mute && isBlocked(out.fail)) out.fail = { code: 503, body: { error: 'unavailable' } }; // لا كلمات في الطلب: لا يُقال إنّ كلماته أوقفته
     if (out.fail) {
       if (!out.billed) { await release(kv, held); held = null; }
       await giveBack();
       await failJob(out.fail.code, out.fail.body, whys.join(' / '));
       return;
     }
-    const lines = sections.reduce((a, s) => a.concat(s.lines), []);
+    const lines = mute ? [] : sections.reduce((a, s) => a.concat(s.lines), []);
     /* التوقيت تحسين (تمشي الكلمات مع الغناء): فشله = يوزّعها العميل بالطول */
-    const times = await share.timeLines(out.song.buf, out.song.mime, lines).catch(() => null);
-    const meta = { title: clip(body.title, 60) || rv.title || clip(lines[0], 40), to: clip(body.to, 40), type, voice, mood, mime: out.song.mime, lines: lines.map((t, i) => (times ? { t, s: times[i] } : { t })) };
+    const times = mute ? null : await share.timeLines(out.song.buf, out.song.mime, lines).catch(() => null);
+    const meta = { title: clip(body.title, 60) || rv.title || clip(mute ? lyrics.split('\n')[0] : lines[0], 40), to: clip(body.to, 40), type, voice, mood, mime: out.song.mime, lines: lines.map((t, i) => (times ? { t, s: times[i] } : { t })) };
     const gone = !!(res.destroyed || (req.socket && req.socket.destroyed) || req.aborted);
     const id = await share.putDraft(user, meta, out.song.buf);
     if (gone && !id) { await giveBack(); await failJob(503, { error: 'unavailable' }); return; } // لا أحد يستلم ولا نسخة تُسترجع

@@ -388,6 +388,23 @@ test('٢٦ بطاقة المالك تحمل رمز العطل (وحالته ال
   await inWorld(eng, async (w) => { assert.deepEqual((await w.call('create', good)).json, { error: 'song_copy' }); assert.deepEqual((await w.call('status', { job: JOB })).json, { state: 'failed', error: 'song_copy' }); });
 });
 
+test('٢٧ «بدون غناء»: عزف وحده، ولا كلمة من القصيدة تصل أحدًا، بالسعر نفسه، وبلا كلمات أصلًا', async () => {
+  const oud = Object.assign({}, good, { voice: 'none', oud: 2 });
+  await inWorld({}, async (w) => {
+    const r = await w.call('create', oud); assert.equal(r.code, 200);
+    assert.deepEqual([r.meta.voice, r.meta.lines, r.meta.title], ['none', [], 'يا أمي يا نور البيت']); assert.equal(w.balance, 80); assert.equal(w.log.spends, 1);
+    assert.equal(w.log.text || 0, 0, 'لا فاحص: لا شيء يُغنّى'); const p = JSON.stringify(w.log.engine);
+    assert.equal(w.log.engine.length, 1); assert.ok(!/[\u0600-\u06ff]/.test(p), 'لا حرف من كلماته'); assert.match(p, /Instrumental only, no vocals/); assert.match(p, /oud alone/); assert.ok(!/percussion|drum|tabl|Lyrics/i.test(p));
+  });
+  await inWorld({}, async (w) => { const r = await w.call('create', Object.assign({}, oud, { lyrics: '' })); assert.equal(r.code, 200); assert.match(w.log.engine[0].body.input, /120-second/); });
+  await inWorld({}, async (w) => { const r = await w.call('create', Object.assign({}, oud, { type: 'nasheed' })); assert.match(w.log.engine[0].body.input, /يا أمي/, 'النشيد أصوات بلا آلات: يُغنّى'); assert.equal(r.meta.voice, 'male'); });
+  await inWorld({}, async (w) => { await w.call('create', Object.assign({}, oud, { type: ['nasheed'] })); assert.ok(!/undefined/.test(JSON.stringify(w.log.engine))); });
+  await inWorld({}, async (w) => { const r = await w.call('create', Object.assign({}, oud, { voice: 'male', lyrics: '' })); assert.equal(r.json.error, 'song_no_lyrics'); });
+  await inWorld({ engine: async () => ({ status: 400, body: { error: { code: 'recitation', message: 'copyright' } } }) }, async (w) => { const r = await w.call('create', oud); assert.deepEqual(r.json, { error: 'unavailable' }, 'لا يُقال إنّ كلماته أوقفته'); assert.equal(w.balance, 100); });
+  const S = require('../api/_lib/song.js');
+  for (const type of Object.keys(S.TYPES).filter((k) => k !== 'nasheed')) for (const o of [0, 1, 2]) for (const sections of [[], [{ tag: 'Verse', lines: ['سر القصيدة'] }]]) { const p = S.buildPrompt({ type, voice: 'none', mood: 'love', dial: 'ae', oud: o, sections }); assert.ok(!/undefined|سر القصيدة/.test(p), type + o); assert.match(p, /no vocals/); }
+});
+
 test('١٤ السعر من جدول النقاط، وليس في رصيد «صور وفيديو»، والمتغيّرات موصوفة', () => {
   const fs = require('fs'), read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
   assert.equal(require('../api/_lib/points.js').COSTS.song, 20);
