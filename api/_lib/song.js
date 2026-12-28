@@ -191,13 +191,13 @@ async function askJson(prompt, o) {
       }),
     });
     const d = await r.json().catch(() => null);
-    if (!r.ok) { console.error('[song] text ' + r.status + ': ' + JSON.stringify((d && d.error && d.error.message) || '').slice(0, 200)); return null; }
+    if (!r.ok) { o.why = 'http ' + r.status; console.error('[song] text ' + r.status + ': ' + JSON.stringify((d && d.error && d.error.message) || '').slice(0, 200)); return null; }
     const c = d && d.candidates && d.candidates[0];
     const why = String((d && d.promptFeedback && d.promptFeedback.blockReason) || (c && c.finishReason) || '');
-    if ((d && d.promptFeedback && d.promptFeedback.blockReason) || /^(?:SAFETY|PROHIBITED_CONTENT|BLOCKLIST)$/.test(why)) { console.error('[song] text blocked: ' + why.slice(0, 60)); return { blocked: true }; }
+    if ((d && d.promptFeedback && d.promptFeedback.blockReason) || /^(?:SAFETY|PROHIBITED_CONTENT|BLOCKLIST|RECITATION)$/.test(why)) { console.error('[song] text blocked: ' + why.slice(0, 60)); return { blocked: true }; }
     const txt = ((c && c.content && c.content.parts) || []).map((p) => (p && !p.thought && p.text) || '').join('');
     return require('./image-edit-guard').extractJsonObject(txt) || null;
-  } catch (e) { console.error('[song] text: ' + (e && e.message)); return null; }
+  } catch (e) { o.why = String((e && e.name) || 'error'); console.error('[song] text: ' + (e && e.message)); return null; }
 }
 const RULES = 'Refusals ("refuse" field): "quran" if the words are verses of the Quran or the request is to set Quran to music (a nasheed praising Allah or the Prophet, a dua, or a song that merely mentions the Quran is fine); '
   /* v-song-only-two (المالك: «فقط القرآن وكلام السب مايستوي فقط وكل شي يستوي»): لا منع ثالث من عندنا؛ ومرشّح المحرّك نفسه لا نملكه */
@@ -273,6 +273,9 @@ const BLOCK_RE = /prohibited|safety|blocked|copyright|recitation|policy/i;
 const KNOWN_RE = /copyright|recitation/i;
 const blockedAs = (why) => ({ code: 422, body: { error: KNOWN_RE.test(why) ? 'song_copy' : 'song_blocked' } });
 const isBlocked = (f) => !!f && (f.body.error === 'song_blocked' || f.body.error === 'song_copy');
+/* v-song-why: رمز العطل وحده في سجلّ أخطاء الخادم (health ← smoke): لا كلمات ولا نصّ المزوّد ولا اسم صاحبها — كان السبب في سجلّ لا يقرؤه أحد، فيُسأل المالك أن يجرّب ثانية */
+const codeOf = (...x) => x.filter((v) => v != null && v !== '').map((v) => String(v).replace(/[^\w.-]+/g, ' ').trim().slice(0, 40)).join(' ') || 'none';
+const note = (stage, why) => require('./log-error.js').logErrorAndFlush('song/' + stage, new Error(codeOf(why)), { action: 'song' });
 async function callEngine(path, payload, timeoutMs) {
   const r = await fetch(GL + path, {
     method: 'POST',
@@ -298,12 +301,12 @@ async function compose(prompt, timeoutMs) {
     const c = d && d.candidates && d.candidates[0];
     const why = JSON.stringify((d && (d.promptFeedback || d.prompt_feedback || (c && (c.finishReason || c.finish_reason)) || d.status)) || '').slice(0, 300);
     console.error('[song] no audio: ' + why);
-    return { fail: blockedAs(why), billed: true, again: 'plain' }; // المحجوب لا يُحاسَب بحسب التوثيق، وحجز السقف يبقى احتياطًا
+    return { fail: blockedAs(why), why: codeOf('200', why), billed: true, again: 'plain' }; // المحجوب لا يُحاسَب بحسب التوثيق، وحجز السقف يبقى احتياطًا
   }
   console.error('[song] upstream ' + r.status + ': ' + text().slice(0, 300));
-  if (r.status === 400 && BLOCK_RE.test(text())) return { fail: blockedAs(text()), again: 'plain' };
+  if (r.status === 400 && BLOCK_RE.test(text())) return { fail: blockedAs(text()), why: codeOf(400, ((d && d.error) || {}).code, ((d && d.error) || {}).status, KNOWN_RE.test(text()) ? 'known' : ''), again: 'plain' };
   const busy = (r.status === 429 || r.status >= 500) && !require('./_videoFail.js').isOutage(r.status, text());
-  return { fail: require('./_videoFail.js').toolFail(r.status, text()), again: busy ? 'same' : '' };
+  return { fail: require('./_videoFail.js').toolFail(r.status, text()), why: codeOf(r.status, ((d && d.error) || {}).code, ((d && d.error) || {}).status), again: busy ? 'same' : '' };
 }
 
 /* ───── الردود ───── */
@@ -379,7 +382,7 @@ async function opCreate(req, res, body, user, t0) {
     const tries = await require('./_usage.js').checkAndConsumeCustom(body.token, null, null, 'song-create', CREATE_DAILY);
     if (!tries || !tries.allowed) { const full = !!(tries && tries.reason === 'limit'); await failJob(full ? 429 : 503, { error: full ? 'song_full' : 'unavailable' }); return; }
     const rv = await review(lyrics, { type, dial: pick(DIALECTS, body.dial, '') });
-    if (!rv) { await failJob(503, { error: 'unavailable' }); return; }
+    if (!rv) { await note('checker', 'no answer'); await failJob(503, { error: 'unavailable' }); return; }
     const left = () => FN_BUDGET_MS - (Date.now() - t0);
     if (rv.refuse) { await failJob(422, { error: REFUSE[rv.refuse] }); return; }
     let sections = arrange(rv.sections || splitSections(lyrics), type);
@@ -397,10 +400,12 @@ async function opCreate(req, res, body, user, t0) {
     const spec = { sections, type, voice, mood, dial: pick(DIALECTS, body.dial, ''), oud: body.oud === 2 ? 2 : body.oud === 1 ? 1 : 0 };
     let out = await compose(buildPrompt(spec), Math.max(60000, left()));
     /* محاولة ثانية واحدة، والخصم هو نفسه: المزدحم بالطلب نفسه، والمحجوب بكلمات صاحبها كما كتبها (بلا تشكيل الفاحص) ووصف أقصر للنطق — قد يكون الحجب من إضافتنا لا من كلماته */
+    if (out.fail) await note('engine-1', out.why);
     if (out.fail && out.again && left() > 120000) {
       const plain = out.again === 'plain';
       if (plain) spec.sections = arrange(splitSections(lyrics), type); else await new Promise((ok) => setTimeout(ok, 1500));
       const b = await compose(buildPrompt(Object.assign(spec, { plain })), left() - 25000).catch((e) => { console.error('[song] second: ' + (e && e.message)); return null; });
+      if (!b || b.fail) await note('engine-2', b ? b.why : 'timeout or network');
       if (!b) out.billed = true; // مهلة أو شبكة: ربّما حوسبنا
       else if (plain && b.fail && (!isBlocked(b.fail) || out.fail.body.error === 'song_copy')) out.billed = out.billed || b.billed; // زحام بعد حجب: الجواب يبقى عن كلماته، والسبب المسمّى لا يضيع
       else out = b;
@@ -433,6 +438,7 @@ async function opCreate(req, res, body, user, t0) {
     sendSong(res, meta, out.song.buf);
   } catch (e) {
     console.error('[song] ' + (e && e.stack ? e.stack : e)); // مهلة أو شبكة: ربّما حوسبنا — السقف يبقى محجوزًا، والمستخدم يُردّ له
+    await note('crash', (e && e.name) || 'error').catch(() => { /* guard-ok — التسجيل تحسين */ });
     await giveBack().catch((e2) => console.error('[song] refund: ' + (e2 && e2.message)));
     if (!res.headersSent) await failJob(503, { error: 'unavailable' });
   } finally {
