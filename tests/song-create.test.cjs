@@ -242,7 +242,7 @@ test('١٢ وصف الأسلوب من قوائم ثابتة: لا نصّ حرّ 
   const S = require('../api/_lib/song.js');
   assert.match(S.buildPrompt({ sections: [{ tag: 'Verse', lines: ['ا ب'] }], type: 'nasheed', voice: 'male', mood: 'calm' }), /no musical instruments/);
   assert.equal(S.cleanLyrics('[Verse]\nسطر\u0000 أوّل\n\n\n\nثاني'), 'سطر أوّل\n\nثاني');
-  assert.ok(S.seconds([{ lines: ['كلمة '.repeat(400)] }], 'gulf') <= 150 && S.seconds([{ lines: ['كلمة'] }], 'gulf') >= 45);
+  assert.ok(S.seconds([{ lines: ['كلمة '.repeat(400)] }], 'gulf') <= 155 && S.seconds([{ lines: ['كلمة'] }], 'gulf') >= 45);
 });
 
 test('١٣ كتابة الكلمات: مجّانيّة بحصّة يوميّة، تُردّ عند الفشل، والرفض برمز', async () => {
@@ -411,4 +411,32 @@ test('١٤ السعر من جدول النقاط، وليس في رصيد «صو
   const unit = /const UNIT_COST = \{[\s\S]*?\};/.exec(read('api/_lib/_mediaPlans.js')); assert.ok(unit && !/song/.test(unit[0]));
   for (const k of ['SONG', 'SONG_MODEL', 'SONG_TEXT_MODEL', 'SONG_CAP_CENTS', 'SONG_STORE_MB']) assert.match(read('api/_lib/env.js'), new RegExp('\\b' + k + ':\\s+\\[\'tunable\''));
   assert.match(read('api/media.js'), /case 'song': return require\('\.\/_lib\/song\.js'\)/);
+});
+
+test('٢٨ v-song-full: أغنية كاملة بلازماتها — تراب ودريل، سقف كلّ نوع، والطول من سرعة أدائه وضمن رابط الإهداء', async () => {
+  const S = require('../api/_lib/song.js'), V = (n) => Array.from({ length: 12 }, (_, i) => 'سطر ' + n + ' رقم ' + i + ' من كلام الراب السريع').join('\n'), H = 'علياء ومريم في الصدارة\nنمشي بكل الذوق\nاسمنا يهز المكان\nودايم فوق', full = [V('أ'), H, V('ب'), H, 'جسر قصير\nوختام', H].join('\n\n');
+  const sec = S.splitSections(full); assert.deepEqual(sec.map((s) => s.tag), ['Verse', 'Chorus', 'Verse', 'Chorus', 'Verse', 'Chorus']);
+  assert.deepEqual(S.splitSections(H + '\n\n' + V('أ') + '\n\n' + H).map((s) => s.tag), ['Chorus', 'Verse', 'Chorus'], 'المتكرّر هو اللازمة ولو بدأت بها'); assert.deepEqual(S.arrange(sec, 'trap'), sec, 'لا تُزاد لازمة على أغنية كاملة');
+  const secs = S.seconds(sec, 'drill'); assert.ok(secs > 110 && secs <= 155, String(secs)); assert.equal(S.seconds(sec, 'trap'), secs); assert.equal(S.seconds(sec, 'gulf'), 155);
+  for (const [type, word] of [['trap', /تراب خليجي[\s\S]*رابر إماراتية/], ['drill', /دريل خليجي[\s\S]*رابر إماراتية/]]) {
+    const p = S.buildPrompt({ sections: sec, type, voice: 'female', mood: 'strong', oud: 0 }); assert.match(p, word); assert.match(p, /\nأدِّ الكلمات/); assert.doesNotMatch(p, /عُرَب/);
+    assert.match(S.buildPrompt({ sections: sec, type, voice: 'male', mood: 'strong', oud: 2 }), /وحدهما.*كالراب/); assert.match(S.buildPrompt({ sections: [], type, voice: 'none', mood: 'strong', oud: 0 }), new RegExp(type + ' beat[^]*Instrumental only'));
+    const en = S.buildPrompt({ sections: S.splitSections('my sunny day\nin the city'), type, voice: 'male', mood: 'strong' }); assert.match(en, /Rap the lyrics/); assert.doesNotMatch(en, /Arabic|Middle Eastern/);
+  }
+  await inWorld({}, async (w) => {
+    const long = Array.from({ length: 40 }, (_, i) => 'سطر طويل من كلام الأغنية رقم ' + i).join('\n'); assert.ok(long.length > 1200 && long.length < 1800);
+    const no = await w.call('create', Object.assign({}, good, { lyrics: long, type: 'gulf' })); assert.equal(no.code, 400); assert.equal(no.json.max, 1200); assert.equal(w.log.engine.length, 0);
+    const ok = await w.call('create', Object.assign({}, good, { lyrics: long, type: 'drill' })); assert.equal(ok.code, 200); assert.equal(w.log.engine.length, 1);
+  });
+  /* كاتب أطال: يُقصّ عند آخر سطر كامل */
+  await inWorld({ text: { refuse: '', title: 'x', to: '', lyrics: Array.from({ length: 90 }, (_, i) => 'سطر من كلام الأغنية ' + i).join('\n') } }, async (w) => {
+    const r = await w.call('write', { topic: 'راب عن علياء ومريم', type: 'trap', mood: 'strong' }); assert.ok(r.json.lyrics.length <= 1800 && r.json.lyrics.length > 1500); assert.match(r.json.lyrics, /سطر من كلام الأغنية \d+$/);
+  });
+});
+
+test('٢٩ v-song-cover: وصف مشهد الغلاف يأتي مع الأغنية من نداء الفاحص نفسه — لاتينيّ قصير', async () => {
+  const S = require('../api/_lib/song.js'); assert.equal(S.artOf('A palm — نور in\u0000 an alley ' + 'x'.repeat(500)).length, 300); assert.match(S.artOf('A palm نور'), /^A palm$/); assert.equal(S.artOf(null), '');
+  await inWorld({ text: { refuse: '', title: 'سلامتك', art: 'A palm grove under a full moon', sections: [] } }, async (w) => {
+    const r = await w.call('create', good); assert.equal(r.code, 200); assert.equal(r.meta.art, 'A palm grove under a full moon'); assert.equal(w.log.text, 1, 'بلا نداء زائد');
+  });
 });

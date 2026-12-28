@@ -623,3 +623,26 @@ test('٣٤ البطاقة مفتوحة والمساعد «ما أنشأت بطا
   const b = app({ projects: [{ id: 'p', messages: base() }] }), mb = b.state.projects[0].messages; b.win.omranSongSend('شكرا'); mb.push(U('شكرا'), A('العفو.')); assert.equal(b.win.omranSongAfter('p'), false);
   assert.match(N.turnNote('ليش ما سويتها', base().concat(U('ليش ما سويتها'))), /ردّ سابق لك فذاك الردّ هو الخطأ/); assert.equal(N.turnNote('شو الطقس', [U('شو الطقس')]), '');
 });
+
+test('٣٩ v-song-full: تراب ودريل وراب بكلام الناس — ولا يضيع ما كتبه، ولا تُخطف «تراب الوطن» ولا دريل الجدار ولا دي جي العرس', () => {
+  const POEM = 'يا دار زايد يا هوى البال\nفيك الوفا والعز والجود\nمن شافك يحبك بلا سؤال\nوانتي بقلوب الناس موعود';
+  const run = (s, before) => { const a = app({ video: true, cover: true, server: () => new Promise(() => {}), projects: [{ id: 'p', messages: before || [] }] }), n = (before || []).length; a.win.omranSongSend(s); const ms = a.state.projects[0].messages.slice(n).map((m) => m.cards && m.cards.song).filter(Boolean); return ms.pop() || null; };
+  const poem = [{ role: 'user', content: 'اكتب شعر عن الدار' }, { role: 'assistant', content: POEM }], done = [{ role: 'user', content: 'x' }, { role: 'assistant', content: '🎵', cards: { kind: 'song', song: { id: 'sgO', state: 'form', type: 'gulf', voice: 'male', mood: 'happy', lyrics: POEM } } }];
+  for (const [t, ls] of [
+    ['trap', ['سوي اغنية تراب حزينة عن الفراق', 'سوي اغنية تراب حماسية عن دبي', 'ابي اغنية تراب حماسية عن دبي', 'سوي اغنية تراب باسم خالد', 'سوي اغنية تراب لصديقي خالد', 'سوي اغنية بأسلوب التراب عن الليل', 'سوي لي تراب خليجي عن علياء ومريم', 'سوي تراب عن مها', 'راب تراب عن مها', 'سوي اغنية تراب عن الصداقة', 'make a trap song about my friends', 'سوي أغنية عن السيارات ستايل تراب', 'make a song about cars in trap style', 'ابي أغنية تراب', 'أبغى أغنية تراب بصوت رجل', POEM + '\nسويها بستايل تراب']],
+    ['drill', ['سوي دريل عن مها', 'ابي دريل خليجي عن مها', 'سوي اغنية دريل قوية عن الشغل', 'make a drill track about Maha', 'سوي أغنية عن دبي بأسلوب الدريل', 'سوي أغنية عن الليل وخلها دريل', POEM + '\nسويها ستايل دريل']],
+    ['rap', ['راب حماسي عن علياء ومريم', 'سوي راب خليجي قوي عن علياء ومريم', 'سوي راب باسم خالد', 'make a rap about cars']],
+    ['gulf', ['سوي اغنية عن تراب الوطن', 'سوي اغنية وطنية تراب اماراتي غالي', 'سوي اغنية تراب عماني طاهر']], ['shela', ['سوي شيلة تراب عماني']],
+  ]) for (const s of ls) { const c = run(s); assert.ok(c, s); assert.equal(c.type, t, s); }
+  assert.notEqual((run('سوي أغنية عن الدريل') || {}).type, 'drill'); assert.notEqual((run('ابي أغنية تراب الوطن') || {}).type, 'trap'); assert.equal(run(POEM + '\nسويها بستايل تراب').lyrics, POEM);
+  for (const s of ['سوي أغنية راب مضحكة عن القطط', 'make a funny rap about my cat', 'سوي راب عن عيد ميلاد خالد']) assert.equal(run(s).mood, 'happy', s); assert.equal(run('سوي راب عن مها').mood, 'strong');
+  /* كلماته هو */
+  for (const s of ['سوي راب عن هالكلمات', 'سوي راب عن هذي القصيدة', 'ابي راب عن هالقصيدة', 'سوي راب عن دبي من الكلمات اللي فوق', 'سوي اغنية راب عن هذي الكلمات', 'سوي ديجي عن هالكلمات']) { const c = run(s, poem); assert.ok(c && c.lyrics.includes('فيك الوفا والعز والجود'), s); }
+  for (const s of ['سوها تراب حماسية', 'حولها الى تراب', 'سوها تراب']) { const c = run(s, done); assert.ok(c, s); assert.equal(c.type, 'trap', s); }
+  const one = run('لحن هذي القصيدة يا وطني يا غالي الاثمان تراب اماراتي يفوح عنبر نفديك بالروح والوجدان وانت في القلب دوم اكبر'); assert.ok(one); assert.equal(one.type, 'gulf', 'التراب داخل بيته هو الأرض');
+  for (const s of ['create a fire drill', 'make a drill about fire safety', 'make a drill for my football team', 'create a vocabulary drill', 'create a mouse trap', 'make a trap for my cat', 'ابي دي جي حق العرس', 'اريد دي جي حق عرس في دبي', 'جهز دي جي حق الحفلة', 'ابي دريل حق الجدار', 'عطني دريل حق النجارة', 'ابي ريمكس حق اغنية محمد عبده', 'ابي تراب زراعي', 'وين احصل تراب ناعم', 'عندي دريل خربان']) assert.equal(run(s), null, s);
+  const both = run('سوي راب عن دبي مع غلاف وفيديو'); assert.ok(both.cover && both.video); assert.doesNotMatch(both.topic, /غلاف|فيديو/);
+  const low = run(POEM + '\nسوي اغنية مع غلاف'); assert.equal(low.cover, 1); assert.equal(low.lyrics, POEM);
+  const N = require('../api/_lib/song-note.js'), U = (s) => [{ role: 'user', content: s }];
+  for (const s of ['سوي دريل', 'ابي دريل', 'سوي تراب', 'make me a trap beat']) assert.ok(N.turnNote(s, U(s)), s); for (const s of ['ابي تراب زراعي', 'كيف احضر تراب للنباتات', 'fire drill checklist']) assert.equal(N.turnNote(s, U(s)), '', s);
+});

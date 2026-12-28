@@ -30,7 +30,7 @@ function app(o) {
   const log = { login: 0, renders: 0, saves: 0, share: [], saved: [] };
   const win = { __omranCosts: { song: 20, minimax_video: 55 }, requireLogin: () => { log.login++; }, omranLoadCosts: async () => ({ song: 20 }), refreshPointsWallet() {}, omranShareSheet: (x) => log.share.push(x), omranShareMedia: (x) => log.share.push(x), crypto: globalThis.crypto };
   const ctx = {
-    window: win, lang: 'ar', state, pendingAttachments: o.atts || [], calls, console, URL: Object.assign(function (u) { return new URL(u); }, { createObjectURL: () => 'blob:x', revokeObjectURL() {} }), Blob, btoa, TextDecoder, Uint8Array, AbortSignal,
+    window: win, lang: 'ar', state, pendingAttachments: o.atts || [], calls, console, URL: Object.assign(function (u) { return new URL(u); }, { createObjectURL: () => 'blob:x', revokeObjectURL() {} }), Blob, btoa, atob, TextDecoder, Uint8Array, AbortSignal,
     location: { href: 'https://x/' }, history: { state: null, replaceState() {} }, setTimeout: (f, ms) => { const t = setTimeout(f, ms > 59999 ? ms : ms > 50 ? 1 : ms); if (ms > 59999) t.unref(); return t; }, TextEncoder, setInterval: (f, ms) => { const t = setInterval(f, ms); t.unref(); return t; }, clearInterval, clearTimeout, requestAnimationFrame: () => 1, cancelAnimationFrame() {},
     document: { createElement: (t) => new El(t), createTextNode: (s) => { const n = new El('#text'); n._t = s; return n; }, getElementById: () => null, head, body, activeElement: null },
     localStorage: { getItem: (k) => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = v; }, removeItem: (k) => { delete ls[k]; } },
@@ -42,6 +42,7 @@ function app(o) {
   };
   vm.createContext(ctx); vm.runInContext(SRC, ctx); if (o.video) vm.runInContext(VSRC, ctx);
   if (o.clip) { vm.runInContext(read('js/app-32-video-watch.js'), ctx); vm.runInContext(read('js/app-47-song-own.js'), ctx); }
+  if (o.cover) vm.runInContext(read('js/app-49-song-cover.js'), ctx); // بعد الفيديو
   if (o.cloud) vm.runInContext(read('js/app-48-song-cloud.js'), ctx);
   const song = (st) => { const all = []; state.projects.forEach((p) => p.messages.forEach((m) => { if (m.cards && m.cards.kind === 'song') all.push(m.cards.song); })); return all.filter((s) => !st || s.state === st).pop(); };
   return { win, ctx, state, calls, idb, ls, prompt, log, song, ask: win.omranSongAsk, card: (s) => win.omranSongCard(s) };
