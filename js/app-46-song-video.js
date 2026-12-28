@@ -466,7 +466,7 @@
     var d = /^\s*(?:و?(?:يطلع|يكون|تطلع|يظهر) فيه|و?فيه|عن|showing|with|where|about|of)\s+/.exec(tail), t = tail.replace(/^[\s:،,.!؟?]+/, '');
     var hers = /^(?:لها|له)\s+/.exec(t), scene = d ? tail.slice(d[0].length) : hers ? t.slice(hers[0].length) : !t || /^[:：]/.test(tail) || K.isDesc(t) || new RegExp('^' + FILL + '$').test(t) ? '' : t;
     /* «سو أغنية وفيديو عن دبي»: الموضوع للاثنين */
-    var both = scene && /(?:اغنيه|شيله|انشوده|نشيد|موسيقي|لحن|song|nasheed|anthem|jingle|lullaby)$/.test(h.slice(0, m.index)) && /^\s*(?:عن\s|ل\S{2}|about\s|for\s)/.test(tail);
+    var both = scene && /(?:اغنيه|شيله|انشوده|نشيد|موسيقي|لحن|راب|ريمكس|دي ?جي|\brap|\bremix|song|nasheed|anthem|jingle|lullaby)$/.test(h.slice(0, m.index)) && /^\s*(?:عن\s|ل\S{2}|about\s|for\s)/.test(tail);
     return { song: before + (scene && !both ? '' : after) + (nl < 0 ? '' : raw.slice(nl)), desc: scene ? K.rawFrom(head, scene.length).trim().slice(0, MAX_DESC) : '' };
   }
 

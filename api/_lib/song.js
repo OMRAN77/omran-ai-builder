@@ -29,6 +29,8 @@ const TYPES = {
   gulf: 'a modern Khaleeji (Gulf Arabic) pop song with oud, qanun, strings, Khaleeji hand percussion (mirwas, tabl) and hand claps',
   shela: 'a sheila (Gulf Arabian chanted poem): powerful rhythmic chanting, layered backing voices, driving frame drums and very little melodic instrumentation',
   nasheed: 'a nasheed performed by human voices only: warm lead voice, layered vocal harmonies and humming. Strictly a cappella — no musical instruments, no synthesizers and no drums at all',
+  rap: 'a modern Gulf Arabic hip-hop track: deep 808 bass, crisp hi-hats, punchy snare and a catchy melodic loop, with rhythmic rapped verses and a memorable hook',
+  dj: 'a danceable Arabic DJ track: four-on-the-floor kick at about 126 BPM, punchy bass, bright synths, Khaleeji hand claps and percussion, a rising build-up before each chorus and a big danceable drop',
   kids: 'a cheerful, simple children\'s song with ukulele, xylophone, light percussion and hand claps, easy to sing along to',
   pop: 'a modern pop song with piano, soft synths, bass and drums and a memorable chorus',
   ad: 'a short catchy advertising jingle, bright and upbeat, with a hook that repeats the main line',
@@ -98,7 +100,7 @@ function arrange(sections, type) {
 }
 function seconds(sections, type) {
   const words = sections.reduce((n, s) => n + s.lines.join(' ').split(/\s+/).length, 0);
-  const est = Math.round((12 + words * 1.15) / 5) * 5;
+  const est = Math.round((12 + words * (type === 'rap' ? 0.8 : 1.15)) / 5) * 5; // الراب أسرع: الطول الزائد يملؤه المحرّك بكلمات من عنده
   return Math.max(45, Math.min(type === 'ad' ? 60 : 150, est));
 }
 function tongue(lyrics, type) {
@@ -110,17 +112,20 @@ function tongue(lyrics, type) {
 const OTHER_RE = /(?:^|\s)(?:عايز|عاوز|عايزه|ازاي|دلوقتي|كده|اوي|النهارده|بحبك|مفيش|هلق|هيك|بدي|كتير|منيح|بزاف|ديالي|دابا|واش|كيفاش|برشا)(?=\s|$)/;
 const isArabic = (lyrics) => /^in Arabic/.test(tongue(String(lyrics).replace(/[\u0686\u06AF]/g, 'ج'), 'gulf')); // «شلونچ» خليجيّة: چ وگ وحدهما ليستا لغة أخرى
 /** المغنّي ولغته: صوت خليجيّ بلهجة بلده للكلمات العربيّة، والنشيد وغير العربيّ كما كانا */
+const RAPPER = { male: 'a native % Khaleeji (Gulf Arab) male rapper with a deep, confident voice', female: 'a native % Khaleeji (Gulf Arab) female rapper with a strong, confident voice', group: 'a crew of native % Khaleeji (Gulf Arab) rappers trading lines' };
+const singing = (o) => (o.type === 'rap' ? ' rapping ' : ' singing ');
 function vocals(o, lyrics) {
-  if (o.type === 'nasheed' || !isArabic(lyrics) || (!o.dial && OTHER_RE.test(norm(lyrics)))) return VOICES[o.voice] + ' singing ' + tongue(lyrics, o.type);
+  if (o.type === 'nasheed' || !isArabic(lyrics) || (!o.dial && OTHER_RE.test(norm(lyrics)))) return VOICES[o.voice] + singing(o) + tongue(lyrics, o.type);
   const d = DIALECTS[pick(DIALECTS, o.dial, 'ae')], bright = o.type === 'kids' || o.type === 'ad';
-  return SINGERS[o.voice].replace('%', d) + (bright ? ' and a bright, friendly tone' : ' and an emotional, slightly husky timbre') + (o.type === 'shela' || bright ? '' : ', phrasing the traditional Khaleeji way with graceful melismatic turns at the ends of lines')
-    + ', singing in Arabic with an authentic Gulf (' + d + ') accent. Colloquial words are pronounced as ' + d + ' people say them (for example qaf as a hard g), never with an Egyptian, Levantine or formal newsreader accent';
+  return (o.type === 'rap' ? RAPPER[o.voice].replace('%', d) + ', with a tight rhythmic flow locked to the beat and a melodic hook' : SINGERS[o.voice].replace('%', d) + (o.type === 'dj' ? ' and a rhythmic delivery that sits on the beat' : bright ? ' and a bright, friendly tone' : ' and an emotional, slightly husky timbre') + (o.type === 'shela' || o.type === 'dj' || bright ? '' : ', phrasing the traditional Khaleeji way with graceful melismatic turns at the ends of lines'))
+    + ',' + singing(o) + 'in Arabic with an authentic Gulf (' + d + ') accent. Colloquial words are pronounced as ' + d + ' people say them (for example qaf as a hard g), never with an Egyptian, Levantine or formal newsreader accent';
 }
 function buildPrompt(o) {
   const secs = seconds(o.sections, o.type);
   const lyrics = o.sections.map((s) => s.lines.join(' ')).join(' '), local = (s) => (o.dial && isArabic(lyrics) ? s.replace('Emirati', DIALECTS[pick(DIALECTS, o.dial, 'ae')]) : s);
-  return 'Create a ' + secs + '-second song: ' + local(!o.oud || o.type === 'nasheed' ? TYPES[o.type] : o.oud === 2 ? SOLO + (o.type === 'shela' ? '; the poem is chanted like a sheila' : o.type === 'kids' ? '; simple and easy for children to sing along to' : o.type === 'ad' ? '; a short catchy advertising song with a hook that repeats the main line' : o.type === 'pop' ? '; with a memorable chorus' : '') : o.type === 'gulf' ? OUD : TYPES[o.type] + ', with a prominent oud') + '. Mood: ' + MOODS[o.mood] + '. Vocals: ' + (o.plain ? VOICES[o.voice] + ' singing ' + local(tongue(lyrics, o.type)) : vocals(o, lyrics)) + '.\n'
-    + 'Sing the lyrics below exactly as written, every word, in this order. Do not add, translate, replace or skip any words, and do not add spoken parts. Start singing within the first 8 seconds. Every word must be clearly intelligible above the music.\n\n'
+  const kind = (o.type === 'rap' || o.type === 'dj') && !isArabic(lyrics) ? TYPES[o.type].replace(/(?:Gulf Arabic|Arabic|Khaleeji) /g, '') : TYPES[o.type]; // «make it a rap» فوق كلمات إنجليزيّة: إيقاع بلا هويّة عربيّة
+  return 'Create a ' + secs + '-second song: ' + local(!o.oud || o.type === 'nasheed' ? kind : o.oud === 2 && o.type !== 'dj' ? SOLO + (o.type === 'shela' ? '; the poem is chanted like a sheila' : o.type === 'rap' ? '; the verses are rapped rhythmically over the oud' : o.type === 'kids' ? '; simple and easy for children to sing along to' : o.type === 'ad' ? '; a short catchy advertising song with a hook that repeats the main line' : o.type === 'pop' ? '; with a memorable chorus' : '') : o.type === 'gulf' ? OUD : kind + ', with a prominent oud') + '. Mood: ' + MOODS[o.mood] + '. Vocals: ' + (o.plain ? VOICES[o.voice] + singing(o) + local(tongue(lyrics, o.type)) : vocals(o, lyrics)) + '.\n'
+    + (o.type === 'rap' ? 'Rap' : 'Sing') + ' the lyrics below exactly as written, every word, in this order. Do not add, translate, replace or skip any words, and do not add ' + (o.type === 'rap' ? 'ad-libs' : 'spoken parts') + '. Start' + singing(o) + 'within the first 8 seconds. Every word must be clearly intelligible above the music.\n\n'
     + 'Lyrics:\n' + o.sections.map((s) => '[' + s.tag + ']\n' + s.lines.join('\n')).join('\n\n');
 }
 
@@ -154,7 +159,7 @@ const RULES = 'Refusals ("refuse" field): "quran" if the words are verses of the
 async function writeLyrics(o) {
   const d = await askJson([
     'You are an award-winning Gulf Arab lyricist. Write original song lyrics for the request below.',
-    'Kind: ' + o.type + ' (gulf = Khaleeji song, shela = Gulf sheila poem, nasheed = Islamic nasheed, kids = children\'s song, pop = pop song, ad = short advertising jingle). Mood: ' + o.mood + '.',
+    'Kind: ' + o.type + ' (gulf = Khaleeji song, shela = Gulf sheila poem, nasheed = Islamic nasheed, rap = rap with dense rhymes, punchy bars and a hook, dj = dance party song with a very short, repeatable hook, kids = children\'s song, pop = pop song, ad = short advertising jingle). Mood: ' + o.mood + '.',
     'Write in the language and dialect of the request; Gulf Arabic requests get natural ' + (DIALECTS[pick(DIALECTS, o.dial, 'ae')]) + '/Gulf dialect (nasheed: simple classical Arabic). One rhyme per section, short singable lines of 3 to 7 words, warm concrete images, no cliches and no invented facts about the person.',
     'Structure: ' + (o.type === 'ad' ? 'one chorus of 4 lines that contains the business name.' : 'verse of 4 lines, chorus of 4 lines, verse of 4 lines.') + ' Separate sections with an empty line. No section labels.',
     'If the request names a person (for example "for my mother Mouza"), use the name naturally in the chorus and return it in "to" as a dedication exactly as a caller would write it (for example "أمي موزة"); otherwise "to" is "".',

@@ -328,6 +328,15 @@ test('٢٠ المالك: «فقط القرآن وكلام السب مايستو�
   await inWorld({ text: { refuse: 'copy', theme: 'شوق لأمّ غائبة' }, engine: async () => ({ status: 200, body: {} }) }, async (w) => { const r = await w.call('create', good); assert.deepEqual(r.json, { error: 'song_copy', idea: 'شوق لأمّ غائبة' }); assert.equal((await w.call('status', { job: JOB })).json.idea, 'شوق لأمّ غائبة'); assert.equal(w.balance, 100); });
 });
 
+test('٢١ راب ودي جي: وصف المحرّك لكلّ نوع، و«عود فقط» لا يلغي إيقاع الدي جي', () => {
+  const S = require('../api/_lib/song.js'), sections = S.splitSections(good.lyrics), p = (o) => S.buildPrompt(Object.assign({ sections, voice: 'male', mood: 'happy' }, o));
+  const rap = p({ type: 'rap' }), dj = p({ type: 'dj', voice: 'female', dial: 'sa' });
+  assert.match(rap, /hip-hop.*Emirati Khaleeji \(Gulf Arab\) male rapper.*rapping in Arabic/); assert.match(rap, /\nRap the lyrics below exactly/); assert.doesNotMatch(rap, /melismatic|spoken parts/);
+  assert.match(dj, /DJ track.*Saudi Khaleeji \(Gulf Arab\) female lead singer.*singing in Arabic/); assert.match(dj, /\nSing the lyrics below/); assert.doesNotMatch(dj, /melismatic/);
+  assert.match(p({ type: 'dj', oud: 2 }), /DJ track.*prominent oud/); assert.doesNotMatch(p({ type: 'dj', oud: 2 }), /ONLY instrument/); assert.match(p({ type: 'rap', oud: 2 }), /ONLY instrument.*rapped/);
+  assert.match(p({ type: 'rap', plain: true }), /a male lead vocalist rapping/); assert.match(p({ type: 'gulf' }), /\nSing the lyrics/);
+});
+
 test('١٤ السعر من جدول النقاط، وليس في رصيد «صور وفيديو»، والمتغيّرات موصوفة', () => {
   const fs = require('fs'), read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
   assert.equal(require('../api/_lib/points.js').COSTS.song, 20);
