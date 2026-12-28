@@ -16660,7 +16660,7 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
   async function json(r){ try{ return (await r.json()) || {}; }catch(e){ return {}; } }
   async function write(id, idea){
     if(live[id]) return;
-    live[id] = true; set(id, { state: 'writing', err: '' });
+    live[id] = true; set(id, { state: 'writing', err: '', fix: undefined });
     var up = { state: 'form' };
     try{
       var c = find(id) || {}, r = await post('write', { token: token(), topic: idea, type: c.type, mood: c.mood, dial: c.dial || undefined }, 45000), d = await json(r);
@@ -16689,17 +16689,27 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
     var job = newJob(), home = projOf(id);
     homes[job] = home && home.id;
     live[id] = 'make'; mark(job, true);
-    set(id, { state: 'working', job: job, t0: Date.now(), err: '' });
+    set(id, { state: 'working', job: job, t0: Date.now(), err: '', fix: undefined });
     try{
       var r = await post('create', { token: token(), confirmed: true, job: job, lyrics: lyr, type: c.type, voice: c.voice, mood: c.mood, oud: c.oud || undefined, dial: c.dial || undefined, title: c.title || '', to: c.to || '' }, 295000);
       if(r.ok && r.headers.get('X-Song')){ var got = await unframe(r); await done(id, job, got.meta, got.blob); return; }
       var d = await json(r);
       if(r.ok || (r.status >= 500 && !d.error)) await follow(id, job); // المعرّف نفسه يعمل بعد، أو بوّابة قطعت الردّ
-      else over(id, job, errKey(d.error, r.status));
+      else over(id, job, errKey(d.error, r.status), d.fix);
     }catch(e){ __swallow(e, 'song:make'); await follow(id, job); }
     finally{ delete live[id]; refresh(id); wallet(); }
   }
-  function over(id, job, err){ mark(job, false); set(id, { state: 'form', job: '', err: err || '' }); }
+  function over(id, job, err, fix){ mark(job, false); set(id, { state: 'form', job: '', err: err || '', fix: fixOf(fix) }); }
+  /* v-song-norefuse: الأسطر التي أوقفت الأغنية واقتراح بدل كلّ منها — لا تُبدَّل إلّا بضغطته */
+  function fixOf(f){
+    var l = (Array.isArray(f) ? f : []).filter(function(x){ return x && typeof x.from === 'string' && typeof x.to === 'string' && x.from && x.to && x.from.length <= MAX && x.to.length <= MAX; }).slice(0, 6).map(function(x){ return { from: x.from, to: x.to }; });
+    return l.length ? l : undefined;
+  }
+  function swap(lyr, fix){
+    var k = function(x){ return flat(x).replace(/\[[^\]\n]*\]/g, ' ').replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').trim(); }, by = {}; // \p{M}: حركات الهنديّة وأخواتها حروف تفرّق الأسطر
+    fix.forEach(function(x){ by[k(x.from)] = x.to; });
+    return cleanWords(lyr).split('\n').map(function(l){ var n = k(l); return n && Object.prototype.hasOwnProperty.call(by, n) ? by[n] : l; }).join('\n');
+  }
   /** انقطع الردّ: نسأل عن المعرّف حتّى يُحسم. لا توليد جديد هنا أبدًا. بلا شبكة تبقى البطاقة «يلحّن» ومعها «شوف النتيجة» — لا نحكم على ما لم نره. */
   async function follow(id, job){
     var c = find(id), until = Math.max(Date.now() + 20000, ((c && c.t0) || Date.now()) + 330000), miss = 0;
@@ -16713,7 +16723,7 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
           if(r.status === 404) break;
         }catch(e){ __swallow(e, 'song:fetch'); }
       }
-      else if(d && d.state === 'failed'){ over(id, job, errKey(d.error)); return; }
+      else if(d && d.state === 'failed'){ over(id, job, errKey(d.error), d.fix); return; }
       else if(d && d.state === 'sent') break;
       else if(d && d.state === 'unknown' && ++miss >= 3) break;
       d = null;
@@ -16932,6 +16942,7 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
       + '.msg .omSgT{font-size:15px;font-weight:800;line-height:1.4;color:var(--text,#eee) !important;overflow-wrap:anywhere;}'
       + '.omSgHint:empty{display:none;}.omSgBand{display:flex;flex-direction:column;gap:12px;}'
       + '.msg .omSgS{font-size:12.5px;line-height:1.55;color:var(--muted,#9aa3b2) !important;}'
+      + '.msg .omSgFix{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid rgba(52,211,153,.45);} .msg .omSgPair{font-size:14px;line-height:1.6;} .msg .omSgPair del{display:block;opacity:.6;} .msg .omSgNew{font-weight:700;}'
       + '.msg .omSgErr{font-size:13px;line-height:1.55;font-weight:700;color:#f87171 !important;}'
       + '.omSgArea{box-sizing:border-box;width:100%;min-height:150px;resize:vertical;padding:10px 12px;border-radius:12px;border:1px solid var(--border,rgba(255,255,255,.18));background:rgba(127,127,127,.10);color:var(--text,#eee);font:inherit;font-size:15px;line-height:1.8;}'
       + '.omSgIn{box-sizing:border-box;flex:1 1 180px;min-width:0;min-height:42px;padding:8px 12px;border-radius:12px;border:1px solid var(--border,rgba(255,255,255,.18));background:rgba(127,127,127,.10);color:var(--text,#eee);font:inherit;font-size:15px;}'
@@ -16973,8 +16984,8 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
   function formCard(box, c){
     box.appendChild(el('div', 'omSgT', '🎵 ' + tt('songTitle')));
     var ta = el('textarea', 'omSgArea'); ta.dir = 'auto'; ta.maxLength = MAX; ta.value = c.lyrics || ''; ta.placeholder = tt('songPh'); ta.setAttribute('aria-label', tt('songPh'));
-    var keep = 0;
-    ta.addEventListener('input', function(){ shown((find(c.id) || c).type); patch(c.id, { lyrics: ta.value, title: '' }); clearTimeout(keep); keep = setTimeout(persist, 600); });
+    var keep = 0, help = null;
+    ta.addEventListener('input', function(){ shown((find(c.id) || c).type); patch(c.id, { lyrics: ta.value, title: '', fix: undefined }); if(help) help.style.display = 'none'; clearTimeout(keep); keep = setTimeout(persist, 600); });
     ta.addEventListener('keydown', function(ev){ ev.stopPropagation(); });
     box.appendChild(ta);
     var wr = el('div', 'omSgRow');
@@ -16995,9 +17006,15 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
     chips(box, c, 'mood', MOODS.map(function(v){ return [v, tt('songM' + cap(v))]; }), tt('songMood'));
     if(c.video) box.appendChild(el('div', 'omSgS', '🎬 ' + tt('svidAfter')));
     if(c.err) { var er = el('div', 'omSgErr', fill(tt(c.err), { n: MAX })); er.setAttribute('role', 'alert'); box.appendChild(er); }
-    var go = el('div', 'omSgRow omSgActs'), b = btn('omSgMain', priced(c.made ? 'songAgain' : 'songMake'), function(){ make(c.id); });
+    if(c.err && c.fix){
+      help = el('div', 'omSgFix'); help.appendChild(el('div', 'omSgS', tt('songFixAsk')));
+      c.fix.forEach(function(x){ var o = el('del', '', x.from), n = el('div', 'omSgNew', x.to), g = el('div', 'omSgPair'); o.dir = n.dir = 'auto'; g.appendChild(o); g.appendChild(n); help.appendChild(g); });
+      var fx = btn('omSgMain', '✨ ' + priced('songFixGo'), function(){ var d = find(c.id); if(!d || !d.fix || live[c.id]) return; if(!token()){ make(c.id); return; } set(c.id, { lyrics: swap(d.lyrics, d.fix), title: '', fix: undefined, err: '' }); make(c.id); });
+      help.appendChild(fx); box.appendChild(help);
+    }
+    var go = el('div', 'omSgRow omSgActs'), b = btn(fx ? '' : 'omSgMain', priced(c.made ? 'songAgain' : 'songMake'), function(){ make(c.id); });
     go.appendChild(b); box.appendChild(go);
-    if(!price() && typeof window.omranLoadCosts === 'function') window.omranLoadCosts().then(function(){ b.textContent = priced(c.made ? 'songAgain' : 'songMake'); }, function(e){ __swallow(e, 'song:cost'); });
+    if(!price() && typeof window.omranLoadCosts === 'function') window.omranLoadCosts().then(function(){ b.textContent = priced(c.made ? 'songAgain' : 'songMake'); if(fx) fx.textContent = '✨ ' + priced('songFixGo'); }, function(e){ __swallow(e, 'song:cost'); });
   }
   function waitCard(box, title, sub){
     box.appendChild(el('div', 'omSgT', title)).setAttribute('role', 'status');

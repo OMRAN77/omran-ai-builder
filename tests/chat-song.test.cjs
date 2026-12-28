@@ -384,6 +384,26 @@ test('٣١ مراجعة ثالثة: الطلب ملصوق بأوّل بيت أو
   for (const x of ['سو لي خطة تمرين', 'سوي لي سيرة ذاتية', 'سو لي نكتة', 'يلا ترجمها', 'يلا عطني وصفة عشا', 'نعم فاهم', 'اي فهمت', 'يلا باي', 'ابدا ما عجبني', 'نفذ صبري', 'go to sleep', 'كمل كلامك']) assert.equal(opens(x, R), null, x);
 });
 
+test('٣٢ رُفضت الأغنية: البطاقة تعرض السطر وبديله، و«بدّلها ولحّن» تبدّله وحده وتلحّن، وما كتبه بيده يلغي الاقتراح', async () => {
+  const L = 'يا أمي يا نور البيت\nيا رِيحة العود، والطيب\nسلامتك يا الغالية', fix = [{ from: 'يا رِيحة العود، والطيب', to: 'يا ريحة الورد والطيب' }]; let n = 0;
+  const a = app({ server: (c) => (c.op === 'create' ? (++n === 1 ? J({ error: 'song_blocked', fix }, 422) : framed({ title: 'نور', lines: [], ack: 1 })) : J({ ok: true })) });
+  a.win.omranSongSend('لحّن هذي الكلمات:\n' + L); a.card(a.song()).btn(AR.songMake).fire('click'); await until(() => a.song().err, 'رفض');
+  const c = a.card(a.song()); for (const x of [AR.songEBlocked, AR.songFixAsk, fix[0].from, fix[0].to]) assert.ok(c.textContent.includes(x), x); assert.equal(a.song().lyrics, L, 'لا تبديل بلا ضغطته'); assert.match(c.btn(AR.songFixGo).textContent, /20/);
+  c.btn(AR.songFixGo).fire('click'); await until(() => a.song('done'), 'غُنّيت'); const sent = a.calls.filter((x) => x.op === 'create'); assert.equal(sent.length, 2); assert.equal(sent[1].body.lyrics, L.replace('رِيحة العود،', 'ريحة الورد')); assert.notEqual(sent[0].body.job, sent[1].body.job); assert.equal(a.song('form').fix, undefined);
+  // انقطع الردّ فجاء الرفض من الاستعلام: الاقتراح معه؛ وتعديله بيده يخفيه؛ وردّ مشوّه لا يكسر البطاقة
+  const b = app({ server: (x) => (x.op === 'create' ? new Error('network') : J({ state: 'failed', error: 'song_unsafe', fix })) }); b.win.omranSongSend('لحّن هذي الكلمات:\n' + L); b.card(b.song()).btn(AR.songMake).fire('click'); await until(() => b.song().err, 'استعلام'); assert.equal(b.song().fix.length, 1);
+  const t = b.card(b.song()).all((e) => /omSgArea/.test(e.className))[0]; t.value = L + ' '; t.fire('input'); assert.equal(b.song().fix, undefined);
+  const d = app({ server: () => J({ error: 'song_blocked', fix: [{ from: 1 }, null, { from: 'x' }] }, 422) }); d.win.omranSongSend('لحّن هذي الكلمات:\n' + L); d.card(d.song()).btn(AR.songMake).fire('click'); await until(() => d.song().err, 'مشوّه'); assert.equal(d.song().fix, undefined);
+  // قصيدة ملصوقة فقرة واحدة، ورموز بين الشطرين، وسطران هنديّان يفرّقهما حرف حركة: يُبدَّل المعروض وحده
+  const long = 'يا دار زايد يا غلاي '.repeat(20).trim(), nx = 'يا دار العز '.repeat(30).trim();
+  for (const [lyr, f, out] of [[long + '\nسطر ثاني جميل', { from: long, to: nx }, nx + '\nسطر ثاني جميل'], ['قلبي***يا دنيا الهوى\nسطر ثاني جميل', { from: 'قلبييا دنيا الهوى', to: 'بديل السطر' }, 'بديل السطر\nسطر ثاني جميل'], ['तुम आते हो\nतुम आती हो\nदिल टूटा है', { from: 'तुम आते हो', to: 'नया' }, 'नया\nतुम आती हो\nदिल टूटा है']]) {
+    const s = { id: 'sgF', state: 'form', lyrics: lyr, type: 'gulf', voice: 'male', mood: 'happy', err: 'songEBlocked', fix: [f] }, e = app({ projects: [{ id: 'p', messages: [{ role: 'assistant', content: 'x', cards: { kind: 'song', song: s } }] }], server: () => J({ error: 'song_blocked' }, 422) });
+    e.card(e.song()).btn(AR.songFixGo).fire('click'); await until(() => e.calls.length, 'أُرسلت'); assert.equal(e.calls[0].body.lyrics, out);
+  }
+  // الضيف: يُطلب دخوله ولا تتغيّر كلمة
+  const g = app({ token: '', projects: [{ id: 'p', messages: [{ role: 'assistant', content: 'x', cards: { kind: 'song', song: { id: 'sgG', state: 'form', lyrics: L, err: 'songEBlocked', fix } } }] }] }); g.card(g.song()).btn(AR.songFixGo).fire('click'); assert.equal(g.log.login, 1); assert.equal(g.song().lyrics, L); assert.equal(g.song().fix.length, 1);
+});
+
 test('٣ الإرسال: بطاقة بلا خصم، والضيف لا يفقد نصّه، والصورة المرفقة ووضع الوكيل ليسا أغنية', async () => {
   const a = app(); assert.equal(a.win.omranSongSend('وش أخبارك'), false); assert.equal(a.state.projects.length, 0);
   assert.equal(a.win.omranSongSend('لحّن هذي الكلمات:\nسطر أوّل\nسطر ثاني'), true);
