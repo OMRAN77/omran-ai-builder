@@ -452,7 +452,7 @@ test('٦ التلحين: المعرّف يُحفظ قبل الإرسال، وا�
 test('٧ لا تأكيد استلام إن لم يُحفظ الصوت (نقاطه ترجع)، والخطأ يعيد البطاقة بكلماته ونصّ من عندنا', async () => {
   const a = app({ idbDown: true, server: (c) => (c.op === 'create' ? framed({ title: 'x', lines: [], ack: 1 }) : J({})) });
   a.win.omranSongSend('لحّن هذي الكلمات:\nسطر أوّل جميل'); a.card(a.song()).btn(AR.songMake).fire('click'); await until(() => a.song('done'), 'وصلت'); assert.ok(!a.calls.some((c) => c.op === 'ack'));
-  for (const [code, err, key] of [[422, 'song_blocked', 'songEBlocked'], [402, 'points_insufficient', 'songEPoints'], [503, 'unavailable', 'songEFail'], [429, 'song_busy', 'songEBusy'], [422, 'song_quran', 'songEQuran']]) {
+  for (const [code, err, key] of [[422, 'song_blocked', 'songEBlocked'], [422, 'song_copy', 'songECopy'], [402, 'points_insufficient', 'songEPoints'], [503, 'unavailable', 'songEFail'], [429, 'song_busy', 'songEBusy'], [422, 'song_quran', 'songEQuran']]) {
     const b = app({ server: () => J({ error: err, message: 'Gemini says no' }, code) });
     b.win.omranSongSend('لحّن هذي الكلمات:\nسطر أوّل جميل'); const c = b.card(b.song()); c.btn(AR.songMake).fire('click');
     await until(() => b.song().err, err); assert.equal(b.song().state, 'form'); assert.equal(b.song().lyrics, 'سطر أوّل جميل'); assert.equal(b.song().err, key);
