@@ -865,18 +865,18 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
     var job = newJob(), home = projOf(id);
     homes[job] = home && home.id;
     live[id] = 'make'; mark(job, true);
-    set(id, { state: 'working', job: job, t0: Date.now(), err: '' });
+    set(id, { state: 'working', job: job, t0: Date.now(), err: '', why: '' });
     try{
       var r = await post('create', { token: token(), confirmed: true, job: job, lyrics: lyr, type: c.type, voice: c.voice, mood: c.mood, oud: c.oud || undefined, dial: c.dial || undefined, title: c.title || '', to: c.to || '' }, 295000);
       if(r.ok && r.headers.get('X-Song')){ var got = await unframe(r); await done(id, job, got.meta, got.blob); return; }
       var d = await json(r);
       if(r.ok || (r.status >= 500 && !d.error)) await follow(id, job); // المعرّف نفسه يعمل بعد، أو بوّابة قطعت الردّ
-      else over(id, job, errKey(d.error, r.status));
+      else over(id, job, errKey(d.error, r.status), d.why || (isOwner() ? r.status + ' ' + (d.error || '') : ''));
     }catch(e){ __swallow(e, 'song:make'); await follow(id, job); }
     finally{ delete live[id]; refresh(id); wallet(); }
   }
-  function over(id, job, err){
-    mark(job, false); set(id, { state: 'form', job: '', err: err || '' });
+  function over(id, job, err, why){ // v-song-code: why رمز العطل، يرسله الخادم للمالك وحده
+    mark(job, false); set(id, { state: 'form', job: '', err: err || '', why: String(why || '').slice(0, 120), whyFor: err || '' });
   }
   /** انقطع الردّ: نسأل عن المعرّف حتّى يُحسم. لا توليد جديد هنا أبدًا. بلا شبكة تبقى البطاقة «يلحّن» ومعها «شوف النتيجة» — لا نحكم على ما لم نره. */
   async function follow(id, job){
@@ -891,7 +891,7 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
           if(r.status === 404) break;
         }catch(e){ __swallow(e, 'song:fetch'); }
       }
-      else if(d && d.state === 'failed'){ over(id, job, errKey(d.error)); return; }
+      else if(d && d.state === 'failed'){ over(id, job, errKey(d.error), d.why); return; }
       else if(d && d.state === 'sent') break;
       else if(d && d.state === 'unknown' && ++miss >= 3) break;
       d = null;
@@ -1172,7 +1172,7 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
     shown(c.type);
     chips(box, c, 'mood', MOODS.map(function(v){ return [v, tt('songM' + cap(v))]; }), tt('songMood'));
     if(c.video) box.appendChild(el('div', 'omSgS', '🎬 ' + tt('svidAfter')));
-    if(c.err) { var er = el('div', 'omSgErr', fill(tt(c.err), { n: MAX })); er.setAttribute('role', 'alert'); box.appendChild(er); }
+    if(c.err) { var er = el('div', 'omSgErr', fill(tt(c.err), { n: MAX })); er.setAttribute('role', 'alert'); box.appendChild(er); if(c.why && c.whyFor === c.err){ var wy = el('div', 'omSgS', '🩺 ' + c.why); wy.dir = 'ltr'; box.appendChild(wy); } }
     var go = el('div', 'omSgRow omSgActs'), b = btn('omSgMain', priced(c.made ? 'songAgain' : 'songMake'), function(){ make(c.id); });
     go.appendChild(b); box.appendChild(go);
     if(!price() && typeof window.omranLoadCosts === 'function') window.omranLoadCosts().then(function(){ b.textContent = priced(c.made ? 'songAgain' : 'songMake'); }, function(e){ __swallow(e, 'song:cost'); });

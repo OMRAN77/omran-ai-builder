@@ -372,22 +372,23 @@ async function opCreate(req, res, body, user, t0) {
     /* closeTicket=false: سوّاها الكنس قبلنا أو تعذّر الحسم — تبقى له فلا يُردّ مرّتين */
     if (await hold.closeTicket(user, ticket)) await points.refundPoints(user, cost, pay);
   };
-  const failJob = async (code, payload) => {
-    try { await kv.kvSetRaw(jk, JSON.stringify({ state: 'failed', error: payload.error }), JOB_TTL_SEC); } catch (e) { require('./_swallow.js').swallow(e, '_lib/song:fail-job'); }
+  const failJob = async (code, payload, why) => {
+    if (why && points.isOwnerUsername(user)) payload = Object.assign({}, payload, { why }); // v-song-code: للمالك وحده، يظهر في بطاقته
+    try { await kv.kvSetRaw(jk, JSON.stringify(Object.assign({ state: 'failed', error: payload.error }, payload.why ? { why: payload.why } : {})), JOB_TTL_SEC); } catch (e) { require('./_swallow.js').swallow(e, '_lib/song:fail-job'); }
     res.status(code).json(payload);
   };
   try {
     /* قبل أيّ نداء مدفوع: رصيد يكفي، ومحاولة من حصّة اليوم */
     if (!(await points.canAfford(user, [['song', cost]]))) { await failJob(402, { error: 'points_insufficient', needed: cost }); return; }
     const tries = await require('./_usage.js').checkAndConsumeCustom(body.token, null, null, 'song-create', CREATE_DAILY);
-    if (!tries || !tries.allowed) { const full = !!(tries && tries.reason === 'limit'); await failJob(full ? 429 : 503, { error: full ? 'song_full' : 'unavailable' }); return; }
+    if (!tries || !tries.allowed) { const full = !!(tries && tries.reason === 'limit'); await failJob(full ? 429 : 503, { error: full ? 'song_full' : 'unavailable' }, 'tries'); return; }
     const rv = await review(lyrics, { type, dial: pick(DIALECTS, body.dial, '') });
-    if (!rv) { await note('checker', 'no answer'); await failJob(503, { error: 'unavailable' }); return; }
+    if (!rv) { await note('checker', 'no answer'); await failJob(503, { error: 'unavailable' }, 'checker no answer'); return; }
     const left = () => FN_BUDGET_MS - (Date.now() - t0);
     if (rv.refuse) { await failJob(422, { error: REFUSE[rv.refuse] }); return; }
     let sections = arrange(rv.sections || splitSections(lyrics), type);
     held = await reserve(kv);
-    if (!held) { await failJob(503, { error: 'song_full' }); return; }
+    if (!held) { await failJob(503, { error: 'song_full' }, 'daily cap'); return; }
     pay = await points.spendPoints(user, cost, 'song');
     if (!pay.ok) {
       const p = pay; pay = null;
@@ -400,12 +401,13 @@ async function opCreate(req, res, body, user, t0) {
     const spec = { sections, type, voice, mood, dial: pick(DIALECTS, body.dial, ''), oud: body.oud === 2 ? 2 : body.oud === 1 ? 1 : 0 };
     let out = await compose(buildPrompt(spec), Math.max(60000, left()));
     /* محاولة ثانية واحدة، والخصم هو نفسه: المزدحم بالطلب نفسه، والمحجوب بكلمات صاحبها كما كتبها (بلا تشكيل الفاحص) ووصف أقصر للنطق — قد يكون الحجب من إضافتنا لا من كلماته */
+    const whys = out.fail ? [out.why || 'none'] : [];
     if (out.fail) await note('engine-1', out.why);
     if (out.fail && out.again && left() > 120000) {
       const plain = out.again === 'plain';
       if (plain) spec.sections = arrange(splitSections(lyrics), type); else await new Promise((ok) => setTimeout(ok, 1500));
       const b = await compose(buildPrompt(Object.assign(spec, { plain })), left() - 25000).catch((e) => { console.error('[song] second: ' + (e && e.message)); return null; });
-      if (!b || b.fail) await note('engine-2', b ? b.why : 'timeout or network');
+      if (!b || b.fail) { whys.push((b ? b.why : 'timeout or network') || 'none'); await note('engine-2', whys[1]); }
       if (!b) out.billed = true; // مهلة أو شبكة: ربّما حوسبنا
       else if (plain && b.fail && (!isBlocked(b.fail) || out.fail.body.error === 'song_copy')) out.billed = out.billed || b.billed; // زحام بعد حجب: الجواب يبقى عن كلماته، والسبب المسمّى لا يضيع
       else out = b;
@@ -414,7 +416,7 @@ async function opCreate(req, res, body, user, t0) {
     if (out.fail) {
       if (!out.billed) { await release(kv, held); held = null; }
       await giveBack();
-      await failJob(out.fail.code, out.fail.body);
+      await failJob(out.fail.code, out.fail.body, whys.join(' / '));
       return;
     }
     const lines = sections.reduce((a, s) => a.concat(s.lines), []);
@@ -440,7 +442,7 @@ async function opCreate(req, res, body, user, t0) {
     console.error('[song] ' + (e && e.stack ? e.stack : e)); // مهلة أو شبكة: ربّما حوسبنا — السقف يبقى محجوزًا، والمستخدم يُردّ له
     await note('crash', (e && e.name) || 'error').catch(() => { /* guard-ok — التسجيل تحسين */ });
     await giveBack().catch((e2) => console.error('[song] refund: ' + (e2 && e2.message)));
-    if (!res.headersSent) await failJob(503, { error: 'unavailable' });
+    if (!res.headersSent) await failJob(503, { error: 'unavailable' }, 'crash ' + codeOf((e && e.name) || 'error'));
   } finally {
     await kv.kvDel(lk);
   }
