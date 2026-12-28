@@ -124,6 +124,7 @@ test('٣ كلّ فشل يردّ النقاط كاملة مرّة واحدة، و
   const cases = [
     [{ status: 400, body: { error: { message: 'The prompt was blocked: prohibited_content (Google)' } } }, 422, 'song_blocked', 0],
     [{ status: 200, body: { steps: [{ type: 'model_output', content: [{ type: 'text', text: 'no' }] }] } }, 422, 'song_blocked', 10],
+    [{ status: 400, body: { error: { code: 'recitation', message: 'Request blocked due to copyright/recitation content.' } } }, 422, 'song_copy', 0],
     [{ status: 429, body: { error: { message: 'Gemini quota exceeded' } } }, 503, 'unavailable', 0],
     [{ status: 500, body: { error: { message: 'internal lyria' } } }, 503, 'unavailable', 0],
   ];
@@ -355,6 +356,13 @@ test('٢٣ مراجعة قبل النشر: كلمة أو حرف مزخرف لا 
   for (const x of ['سأل القَلْب عنك وأنا علي بابك', 'يا حياة الرُّوح، يا آمال قلبي!', 'يا حُبّ قلبي؟ يا ليل يا عين']) assert.ok(a.includes(x), x + ' ⇐ ' + a);
   const b = await sung(his, ['سأل القلب عنك وأنا عند بابك', 'يا حياة الروح يا آمال قلبي', 'يا حب قلبي يا ليل يا عين']); assert.ok(b.includes('علي بابك') && !b.includes('عند'));
   assert.equal(S.cleanLyrics('[Verse 1]\nيا حبي\u200bبي وينك\n[لازمة]\nتعال [Chorus] لا تروح'), 'يا حبيبي وينك\n\nتعال لا تروح');
+});
+
+test('٢٤ المالك: قصيدة منشورة حجبها المحرّك وقيل له «جرّب مرّة ثانية»: السبب المسمّى يصله، ولا يضيع في المحاولة الثانية، ونقاطه ترجع', async () => {
+  const copy = { status: 400, body: { error: { code: 'recitation', message: 'Request blocked due to copyright/recitation content.' } } }, other = { status: 400, body: { error: { code: 'prohibited_content', message: 'Input blocked: x' } } }, old = { status: 200, body: { candidates: [{ finishReason: 'RECITATION' }] } };
+  for (const [a, b, want] of [[copy, copy, 'song_copy'], [copy, other, 'song_copy'], [other, copy, 'song_copy'], [other, other, 'song_blocked'], [old, old, 'song_copy'], [copy, { status: 503, body: { error: { message: 'overloaded' } } }, 'song_copy']])
+    await inWorld({ engine: async (n) => (n === 1 ? a : b) }, async (w) => { const r = await w.call('create', good); assert.equal(r.code, 422); assert.deepEqual(r.json, { error: want }); assert.equal(w.balance, 100); assert.deepEqual((await w.call('status', { job: JOB })).json, { state: 'failed', error: want }); });
+  await inWorld({ engine: async (n) => (n === 1 ? copy : undefined) }, async (w) => { const r = await w.call('create', good); assert.ok(r.code === 200 || r.json.error === 'song_copy'); });
 });
 
 test('١٤ السعر من جدول النقاط، وليس في رصيد «صور وفيديو»، والمتغيّرات موصوفة', () => {
