@@ -16035,23 +16035,34 @@ async function mahaAppTool(name, args){
     if(/(?:^|\s)(?:و|ل|ب)?(?:ال)?ا?حب|غزل|رومانس|زوجتي|زوجي|حبيب|love|romantic/.test(s)) return 'love';
     return 'happy';
   }
-  /* «بالعود»: العود يقود الأغنية — علم ثابت لا نصّ حرّ. «عن العود» موضوع لا آلة */
-  function oudOf(s){ return /(?:^|\s)(?!عن\s)\S+\s+وعود(?=\s*(?:$|[:،.!؟?]))|\band oud\b/.test(s) || /(?:^|\s)و?(?:بال|عال|ب|ع)عود(?=$|[\s،,.!])|(?:مع|علي|عزف|موسيقي|صوت) (?:ال)?عود(?=$|[\s،,.!])|\b(?:with|on) (?:an? |the )?oud\b/.test(s); }
+  /* «بالعود»: العود في الأغنية — علم ثابت لا نصّ حرّ. «عن العود» موضوع لا آلة، و«أغنية حب وعود» وعود لا آلة */
+  function oudOf(s){
+    s = s.replace(/(?:^|\s)(?:عن|about)\s+(?:ال|the )?(?:عود|oud)(?=$|\s)/g, ' ');
+    return /(?:^|\s)(?:رجل|رجال|رجالي|راجل|بنت|امراه|نسائي|حرمه|صوت|اماراتي|خليجي|سعودي|كويتي|قطري|بحريني|عماني|ايقاع|بيانو|كمان|ناي|قانون|طبل|موسيقي)\s+وعود(?=\s*(?:$|[:،.!؟?]))|\band oud\b/.test(s)
+      || /(?:^|\s)و?(?:بال|عال|ب|ع)عود(?=$|[\s،,.!])|(?:مع|معها|معاها|فيها|علي|عزف|انغام|الحان|اله|باله|بعزف|جلسه|موسيقي|صوت) (?:ال)?عود(?=$|[\s،,.!])|(?:^|\s)عود (?:هادي|هاديه|منفرد|شرقي|خليجي|اماراتي)(?=$|[\s،,.!])|\b(?:with|on|using|by|plus) (?:an? |the |some )?(?:(?:arabic|solo|soft|just|only) )*oud\b|\boud (?:song|music|only|solo)\b/.test(s);
+  }
   /* «فقط عود»، «عود بدون إيقاع»: العود وحده، بلا آلة أخرى */
   function soloOf(s){
     return /(?:^|\s)(?:فقط|بس|مجرد)\s+(?:مع\s+|علي\s+)?(?:بال|ال|ب)?عود(?=$|[\s،,.!؛])|(?:^|\s)و?(?:بال|عال|ال|ب|ع)?عود\s*[،,؛;]?\s+(?:(?:فقط|لحاله|لوحده|وحده|لا غير|(?:بدون|بلا|من غير)\s+(?:اي\s+)?(?:ال)?(?:ايقاع|اله|الات|طبل|طبول|موسيقي)(?!\s+(?:الكترون|حديث|غربي|صاخب|صناعي)))(?=$|[\s،,.!؛*])|بس(?=\s*(?:$|[،,.!؛*]|(?:سوها|سويها|ابيها|اريدها|يلا|لو|بدون|بلا|من غير)(?:\s|$))))|\b(?:only|just) (?:an? |the )?oud\b|\boud (?:only|alone)\b|\bsolo oud\b/.test(s);
   }
   var MAN = /(?:^|\s)ب?(?:ال)?(?:رجال|رجالي|رجل|رجولي|راجل|ولد|شاب|شباب|ذكر|ذكوري|مذكر|مطرب|مغني|فنان|خشن)(?=$|[\s،,.!])|\bmale\b|\bman\b/;
-  var NOBEAT = /(?:^|\s)و?(?:بدون|بلا|من غير) (?:اي )?(?:ال)?(?:ايقاع|ايقاعات|اله|الات|طبل|طبول|موسيقي)(?: (?:ثاني|ثانيه|اخري|معه))?(?! (?:الكترون|حديث|غربي|صاخب|صناعي))(?: (?:او|ولا|و) ?(?:اي )?(?:ال)?(?:اله|الات|ايقاع|طبل|طبول|موسيقي)(?: (?:ثاني|ثانيه|اخري))?)*(?=$|[\s،,.!؛*])/g;
-  var BAND = /(?:^|\s)و?(?:بال|عال|ال|ب|ع)?(?:ايقاع|ايقاعات|طبل|طبول|دف|دفوف|بيانو|كمان|كمنجه|ناي|قانون|جيتار|غيتار|قيتار|اورج|ربابه)(?=$|[\s،,.!؛*])|مع (?:ال)?موسيقي|موسيقي (?:كامله|اكثر)|(?:كل|جميع) الالات|\b(?:piano|drums?|violin|guitar|percussion|flute|full band|all instruments)\b/;
+  /* الآلات والإيقاع، ونفيها بأيّ صيغة («وما ابي ايقاع»، «لا طبل ولا دف»، «no drums»): المنفيّ ليس طلبًا */
+  var GEAR = '(?:ايقاع|ايقاعات|طبل|طبله|طبول|دف|دفوف|مرواس|مراويس|دربكه|درامز|درام|تصفيق|بيانو|كمان|كمنجه|ناي|قانون|جيتار|غيتار|قيتار|اورج|اورغ|ربابه|مزمار|وتريات|باس|سكسفون)';
+  var GEARS = '(?:' + GEAR + '|(?:اله|الات|موسيقي)(?: (?:ثاني|ثانيه|اخري|معه))?)(?! (?:الكترون|حديث|غربي|صاخب|صناعي))', EOW = '(?=$|[\\s،,.!؛*])';
+  var ENGEAR = '(?:drums?|percussion|beats?|rhythm|tabla|claps?|clapping|piano|violin|guitar|flute|strings?|qanun|bass|synths?|(?:other )?instruments?)';
+  var NAY = '(?:بدون|بلا|بليا|من غير|من دون|بغير|مابي|ما ابي|ما ابغي|مابغي|ما اريد|ما ابا|ماابي|لا ابي|لا اريد|لا تحط|لا تضيف|لا تخلي|ما فيها|مافيها|لا|ولا|مب|مو|مش|شيل|شيلي|نشيل)(?: معها| معه| فيها)?';
+  var NOBEAT = new RegExp('(?:^|\\s)و?' + NAY + ' (?:اي )?(?:ال)?' + GEARS + '(?: (?:او |ولا |و ?|لا )(?:اي )?(?:ال)?' + GEARS + ')*' + EOW + '|\\b(?:no|without(?: any)?|not?) ' + ENGEAR + '(?:(?:,| or| and| nor)? (?:no |any )?' + ENGEAR + ')*\\b', 'g');
+  var BAND = new RegExp('(?:^|\\s)و?(?:بال|عال|ال|ب|ع)?' + GEAR + EOW + '|(?:^|\\s)(?:و|مع )(?:ال)?(?:موسيقي|الات|فرقه)' + EOW + '|(?:^|\\s)(?:والطار|والرق|بالطار)' + EOW + '|موسيقي (?:كامله|اكثر)|(?:كل|جميع) الالات|\\b(?:' + ENGEAR + '|full band|band)\\b');
   /* العزف الذي قاله: ٢ عود وحده · ١ عود مع غيره · ٠ بلا عود · undefined لم يقل. had: ما كان عليه */
   function bandOf(s, had){
-    var r = s.replace(NOBEAT, ' '), oud = /(?:^|\s)و?(?:بال|عال|ال|ب|ع)?عود(?=$|[\s،,.!؛*])|\boud\b/.test(r), beat = r !== s && /(?:بدون|بلا|من غير) (?:اي )?(?:ال)?(?:ايقاع|اله|الات|طبل)/.test(s);
+    var r = s.replace(NOBEAT, ' '), oud = /(?:^|\s)و?(?:بال|عال|ال|ب|ع)?عود(?=$|[\s،,.!؛*])|\boud\b/.test(r), beat = r !== s && (s.match(NOBEAT) || []).some(function(x){ return /ايقاع|اله|الات|طبل|طبول|دف|درام|drum|percussion|beat|rhythm|instrument/.test(x); });
     if(/(?:بدون|بلا|من غير|مو|ما ابي|ما اريد|شيل|نشيل) (?:ال)?عود(?=$|\s)|\b(?:without|no) (?:the )?oud\b/.test(s)) return 0;
     if(BAND.test(r)) return oud ? 1 : 0;
     if(soloOf(s) || (beat && (oud || had))) return 2;
     return oud ? (had === 2 ? 2 : 1) : undefined;
   }
+  /* v-song-oud-first (المالك: «العود طلع ايقاعات معاه»): «بالعود» بلا ذكر آلة أخرى = عود وحده. الإيقاع لمن طلبه، أو للراب والدي جي */
+  function bandIn(s, had){ var b = bandOf(s, had); return b === 1 && !BAND.test(s.replace(NOBEAT, ' ')) && !beatOf(s) && !/(?:اله|الات|موسيقي|ايقاع|طبل|طبول) (?:ال)?(?:الكترون|حديث|غربي|صاخب|صناعي)/.test(s) && !/عود (?:ي|ال)?(?:قود|قائد|اساس)|\boud[- ]?(?:led|leads?)\b/.test(s) ? 2 : b; }
   /* v-song-gulf-voice: «بصوت سعودي»، «باللهجة الكويتية» ← لهجة المغنّي. «أغنية عن المنتخب السعودي» موضوع لا صوت */
   var DIAL = { 'اماراتي': 'ae', 'سعودي': 'sa', 'كويتي': 'kw', 'قطري': 'qa', 'بحريني': 'bh', 'عماني': 'om' };
   var LAND = '(?:ال)?(?:خليجي(?:ه)?\\s+)?(?:ال)?(اماراتي|سعودي|كويتي|قطري|بحريني|عماني)(?:ه|ات|ين)?(?=$|[\\s،,.!])';
@@ -16068,7 +16079,7 @@ async function mahaAppTool(name, args){
   /* التطبيع يحذف التشكيل فتختلف الأطوال: موضع القطع في النصّ الأصليّ يُحسب حرفًا حرفًا */
   function rawFrom(raw, n){ var i = raw.length, k = 0; while(i > 0 && k < n){ i--; k += flat(raw.charAt(i)).length; } return raw.slice(i); }
   function rawTo(raw, n){ var i = 0, k = 0; while(i < raw.length && k < n){ k += flat(raw.charAt(i)).length; i++; } while(n && i < raw.length && !flat(raw.charAt(i))) i++; return raw.slice(0, i); }
-  function made(o, ctx){ ctx = flat(ctx); return { lyrics: o.lyrics || '', topic: o.topic || '', ref: !!o.ref, type: typeOf(ctx), voice: voiceOf(ctx), mood: moodOf(ctx), oud: oudOf(ctx) || bandOf(ctx) === 2, solo: bandOf(ctx) === 2, dial: dialOf(ctx) }; };
+  function made(o, ctx){ ctx = flat(ctx); return { lyrics: o.lyrics || '', topic: o.topic || '', ref: !!o.ref, type: typeOf(ctx), voice: voiceOf(ctx), mood: moodOf(ctx), oud: oudOf(ctx) || bandOf(ctx) === 2, solo: bandOf(ctx) === 2 || (oudOf(ctx) && bandIn(ctx) === 2), dial: dialOf(ctx) }; };
   /** null أو { lyrics, topic, type, voice, mood, ref } — يُفحص رأس الرسالة (أو ذيلها) وحده: الكلمات نفسها فيها «صورة» و«دعوة» وعلامات سؤال. */
   function ask(text, last){
     var raw = String(text || '').trim();
@@ -16458,10 +16469,10 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
     return null;
   }
   function retone(w, f){ // «سوها بصوت بنت»، «سوها عود فقط»: ما قاله الآن يغلب
-    var had = w.solo ? 2 : +w.oud || 0, band = bandOf(f, had), d = dialOf(f), v = voiceOf(f);
+    var had = w.solo ? 2 : +w.oud || 0, band = bandIn(f, had), d = dialOf(f), v = voiceOf(f);
     if(band !== undefined){ w.oud = band > 0; w.solo = band === 2; } if(d) w.dial = d;
     if(v !== 'male' || MAN.test(f)) w.voice = v;
-    if(beatOf(f)) w.type = beatOf(f); else if(/شيله/.test(f)) w.type = 'shela'; else if(/نشيد|انشوده/.test(f)) w.type = 'nasheed';
+    if(beatOf(f)){ w.type = beatOf(f); if(bandOf(f) !== 2) w.solo = false; } else if(/شيله/.test(f)) w.type = 'shela'; else if(/نشيد|انشوده/.test(f)) w.type = 'nasheed';
   }
   /* v-song-here: البطاقة مفتوحة فوق، وهو يقول «ابدا»، «وين الأغنية»، «ما أشوف البطاقة»: كان يجيبه المساعد «ما أنشأت بطاقة». تنفتح ثانية بكلماتها واختياراته، بلا خصم (الخصم بالزرّ وحده) */
   var DENIES = /(?:^|\s)(?:ما|لم|لا) (?:انشات|انشا|انشي|سويت|جهزت|فتحت|ظهرت|توجد|يوجد|في|فيه) (?:لك )?(?:اي )?(?:ال)?(?:بطاقه|اغنيه|تسجيل)|ينقصني اداه[^\n]{0,40}(?:غناء|اغاني|اغنيه|تلحين)|(?:ادوات|اداه)[^\n]{0,30}ما تتيح[^\n]{0,20}(?:تسجيل|غناء|تلحين)/;
@@ -16599,7 +16610,7 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
       else if(m && m.role === 'user' && !(q && q.ref) && !ABOUT.test(words(m.content)) && !GO.test(words(m.content))) return null; // تكلّم في غيرها بعد البطاقة
     }
     if(!c) return null;
-    var now = go ? a : f, had = c.type === 'nasheed' ? 0 : c.solo ? 2 : +c.oud || 0, band = bandOf(now, had), only = band === 2 && bandOf(now) !== 1, lyr = last.cards ? c.lyrics : lastWords(cur); if(!lyr || (from && from.state)) lyr = c.lyrics; from = null;
+    var now = go ? a : f, had = c.type === 'nasheed' ? 0 : c.solo ? 2 : +c.oud || 0, band = bandIn(now, had), only = bandOf(now) === 2 || (bandOf(now, had) === 2 && bandOf(now) !== 1), lyr = last.cards ? c.lyrics : lastWords(cur); if(!lyr || (from && from.state)) lyr = c.lyrics; from = null;
     var girl = /(?:^|\s)ب?(?:ال)?(?:بنت|امراه|نسائي)(?:ه|يه)?(?=\s|$)/.test(now), man = MAN.test(now), mood = /حزين|هادي|هادئ|رومانسي|حماسي/.test(f), type = beatOf(f) ? beatOf(f) : /شيله/.test(f) ? 'shela' : /خليجيه|اغنيه/.test(f.replace(/(?:صوت|اصوات|لهجه) (?:ال)?خليجيه?/g, ' ')) ? 'gulf' : '';
     var dm = /(?:^|\s)(?:ب|ال|بال)?(اماراتي|سعودي|كويتي|قطري|بحريني|عماني)(?:ه|ات)?(?=\s|$)/.exec(f), dial = dialOf(f) || (dm ? DIAL[dm[1]] : '');
     if(lyr !== c.lyrics && poemy(lyr) !== 2) return null; // كتب المساعد كلمات غيرها
@@ -16608,6 +16619,7 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
     if(!last.cards && !go && !only) return null; // بعد كلام آخر: «عود فقط» وحدها واضحة
     if(girl && man || !(go || only || (VERB.test(f) && (band !== undefined || girl || man || mood || type || dial || /خليجي/.test(f))))) return null;
     if(band === undefined) band = had;
+    if(band === 2 && !only && (beatOf(f) || (oudOf(now) && /rap|dj/.test(type || c.type)))) band = 1; // الراب والدي جي بإيقاعهما ما لم يقل «عود فقط»
     return { lyrics: lyr, topic: '', ref: false, type: type || (c.type === 'nasheed' && (band || BAND.test(now.replace(NOBEAT, ' '))) ? 'gulf' : c.type), oud: band > 0, solo: band === 2, dial: dial || c.dial || '',
       voice: girl ? 'female' : man ? 'male' : c.voice, mood: mood ? moodOf(f.replace(/هادئ/g, 'هادي')) : c.mood };
   }
@@ -16654,9 +16666,13 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
     if(cur.messages.length === 0) cur.title = String(text).slice(0, 30);
     if(want.ref){
       want.lyrics = lastWords(cur); if(!want.lyrics && newSay(text)) return false;
-      if(from && from.state && bandOf(flat(text)) !== 2) from = null; // بطاقة سابقة: يرثها طلب «عود فقط» وحده
+      if(from && from.state && bandOf(flat(text)) !== 2){ // بطاقة سابقة: يرثها طلب «عود فقط» وحده، وعودها يبقى ما لم يطلب غيره
+        var was = from.type === 'nasheed' ? 0 : +from.oud || 0, keep = bandIn(flat(text), was); if(keep === undefined) keep = was;
+        if(keep && !want.oud && want.type !== 'nasheed'){ want.oud = true; want.solo = keep === 2 && !beatOf(flat(text)); }
+        from = null;
+      }
       if(from){ // وصف طلبه السابق يبقى ما لم يقل غيره الآن
-        var now = flat(text), had = from.type === 'nasheed' ? 0 : from.solo ? 2 : +from.oud || 0, band = bandOf(now, had), tune = band || /موسيقي/.test(now.replace(NOBEAT, ' ')) || BAND.test(now.replace(NOBEAT, ' ')); if(band === undefined) band = had; want.oud = band > 0; want.solo = band === 2; want.dial = want.dial || from.dial || '';
+        var now = flat(text), had = from.type === 'nasheed' ? 0 : from.solo ? 2 : +from.oud || 0, band = bandIn(now, had), tune = band || /موسيقي/.test(now.replace(NOBEAT, ' ')) || BAND.test(now.replace(NOBEAT, ' ')); if(band === undefined) band = had; want.oud = band > 0; want.solo = band === 2; want.dial = want.dial || from.dial || '';
         if(want.voice === 'male' && !MAN.test(now) && !/رجال|رجل|رجولي|شاب|شباب|ذكر/.test(now)) want.voice = from.voice;
         if(want.mood === 'happy' && !/فرح|فرايح|سعيد|مرح|بهج|سريع|راقص|happy/.test(now)) want.mood = from.mood;
         if(want.type === 'gulf' && !/خليجي|اماراتي|اغنيه/.test(now) && !(tune && from.type === 'nasheed')) want.type = from.type;
@@ -16685,7 +16701,7 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
 
   /* ───── الخادم ───── */
   function errKey(code, status){
-    return ({ song_quran: 'songEQuran', song_unsafe: 'songEUnsafe', song_copy: 'songECopy', song_blocked: 'songEBlocked', song_too_long: 'songELong', song_no_lyrics: 'songEShort', song_no_topic: 'songEShort',
+    return ({ song_quran: 'songEQuran', song_unsafe: 'songEUnsafe', song_blocked: 'songEBlocked', song_too_long: 'songELong', song_no_lyrics: 'songEShort', song_no_topic: 'songEShort',
       song_busy: 'songEBusy', song_full: 'songEFull', song_write_limit: 'songEWriteLimit', song_write_failed: 'songEWrite', points_insufficient: 'songEPoints', song_share_full: 'songEShareFull',
       song_share_big: 'songEShareBig', song_photo_bad: 'songEPhoto', daily_limit: 'songEShareLimit', daily_bytes: 'songEShareLimit', auth_required: 'songELogin' })[code] || (status === 401 ? 'songELogin' : 'songEFail');
   }
@@ -16696,11 +16712,11 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
   async function json(r){ try{ return (await r.json()) || {}; }catch(e){ return {}; } }
   async function write(id, idea){
     if(live[id]) return;
-    live[id] = true; set(id, { state: 'writing', err: '', fix: undefined });
+    live[id] = true; set(id, { state: 'writing', err: '' });
     var up = { state: 'form' };
     try{
       var c = find(id) || {}, r = await post('write', { token: token(), topic: idea, type: c.type, mood: c.mood, dial: c.dial || undefined }, 45000), d = await json(r);
-      if(r.ok && d.lyrics){ up.lyrics = d.lyrics; up.title = d.title || ''; up.to = d.to || ''; up.topic = idea; } else up.err = errKey(d.error, r.status);
+      if(r.ok && d.lyrics){ up.lyrics = d.lyrics; up.title = d.title || ''; up.to = d.to || ''; up.topic = idea; up.wrote = d.lyrics; } else up.err = errKey(d.error, r.status);
     }catch(e){ __swallow(e, 'song:write'); up.err = 'songEWrite'; }
     delete live[id];
     set(id, up);
@@ -16725,30 +16741,18 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
     var job = newJob(), home = projOf(id);
     homes[job] = home && home.id;
     live[id] = 'make'; mark(job, true);
-    set(id, { state: 'working', job: job, t0: Date.now(), err: '', fix: undefined });
+    set(id, { state: 'working', job: job, t0: Date.now(), err: '' });
     try{
       var r = await post('create', { token: token(), confirmed: true, job: job, lyrics: lyr, type: c.type, voice: c.voice, mood: c.mood, oud: c.oud || undefined, dial: c.dial || undefined, title: c.title || '', to: c.to || '' }, 295000);
       if(r.ok && r.headers.get('X-Song')){ var got = await unframe(r); await done(id, job, got.meta, got.blob); return; }
       var d = await json(r);
       if(r.ok || (r.status >= 500 && !d.error)) await follow(id, job); // المعرّف نفسه يعمل بعد، أو بوّابة قطعت الردّ
-      else over(id, job, errKey(d.error, r.status), d.fix, d.idea);
+      else over(id, job, errKey(d.error, r.status));
     }catch(e){ __swallow(e, 'song:make'); await follow(id, job); }
     finally{ delete live[id]; refresh(id); wallet(); }
   }
-  function over(id, job, err, fix, idea){
-    var o = { state: 'form', job: '', err: err || '', fix: fixOf(fix) };
-    if(idea && typeof idea === 'string' && !(find(id) || {}).topic) o.topic = idea.slice(0, 200); // أغنية منشورة: «✍️ كلمات غيرها» المجّانيّ في البطاقة يكتب غيرها عن الفكرة نفسها
-    mark(job, false); set(id, o);
-  }
-  /* v-song-norefuse: الأسطر التي أوقفت الأغنية واقتراح بدل كلّ منها — لا تُبدَّل إلّا بضغطته */
-  function fixOf(f){
-    var l = (Array.isArray(f) ? f : []).filter(function(x){ return x && typeof x.from === 'string' && typeof x.to === 'string' && x.from && x.to && x.from.length <= MAX && x.to.length <= MAX; }).slice(0, 6).map(function(x){ return { from: x.from, to: x.to }; });
-    return l.length ? l : undefined;
-  }
-  function swap(lyr, fix){
-    var k = function(x){ return flat(x).replace(/\[[^\]\n]*\]/g, ' ').replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').trim(); }, by = {}; // \p{M}: حركات الهنديّة وأخواتها حروف تفرّق الأسطر
-    fix.forEach(function(x){ by[k(x.from)] = x.to; });
-    return cleanWords(lyr).split('\n').map(function(l){ var n = k(l); return n && Object.prototype.hasOwnProperty.call(by, n) ? by[n] : l; }).join('\n');
+  function over(id, job, err){
+    mark(job, false); set(id, { state: 'form', job: '', err: err || '' });
   }
   /** انقطع الردّ: نسأل عن المعرّف حتّى يُحسم. لا توليد جديد هنا أبدًا. بلا شبكة تبقى البطاقة «يلحّن» ومعها «شوف النتيجة» — لا نحكم على ما لم نره. */
   async function follow(id, job){
@@ -16763,7 +16767,7 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
           if(r.status === 404) break;
         }catch(e){ __swallow(e, 'song:fetch'); }
       }
-      else if(d && d.state === 'failed'){ over(id, job, errKey(d.error), d.fix, d.idea); return; }
+      else if(d && d.state === 'failed'){ over(id, job, errKey(d.error)); return; }
       else if(d && d.state === 'sent') break;
       else if(d && d.state === 'unknown' && ++miss >= 3) break;
       d = null;
@@ -16982,7 +16986,6 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
       + '.msg .omSgT{font-size:15px;font-weight:800;line-height:1.4;color:var(--text,#eee) !important;overflow-wrap:anywhere;}'
       + '.omSgHint:empty{display:none;}.omSgBand{display:flex;flex-direction:column;gap:12px;}'
       + '.msg .omSgS{font-size:12.5px;line-height:1.55;color:var(--muted,#9aa3b2) !important;}'
-      + '.msg .omSgFix{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid rgba(52,211,153,.45);} .msg .omSgPair{font-size:14px;line-height:1.6;} .msg .omSgPair del{display:block;opacity:.6;} .msg .omSgNew{font-weight:700;}'
       + '.msg .omSgErr{font-size:13px;line-height:1.55;font-weight:700;color:#f87171 !important;}'
       + '.omSgArea{box-sizing:border-box;width:100%;min-height:150px;resize:vertical;padding:10px 12px;border-radius:12px;border:1px solid var(--border,rgba(255,255,255,.18));background:rgba(127,127,127,.10);color:var(--text,#eee);font:inherit;font-size:15px;line-height:1.8;}'
       + '.omSgIn{box-sizing:border-box;flex:1 1 180px;min-width:0;min-height:42px;padding:8px 12px;border-radius:12px;border:1px solid var(--border,rgba(255,255,255,.18));background:rgba(127,127,127,.10);color:var(--text,#eee);font:inherit;font-size:15px;}'
@@ -17024,13 +17027,13 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
   function formCard(box, c){
     box.appendChild(el('div', 'omSgT', '🎵 ' + tt('songTitle')));
     var ta = el('textarea', 'omSgArea'); ta.dir = 'auto'; ta.maxLength = MAX; ta.value = c.lyrics || ''; ta.placeholder = tt('songPh'); ta.setAttribute('aria-label', tt('songPh'));
-    var keep = 0, help = null;
-    ta.addEventListener('input', function(){ shown((find(c.id) || c).type); patch(c.id, { lyrics: ta.value, title: '', fix: undefined }); if(help) help.style.display = 'none'; clearTimeout(keep); keep = setTimeout(persist, 600); });
+    var keep = 0;
+    ta.addEventListener('input', function(){ shown((find(c.id) || c).type); patch(c.id, { lyrics: ta.value, title: '' }); clearTimeout(keep); keep = setTimeout(persist, 600); });
     ta.addEventListener('keydown', function(ev){ ev.stopPropagation(); });
     box.appendChild(ta);
     var wr = el('div', 'omSgRow');
     /* الخانة فيها فكرة قصيرة أو الفكرة محفوظة من الطلب — كلمات طويلة كتبها بنفسه لا تُستبدل */
-    var idea = function(){ var v = ta.value.trim(); return c.topic && (!v || v.indexOf('\n') !== -1) ? c.topic : (v.indexOf('\n') === -1 && v.length <= 300 ? v : ''); };
+    var idea = function(){ var v = ta.value.trim(); return c.topic && (!v || v === String(c.wrote || '').trim()) ? c.topic : (v.indexOf('\n') === -1 && v.length <= 300 ? v : ''); };
     var w = btn('', '✍️ ' + tt(c.topic && c.lyrics ? 'songRewrite' : 'songWrite'), function(){ var i = idea(); if(i.length < 3){ set(c.id, { err: 'songEIdea' }); return; } write(c.id, i); });
     wr.appendChild(w); wr.appendChild(el('span', 'omSgS', tt('songWriteFree'))); box.appendChild(wr);
     chips(box, c, 'type', TYPES.map(function(x){ return [x[0], x[1] + ' ' + tt('songT' + cap(x[0]))]; }), tt('songType'), shown);
@@ -17040,21 +17043,15 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
     chips(box, c, 'voice', VOICES.map(function(v){ return [v, tt('songV' + cap(v))]; }), tt('songVoice'));
     /* لهجة المغنّي للكلمات العربيّة (أسماؤها من إعدادات «استمع») */
     box.appendChild(dial); chips(dial, c, 'dial', DIALS.map(function(v){ return [v, tt('voiceDialect' + v.toUpperCase())]; }), tt('voiceDialectLabel'));
-    function shown(t){ var no = t === 'nasheed'; band.style.display = no ? 'none' : ''; dial.style.display = no || latin() ? 'none' : ''; var o = band.children[1].children, v = +(find(c.id) || c).oud || 0; o[2].style.display = t === 'dj' ? 'none' : ''; for(var i = 0; i < 3; i++) o[i].setAttribute('aria-pressed', String(i === (t === 'dj' ? Math.min(v, 1) : v))); } // دي جي بلا إيقاع لا يكون: «عود فقط» يُعرض ويُنفَّذ «العود يقود»، ويرجع مع غيره
+    function shown(t){ var no = t === 'nasheed'; band.style.display = no ? 'none' : ''; dial.style.display = no || latin() ? 'none' : ''; var o = band.children[1].children, v = +(find(c.id) || c).oud || 0; o[2].style.display = t === 'dj' ? 'none' : ''; for(var i = 0; i < 3; i++) o[i].setAttribute('aria-pressed', String(i === (t === 'dj' ? Math.min(v, 1) : v))); } // دي جي بلا إيقاع لا يكون: «عود فقط» يُعرض ويُنفَّذ «عود مع إيقاع»، ويرجع مع غيره
     function latin(){ var v = ta.value.trim() || c.topic || ''; return !!v && (v.match(/[\u0600-\u06ff]/g) || []).length < (v.match(/[^\s\d.,!?'"-]/g) || []).length * 0.6; }
     shown(c.type);
     chips(box, c, 'mood', MOODS.map(function(v){ return [v, tt('songM' + cap(v))]; }), tt('songMood'));
     if(c.video) box.appendChild(el('div', 'omSgS', '🎬 ' + tt('svidAfter')));
     if(c.err) { var er = el('div', 'omSgErr', fill(tt(c.err), { n: MAX })); er.setAttribute('role', 'alert'); box.appendChild(er); }
-    if(c.err && c.fix){
-      help = el('div', 'omSgFix'); help.appendChild(el('div', 'omSgS', tt('songFixAsk')));
-      c.fix.forEach(function(x){ var o = el('del', '', x.from), n = el('div', 'omSgNew', x.to), g = el('div', 'omSgPair'); o.dir = n.dir = 'auto'; g.appendChild(o); g.appendChild(n); help.appendChild(g); });
-      var fx = btn('omSgMain', '✨ ' + priced('songFixGo'), function(){ var d = find(c.id); if(!d || !d.fix || live[c.id]) return; if(!token()){ make(c.id); return; } set(c.id, { lyrics: swap(d.lyrics, d.fix), title: '', fix: undefined, err: '' }); make(c.id); });
-      help.appendChild(fx); box.appendChild(help);
-    }
-    var go = el('div', 'omSgRow omSgActs'), b = btn(fx ? '' : 'omSgMain', priced(c.made ? 'songAgain' : 'songMake'), function(){ make(c.id); });
+    var go = el('div', 'omSgRow omSgActs'), b = btn('omSgMain', priced(c.made ? 'songAgain' : 'songMake'), function(){ make(c.id); });
     go.appendChild(b); box.appendChild(go);
-    if(!price() && typeof window.omranLoadCosts === 'function') window.omranLoadCosts().then(function(){ b.textContent = priced(c.made ? 'songAgain' : 'songMake'); if(fx) fx.textContent = '✨ ' + priced('songFixGo'); }, function(e){ __swallow(e, 'song:cost'); });
+    if(!price() && typeof window.omranLoadCosts === 'function') window.omranLoadCosts().then(function(){ b.textContent = priced(c.made ? 'songAgain' : 'songMake'); }, function(e){ __swallow(e, 'song:cost'); });
   }
   function waitCard(box, title, sub){
     box.appendChild(el('div', 'omSgT', title)).setAttribute('role', 'status');
