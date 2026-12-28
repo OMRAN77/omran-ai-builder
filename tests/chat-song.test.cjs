@@ -143,7 +143,7 @@ test('١٩ محادثة المالك (٢٧ ديسمبر): قصيدة كاملة 
   const no1 = '«طبيبك في أم القيوين»؛ بالعود وصوت رجالي إماراتي دافي. ما أقدر أطلع تسجيل الأغنية هنا؛ أداة توليد الغناء مو متاحة لي.\nهذا وصف التلحين:\n> غنِّ النص المرفق كاملًا\n> قمت انشد العراف بعلن\n> قالوا طبيبك في أم القيوين', no2 = 'ما أقدر أبدأ توليد الصوت فعليًا؛ أداة الأغاني مو متاحة لي هنا. افتح ميزة الأغاني:\nصوت رجالي إماراتي دافي، عود شرقي\nجلسة طرب خليجية هادية';
   const run = (last, ...c) => { const a = app({ projects: [{ id: 'p', messages: c.map((x, i) => (typeof x === 'string' ? { role: i % 2 ? 'assistant' : 'user', content: x } : x)) }] }); return a.win.omranSongSend(last) ? a.song() : null; };
   const g = run('ابدا', his, no1); assert.equal(g.lyrics, P); assert.equal(g.oud, 1); for (const s of ['لحن هذي الكلمات', 'سوها اغنيه']) assert.equal(run(s, his, no1, 'ابدا', no2).lyrics, P, s);
-  assert.equal(run('ابدا', his, { role: 'assistant', _sys: 'song', content: 'أغنيتك', cards: { kind: 'song', song: { id: 'sg1', state: 'form', lyrics: P } } }), null, 'البطاقة موجودة'); assert.equal(run('ابدا', 'كم سعر الذهب', 'السعر اليوم ٣٠٠'), null); assert.equal(run('نعم', P + ' ' + TAIL, 'السعر اليوم ٣٠٠'), null);
+  assert.equal(run('ابدا', his, { role: 'assistant', _sys: 'song', content: 'أغنيتك', cards: { kind: 'song', song: { id: 'sg1', state: 'form', lyrics: P } } }).lyrics, P, 'v-song-here: البطاقة تنفتح ثانية، لا يجيب المساعد «ما أنشأت بطاقة»'); assert.equal(run('ابدا', 'كم سعر الذهب', 'السعر اليوم ٣٠٠'), null); assert.equal(run('نعم', P + ' ' + TAIL, 'السعر اليوم ٣٠٠'), null);
 });
 
 test('٢٠ المحادثة الرئيسيّة تعرف أنّ التطبيق يغنّي، و«بالعود» تصل صانع الأغنية', async () => {
@@ -227,14 +227,14 @@ test('٢٤ «الي اريده فقط عود سوها» بعد البطاقة: �
   assert.equal(run('الي اريده فقط عود سوها', [U(P + '\nسولي اغنيه بالعود'), A('أداة الغناء مو متاحة لي.')]).oud, 2, 'محادثة قبل البطاقة'); assert.equal(run('فقط عود', [U(P + '\nلحنها'), card({ type: 'nasheed' })]).type, 'gulf');
   for (const x of ['كم سعر العود', 'ما ابي عود', 'بدون عود', 'العود آلة قديمة', 'وش رايك في العود', 'ابي عود بخور', 'فقط صورة', 'شكرا', 'بس كذا']) assert.equal(run(x, talk), null, x);
   assert.equal(run('فقط عود', []), null); assert.equal(run('فقط عود', talk.concat(U('وش أحسن بخور للبيت؟'), A('العود الكمبودي من أشهرها.'))), null, 'العود بخورًا بعد موضوع آخر'); assert.equal(run('سوها', talk.slice(0, 3).concat(A('أقدر أسوي لك صورة غلاف للأغنية، تبيها؟'))), null, 'وافق على صورة');
-  assert.equal(run('سوها', [U(P + '\nلحنها'), card()]), null, 'البطاقة أمامه');
+  assert.equal(run('سوها', [U(P + '\nلحنها'), card()]).lyrics, P, 'v-song-here: كانت تذهب للمساعد فينفي البطاقة');
   const at = (o) => [U(P + '\nلحنها'), card(Object.assign({ oud: 2 }, o))], got = (x, o) => { const s = run(x, at(o)); return s && [s.type, s.oud || 0]; };
   for (const [x, w] of [['لحنها مع ايقاع', 0], ['لحنها بالعود مع ايقاع', 1], ['لحن هذي الكلمات بدون عود', 0], ['لحنها بالبيانو', 0], ['ابيها مع ايقاع', 0], ['ابيها عود مع ايقاع', 1], ['لحنها بالعود', 1], ['ابيها بصوت رجال', 2], ['لحنها مع موسيقى', 0], ['لحنها بالعود والربابة', 1], ['لحنها بالعود بس بصوت بنت', 1], ['لحنها عود بس', 2]]) assert.deepEqual(got(x), ['gulf', w], x);
   assert.deepEqual(got('لحنها بالعود فقط', { type: 'nasheed', oud: undefined }), ['gulf', 2]); assert.deepEqual(got('ابيها بصوت رجال', { type: 'nasheed' }), ['nasheed', 0], 'علم مخفيّ لا يحوّل النشيد'); assert.equal(run('لحنها بصوت راجل', at()).voice, 'male');
   for (const x of ['لحنها مع ايقاع', 'ابيها مع ايقاع', 'لحن هذي الكلمات بالدف', 'لحنها نشيد وطني']) assert.deepEqual(got(x, { type: 'nasheed', oud: undefined }), ['gulf', 0], x + ' بعد نشيد');
   for (const [x, w] of [['سوي اغنية لامي بالعود بدون آلات الكترونية', false], ['سوي اغنية لامي بالعود بس خلها سريعة', false], ['سوي اغنية لامي بالعود والربابة بدون طبل', false], ['سوي اغنية لامي بالعود فقط', true], ['سوي اغنية لامي بالعود بدون ايقاع', true]]) { const s = run(x, []); assert.deepEqual([s.topic !== '', s.oud === 2], [true, w], x); }
   assert.deepEqual(got('ابيها خليجيه بالعود', { type: 'shela', oud: undefined }), ['gulf', 1]);
-  for (const x of ['بصوت من؟', 'صوت بنت؟', 'مع ايقاع؟', 'الأغنية حزينة', 'الصوت حزين', 'انا حزين', 'انا بنت', 'ابي الكلمات حزينه', 'ابي اغنية ثانية بصوت بنت', 'صوت رجالي بدون نسائي', 'بدون موسيقى', 'عود', 'يلا', 'سوها']) assert.equal(run(x, at()), null, x);
+  for (const x of ['بصوت من؟', 'صوت بنت؟', 'مع ايقاع؟', 'الأغنية حزينة', 'الصوت حزين', 'انا حزين', 'انا بنت', 'ابي الكلمات حزينه', 'ابي اغنية ثانية بصوت بنت', 'صوت رجالي بدون نسائي', 'بدون موسيقى', 'عود']) assert.equal(run(x, at()), null, x);
   for (const [q, r, go] of [['ابيها حزينه اكثر', 'الأغنية تحتاج كلمات أحزن. تبيني أكتب لك كلمات جديدة حزينة؟', 'يلا'], ['خليها بصوت بنت لو تقدر', 'أقدر أغيّرها لأغنية بصوت بنت. أبدأ؟', 'سوها'], ['ما ابي عود', 'تمام، نشيل العود من الأغنية ونخليها إيقاع فقط. أبدأ؟', 'ابدا'], ['ابيها عود فقط', 'العود فقط أهدأ، وأنصحك بالإيقاع. أسويها مع إيقاع؟', 'يلا'],
     ['وش احسن عود للبيت', 'أفضل أنواع العود للبيت: الكمبودي والهندي.', 'ابي عود خليجي'], ['ابي عود فقط', 'الأغنية بالعود فقط بتكون هادية زيادة. أضيف لها آلات ثانية؟', 'يلا'], ['ابي عود فقط', 'خلها عود فقط، أو أغيرها لشيلة؟', 'سوها'], ['ابي عود فقط', 'بالعود فقط بتطلع هادية، تبيها مع موسيقى أكثر؟', 'يلا'], ['رشح لي اغاني للسيارة', 'تفضل: أغاني راشد الماجد وحسين الجسمي.', 'ابي اماراتي'], ['كيف اغير صوت مها؟', 'من الإعدادات، اختر الصوت الذي يعجبك.', 'ابي صوت بنت'],
     ['متى العودة للمدارس', 'العودة للمدارس 25 أغسطس.', 'يلا'], ['اكتب لي كلمات اغنية ثانية حزينه عن الفراق', 'تفضل كلمات الأغنية:\nفي الليل أمشي وحدي بلا رفيق\nوأنظر إلى النجوم البعيدة\nأتذكر وجهك حين رحلت\nوأبكي على باب الدار', 'بصوت بنت']]) assert.equal(run(go, at().concat(U(q), A(r))), null, r);
@@ -400,6 +400,9 @@ test('٣٢ رُفضت الأغنية: البطاقة تعرض السطر وبد�
     const s = { id: 'sgF', state: 'form', lyrics: lyr, type: 'gulf', voice: 'male', mood: 'happy', err: 'songEBlocked', fix: [f] }, e = app({ projects: [{ id: 'p', messages: [{ role: 'assistant', content: 'x', cards: { kind: 'song', song: s } }] }], server: () => J({ error: 'song_blocked' }, 422) });
     e.card(e.song()).btn(AR.songFixGo).fire('click'); await until(() => e.calls.length, 'أُرسلت'); assert.equal(e.calls[0].body.lyrics, out);
   }
+  // كلمات أغنية منشورة: زرّ «كلمات غيرها» جاهز بفكرتها
+  const h = app({ server: (c) => (c.op === 'create' ? J({ error: 'song_copy', idea: 'شوق لأمّ غائبة' }, 422) : J({ title: 'شوق', lyrics: 'سطر جديد\nسطر ثاني جديد' })) }); h.win.omranSongSend('لحّن هذي الكلمات:\n' + L); h.card(h.song()).btn(AR.songMake).fire('click'); await until(() => h.song().err, 'منشورة');
+  assert.equal(h.song().lyrics, L); h.card(h.song()).btn(AR.songRewrite).fire('click'); await until(() => h.song().lyrics !== L, 'كُتبت'); assert.equal(h.calls.find((c) => c.op === 'write').body.topic, 'شوق لأمّ غائبة'); assert.equal(h.song().err, '');
   // الضيف: يُطلب دخوله ولا تتغيّر كلمة
   const g = app({ token: '', projects: [{ id: 'p', messages: [{ role: 'assistant', content: 'x', cards: { kind: 'song', song: { id: 'sgG', state: 'form', lyrics: L, err: 'songEBlocked', fix } } }] }] }); g.card(g.song()).btn(AR.songFixGo).fire('click'); assert.equal(g.log.login, 1); assert.equal(g.song().lyrics, L); assert.equal(g.song().fix.length, 1);
 });
@@ -528,4 +531,38 @@ test('١٩ زرّ التشغيل لا يسكت (المالك: «الزر الت�
   const x = mk({ server: slow, fail: (k) => k === 1 && 'NotSupportedError' }); x.idb['song-s1'] = new Blob(['x']); x.idb['song-s2'] = new Blob(['x']); x.tap(); await until(() => c1, 'استبدال'); x.tap(1); await until(() => x.play(1).textContent === '❚❚', 'الثانية'); c1(); await new Promise((r) => setTimeout(r, 30)); assert.equal(x.o.player.paused, false); assert.equal(x.play(1).textContent, '❚❚');
   c1 = null; const y = mk({ server: slow }); y.idb['song-s2'] = new Blob(['x']); y.tap(1); await until(() => y.o.plays === 1, 'الثانية'); y.tap(); await until(() => c1, 'تنزيل'); y.tap(1); assert.equal(y.o.player.paused, true); c1(); await until(() => y.play().textContent === '❚❚', 'الأولى بعد تنزيلها');
   c1 = null; const z = mk({ server: slow, fail: (k) => k === 1 && 'NotSupportedError' }); z.idb['song-s1'] = new Blob(['x']); z.tap(); await until(() => c1, 'استبدال'); z.ctx.mahaCallActive = true; c1(); await until(() => z.has('songCallOn'), 'مكالمة'); assert.equal(z.o.plays, 1);
+});
+
+test('٣٣ راب ودي جي: بأيّ صياغة، على القصيدة وبعد البطاقة، والدي جي المستأجَر ليس أغنية', () => {
+  const P = 'يا دار زايد فيك طاب المقام\nوالليل من نورك تجلى الظلام\nمشيت دربي والهوى لي امام\nوالقلب يهوى فيك كل السلام';
+  const go = (x, m) => { const a = app({ projects: [{ id: 'p', messages: m || [] }] }); return a.win.omranSongSend(x) ? a : null; };
+  for (const [q, type] of [['سوها راب', 'rap'], ['سوها دي جي', 'dj'], ['ابيها دي جي', 'dj'], ['سوها اغنية راب', 'rap'], ['سوها ريمكس', 'dj'], ['make it a rap', 'rap'], ['لحن هذي الكلمات دي جي', 'dj']])
+    for (const x of [P + '\n' + q, q + '\n' + P]) { const s = go(x).song(); assert.deepEqual([s.type, s.lyrics], [type, P], x); }
+  const f = () => [{ role: 'user', content: 'x' }, { role: 'assistant', content: 'c', cards: { kind: 'song', song: { id: 's0', state: 'form', lyrics: P, type: 'gulf', voice: 'male', mood: 'happy' } } }];
+  for (const [q, type] of [['سوها راب', 'rap'], ['ابيها دي جي', 'dj']]) { const s = go(q, f()).song(); assert.deepEqual([s.type, s.lyrics], [type, P], q); }
+  assert.equal(go('سوي اغنية راب عن دبي').song().type, 'rap'); assert.equal(go(P + '\nسوها اغنية بدون دي جي').song().type, 'gulf');
+  for (const q of ['ابي دي جي لحفلة عرس', 'كم سعر الدي جي', 'شو يعني راب', 'سوي بوستر دي جي', 'سوي لي برنامج حفل فيه دي جي', 'اكتب لي راب']) assert.equal(go(q), null, q);
+  /* «عود فقط» ثمّ «دي جي»: الاختيار يصير «العود يقود» */
+  const a = go(P + '\nسوها اغنية عود فقط'), c = a.card(a.song()); assert.equal(a.song().oud, 2); c.btn('🎧 ' + AR.songTDj).fire('click'); assert.deepEqual([a.song().type, a.song().oud], ['dj', 2]); assert.deepEqual([AR.songOLead, AR.songOSolo].map((x) => c.all((n) => n.tagName === 'BUTTON' && n.textContent.includes(x))[0].attrs['aria-pressed']), ['true', 'false']);
+  /* ما وجدته المراجعة: النفي والموضوع والشخص ليست أسلوبًا، والرموز لا تحجبه، ولا بيت يضيع، ولا مهمّة أخرى تُخطف */
+  for (const [q, type] of [['سوها شيلة ما ابي راب', 'shela'], ['سوها شيلة ما فيها دي جي', 'shela'], ['make it a song without any rap', 'gulf'], ['سوها شيلة لصديقي الدي جي', 'shela'], ['سوها شيلة ريمكس', 'dj'], ['سوها راب🔥', 'rap'], ['سوها «دي-جي»', 'dj'], ['سوها هيب هوب', 'rap'], ['make it rap', 'rap']]) { const s = go(P + '\n' + q).song(); assert.deepEqual([s.type, s.lyrics], [type, P], q); }
+  const V = P + '\nوخلي الدي جي يعلي غنانا بسلام'; assert.deepEqual([go(V + ' سوها راب').song().type, go(V + ' سوها راب').song().lyrics], ['rap', V]);
+  for (const [q, type] of [['ابي راب', 'rap'], ['ابي دي جي', 'dj'], ['سوها DJ', 'dj'], ['make it rap', 'rap']]) { const s = go(q, f()).song(); assert.deepEqual([s.type, s.lyrics], [type, P], q); }
+  for (const q of ['سوي شيلة عن مزارع يحب الراب', 'سوي شيلة مدح لدي جي خالد']) assert.equal(go(q).song().type, 'shela', q);
+  for (const q of ['سوي راب دجاج', 'ابي دي جي عن طريق النت', 'make a remix button', 'make a rap album cover', 'remix it', 'عندي حفلة تخرج\nابي قاعة في دبي\nوابي دي جي']) assert.equal(go(q), null, q);
+});
+
+test('٣٤ البطاقة مفتوحة والمساعد «ما أنشأت بطاقة»: «ابدا» و«وينها» تفتحانها ثانية، ونفيه يصير البطاقة', () => {
+  const P = 'يا دار زايد فيك طاب المقام\nوالليل من نورك تجلى الظلام\nمشيت دربي والهوى لي امام\nوالقلب يهوى فيك كل السلام', N = require('../api/_lib/song-note.js');
+  const no = 'ما عندي أداة تولّد الأغنية الصوتية هنا، لذلك ما أقدر أنفّذ التسجيل. **وقولي «جهّزت لك بطاقة الأغنية» كان خطأ؛ ما أنشأت بطاقة ولا تسجيلًا.** أعتذر عن تضييع وقتك وتكرار الطلب عليك.\n\nينقصني أداة لتوليد الغناء الصوتي؛ الأدوات المتاحة هنا ما تتيح تسجيل كلماتك بصوت إماراتي مع العود.';
+  const U = (content) => ({ role: 'user', content }), A = (content) => ({ role: 'assistant', content }), base = () => [U(P + '\nسولي اغنيه بالعود'), Object.assign(A('جهّزت لك بطاقة الأغنية — راجع الكلمات واختر اللحن 👇'), { _sys: 'song', cards: { kind: 'song', song: { id: 's0', state: 'form', lyrics: P, type: 'gulf', voice: 'female', mood: 'love', oud: 1, dial: 'sa' } } })];
+  const run = (q, ms) => { const a = app({ projects: [{ id: 'p', messages: ms }] }); return a.win.omranSongSend(q) ? a.song() : null; };
+  for (const q of ['ابدا', 'نفذ', 'وينها', 'وين الاغنية؟', 'ليش ما سويتها', 'ما اشوف البطاقة', 'ابي اسمعها', 'شو اسوي الحين']) for (const ms of [base(), base().concat(U('ابدا'), A(no))]) { const s = run(q, ms); assert.deepEqual(s && [s.lyrics, s.state, s.oud, s.voice, s.mood, s.dial], [P, 'form', 1, 'female', 'love', 'sa'], q); }
+  for (const q of ['شكرا', 'تمام', 'سوي لي صورة', 'وين الفيديو', 'مافي مشكلة', 'لا تسويها', 'سوها عرض بوربوينت', 'كم السعر', 'ابي الاغنية الاصلية']) assert.equal(run(q, base()), null, q);
+  assert.equal(run('وينها', base().concat(U('وش رايك في القصيده'), A('جميلة وموزونة.'))), null, 'كلام آخر بعدها');
+  /* ما فات الواجهة فنفاه المساعد: ردّه نفسه يصير البطاقة، بلا إنشاء ولا خصم */
+  const a = app({ projects: [{ id: 'p', messages: base() }] }), ms = a.state.projects[0].messages; assert.ok(!a.win.omranSongSend('تمام')); ms.push(U('تمام'), A(no)); assert.equal(a.win.omranSongAfter('p'), true);
+  assert.equal(ms.length, 4); assert.deepEqual([ms[3].cards.song.lyrics, ms[3].cards.song.voice, /ما أنشأت/.test(ms[3].content)], [P, 'female', false]); assert.equal(a.calls.length, 0);
+  const b = app({ projects: [{ id: 'p', messages: base() }] }), mb = b.state.projects[0].messages; b.win.omranSongSend('شكرا'); mb.push(U('شكرا'), A('العفو.')); assert.equal(b.win.omranSongAfter('p'), false);
+  assert.match(N.turnNote('ليش ما سويتها', base().concat(U('ليش ما سويتها'))), /ردّ سابق لك فذاك الردّ هو الخطأ/); assert.equal(N.turnNote('شو الطقس', [U('شو الطقس')]), '');
 });

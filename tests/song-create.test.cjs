@@ -250,7 +250,8 @@ test('١٣ كتابة الكلمات: مجّانيّة بحصّة يوميّة،
     assert.deepEqual(r.json, { title: 'سلامتك', to: 'أمي موزة', lyrics: 'سطر أوّل جميل\nسطر ثانٍ جميل' }); assert.equal(w.log.spends, 0);
   });
   await inWorld({ text: null }, async (w) => { const r = await w.call('write', { topic: 'أغنية' }); assert.equal(r.json.error, 'song_write_failed'); assert.equal(w.log.writeBack, 1); });
-  await inWorld({ text: { refuse: 'copy' } }, async (w) => { assert.equal((await w.call('write', { topic: 'كلمات أغنية مشهورة' })).json.error, 'song_copy'); });
+  // v-song-only-two: طلب كلمات أغنية مشهورة لا يُرفض — تُكتب كلمات جديدة عن فكرتها
+  await inWorld({ text: { refuse: 'copy', title: 'ليل', lyrics: 'سطر جديد جميل\nسطر ثانٍ جديد' } }, async (w) => { assert.equal((await w.call('write', { topic: 'كلمات أغنية مشهورة' })).json.lyrics, 'سطر جديد جميل\nسطر ثانٍ جديد'); });
   await inWorld({ writeGate: { allowed: false, reason: 'limit' } }, async (w) => { assert.equal((await w.call('write', { topic: 'أغنية' })).json.error, 'song_write_limit'); });
 });
 
@@ -316,6 +317,24 @@ test('١٩ رُفضت مع ذلك: الأسطر المانعة وبديل كلّ
   await inWorld({ text: { refuse: 'copy' } }, async (w) => { assert.equal((await w.call('create', good)).code, 200, 'قصيدة معروفة قبلها المحرّك تُغنّى'); });
   // بديل يصير آية يُهمل كلّه
   await inWorld({ text: (b) => (isFix(b) ? { lines: [{ n: 1, to: 'قل هو الله أحد' }] } : { refuse: 'unsafe' }) }, async (w) => { assert.deepEqual((await w.call('create', good)).json, { error: 'song_unsafe' }); });
+});
+
+test('٢٠ المالك: «فقط القرآن وكلام السب مايستوي»: لا منع ثالث من فاحصنا، وحجبه مرّة لا يرفض، والمنشورة لها مخرج', async () => {
+  let rules = '', n = 0;
+  await inWorld({ text: (b) => { rules = b.contents[0].parts[0].text; return ++n === 1 ? { raw: { promptFeedback: { blockReason: 'SAFETY' } } } : { refuse: '' }; } }, async (w) => { const r = await w.call('create', good); assert.equal(r.code, 200); assert.equal(w.log.text, 2); assert.equal(w.log.spends, 1); });
+  assert.match(rules, /ONLY if it contains abusive language/); assert.match(rules, /Nothing else is unsafe/); assert.match(rules, /"quran" if the words are verses/); assert.ok(!/drugs|terrorism|sexual/.test(rules));
+  for (const refuse of ['violence', 'copy', 'politics', '']) await inWorld({ text: { refuse } }, async (w) => { assert.equal((await w.call('create', good)).code, 200, refuse); });
+  for (const [refuse, error] of [['quran', 'song_quran'], ['unsafe', 'song_unsafe']]) await inWorld({ text: { refuse } }, async (w) => { const r = await w.call('create', good); assert.equal(r.json.error, error); assert.equal(w.log.spends + w.log.engine.length, 0); });
+  await inWorld({ text: { refuse: 'copy', theme: 'شوق لأمّ غائبة' }, engine: async () => ({ status: 200, body: {} }) }, async (w) => { const r = await w.call('create', good); assert.deepEqual(r.json, { error: 'song_copy', idea: 'شوق لأمّ غائبة' }); assert.equal((await w.call('status', { job: JOB })).json.idea, 'شوق لأمّ غائبة'); assert.equal(w.balance, 100); });
+});
+
+test('٢١ راب ودي جي: وصف المحرّك لكلّ نوع، و«عود فقط» لا يلغي إيقاع الدي جي', () => {
+  const S = require('../api/_lib/song.js'), sections = S.splitSections(good.lyrics), p = (o) => S.buildPrompt(Object.assign({ sections, voice: 'male', mood: 'happy' }, o));
+  const rap = p({ type: 'rap' }), dj = p({ type: 'dj', voice: 'female', dial: 'sa' });
+  assert.match(rap, /hip-hop.*Emirati Khaleeji \(Gulf Arab\) male rapper.*rapping in Arabic/); assert.match(rap, /\nRap the lyrics below exactly/); assert.doesNotMatch(rap, /melismatic|spoken parts/);
+  assert.match(dj, /DJ track.*Saudi Khaleeji \(Gulf Arab\) female lead singer.*singing in Arabic/); assert.match(dj, /\nSing the lyrics below/); assert.doesNotMatch(dj, /melismatic/);
+  assert.match(p({ type: 'dj', oud: 2 }), /DJ track.*prominent oud/); assert.doesNotMatch(p({ type: 'dj', oud: 2 }), /ONLY instrument/); assert.match(p({ type: 'rap', oud: 2 }), /ONLY instrument.*rapped/);
+  assert.match(p({ type: 'rap', plain: true }), /a male lead vocalist rapping/); assert.match(p({ type: 'gulf' }), /\nSing the lyrics/);
 });
 
 test('١٤ السعر من جدول النقاط، وليس في رصيد «صور وفيديو»، والمتغيّرات موصوفة', () => {
