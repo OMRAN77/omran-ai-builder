@@ -400,6 +400,9 @@ test('٣٢ رُفضت الأغنية: البطاقة تعرض السطر وبد�
     const s = { id: 'sgF', state: 'form', lyrics: lyr, type: 'gulf', voice: 'male', mood: 'happy', err: 'songEBlocked', fix: [f] }, e = app({ projects: [{ id: 'p', messages: [{ role: 'assistant', content: 'x', cards: { kind: 'song', song: s } }] }], server: () => J({ error: 'song_blocked' }, 422) });
     e.card(e.song()).btn(AR.songFixGo).fire('click'); await until(() => e.calls.length, 'أُرسلت'); assert.equal(e.calls[0].body.lyrics, out);
   }
+  // كلمات أغنية منشورة: زرّ «كلمات غيرها» جاهز بفكرتها
+  const h = app({ server: (c) => (c.op === 'create' ? J({ error: 'song_copy', idea: 'شوق لأمّ غائبة' }, 422) : J({ title: 'شوق', lyrics: 'سطر جديد\nسطر ثاني جديد' })) }); h.win.omranSongSend('لحّن هذي الكلمات:\n' + L); h.card(h.song()).btn(AR.songMake).fire('click'); await until(() => h.song().err, 'منشورة');
+  assert.equal(h.song().lyrics, L); h.card(h.song()).btn(AR.songRewrite).fire('click'); await until(() => h.song().lyrics !== L, 'كُتبت'); assert.equal(h.calls.find((c) => c.op === 'write').body.topic, 'شوق لأمّ غائبة'); assert.equal(h.song().err, '');
   // الضيف: يُطلب دخوله ولا تتغيّر كلمة
   const g = app({ token: '', projects: [{ id: 'p', messages: [{ role: 'assistant', content: 'x', cards: { kind: 'song', song: { id: 'sgG', state: 'form', lyrics: L, err: 'songEBlocked', fix } } }] }] }); g.card(g.song()).btn(AR.songFixGo).fire('click'); assert.equal(g.log.login, 1); assert.equal(g.song().lyrics, L); assert.equal(g.song().fix.length, 1);
 });

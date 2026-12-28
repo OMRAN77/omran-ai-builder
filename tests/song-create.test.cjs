@@ -250,7 +250,8 @@ test('١٣ كتابة الكلمات: مجّانيّة بحصّة يوميّة،
     assert.deepEqual(r.json, { title: 'سلامتك', to: 'أمي موزة', lyrics: 'سطر أوّل جميل\nسطر ثانٍ جميل' }); assert.equal(w.log.spends, 0);
   });
   await inWorld({ text: null }, async (w) => { const r = await w.call('write', { topic: 'أغنية' }); assert.equal(r.json.error, 'song_write_failed'); assert.equal(w.log.writeBack, 1); });
-  await inWorld({ text: { refuse: 'copy' } }, async (w) => { assert.equal((await w.call('write', { topic: 'كلمات أغنية مشهورة' })).json.error, 'song_copy'); });
+  // v-song-only-two: طلب كلمات أغنية مشهورة لا يُرفض — تُكتب كلمات جديدة عن فكرتها
+  await inWorld({ text: { refuse: 'copy', title: 'ليل', lyrics: 'سطر جديد جميل\nسطر ثانٍ جديد' } }, async (w) => { assert.equal((await w.call('write', { topic: 'كلمات أغنية مشهورة' })).json.lyrics, 'سطر جديد جميل\nسطر ثانٍ جديد'); });
   await inWorld({ writeGate: { allowed: false, reason: 'limit' } }, async (w) => { assert.equal((await w.call('write', { topic: 'أغنية' })).json.error, 'song_write_limit'); });
 });
 
@@ -316,6 +317,15 @@ test('١٩ رُفضت مع ذلك: الأسطر المانعة وبديل كلّ
   await inWorld({ text: { refuse: 'copy' } }, async (w) => { assert.equal((await w.call('create', good)).code, 200, 'قصيدة معروفة قبلها المحرّك تُغنّى'); });
   // بديل يصير آية يُهمل كلّه
   await inWorld({ text: (b) => (isFix(b) ? { lines: [{ n: 1, to: 'قل هو الله أحد' }] } : { refuse: 'unsafe' }) }, async (w) => { assert.deepEqual((await w.call('create', good)).json, { error: 'song_unsafe' }); });
+});
+
+test('٢٠ المالك: «فقط القرآن وكلام السب مايستوي»: لا منع ثالث من فاحصنا، وحجبه مرّة لا يرفض، والمنشورة لها مخرج', async () => {
+  let rules = '', n = 0;
+  await inWorld({ text: (b) => { rules = b.contents[0].parts[0].text; return ++n === 1 ? { raw: { promptFeedback: { blockReason: 'SAFETY' } } } : { refuse: '' }; } }, async (w) => { const r = await w.call('create', good); assert.equal(r.code, 200); assert.equal(w.log.text, 2); assert.equal(w.log.spends, 1); });
+  assert.match(rules, /ONLY if it contains abusive language/); assert.match(rules, /Nothing else is unsafe/); assert.match(rules, /"quran" if the words are verses/); assert.ok(!/drugs|terrorism|sexual/.test(rules));
+  for (const refuse of ['violence', 'copy', 'politics', '']) await inWorld({ text: { refuse } }, async (w) => { assert.equal((await w.call('create', good)).code, 200, refuse); });
+  for (const [refuse, error] of [['quran', 'song_quran'], ['unsafe', 'song_unsafe']]) await inWorld({ text: { refuse } }, async (w) => { const r = await w.call('create', good); assert.equal(r.json.error, error); assert.equal(w.log.spends + w.log.engine.length, 0); });
+  await inWorld({ text: { refuse: 'copy', theme: 'شوق لأمّ غائبة' }, engine: async () => ({ status: 200, body: {} }) }, async (w) => { const r = await w.call('create', good); assert.deepEqual(r.json, { error: 'song_copy', idea: 'شوق لأمّ غائبة' }); assert.equal((await w.call('status', { job: JOB })).json.idea, 'شوق لأمّ غائبة'); assert.equal(w.balance, 100); });
 });
 
 test('١٤ السعر من جدول النقاط، وليس في رصيد «صور وفيديو»، والمتغيّرات موصوفة', () => {

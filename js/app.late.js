@@ -16695,11 +16695,15 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
       if(r.ok && r.headers.get('X-Song')){ var got = await unframe(r); await done(id, job, got.meta, got.blob); return; }
       var d = await json(r);
       if(r.ok || (r.status >= 500 && !d.error)) await follow(id, job); // المعرّف نفسه يعمل بعد، أو بوّابة قطعت الردّ
-      else over(id, job, errKey(d.error, r.status), d.fix);
+      else over(id, job, errKey(d.error, r.status), d.fix, d.idea);
     }catch(e){ __swallow(e, 'song:make'); await follow(id, job); }
     finally{ delete live[id]; refresh(id); wallet(); }
   }
-  function over(id, job, err, fix){ mark(job, false); set(id, { state: 'form', job: '', err: err || '', fix: fixOf(fix) }); }
+  function over(id, job, err, fix, idea){
+    var o = { state: 'form', job: '', err: err || '', fix: fixOf(fix) };
+    if(idea && typeof idea === 'string') o.topic = idea.slice(0, 200); // أغنية منشورة: «✍️ كلمات غيرها» المجّانيّ في البطاقة يكتب غيرها عن الفكرة نفسها
+    mark(job, false); set(id, o);
+  }
   /* v-song-norefuse: الأسطر التي أوقفت الأغنية واقتراح بدل كلّ منها — لا تُبدَّل إلّا بضغطته */
   function fixOf(f){
     var l = (Array.isArray(f) ? f : []).filter(function(x){ return x && typeof x.from === 'string' && typeof x.to === 'string' && x.from && x.to && x.from.length <= MAX && x.to.length <= MAX; }).slice(0, 6).map(function(x){ return { from: x.from, to: x.to }; });
@@ -16723,7 +16727,7 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
           if(r.status === 404) break;
         }catch(e){ __swallow(e, 'song:fetch'); }
       }
-      else if(d && d.state === 'failed'){ over(id, job, errKey(d.error), d.fix); return; }
+      else if(d && d.state === 'failed'){ over(id, job, errKey(d.error), d.fix, d.idea); return; }
       else if(d && d.state === 'sent') break;
       else if(d && d.state === 'unknown' && ++miss >= 3) break;
       d = null;
