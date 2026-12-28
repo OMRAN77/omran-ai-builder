@@ -37,6 +37,9 @@ const OUD = 'a traditional Emirati oud session (jalsa): the oud leads throughout
 /* «فقط عود»: صوت وعود، ولا شيء غيرهما */
 const SOLO = 'an intimate acoustic recording of vocals and one solo Arabic oud, in the style of a traditional Emirati oud session. The oud is the ONLY instrument from the first second to the last: a short oud introduction, oud phrases between verses and an oud ending. Strictly no percussion, no drums, no hand claps, no strings, no qanun, no bass, no piano, no synthesizers, no electronic sounds and no backing track';
 const VOICES = { male: 'a male lead vocalist', female: 'a female lead vocalist', group: 'a group of singers in unison' };
+/* v-song-gulf-voice (المالك: «الي اريده أصوات خليجيه»): دليل المحرّك يطلب الجنس والطبقة وخامة الصوت، وكان يصله «مغنٍّ رجل» وحدها. للكلمات العربيّة غير النشيد. قوائم ثابتة، بلا اسم فنّان */
+const DIALECTS = { ae: 'Emirati', sa: 'Saudi', kw: 'Kuwaiti', qa: 'Qatari', bh: 'Bahraini', om: 'Omani' };
+const SINGERS = { male: 'a native % Khaleeji (Gulf Arab) male lead singer with a warm, deep baritone voice', female: 'a native % Khaleeji (Gulf Arab) female lead singer with a rich, warm mezzo-soprano voice', group: 'a group of native % Khaleeji (Gulf Arab) singers in unison with full, warm voices' };
 const MOODS = { happy: 'joyful and celebratory', calm: 'calm and gentle', sad: 'sad and emotional', strong: 'energetic and powerful', love: 'tender and loving' };
 const pick = (map, v, dflt) => (Object.prototype.hasOwnProperty.call(map, String(v || '')) ? String(v) : dflt);
 
@@ -102,9 +105,20 @@ function tongue(lyrics, type) {
   if (ar / all < 0.6 || /[\u0679\u067E\u0686\u0688\u0691\u06A9\u06AF\u06BA\u06BE\u06C1\u06CC\u06D2]/.test(lyrics)) return 'in the exact language the lyrics are written in, with native pronunciation';
   return type === 'nasheed' ? 'in Arabic with clear classical pronunciation' : 'in Arabic with an authentic Gulf (Emirati) accent';
 }
+/* كلمات مصريّة أو شاميّة أو مغربيّة واضحة ولم يختر لهجة: تبقى كما كانت، لا تُنطق خليجيّة */
+const OTHER_RE = /(?:^|\s)(?:عايز|عاوز|عايزه|ازاي|دلوقتي|كده|اوي|النهارده|بحبك|مفيش|هلق|هيك|بدي|كتير|منيح|بزاف|ديالي|دابا|واش|كيفاش|برشا)(?=\s|$)/;
+const isArabic = (lyrics) => /^in Arabic/.test(tongue(String(lyrics).replace(/[\u0686\u06AF]/g, 'ج'), 'gulf')); // «شلونچ» خليجيّة: چ وگ وحدهما ليستا لغة أخرى
+/** المغنّي ولغته: صوت خليجيّ بلهجة بلده للكلمات العربيّة، والنشيد وغير العربيّ كما كانا */
+function vocals(o, lyrics) {
+  if (o.type === 'nasheed' || !isArabic(lyrics) || (!o.dial && OTHER_RE.test(norm(lyrics)))) return VOICES[o.voice] + ' singing ' + tongue(lyrics, o.type);
+  const d = DIALECTS[pick(DIALECTS, o.dial, 'ae')], bright = o.type === 'kids' || o.type === 'ad';
+  return SINGERS[o.voice].replace('%', d) + (bright ? ' and a bright, friendly tone' : ' and an emotional, slightly husky timbre') + (o.type === 'shela' || bright ? '' : ', phrasing the traditional Khaleeji way with graceful melismatic turns at the ends of lines')
+    + ', singing in Arabic with an authentic Gulf (' + d + ') accent. Colloquial words are pronounced as ' + d + ' people say them (for example qaf as a hard g), never with an Egyptian, Levantine or formal newsreader accent';
+}
 function buildPrompt(o) {
   const secs = seconds(o.sections, o.type);
-  return 'Create a ' + secs + '-second song: ' + (!o.oud || o.type === 'nasheed' ? TYPES[o.type] : o.oud === 2 ? SOLO + (o.type === 'shela' ? '; the poem is chanted like a sheila' : o.type === 'kids' ? '; simple and easy for children to sing along to' : o.type === 'ad' ? '; a short catchy advertising song with a hook that repeats the main line' : o.type === 'pop' ? '; with a memorable chorus' : '') : o.type === 'gulf' ? OUD : TYPES[o.type] + ', with a prominent oud') + '. Mood: ' + MOODS[o.mood] + '. Vocals: ' + VOICES[o.voice] + ' singing ' + tongue(o.sections.map((s) => s.lines.join(' ')).join(' '), o.type) + '.\n'
+  const lyrics = o.sections.map((s) => s.lines.join(' ')).join(' '), local = (s) => (o.dial && isArabic(lyrics) ? s.replace('Emirati', DIALECTS[pick(DIALECTS, o.dial, 'ae')]) : s);
+  return 'Create a ' + secs + '-second song: ' + local(!o.oud || o.type === 'nasheed' ? TYPES[o.type] : o.oud === 2 ? SOLO + (o.type === 'shela' ? '; the poem is chanted like a sheila' : o.type === 'kids' ? '; simple and easy for children to sing along to' : o.type === 'ad' ? '; a short catchy advertising song with a hook that repeats the main line' : o.type === 'pop' ? '; with a memorable chorus' : '') : o.type === 'gulf' ? OUD : TYPES[o.type] + ', with a prominent oud') + '. Mood: ' + MOODS[o.mood] + '. Vocals: ' + vocals(o, lyrics) + '.\n'
     + 'Sing the lyrics below exactly as written, every word, in this order. Do not add, translate, replace or skip any words, and do not add spoken parts. Start singing within the first 8 seconds. Every word must be clearly intelligible above the music.\n\n'
     + 'Lyrics:\n' + o.sections.map((s) => '[' + s.tag + ']\n' + s.lines.join('\n')).join('\n\n');
 }
@@ -138,7 +152,7 @@ async function writeLyrics(o) {
   const d = await askJson([
     'You are an award-winning Gulf Arab lyricist. Write original song lyrics for the request below.',
     'Kind: ' + o.type + ' (gulf = Khaleeji song, shela = Gulf sheila poem, nasheed = Islamic nasheed, kids = children\'s song, pop = pop song, ad = short advertising jingle). Mood: ' + o.mood + '.',
-    'Write in the language and dialect of the request; Gulf Arabic requests get natural Emirati/Gulf dialect (nasheed: simple classical Arabic). One rhyme per section, short singable lines of 3 to 7 words, warm concrete images, no cliches and no invented facts about the person.',
+    'Write in the language and dialect of the request; Gulf Arabic requests get natural ' + (DIALECTS[pick(DIALECTS, o.dial, 'ae')]) + '/Gulf dialect (nasheed: simple classical Arabic). One rhyme per section, short singable lines of 3 to 7 words, warm concrete images, no cliches and no invented facts about the person.',
     'Structure: ' + (o.type === 'ad' ? 'one chorus of 4 lines that contains the business name.' : 'verse of 4 lines, chorus of 4 lines, verse of 4 lines.') + ' Separate sections with an empty line. No section labels.',
     'If the request names a person (for example "for my mother Mouza"), use the name naturally in the chorus and return it in "to" as a dedication exactly as a caller would write it (for example "أمي موزة"); otherwise "to" is "".',
     RULES,
@@ -258,7 +272,7 @@ async function opWrite(req, res, body, user) {
     if (gate && gate.reason === 'limit') res.status(429).json({ error: 'song_write_limit' }); else res.status(401).json({ error: 'auth_required' });
     return;
   }
-  const d = await writeLyrics({ topic, type: pick(TYPES, body.type, 'gulf'), mood: pick(MOODS, body.mood, 'happy') });
+  const d = await writeLyrics({ topic, type: pick(TYPES, body.type, 'gulf'), mood: pick(MOODS, body.mood, 'happy'), dial: pick(DIALECTS, body.dial, '') });
   if (!d) { await usage.refundCustom(body.token, null, null, 'song-write'); res.status(503).json({ error: 'song_write_failed' }); return; }
   if (d.refuse) { res.status(422).json({ error: REFUSE[d.refuse] }); return; }
   res.status(200).json(d);
@@ -316,7 +330,7 @@ async function opCreate(req, res, body, user, t0) {
       return;
     }
     if (!pay.owner) ticket = await require('./image-hold.js').openTicket(user, cost, pay);
-    const out = await compose(buildPrompt({ sections, type, voice, mood, oud: body.oud === 2 ? 2 : body.oud === 1 ? 1 : 0 }), Math.max(60000, FN_BUDGET_MS - (Date.now() - t0)));
+    const out = await compose(buildPrompt({ sections, type, voice, mood, dial: pick(DIALECTS, body.dial, ''), oud: body.oud === 2 ? 2 : body.oud === 1 ? 1 : 0 }), Math.max(60000, FN_BUDGET_MS - (Date.now() - t0)));
     if (out.fail) {
       if (!out.billed) { await release(kv, held); held = null; }
       await giveBack();
