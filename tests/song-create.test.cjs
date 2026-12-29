@@ -434,9 +434,8 @@ test('٢٨ v-song-full: أغنية كاملة بلازماتها — تراب و
   });
 });
 
-test('٢٩ v-song-cover: وصف مشهد الغلاف يأتي مع الأغنية من نداء الفاحص نفسه — لاتينيّ قصير', async () => {
-  const S = require('../api/_lib/song.js'); assert.equal(S.artOf('A palm — نور in\u0000 an alley ' + 'x'.repeat(500)).length, 300); assert.match(S.artOf('A palm نور'), /^A palm$/); assert.equal(S.artOf(null), '');
-  await inWorld({ text: { refuse: '', title: 'سلامتك', art: 'A palm grove under a full moon', sections: [] } }, async (w) => {
-    const r = await w.call('create', good); assert.equal(r.code, 200); assert.equal(r.meta.art, 'A palm grove under a full moon'); assert.equal(w.log.text, 1, 'بلا نداء زائد');
+test('٢٩ v-song-cover-ai: مشهد الغلاف قرار مدير فنّيّ مستقلّ وقت الغلاف، لا وصفًا جانبيًّا من فاحص الكلمات', async () => {
+  await inWorld({ text: { refuse: '', title: 'سلامتك', art: 'A palm grove', sections: [] } }, async (w) => {
+    const r = await w.call('create', good); assert.equal(r.code, 200); assert.equal(r.meta.art, undefined); assert.equal(w.log.text, 1, 'بلا نداء زائد مع الأغنية');
   });
 });

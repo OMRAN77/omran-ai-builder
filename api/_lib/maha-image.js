@@ -313,7 +313,7 @@ module.exports = async (req, res) => {
     if (editImageBase64 && extras.length) {
       /* 🧩 دمج عدّة صور — التاريخ (v-merge-faithful، v-merge-identity-lock v1–v3) والقرار (v-merge-faces) في merge-identity.js.
          الصور بترتيب رفع المستخدم (الأساسيّة آخرًا)؛ الأجزاء تُبنى بعد معرفة الوضع الخام أدناه (لقطات الوجوه تحتاج كشفًا). */
-      __mergePhotos = extras.concat([{ data: editImageBase64, mime: editMimeType || 'image/png' }]);
+      __mergePhotos = extras.filter((x) => x.data !== editImageBase64).concat([{ data: editImageBase64, mime: editMimeType || 'image/png' }]); /* v-song-cover-ai: صورة واحدة تصل في الخانتين ← مشهد جديد بأمانة الدمج، لا «تعديل موضعيّ»؛ ولا تُعدّ مرّتين */
       __settleCtx.references = __mergePhotos; /* الحاكم يرى صورة كلّ شخص — والخام أيضًا */
     } else if (editImageBase64) {
       /* v-raw-words: كلمات المستخدم الحرفية (intentText) أولًا في المسارات الإبداعية؛ IMAGE_RAW_CREATIVE=on يرسلها وحدها كتطبيق Gemini */

@@ -131,10 +131,11 @@
       await f.writeFile('song.bin', await u8(song));
       var dur = await probe('song.bin'); if(!(dur > 3)) throw new Error('song duration ' + dur);
       var lp = c.still ? { len: 4, args: stillArgs(d, words) } : loopArgs(durs, d, words), y = 0;
+      var of = c.still && find(c.still), low = !!(of && of.look && of.look.place === 'bottom'); // الاسم أسفل الغلاف ← الكلمات فوق
       span = lp.len; share = words ? 0.15 : 0.85; await run(lp.args);
       if(words){
         var h = Math.round(d.h * (c.shape === 'wide' ? 0.34 : c.still ? 0.28 : 0.24) / 2) * 2, list = cues(c.still ? Object.assign({}, c, { title: '' }) : c, dur), txt = 'ffconcat version 1.0\n', seen = {}, n = 0;
-        y = Math.round(d.h * (c.shape === 'wide' ? 0.63 : c.still ? 0.7 : 0.62));
+        y = Math.round(d.h * (c.shape === 'wide' ? 0.63 : c.still ? (low ? 0.02 : 0.7) : 0.62));
         for(i = 0; i < list.length; i++){
           var q = list[i]; if(!seen['_' + q.t]){ seen['_' + q.t] = 'w' + (n++) + '.png'; await f.writeFile(seen['_' + q.t], await u8(await S.video.draw(q.t, d.w, h))); }
           txt += 'file ' + seen['_' + q.t] + '\nduration ' + q.d + '\n';

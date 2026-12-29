@@ -813,7 +813,7 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
     if(want.oud && want.type !== 'nasheed') song.oud = want.solo ? 2 : 1;
     if(want.dial) song.dial = want.dial;
     if(want.video) song.video = want.video;
-    if(want.cover) song.cover = 1;
+    if(want.cover) song.cover = 1; if(want.pics) Object.assign(song, window.__omranSong.cover.take(want.pics));
     if(want.lyrics.length > maxOf(want.type)) song.err = 'songELong';
     return { role: 'assistant', _sys: 'song', content: tt('songIntro') + (want.again ? '\n«' + tt('songMake') + '» 🎵' : ''), cards: { kind: 'song', song: song } };
   }
@@ -846,8 +846,9 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
       var at = (typeof pendingAttachments !== 'undefined' && pendingAttachments) || [];
       if(at.length){
         var a0 = at[0], tx = at.length === 1 && a0 && !a0.isImage && !a0.isVideoWatch && !a0.isAudioClip && !a0.error && typeof a0.text === 'string' ? cleanWords(a0.text) : '';
-        if(!want.ref || tx.length < 24 || tx.length > 6000 || tx.indexOf('⚠️') === 0) return false;
-        want.lyrics = tx; want.ref = false; want.file = at.slice();
+        if(want.cover && !want.ref && C.attached()){ want.pics = at.slice(); want.file = want.pics; } // «سوّ راب عن … مع غلاف» وصورته: للغلاف
+        else if(!want.ref || tx.length < 24 || tx.length > 6000 || tx.indexOf('⚠️') === 0) return false;
+        else{ want.lyrics = tx; want.ref = false; want.file = at.slice(); }
       }
       var mode = String(window.__omMode || '');
       if(mode === 'cc' || mode.indexOf('image') === 0 || window.__agentModeOn === true) return false;
@@ -984,14 +985,14 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
     mark(job, false);
     if(p && !find(sid)){
       var lines = (Array.isArray(meta.lines) ? meta.lines : []).map(function(l){ return typeof l.s === 'number' ? { t: String(l.t || ''), s: l.s } : { t: String((l && l.t) || '') }; });
-      p.messages.push({ role: 'assistant', content: '🎵 ' + (meta.title || tt('songReady')), cards: { kind: 'song', song: { id: sid, state: 'done', from: id, title: meta.title || '', to: meta.to || '', type: meta.type, voice: meta.voice, mood: meta.mood, art: String(meta.art || '').slice(0, 300), lines: lines, sid: meta.id || '', bytes: blob.size, unsaved: kept ? 0 : 1 } } });
+      p.messages.push({ role: 'assistant', content: '🎵 ' + (meta.title || tt('songReady')), cards: { kind: 'song', song: { id: sid, state: 'done', from: id, title: meta.title || '', to: meta.to || '', type: meta.type, voice: meta.voice, mood: meta.mood, lines: lines, sid: meta.id || '', bytes: blob.size, unsaved: kept ? 0 : 1 } } });
       p.updatedAt = Date.now(); p.lastMsgWasImageEdit = false; touch(p);
     }
-    var cv = (find(id) || {}).cover, vd = (find(id) || {}).video; // «شيلة … مع فيديو»: بطاقة الفيديو تلي الأغنية الأولى، بلا خصم
-    patch(id, { state: 'form', job: '', err: '', made: 1, video: '', cover: '' });
+    var fm = find(id) || {}, cv = fm.cover && (fm.shots ? { ph: fm.ph, shots: fm.shots } : 1), vd = (find(id) || {}).video; // «شيلة … مع فيديو»: بطاقة الفيديو تلي الأغنية الأولى، بلا خصم
+    patch(id, { state: 'form', job: '', err: '', made: 1, video: '', cover: '', ph: '', shots: 0 });
     persist(); refresh(id);
     try{ if(typeof renderAll === 'function') renderAll(true); }catch(e){ __swallow(e, 'song:render'); }
-    if(cv && p && window.__omranSong.cover) window.__omranSong.cover.open(sid);
+    if(cv && p && window.__omranSong.cover) window.__omranSong.cover.open(sid, cv === 1 ? null : cv);
     if(vd && p && window.__omranSong.video) window.__omranSong.video.open(sid, vd === '1' ? '' : vd);
   }
 
