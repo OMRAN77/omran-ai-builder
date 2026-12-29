@@ -42,11 +42,18 @@ const VERB_RE = new RegExp(B + '(?:عدّ?ل(?:ها|ه|ي)?|غيّ?ر(?:ها|ه|
 const NOT_RE = /(?:^|[\s،,.!؟?«"'(])(?:لا|ما|بدون|مو|مب|مش|ليش|ليه|لماذا|كيف|هل|وش|شو|ايش|متى|وين|why|how|what|can|could|don'?t|do\s+not)(?=$|[\s،,.!؟?»"')])/i;
 const CODE_RE = /(كود|الكود|ملف|ملفّ|الصفحة|الصفحه|الواجهة|التطبيق|الزر|المستودع|الخادم|السيرفر|\bcode\b|\bfile\b|\bapp\b|\bbutton\b)/i;
 
+/* v-free-compose (المالك ٢٩ ديسمبر «شوف المزود معطى المستخدم حقه في هذا»): «ارسم صورة تعبّر عن هذا الموضوع… وتشتمل على هذه الصورة» بعد بيتَي شعر.
+   «ارسم/صمّم» ليس فعل تعديل، لكنّه مع إشارة صريحة للصورة المرفقة طلب تركيب عليها — وهو نفس التعديل المجّانيّ. النصّ قبل الأمر (قصيدة، وصف)
+   قد يحمل «لا/ما»، فالنفي والاستفهام يُفحصان حول الأمر وحده لا في النصّ كلّه. */
+const DRAW_RE = new RegExp(B + '(?:[اأ]رسم(?:ها|ه|لي|\\s+لي)?|صمّ?م(?:ها|ه|لي)?|اصنع|[اأ]نشئ|draw|paint|design|create)' + E, 'i');
+const REF_RE = /(?:هذه|هذي|هاذي|هاي)\s+(?:ال)?صور[ةه]|(?:ال)?صور[ةه]\s+(?:ال)?مرفق[ةه]|(?:^|\s)(?:و|ب|ل|ك)?صورتي(?=$|[\s،,.!])|\b(?:this|the\s+attached|attached|my)\s+(?:image|photo|picture)\b/i;
+
 function wantsEdit(text) {
   const t = String(text || '').replace(/\n*\[[^\[\]\n]*\]\s*$/, '').trim();
-  if (!t || t.length > 300) return false;
-  if (/[?؟]\s*$/.test(t) || NOT_RE.test(t) || CODE_RE.test(t)) return false;
-  return VERB_RE.test(t);
+  if (!t || /[?؟]\s*$/.test(t) || CODE_RE.test(t)) return false;
+  if (t.length <= 300 && !NOT_RE.test(t) && VERB_RE.test(t)) return true;
+  const m = t.length <= 600 && REF_RE.test(t) ? DRAW_RE.exec(t) : null;
+  return !!m && !NOT_RE.test(t.slice(Math.max(0, m.index - 12)));
 }
 
 module.exports = { BUCKET, CAP_DEFAULT, cap, take, giveBack, wantsEdit };

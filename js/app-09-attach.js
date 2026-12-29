@@ -4280,6 +4280,11 @@ const __EXPL_EN_STEM = '(?:' + __EXPL_EN_V + '(?:\\s+(?:it|them)\\b|\\s+' + __EX
 const __EXPL_EN_IMP_RE = new RegExp('^(?:(?:please|pls|plz|ok|okay|now|hey|so|just)\\s+)*' + __EXPL_EN_STEM, 'i');
 const __EXPL_POLITE_EN_RE = new RegExp('^(?:can|could|would|will)\\s+you\\s+(?:please\\s+)?' + __EXPL_EN_STEM, 'i');
 const __EXPL_TERM_RE = /(?:^|[^ء-ي])[اإأ]كسبلود[ء-ي]*|\bexploded[\s-]+view\b/i;
+/* v-chat-exploded (لقطة المالك الثانية: «عدّل الصورة وخلّ السيارة مفككة إلى قطع متباعدة» + صورة ← صورة معدّلة، وهو يريد فيديو): حالة التفكيك
+   المطلوبة («خلّها/خلّ السيارة/اجعلها/ابيها… مفكّكة»، «مفكّكة إلى قطع»، «قطع متباعدة») أمر تفكيك صريح كـ«فكّكه» — فيديو لا صورة. والنفي قبلها
+   («لا تخليها مفككة») يمنعه. */
+const __EXPL_STATE_RE = /(?:^|[^ء-ي])[وف]?(?:خل|خلي|خليها|خلها|خله|خليه|اجعل|اجعلها|اجعله|ابيها|أبيها|ابيه|أبيه|ابغاها|أبغاها|اريدها|أريدها|سوها|سويها|حولها|خلهم|خليهم)\s+(?:[^\s،,.!؟?]+\s+){0,2}مفكك(?:[ةه]|ين)?(?![ء-ي])|(?:^|[^ء-ي])مفكك(?:[ةه])?\s+(?:الى|إلى|ل|لل)\s*(?:ال)?(?:قطع|اجزاء|أجزاء|مكونات)|(?:^|[^ء-ي])(?:ال)?قطع\s+(?:ال)?متباعد[ةه]/;
+const __EXPL_NEG_STATE_RE = /(?:^|[^ء-ي])(?:لا|ما|مو|مب|مش|بدون|بلا|دون|من\s+غير)\s+(?:[^\s،,.!؟?]+\s+){0,3}(?:مفكك|متباعد)/;
 function __explObjOk(rest, needObj){
   const r = String(rest || '').replace(/^\s+/, '');
   if(!needObj && __EXPL_END_RE.test(r)) return true;
@@ -4293,11 +4298,11 @@ function omranExplodedAsk(text, hasImage){
   if(!raw) return false;
   const t = raw.replace(/شرَ?َّ?ح/g, 'شررح').replace(/[ً-ْـ]/g, '').trim(); // «فكّكها» = «فككها»، و«شرّح» ≠ «شرح»
   if(__EXPL_HOW_RE.test(t) || __EXPL_CODE_RE.test(t) || __EXPL_ABSTRACT_RE.test(t)) return false;
-  if(__EXPL_NEG_AR_RE.test(t) || __EXPL_NEG_EN_RE.test(t) || __EXPL_NEG_CUT_RE.test(t)) return false;
+  if(__EXPL_NEG_AR_RE.test(t) || __EXPL_NEG_EN_RE.test(t) || __EXPL_NEG_CUT_RE.test(t) || __EXPL_NEG_STATE_RE.test(t)) return false;
   const show = __EXPL_SHOW_RE.test(t), polite = __EXPL_POLITE_AR_RE.test(t) || __EXPL_POLITE_EN_RE.test(t);
   if(!show && (__EXPL_AD_STILL_RE.test(t) || __EXPL_SALE_RE.test(t))) return false; // صورة إعلان بتأثير التفكيك كما كانت
   if(!show && !polite && (__EXPL_Q_ANY_RE.test(t) || __EXPL_EXPLAIN_RE.test(t))) return false; // سؤال/قلق/طلب شرح = جواب بالكلام
-  if(polite || __EXPL_LET_RE.test(t) || __EXPL_TERM_RE.test(t) || __EXPL_ALONE_RE.test(t) || __EXPL_PARTS_RE.test(t) || __EXPL_EN_IMP_RE.test(t)) return true;
+  if(polite || __EXPL_LET_RE.test(t) || __EXPL_STATE_RE.test(t) || __EXPL_TERM_RE.test(t) || __EXPL_ALONE_RE.test(t) || __EXPL_PARTS_RE.test(t) || __EXPL_EN_IMP_RE.test(t)) return true;
   const m = __EXPL_IMP_RE.exec(t); if(m && (m[1] || __explObjOk(m[2], false))) return true;
   const n = __EXPL_NOUNV_RE.exec(t); if(n && __explObjOk(n[1], true)) return true;
   return show && (__EXPL_AR_RE.test(t) || __EXPL_EN_RE.test(t) || __EXPL_CUT_RE.test(t) || __EXPL_ASK_RE.test(t) || /(?:^|[^ء-ي])(?:قطع|اجزاء|أجزاء|مكونات)(?:ه|ها)(?![ء-ي])/.test(t));
@@ -6041,6 +6046,19 @@ DESIGN RULES (non-negotiable):
     
   return __SEND_FALLTHRU;
 }
+/* v-gate-attach (المالك ٢١ نوفمبر: «وسّع البوّابة… المستخدم ينبهر من التعديلات»): صورة سيّارة + «ركّب سبويلر» أو «نزّل السيارة وظلّل القزاز» كانت تذهب
+   للمحادثة — والمجّانيّ هناك بلا أدوات فيردّ عليه كلامًا بلا تعديل؛ «حط» و«سولي» وحدهما كانا يصلان محرّر الصور. فعل تركيب/تنزيل/تظليل بمفعول بعده
+   مع صورة مرفقة = تعديل عليها. لا «ركب السيارة/الخيل» (ركوب) ولا «نزّل» لغير مركبة (نزل السوق، نزّل الصورة = تحميل) ولا «حطها/نزّلها» بالضمير ولا النفي ولا السؤال. التعبيران نسخة حرفيّة من
+   api/_lib/owner-media.js (اختبار owner-paid-gate يثبت التطابق). خارج __sendPromptCore (سقّاطة البنية). */
+const OMRAN_ATTMOD_RE = /(?:^|[\s،,.!؟?«"'(])(?:و|ف)?(?:ت?حطّ?(?:ي)?(?:\s*ل(?:ي|نا|ها|ه|هم))?\s+\S|ت?ركّ?ب(?:ي)?(?:\s*ل(?:ي|نا|ها|ه|هم))?\s+(?!(?:ال|لل)?(?:سيار|طيار|باص|حافل|قطار|مترو|تاكسي|خيل|حصان|فرس|جمل|ناق|بعير|حمار|دراج|سيكل|دباب|موتر|سفين|قارب|يخت|مركب|طراد|موج|بحر)|مع(?:ي|ك|ه|ها|هم|نا)?(?=$|[\s،,.!؟?»"')]))\S|ت?نزّ?ل(?:ي)?(?:لي|لنا)?\s+(?:ل(?:ي|نا|ها|ه|هم)\s+)?(?:ال)?(?:سيار|موتر|جيب|مركب|عربي|شاص|وانيت|ارتفاع)|ت?ظلّ?ل(?:ي|ها|ه|هم)?(?=$|[\s،,.!؟?»"')])|(?:put|install|lower|tint)\s+\S)/i;
+const OMRAN_ATTMOD_NEG_RE = /(?:^|[\s،,.!؟?«"'(])(?:لا|ما|بدون|بلا|مو|مب|مش|وقف|وقّف|don'?t|do\s+not|no|stop|without)\s+(?:\S+\s+)?(?:ت|ي|ن|أ|ا)?(?:حطّ?|ركّ?ب|نزّ?ل|ظلّ?ل|سوّ?ي|سوّ?\s*لي|سولي|اعمل|اصنع|[أا]شكال|put|install|lower|tint|make)/i;
+function omranAttachModAsk(text){
+  try{
+    const s = String(text || '').trim();
+    if(!s || s.length > 220 || /[?؟]\s*$/.test(s)) return false; // سؤال («تقدر تنزّل السيارة؟») يُجاب بالكلام
+    return OMRAN_ATTMOD_RE.test(s) && !OMRAN_ATTMOD_NEG_RE.test(s);
+  }catch(e){ return false; }
+}
 async function __sendPromptCore(){
   /* v-parallel-chats: هذا الطلب يخصّ المحادثة التي بدأ فيها. الرسم باسمَي renderAll/renderMessages مظلَّل هنا:
      يرسم فقط إن كانت محادثته هي المعروضة، وإلّا يحدّث القائمة الجانبيّة وحدها — فلا يكتب طلب في الخلفيّة
@@ -7097,7 +7115,7 @@ function __showImgLoading(el, ar, en, key){ /* v-img-edit-label: key = مفتا�
 }
 
     // v579: صورة مرفقة + طلب قصير (مثلًا بعد زرّ «تعديل») = تعديل عليها افتراضيًّا — إلّا سؤال/بحث/فيديو/شكر/صورة جديدة/قراءة-ترجمة-وصف.
-    const __ATT_EDIT = !!(__srcImg && !__srcImg._fromMemory && text && text.length <= 220 && __imgEditRe.test(text) && (!__IMGF_NOT_RE.test(text) || __IMG_EDIT_VERB_RE.test(text)) && !__IMGF_NEW_RE.test(text) && !__ATT_VISION_RE.test(text) && !__codeWordRe.test(text));
+    const __ATT_EDIT = !!(__srcImg && !__srcImg._fromMemory && text && text.length <= 220 && (__imgEditRe.test(text) || omranAttachModAsk(text) /* v-gate-attach */) && (!__IMGF_NOT_RE.test(text) || __IMG_EDIT_VERB_RE.test(text)) && !__IMGF_NEW_RE.test(text) && !__ATT_VISION_RE.test(text) && !__codeWordRe.test(text));
     /* v-nano-chat (المالك: «نفس فكرة نانو»): كتطبيق Gemini — صورة مرفقة مع أي طلب قصير ليس سؤالًا ولا كودًا
        = صورة جديدة من الفكرة نفسها؛ وأي رسالة قصيرة بعد صورة أنتجناها = تعديل عليها بلا إعادة رفع. */
     // صورة بلا طلب، أو معها سؤال/طلب قراءة = تحليل. أي أمر غير استفهامي يعدّل
@@ -8017,11 +8035,17 @@ try{ refreshProviderQuickBar(); }catch(e){ console.error('quickbar init', e); }
   // v-idb-timeout: على iOS PWA قد يتجمد idbGet للأبد عند الإقلاع البارد —
   // مهلة ٣ ثوانٍ ثم محاولة إنعاش واحدة (٥ ثوانٍ)؛ الفشل النهائي يُبلَّغ
   // ويُترك للمرآة (v-idb-mirror) التي رسمت المحادثات أصلًا من أول لحظة.
-  const idbGetGuarded = async (key) => {
-    const withTimeout = (ms) => Promise.race([
-      idbGet(key),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('idb-timeout')), ms)),
-    ]);
+  // v-r3 (r3-f1): القارئ دالّة لا مفتاح — المشاريع صارت فهرسًا وسجلًّا لكلّ مشروع (__projLoad يقرأ الصيغتين ويختار الأحدث).
+  // والمهلة لانقطاع التقدّم لا للمدّة كلّها: سجلّ ثقيل (٢٤١ محادثة، ٣٧٦م حرف، المعالج ×٢) يُقرأ في أكثر من ٣ث وهو يتقدّم سجلًّا
+  // سجلًّا — فكانت المهلة تطلق قراءة ثانية كاملة فوق الأولى (ضعف العمل والذاكرة)، وإن جاوزت الثانية ٥ث صار __idbBroken والحفظ
+  // في localStorage. التعليق الحقيقيّ (علّة iOS) لا تقدّم فيه فيُكشف كما كان.
+  const idbGetGuarded = async (load) => {
+    const withTimeout = (ms) => new Promise((res, rej) => {
+      let fin = false, timer = 0;
+      const arm = () => { clearTimeout(timer); if(!fin) timer = setTimeout(() => { fin = true; rej(new Error('idb-timeout')); }, ms); };
+      arm();
+      load(arm).then(v => { fin = true; clearTimeout(timer); res(v); }, e => { fin = true; clearTimeout(timer); rej(e); });
+    });
     try{ return await withTimeout(3000); }
     catch(e1){
       try{ return await withTimeout(5000); }
@@ -8038,7 +8062,7 @@ try{ refreshProviderQuickBar(); }catch(e){ console.error('quickbar init', e); }
     const migrated = localStorage.getItem('aiapp_idb_on') === '1';
     if(!migrated){
       // أول تشغيل: بيانات localStorage هي المصدر → ننسخها إلى IndexedDB ثم نحرر المساحة.
-      const idbOld = __codeExpand(await idbGetGuarded('aiapp_projects')); // v-code-dedupe: الصيغة المضغوطة تعود نصوصًا كاملة
+      const idbOld = __codeExpand(await idbGetGuarded(__projLoad)); // v-code-dedupe: الصيغة المضغوطة تعود نصوصًا كاملة
       const merged = Array.isArray(idbOld) && idbOld.length
         ? idbOld.filter(p => !state.projects.some(q => q.id === p.id)).concat(state.projects)
         : state.projects;
@@ -8048,7 +8072,7 @@ try{ refreshProviderQuickBar(); }catch(e){ console.error('quickbar init', e); }
       try{ localStorage.removeItem('aiapp_projects'); }catch(e){ __swallow(e, "save:app-09-attach#33"); }
       renderAll();
     } else {
-      const idbProjects = __codeExpand(await idbGetGuarded('aiapp_projects')); // v-code-dedupe: الصيغة المضغوطة تعود نصوصًا كاملة
+      const idbProjects = __codeExpand(await idbGetGuarded(__projLoad)); // v-code-dedupe: الصيغة المضغوطة تعود نصوصًا كاملة
       if(Array.isArray(idbProjects) && idbProjects.length){
         // دمج أي مشاريع أنشئت قبل اكتمال التحميل (نادر) بدون فقدان — وإن كان
         // المعروض مرآةً وكتب المستخدم فيها رسالة قبل وصول الكاملة، تُحفظ نسخته
