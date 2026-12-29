@@ -1848,3 +1848,8 @@
 - **مسبار يضغط زرّ تشغيل ويقول «يعمل» والجوّال لا يعمل:** كان يمرّر `--autoplay-policy=no-user-gesture-required`، وينقر لا يلمس، والملفّ على الجهاز. جرّب
   `touchscreen.tap` على إحداثيّات الزرّ (يكشف ما يغطّيه)، وملفًّا بعيدًا بطيئًا، و`play()` مرفوضًا، واقرأ `elementFromPoint` لرسالة الخطأ نفسها: قد تكون وراء
   صندوق الكتابة. وChromium ‏٩٩ الحقيقيّ متاح: `storage.googleapis.com/chromium-browser-snapshots/Linux_x64/961656` (بلا مرمّز AAC). (v-song-play-phone)
+
+## فخّ ٢٩ ديسمبر ٢٠٢٦ — `fetchImpl` المحاكى لا يمنع DNS الحقيقيّ: `ghFetch` يحلّ الاسم قبل النداء (v-ci-dns)
+`fetchPublicUrl` يفحص الاسم بـ`dns.lookup` **قبل** أن ينادي `fetchFn`، فاختبار يحقن `fetchImpl` وحده بلا `lookup` يحلّ `api.github.com` فعليًّا: يمرّ
+محلّيًّا ويفشل بـ`blocked_outbound_host` حيث يرجّع الحلّ عنوانًا خاصًّا أو لا شيء (مشغّل CI) — فحص `main` بقي أحمر بسببه واختبار واحد.
+كلّ اختبار يصل `ghFetch`/`fetchPublicUrl` يحقن `lookup` ثابتًا مع `fetchImpl`. للتأكّد محلّيًّا: شغّل الاختبار و`dns.lookup` مستبدل بعنوان خاصّ (`node -r`).
