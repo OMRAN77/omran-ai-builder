@@ -76,6 +76,13 @@ module.exports = withErrorCapture('telegram', async (req, res) => {
     /* v-phone-link (أمر المالك ٤ أكتوبر «ربط الهاتف… اللي يرسل بالمجان»): رابط التطبيق ‎/start PL…‎ ← زرّ «شارك رقمي»،
        وتيليجرام يعطي رقم صاحب الحساب نفسه (contact.user_id = from.id) فيُربط بحسابه أو يُسترجع به. بلا أيّ كلفة. */
     const __pl = require('./_lib/phone-link.js');
+    /* v-socpub-three: «تيليجرام — إلى جوّالي» في لوحة النشر: رابط ‎/start SP…‎ بدأه المالك ← هذه المحادثة تستقبل فيديوهاته */
+    if (/^\/start\s+SP[A-HJ-NP-Z2-9]{10}$/i.test(text)) {
+      const who = msg.from ? (msg.from.username ? '@' + msg.from.username : [msg.from.first_name, msg.from.last_name].filter(Boolean).join(' ')) : '';
+      const ok = await require('./_lib/social-net.js').selfBind('telegram', text, chatId, who);
+      await tg(token, 'sendMessage', { chat_id: chatId, text: ok ? '✅ تمّ الربط — الفيديوهات اللي تختار لها «تيليجرام» في «انشر في حساباتي» توصلك هنا.' : 'الرابط انتهى أو ما بدأته من التطبيق. افتح «انشر في حساباتي» واضغط تيليجرام من جديد.' });
+      ack(); return;
+    }
     const __start = /^\/start\s+(PL[A-HJ-NP-Z2-9]{8})$/i.exec(text);
     if (__start) {
       const pk = 'db/phone-link/tg/' + chatId;

@@ -96,3 +96,34 @@ function safeParseLS(key, fallback){
     if(typeof globalThis === 'undefined'){ try{ window.globalThis = window; }catch(e){ /* guard-ok */ } }
   }catch(e){ /* guard-ok: البدائل ترف — غيابها لا يوقف الإقلاع */ }
 })();
+
+/* v-csp-watch: كلّ مخالفة لسياسة CSP تصل سجلّ أخطاء العميل (لوحة المالك) — مرّة لكلّ (توجيه، مصدر، ملفّ:سطر)، ٥ في الجلسة.
+ * disposition=enforce: شيء منعته السياسة فعلًا (مصدر سكربت نسيته قائمة script-src في vercel.json — v-sandbox-origin).
+ * disposition=report: السياسة المراقَبة (Content-Security-Policy-Report-Only بلا 'unsafe-eval') — ما سيُكسر لو أُزيل eval،
+ * فنعرف من الاستعمال الحقيقيّ أيّ مكتبة تحتاجه قبل التشديد. مخالفات المعاينات (sandbox.html) لا تصل هنا: وثيقتها منفصلة. */
+(function () {
+  'use strict';
+  var seen = Object.create(null), sent = 0;
+  try {
+    document.addEventListener('securitypolicyviolation', function (e) {
+      try {
+        var dir = String(e.effectiveDirective || e.violatedDirective || '');
+        var blocked = String(e.blockedURI || '').slice(0, 160);
+        var where = String(e.sourceFile || '').replace(location.origin, '').slice(0, 120) + ':' + (e.lineNumber || 0);
+        var key = e.disposition + '|' + dir + '|' + blocked + '|' + where;
+        if (seen[key] || sent >= 5) return;
+        seen[key] = 1; sent++;
+        fetch('/api/system?action=client-errors', {
+          method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: 'CSP ' + (e.disposition === 'report' ? '[مراقبة] ' : '[منع] ') + dir + ' ← ' + (blocked || '?'),
+            source: 'csp', line: e.lineNumber || 0, col: e.columnNumber || 0,
+            stack: ('في ' + where + '\n' + String(e.sample || '')).slice(0, 400),
+            url: location.pathname, ua: navigator.userAgent,
+            build: (typeof window.__omranBuild === 'function') ? window.__omranBuild() : '',
+          }),
+        }).catch(function () { /* الإبلاغ لا يوقف شيئًا */ });
+      } catch (err) { /* بلا استثناء من مستمع المراقبة */ }
+    });
+  } catch (e) { /* متصفّح بلا الحدث */ }
+})();

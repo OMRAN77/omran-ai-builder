@@ -173,7 +173,9 @@ async function trendOmni(o) {
   if (W) prompt = wd ? wd + omni.imageWords(omni.stripRoleTags(prompt)) : omni.stripRoleTags(prompt);
   input.push({ type: 'text', text: prompt });
   const rf = Object.assign({ type: 'video', resolution: o.quality === 'high' ? '1080p' : '720p', aspect_ratio: o.ratio === '720:1280' ? '9:16' : '16:9', delivery: 'uri' }, o.durationSec ? { duration: o.durationSec + 's' } : {});
-  if (o.previous) delete rf.aspect_ratio; /* v-video-one-shot: التمديد يرث نسبة الفيديو الممدود */
+  /* v-video-one-shot: التمديد يرث نسبة الفيديو الممدود. v-video-full-dialogue: ودقّته الافتراضيّة (٧٢٠) لا تُرسل — طلب التمديد بأقلّ ما
+     يوثّقه المحرّك (معرّف التفاعل السابق والنصّ والمدّة)، فلا يُرفض لحقل زائد */
+  if (o.previous) { delete rf.aspect_ratio; if (rf.resolution === '720p') delete rf.resolution; }
   const upstream = await fetch((process.env.GEMINI_API_BASE || GL).replace(/\/+$/, '') + '/interactions', {
     method: 'POST',
     headers: { 'x-goog-api-key': o.apiKey, 'Content-Type': 'application/json' },
@@ -182,7 +184,9 @@ async function trendOmni(o) {
       input,
       response_format: rf,
       background: false, store: true, stream: false, // v-omni-store: الرابط يشترط store:true (وبه يُمدّ الفيديو لاحقًا بمعرّف تفاعله)
-    }, o.previous ? { previous_interaction_id: o.previous, generation_config: { video_config: { task: 'extend' } } } : omni.roleTask(role, W))),
+      /* v-video-full-dialogue (تشغيلة المالك ١٩ نوفمبر: المحرّك ردّ ٤٠٠ «previous_interaction_id is not allowed when video task is set»
+         فلم يُمدّ فيديوه): التمديد بمعرّف التفاعل السابق وحده، ونوعه من نصّ الأمر («Extend this video…» — توثيق المحرّك)، بلا task */
+    }, o.previous ? { previous_interaction_id: o.previous } : omni.roleTask(role, W))),
     signal: AbortSignal.timeout(omni.omniTimeoutFor(Date.now() - o.t0, Number(process.env.OMNI_TIMEOUT_MS || 270000))),
   });
   const data = await upstream.json().catch(() => ({}));
@@ -213,11 +217,13 @@ module.exports = async (req, res) => {
     const extOp = (!body.trend && typeof body.extendOp === 'string' && body.extendOp.indexOf(OMNI_OP_PREFIX) === 0) ? body.extendOp : '';
     if (extOp) { imageBase64 = ''; imageMime = ''; }
     const SEC_MAX = extOp ? OMNI_EXTEND_MAX : OMNI_ONE_MAX;
+    /* v-video-full-dialogue: التمديد يكمل مشهدًا جاريًا بلا ثانية افتتاح — ميزانيّة كلامه بنصف ثانية صمت (١٦ كلمة في ١٠ث) كخطّة العميل */
+    const sayLead = extOp ? require('./video-trends.js').EXTEND_SAY_LEAD : 1;
     /* v-video-dialogue-fit: الحوار الأطول من المقطع يصل المحرّك بما يتّسع له وحده (المدّة ٣–١٠ كما يصل Omni، وغيرها ٨) — قبل حفظ
        الوصف فيبني الإطار والقفل منه؛ العميل نبّه قبل الخصم بالدالّة نفسها. الترند بقالبه */
     if (!body.trend && promptText) {
       const fitSec0 = parseInt(durationSeconds, 10);
-      const fit = require('./video-trends.js').fitDialogue(promptText, fitSec0 >= 3 && fitSec0 <= SEC_MAX ? fitSec0 : 8);
+      const fit = require('./video-trends.js').fitDialogue(promptText, fitSec0 >= 3 && fitSec0 <= SEC_MAX ? fitSec0 : 8, sayLead);
       if (fit.dropped) { promptText = fit.text; console.log('[veo-create] dialogue fitted to the clip: ' + fit.kept + '/' + fit.turns + ' lines, ' + fit.keptWords + '/' + fit.words + ' words'); }
     }
     const rawDesc = promptText; /* v-video-first-frame: وصف المستخدم قبل الأسلوب والقفل — مشهد أوّل الإطار */
@@ -251,7 +257,7 @@ module.exports = async (req, res) => {
     /* v-video-speech-pace: الوصف الحرّ الذي يطلب كلامًا يحمل قاعدة توقيت الكلام بمدّة المقطع (٣–١٠ كما يصل Omni، وغيرها ٨) — داخل
        القفل قبل سطره الأخير، وبلا صورة بعد الوصف داخل حدّه؛ يُقصّ الوصف لا هي. الترند بقالبه */
     const freeSec = parseInt(durationSeconds, 10);
-    const pace = body.trend ? '' : require('./video-trends.js').speechPace(rawDesc, freeSec >= 3 && freeSec <= SEC_MAX ? freeSec : 8);
+    const pace = body.trend ? '' : require('./video-trends.js').speechPace(rawDesc, freeSec >= 3 && freeSec <= SEC_MAX ? freeSec : 8, sayLead);
     if (body.trend) {
       const trendsLib = require('./video-trends.js');
       const bParams = trendsLib.sceneParams(String(body.trend), Object.assign({}, body.params || {}, { hasImage }, singleSubject ? { people: 1 } : {})); /* v-trend-scenes: قبل القصّ */
@@ -378,6 +384,19 @@ module.exports = async (req, res) => {
     /* v-trend-hair-lock (المالك: «فعّلته وأعدت النشر» والوجه تغيّر): كلّ تخطٍّ للتبديل كان سطرًا في سجلّ Vercel وحده — الآن سطر في سجلّ
        المالك (log-error، كما fal-fallback). منتظَر بسقف ١٫٥ث ولا يرمي؛ الرسالة بلا توقيت فيجمع _errors.js تكرارها عدًّا وتنبيهًا واحدًا لكلّ سبب. */
     const ownerNote = (scope, msg) => require('./log-error.js').logErrorAndFlush(scope, new Error(msg));
+    /* v-face-lock-out (المالك ٢١ نوفمبر: «الترندات تغير ملامح الوجه… كلهم» ثمّ «عدلها»): تركيب الوجه مفعّل لهذا الطلب ومزوّده متوقّف
+       (رصيده خلص) — كانت الخطوة تُتخطّى بصمت ويُصنع فيديو مدفوع بوجه مرسوم. الآن كقاعدته لرصيد الصور والفيديو (v-credit-out):
+       لا فيديو، والنقاط والقفل يُردّان هنا، ورمز unavailable («الخدمة متوقّفة مؤقّتًا» بلغة الواجهة)، وسطر في سجلّ المالك.
+       اللبس والعطب العابر والسقف اليوميّ كما كانت: الفيديو يُصنع بالإطار نفسه. */
+    const faceLockOut = (fr) => !!(swapOpt && fr && !fr.swapped && require('./face-swap.js').providerOut(fr.swapWhy));
+    const faceLockStop = async (where, why) => {
+      await ownerNote('face-swap/' + where, 'trend=' + trendId + ' stopped why=' + String(why || '?').slice(0, 80));
+      if (chargedUser) await pointsLib.refundPoints(chargedUser, pointsLib.COSTS.veo_video, chargedPay);
+      if (videoLocked) await require('./abuse-guard.js').releaseVideoLock(videoLocked);
+      chargedUser = null; videoLocked = null; /* رُدّ هنا — catch لا يردّ ثانيةً */
+      const fail = require('./_videoFail.js').startFail(403, '');
+      res.status(fail.code).json(fail.body);
+    };
     if (swapTrend && gate.allowed && !swapOpt && (soloWanted || (body.trend && trendPeople.length > 1))) {
       await ownerNote('face-swap/gate', 'trend=' + trendId + ' swap=' + require('./face-swap.js').gateWhy(true));
     }
@@ -395,6 +414,7 @@ module.exports = async (req, res) => {
       if (swapOpt) gOpt.swap = swapOpt; // v-trend-face-swap: مطفأ = الخيارات كما كانت
       if (tp.PRESENT_SELF_TRENDS.has(trendId)) gOpt.presentSelf = true; // v-trends-identity-audit: نسخة كلّ واحد بعمره الحاليّ مقفلة (مع ageShift وحده)
       const frame = await require('./trend-people.js').groupFirstFrame(apiKey, trendPeople, tp.trendScene(promptText), ratio, Object.keys(gOpt).length ? gOpt : undefined);
+      if (frame && frame.b64 && faceLockOut(frame)) { await faceLockStop('group', frame.swapWhy); return; } // v-face-lock-out
       if (frame && frame.b64) {
         imageBase64 = frame.b64; imageMime = frame.mime; groupFramed = true;
         groupRefs = Array.isArray(frame.refs) && frame.refs.length ? frame.refs : null;
@@ -435,6 +455,7 @@ module.exports = async (req, res) => {
           detail: (omniTrend && !tp.SOLO_FRAME_TOY_TRENDS.has(trendId)) || cinemaOmni, hiRes: omniTrend || cinemaOmni }, swapOpt ? { swap: swapOpt } : {},
           /* v-trends-identity-audit: نسخته بعمره الحاليّ بشعرها ولحيتها ووضعيّتها من الصورة (احضن نفسك الصغير، كبسولة الزمن) */
           omniTrend && tp.PRESENT_SELF_TRENDS.has(trendId) ? { presentSelf: true } : {}));
+      if (solo && solo.b64 && faceLockOut(solo)) { await faceLockStop('solo', solo.swapWhy); return; } // v-face-lock-out
       if (solo && solo.b64) {
         imageBase64 = solo.b64; imageMime = solo.mime;
         /* v-two-people: الإطار كشف شخصين في الصورة الواحدة — الأمر بصيغة الجمع (كلّ واحد بوجهه) قبل القفل */
@@ -622,6 +643,7 @@ module.exports.OMNI_EXTEND_MAX = OMNI_EXTEND_MAX;
 module.exports.omniOpKey = omniOpKey;
 module.exports.FAL_OP_PREFIX = FAL_OP_PREFIX; // v-fal-backup
 module.exports.falOpKey = falOpKey;
+module.exports.OMNI_OP_TTL_SEC = OMNI_OP_TTL_SEC; // v-lock-vid (srv-video-5): omni-create يحفظ ناتجه بالمدّة نفسها
 module.exports.trendEngine = trendEngine;
 module.exports.cinemaEngine = cinemaEngine;
 module.exports.TREND_NO_CUTS = TREND_NO_CUTS;

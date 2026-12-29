@@ -172,6 +172,7 @@ async function revokedSessionGate(routeName, req, res) {
 function withErrorCapture(routeName, handler) {
   return async function wrapped(req, res) {
     try {
+      require('./_session.js').adoptCookieSession(req); // v-cookie-session: العلامة ← رمز الكوكي HttpOnly قبل أيّ فحص أو معالج
       if (await revokedSessionGate(routeName, req, res)) return;
       return await __reqStore.run({ req }, () => handler(req, res));
     } catch (err) {

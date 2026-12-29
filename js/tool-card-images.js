@@ -7,12 +7,28 @@
   /* v-gpu-lite (فيديو المالك ٢٣ سبتمبر «التطبيق كامل يشوش»): البطاقة تُعرض 173×96 على الجوّال (~300 على الكمبيوتر)،
      والأصل 1200×720 يكلّف 3.3MB من ذاكرة الرسم لكلّ واحدة — ثماني عشرة = ~60MB، فتمتلئ ذاكرة معالج الرسوم في
      أندرويد وتظهر مستطيلات سوداء فوق البطاقات. نسخة عرض 600×360 في assets/tool-cards/s (الأصول باقية في clean/). */
-  var CLEAN_V = '4';
-  var IDS = ['btnPortraitStyle','btnQuickTemplates','btnVideoMaker','btnDesignAI','btnFashionAI','btnStudioAI','btnAdStudio','btnStocks','btnOmranTV','btnQibla','btnExpense','btnOmranEdu','btnConstruction','btnReligion','btnCV','btnDocs','btnFeedback','btnEmailAssist'];
+  var CLEAN_V = '5';      // v-rab3-card (5): new «غرفة الربع» image under the same name — a new tag so no device keeps the old one
+  var IDS = ['btnPortraitStyle','btnQuickTemplates','btnVideoMaker','btnDesignAI','btnFashionAI','btnStudioAI','btnAdStudio','btnStocks','btnOmranTV','btnQibla','btnExpense','btnOmranEdu','btnConstruction','btnReligion','btnCV','btnDocs','btnFeedback','btnEmailAssist','btnTalkRoom'];
   var TOOL_PHOTOS = {};
   IDS.forEach(function(id){ TOOL_PHOTOS[id] = '/assets/tool-cards/s/' + id + '.jpg?v=' + CLEAN_V; });
   function isAr(){ return String(document.documentElement.lang || 'ar').toLowerCase().indexOf('ar') === 0; }
-  function srcFor(id){ return TOOL_PHOTOS[id]; }
+  /* v-rab3-card (المالك ١٨ ديسمبر: «احذف الصوره الي غرفة الربع وحط هذي مع 14 لغة الاسامي» ثمّ «هي الصوره بدون اسامي انته اكتب عليها»): صورة واحدة للوضعين بدل صورتَي
+     v-talk-room-themes (الفاتحة حُذفت). الأصل في assets/tool-cards/full/btnTalkRoom-original.webp، والبطاقة هي الصورة كاملة بتصميمها
+     (المالك: «لا تخرب اي شي ولا الصوره») — قصّ الحافّتين لإطار 5:3 فقط (٢٫٩٪ من كلّ جانب، تقصّه البطاقة أصلًا)؛ والاسم بالـ١٤ لغة نصّ التطبيق. */
+  /* ثمّ «الي بي العربي خلها نفسها لا تغير اي شي فيها الي طرشتها»: بالعربيّة صورته الأولى كما هي (بخطّ «غرفة الربع» واللافتة فيها)
+     — تصغير لمقاس البطاقة فقط بنسبتها، بلا قصّ (الأصل full/btnTalkRoom-ar-original.webp) — واسم التطبيق فوقها يختفي فلا يتكرّر الاسم
+     (يبقى للقارئ الصوتيّ). اللغات الثلاث عشرة الأخرى: الصورة بلا أسماء والاسم نصّ مترجم فوقها. */
+  var AR_ART = { btnTalkRoom: 1 };
+  function arArt(id){ return !!AR_ART[id] && isAr(); }
+  function srcFor(id){ return arArt(id) ? '/assets/tool-cards/s/' + id + '-ar.jpg?v=' + CLEAN_V : TOOL_PHOTOS[id]; }
+  function nameOverArt(id, btn){
+    var m = btn.querySelector('.tcMeta');
+    if(m) m.style.opacity = arArt(id) ? '0' : '';      // opacity, not display/visibility: the name stays the card's accessible text
+    /* the card frame (16:10) is narrower than the image (1.77): the frame sits on its left edge so the neon sign at the top-left shows
+       whole; what the frame leaves out is the right edge (a lantern and the railing) */
+    var im = btn.querySelector('img.toolPhotoImage');
+    if(im){ if(arArt(id)) im.style.setProperty('object-position', '0% 45%', 'important'); else im.style.removeProperty('object-position'); }
+  }
 
   /* v-shelf-paint-throttle (فيديو المالك ٢٨ سبتمبر — بعد ١٫٣٫١٢: صفوف كاملة تفرغ عند تمرير لوحة
      الأدوات على هواوي، بينما السهمان (طبقة تركيب مستقلّة) يبقيان مرسومين — علامة «تأخّر رسم» الموثّقة
@@ -55,6 +71,7 @@
       media.appendChild(oldImage);
       var live = button.querySelector('.tcLive'); if(live) media.appendChild(live);
       button.classList.add('has3d', 'hasToolPhoto');
+      nameOverArt(id, button);
       tcNext();
     };
     preload.onerror = function(){ tcActive--; button.__tcLoading = null; /* Keep the existing icon when a photo cannot load. */ tcNext(); };
@@ -66,6 +83,7 @@
     var cur = button.querySelector('img.stp3d.toolPhotoImage');
     if(button.classList.contains('hasToolPhoto')){
       if(cur && cur.getAttribute('src') !== src){ cur.src = src; }
+      nameOverArt(id, button);
       button.classList.remove('toolPhotoCard');
       return;
     }
@@ -89,7 +107,7 @@
     btnPortraitStyle: '#d4af37', btnQuickTemplates: '#f2b94a', btnVideoMaker: '#e0555b', btnDesignAI: '#f28c5a',
     btnFashionAI: '#ff6fae', btnStudioAI: '#5ad1ff', btnAdStudio: '#ff5fa2', btnStocks: '#34d399', btnExpense: '#22c55e',
     btnCV: '#60a5fa', btnDocs: '#a78bfa', btnEmailAssist: '#fb923c', btnConstruction: '#fbbf24', btnQibla: '#d4af37',
-    btnOmranTV: '#ef4444', btnOmranEdu: '#38bdf8', btnReligion: '#10b981', btnGov: '#94a3b8', btnFeedback: '#f472b6'
+    btnOmranTV: '#ef4444', btnOmranEdu: '#38bdf8', btnReligion: '#10b981', btnGov: '#94a3b8', btnTalkRoom: '#d4af37', btnFeedback: '#f472b6'
   };
   function decorate(id){
     var b = document.getElementById(id); if(!b) return;
@@ -152,11 +170,12 @@
       decorate(id);
       var btn = document.getElementById(id);
       if(!btn) return;
+      nameOverArt(id, btn);
       if(window.__omranWhenSeen) window.__omranWhenSeen(btn, function(){ upgradeButton(id, srcFor(id)); });
       else upgradeButton(id, srcFor(id));
     });
   }
-  try{ new MutationObserver(function(){ applyToolPhotos(); setTimeout(applyToolPhotos, 400); setTimeout(applyToolPhotos, 1600); setTimeout(applyToolPhotos, 3200); }).observe(document.documentElement, { attributes:true, attributeFilter:['lang'] }); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'tool-card-images:159'); /* بلا مراقب: تُطبَّق عند التحميل فقط */ }
+  try{ new MutationObserver(function(){ applyToolPhotos(); setTimeout(applyToolPhotos, 400); setTimeout(applyToolPhotos, 1600); setTimeout(applyToolPhotos, 3200); }).observe(document.documentElement, { attributes:true, attributeFilter:['lang', 'data-mode'] }); }catch(e){ typeof __swallow === 'function' && __swallow(e, 'tool-card-images:159'); /* بلا مراقب: تُطبَّق عند التحميل فقط */ }
 
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyToolPhotos, { once:true });
   else applyToolPhotos();

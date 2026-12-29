@@ -12,6 +12,7 @@ const CRITICAL = [
 ];
 
 const SHELL_ASSETS = [
+  './js/app.late.js', // v-fast-boot: أدوات مؤجّلة يحمّلها app-98-late بعد ظهور الشاشة — بلا اتّصال تكفي أيّ نسخة (ignoreSearch)
   './css/tool-card-images.css?v=1',
   './js/tool-card-images.js?v=1',
   './templates-data.js',
@@ -89,10 +90,11 @@ self.addEventListener('push', (event) => {
       body: data.body || 'تذكير',
       icon: './icons/icon-192-v2.png?icon=black-20261022',
       badge: './icons/icon-192-v2.png?icon=black-20261022',
-      tag: 'maha-reminder-' + Date.now(),
+      tag: data.tag || ('maha-reminder-' + Date.now()), // v-owner-live: وسم ثابت لكلّ مستخدم = رسالته الجديدة تحلّ محلّ القديمة
+      renotify: !!data.tag,
       silent: false,
       vibrate: [300, 150, 300, 150, 300],
-      requireInteraction: true,
+      requireInteraction: data.sticky !== false,
       data: { url: data.url || '' },
     })
   );
@@ -215,6 +217,8 @@ self.addEventListener('fetch', (event) => {
   // v-reply-export) لا يلمسها العامل أبدًا — كان مسار «القشرة» يرجّع index.html كاحتياط عند
   // أي تعثّر، فيهبط المستخدم على صفحة المحادثة بدل ملفه.
   if (/^\/(p|i|f)\/[A-Za-z0-9]/.test(url.pathname)) return;
+  // v-sandbox-origin: وثيقة المعاينة تُحمَّل مع كلّ معاينة — كاش المتصفّح (Cache-Control في vercel.json) لا جلب no-store كالتنقّل.
+  if (url.pathname === '/sandbox.html') return;
 
   // API calls: always go to network. If offline, return a friendly JSON
   // error instead of letting the request fail with a generic network error.

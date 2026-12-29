@@ -65,8 +65,9 @@ test('٣. المدّة تصل كلّ محرّك من متغيّر واحد، و�
   const gen = V.slice(g0, V.indexOf('/* v-audit-video (cli-video-4)', g0));
   assert.doesNotMatch(gen, /durationEl\.value\s*=/, 'لا كتابة فوق القائمة داخل الإنشاء');
   assert.doesNotMatch(gen, /durationEl\.value/, 'القراءة من durVal وحده');
-  assert.match(gen, /durationSeconds: Math\.max\(durSecs, dlg\.need\) \|\| undefined/, 'الاقتصاديّ (v-video-dialogue-clips: ولا تقلّ عن حاجة كلام الحوار)');
-  assert.match(gen, /durationSeconds: \(creationMode === 'veo' && Math\.max\(durSecs, dlg\.need\)\) \|\| undefined/, '«سينمائي» (والممثّل على قدّ كلامه)');
+  /* v-video-say-natural (المالك: «التوقيت على حسب الكلام مش محدد»): حوار مكتوب أسطرًا = حاجة كلامه لا المدّة المختارة (الأطول تمطّ النطق) */
+  assert.match(gen, /durationSeconds: \(dlg\.script \? dlg\.need : Math\.max\(durSecs, dlg\.need\)\) \|\| undefined/, 'الاقتصاديّ (v-video-dialogue-clips: ولا تقلّ عن حاجة كلام الحوار)');
+  assert.match(gen, /durationSeconds: \(creationMode === 'veo' && \(dlg\.script \? dlg\.need : Math\.max\(durSecs, dlg\.need\)\)\) \|\| undefined/, '«سينمائي» (والممثّل على قدّ كلامه)');
   assert.match(V, /style: styleEl\.value, durationSeconds: 8 \}/, 'مشهد فيلم «سينمائي»');
   /* الخوادم: Runway ٢–١٠ كما هي (كانت ٥/١٠)، والاقتصاديّ ٤–١٥ (مختبَر في minimax-video ١٠)، و«سينمائي» ٣–١٠ (cinema-omni ٢) */
   assert.match(read('api/_lib/video-create.js'), /finalDuration = Math\.min\(10, Math\.max\(2, finalDuration\)\);/);
@@ -121,7 +122,7 @@ test('٧. الفتح من المحادثة لغير المالك على قسم �
 
 test('٨. لا اسم مزوّد في نافذة الوضع الطويل للمالك، والحزمة مبنيّة', () => {
   assert.ok(!V.includes('حساب Runway') && !V.includes('your Runway account'));
-  const b = read('js/app.bundle.js');
+  const b = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(b.includes('function showPartialScenes(') && b.includes("const durVal = (_dv === 'adspot')"), 'شغّل npm run bundle');
   const vTag = Number((read('index.html').match(/\/js\/video\.js\?v=(\d+)/) || [])[1]);
   assert.ok(vTag >= 460, 'وسم video.js مرفوع (≥ ٤٦٠) — يُقرأ من index.html لا يُثبَّت (سقّاطة البنية vPinTests)');
@@ -134,7 +135,8 @@ test('٩. (مراجعة ٢٧ أكتوبر) «سينمائي» للزبون يم�
   assert.match(seg, /throwIfDeclined\(cr\);/);
   assert.match(seg, /\{ code: crData\.error, retryAfter: crData\.retryAfter \|\| 0 \}/, 'الرموز محفوظة لرسائلها');
   assert.match(V, /for\(let k = 0; k < 3 && !\(vres && vres\.ok\); k\+\+\)\{/, 'ثلاث محاولات للتحميل');
-  assert.match(V, /if\(!vres \|\| !vres\.ok\)\{\n\s+setStatus\(bT\('✅ تم الانتهاء!','✅ Done!'\)\);\n\s+resultEl\.src = proxyVideoUrl\(videoUrl\);/, 'ثمّ رابط الخادم نفسه');
+  /* v-cinema-backup-play (٩ ديسمبر): رابط البروكسي بلا جلسة كان ٤٠١ (مشغّل فارغ) — الرابط الخامّ كبقيّة الأوضاع؛ رابط خادمنا (/) هو نفسه */
+  assert.match(V, /if\(!vres \|\| !vres\.ok\)\{\n\s+setStatus\(bT\('✅ تم الانتهاء!','✅ Done!'\)\);\n\s+resultEl\.src = videoUrl;/, 'ثمّ الرابط نفسه');
   const r = durSandbox('actor', true, 'film');
   assert.equal(r.du.value, '5', 'قيمة «فيلم» الباقية ترجع ٥ في الممثّل');
   assert.equal(r.du.changes, 1);

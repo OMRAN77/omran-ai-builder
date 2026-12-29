@@ -25,7 +25,7 @@ const force = process.argv.includes('--force');
 const names = core.partNames(await readdir(JS));
 const parts = {};
 await Promise.all(names.map(async (n) => { parts[n] = await readFile(`${JS}/${n}`, 'utf8'); }));
-const { bundle, hash } = core.buildBundle(parts); // لا فاصل بين الأجزاء؛ ويرمي تحت ١٨ جزءًا
+const { bundle, late, hash, lateCount } = core.buildBundle(parts); // لا فاصل بين الأجزاء؛ ويرمي تحت ١٨ جزءًا
 
 const prev = await readFile(BUNDLE, 'utf8').catch(() => null);
 if (prev !== null && prev !== bundle) {
@@ -41,6 +41,7 @@ if (prev !== null && prev !== bundle) {
 }
 
 await writeFile(BUNDLE, bundle);
+await writeFile(core.LATE_PATH, late); // v-fast-boot: أجزاء الأدوات المؤجّلة (app-98-late يحمّلها بعد ظهور الشاشة)
 
 // بصمة محتوى واحدة تحكم الترقيم في موضعين — لا رقم يدويّ بعد اليوم.
 // العلامة اليدويّة (532- · -g534) تبقى: هي وسيلة كسر الكاش حين يتغيّر
@@ -48,4 +49,4 @@ await writeFile(BUNDLE, bundle);
 await writeFile('index.html', core.stampHtml(await readFile('index.html', 'utf8'), hash));
 await writeFile('sw.js', core.stampSw(await readFile('sw.js', 'utf8'), hash));
 
-console.log(`✓ ${names.length} جزءًا · ${bundle.split('\n').length} سطرًا · بصمة ${hash}`);
+console.log(`✓ ${names.length} جزءًا (${lateCount} مؤجّلة) · ${bundle.split('\n').length} سطرًا أساسيًّا · بصمة ${hash}`);

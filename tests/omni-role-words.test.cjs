@@ -361,7 +361,7 @@ test('١٠. omni-create: مع إطار = سطر التعريف وقفل «the re
   assert.equal(text(typed), 'a falcon over the dunes');
 });
 
-test('١١. task الاحتياطيّ: مطفأ افتراضيًّا؛ OMNI_ROLE_TASK=on يرسله لصيغة الكلمات حين للصور دور واحد وحده — والتمديد بمهمّته كما كان', async () => {
+test('١١. task الاحتياطيّ: مطفأ افتراضيًّا؛ OMNI_ROLE_TASK=on يرسله لصيغة الكلمات حين للصور دور واحد وحده — والتمديد بلا task', async () => {
   const on = { OMNI_VIDEO_MODEL: NEW, OMNI_ROLE_TASK: 'on' };
   const task = (q) => (q.generation_config ? q.generation_config.video_config.task : null);
   assert.equal(task(await sent(photo('productad'), on)), 'image_to_video', 'أوّل إطار');
@@ -376,10 +376,10 @@ test('١١. task الاحتياطيّ: مطفأ افتراضيًّا؛ OMNI_ROLE
   assert.equal(task(await sent(photo('productad'), { OMNI_VIDEO_MODEL: NEW, OMNI_ROLE_TASK: 'on', OMNI_ROLE_STYLE: 'tags' })), null);
   assert.equal(task(await sent(photo('productad'), { OMNI_VIDEO_MODEL: NEW })), null, 'مطفأ افتراضيًّا');
   assert.deepEqual(OMNI.roleTask('frame', true), {}); assert.deepEqual(OMNI.roleTask('mixed', true), {});
-  /* التمديد: مهمّته extend ومعرّف التفاعل كما كانا */
+  /* التمديد: بمعرّف التفاعل وحده بلا task (v-video-full-dialogue: المحرّك ردّ ٤٠٠ على الاثنين معًا) — ولو كان OMNI_ROLE_TASK مفتوحًا */
   const first = await sent({ promptText: DESC, ratio: '1280:720', durationSeconds: 12 }, on);
   const more = await sent({ promptText: 'يكمل المشي نحو البحر', ratio: '1280:720', durationSeconds: 6, extendOp: first.op }, on);
-  assert.equal(task(more), 'extend'); assert.ok(more.previous_interaction_id);
+  assert.equal(task(more), null); assert.ok(!('generation_config' in more)); assert.ok(more.previous_interaction_id);
   /* omni-create */
   const body = { promptText: DESC, ratio: '720:1280', imageBase64: 'USERPHOTO', imageMime: 'image/jpeg' };
   assert.equal(task(await sentOmni(body, Object.assign({ OMNI_FIRST_FRAME: 'off' }, on))), 'reference_to_video');

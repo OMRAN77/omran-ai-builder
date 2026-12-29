@@ -52,6 +52,7 @@ const kvImpl = {
     if (op === 'INCRBY') { const v = Number(store.get(k) || 0) + Number(a); store.set(k, String(v)); return v; }
     if (op === 'EXPIRE') { ttl.set(k, Number(a)); return 1; }
     if (op === 'DEL') { store.delete(k); return 1; }
+    if (op === 'SET') { store.set(k, String(a)); return 'OK'; } // v-r3 (r3-rv4): رصيد الفترة العائدة مع علامته في طلب واحد (fillOnce) — عقد Upstash
     return null;
   }),
 };
@@ -451,8 +452,8 @@ test('١٢. قسم «صور وفيديو»: ثلاث بطاقات بالسعر �
     assert.match(line, /media_basic: (1021|3750), media_pro: (2042|7500), media_max: (10211|37500)/, t);
     assert.doesNotMatch(line, /img_|vid_/, t + ': img_/vid_ خرجت من مرآة البيع');
   }
-  assert.ok(read('index.html').includes('/js/partials-settings.js?v=715'));
-  assert.ok(read('js/app-04-i18n-state.js').includes("'i18n/' + lg + '.js?v=803'"));
+  assert.ok(read('index.html').includes('/js/partials-settings.js?v=717'));
+  assert.ok(read('js/app-04-i18n-state.js').includes("'i18n/' + lg + '.js?v=829'"));
 });
 
 test('١٣. الواجهة في vm: showPriceTab يفتح المدموج من img/vid/image/video، والحالة تعرض رصيد المدموجة ومتبقّي القديمة، والجودة لمشترك المدموجة', () => {

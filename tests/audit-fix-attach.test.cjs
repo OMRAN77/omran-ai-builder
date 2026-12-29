@@ -13,7 +13,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const acorn = require('acorn');
 
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'js', 'app-09-attach.js'), 'utf8');
+const SRC = require('./_send-split.cjs').unsplit(fs.readFileSync(path.join(__dirname, '..', 'js', 'app-09-attach.js'), 'utf8')); // v-send-split: فروع __sendPromptCore المنقولة تُقرأ في مكانها الأصليّ
 const AST = acorn.parse(SRC, { ecmaVersion: 'latest', sourceType: 'script' });
 /* تصريح أعلى الملفّ باسمه (دالّة أو const/let/var)؛ opt = لا يُشترط وجوده (اسم يضيفه الإصلاح) */
 function decl(name, opt) {

@@ -15,7 +15,7 @@ const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
 test('v-ownerbar-cover: شريط تنبيه صحّة المالك يُحسَب تحت الهيدر لا فوقه بصمت', () => {
   const js = read('js/app-11-video.js');
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'));
   for (const src of [js, bundle]) {
     // لا يبقى top:0 ثابتًا يجلس فوق الهيدر (z-index أعلى من ٩٠٠) بصمت
     assert.doesNotMatch(

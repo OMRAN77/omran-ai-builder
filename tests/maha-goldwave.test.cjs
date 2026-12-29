@@ -172,7 +172,7 @@ test('٦. الربط في مها: مكان الدائرة في مكالمتها 
     assert.ok(s.includes("window.mahaGoldWave.detachStream(); }catch(e){ __swallow(e, 'maha:goldwave-rt-end'); }"), f + ': فكّ المجرى عند إنهاء المباشرة');
     assert.ok(s.includes("window.mahaGoldWave.end(); }catch(e){ __swallow(e, 'maha:goldwave-end'); }"), f + ': إنهاء المكالمة');
   }
-  assert.ok(read('js/app.bundle.js').includes(SRC), 'الجزء في الحزمة كما هو');
+  assert.ok((read('js/app.bundle.js') + read('js/app.late.js')).includes(SRC), 'الجزء في الحزمة كما هو');
   assert.ok(!/getContext\(|<canvas/.test(SRC), 'بلا canvas');
   // v-maha-ring: المالك اختار «حلقة ذهبيّة مضيئة» — الهالة (opacity) للحلقة وحدها؛ الشرائح تبقى بلا وميض ولا توهّج
   const bandSrc = SRC.slice(SRC.indexOf('  function render(){'), SRC.indexOf('  function frame('));

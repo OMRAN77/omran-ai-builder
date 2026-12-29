@@ -12,7 +12,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
-const a9 = fs.readFileSync(path.join(root, 'js/app-09-attach.js'), 'utf8');
+const a9 = require('./_send-split.cjs').unsplit(fs.readFileSync(path.join(root, 'js/app-09-attach.js'), 'utf8')); // v-send-split: فروع __sendPromptCore المنقولة تُقرأ في مكانها الأصليّ
 const fnSrc = (sig) => { const s = a9.indexOf(sig); assert.ok(s >= 0, sig + ' في app-09'); return a9.slice(s, a9.indexOf('\n}\n', s) + 3); };
 const between = (a, b) => { const i = a9.indexOf(a); assert.ok(i >= 0, a); const j = a9.indexOf(b, i + a.length); assert.ok(j > i, b); return a9.slice(i, j); };
 const coreStart = a9.indexOf('async function __sendPromptCore(');
