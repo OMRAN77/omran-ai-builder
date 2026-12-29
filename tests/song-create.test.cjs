@@ -328,20 +328,25 @@ test('٢٠ المالك: «فقط القرآن وكلام السب مايستو�
 test('٢١ راب ودي جي: وصف المحرّك لكلّ نوع، و«عود فقط» لا يلغي إيقاع الدي جي', () => {
   const S = require('../api/_lib/song.js'), sections = S.splitSections(good.lyrics), p = (o) => S.buildPrompt(Object.assign({ sections, voice: 'male', mood: 'happy' }, o));
   const rap = p({ type: 'rap' }), dj = p({ type: 'dj', voice: 'female', dial: 'sa' });
-  assert.match(rap, /هيب هوب خليجي[\s\S]*رابر إماراتي/); assert.match(rap, /\nأدِّ الكلمات/); assert.doesNotMatch(rap, /عُرَب/);
-  assert.match(dj, /دي جي[\s\S]*مغنية سعودية/); assert.match(dj, /\nغنِّ الكلمات/); assert.doesNotMatch(dj, /عُرَب/);
-  assert.match(p({ type: 'dj', oud: 2 }), /دي جي.*العود بارز/); assert.doesNotMatch(p({ type: 'dj', oud: 2 }), /وحدهما/); assert.match(p({ type: 'rap', oud: 2 }), /وحدهما.*كالراب/);
+  /* v-song-strong: وصف العزف إنجليزيّ باسم اللون المعتمد، والنطق وحده عربيّ */
+  assert.match(rap, /Khaleeji \(Gulf Arabian\) hip-hop[\s\S]*a male rapper[\s\S]*Emirati dialect[\s\S]*\nالأداء باللهجة الإماراتية/); assert.match(rap, /\nRap the lyrics below exactly as written/); assert.doesNotMatch(rap, /عُرَب/);
+  assert.match(dj, /Khaleeji house[\s\S]*a female vocalist[\s\S]*Saudi dialect[\s\S]*\nالغناء باللهجة السعودية/); assert.match(dj, /\nSing the lyrics below exactly as written/); assert.doesNotMatch(dj, /عُرَب/);
+  assert.match(p({ type: 'dj', oud: 2 }), /^Create a \d+-second Khaleeji house .*featuring a plucked oud\.\n[\s\S]*four-on-the-floor kick/); assert.doesNotMatch(p({ type: 'dj', oud: 2 }), /وحدهما/); assert.match(p({ type: 'rap', oud: 2 }), /وحدهما.*كالراب/);
   const en = (o) => S.buildPrompt(Object.assign({ sections: S.splitSections('my sunny day\nin the city'), voice: 'male', mood: 'happy' }, o));
   assert.match(en({ type: 'rap' }), /hip-hop.*\n?Rap the lyrics/s); assert.doesNotMatch(en({ type: 'dj' }), /Arabic|Khaleeji/); assert.match(p({ type: 'gulf' }), /\nغنِّ/);
 });
 
 test('٢٢ المالك: «الصوت مش خليجي مصري طلع … العود طلع ايقاعات معاه»: الوصف بالعربيّة، بلا اسم لهجة أخرى، وعود وحده بلا ذكر إيقاع', () => {
-  const S = require('../api/_lib/song.js'), sections = S.splitSections(good.lyrics), p = (o) => S.buildPrompt(Object.assign({ sections, type: 'gulf', voice: 'male', mood: 'happy' }, o)), head = (o) => p(o).split('Lyrics:')[0];
+  const S = require('../api/_lib/song.js'), BEAT = require('../api/_lib/song-styles.js'), sections = S.splitSections(good.lyrics), p = (o) => S.buildPrompt(Object.assign({ sections, type: 'gulf', voice: 'male', mood: 'happy' }, o)), head = (o) => p(o).split('Lyrics:')[0];
   for (const plain of [false, true]) for (const type of Object.keys(S.TYPES).filter((k) => k !== 'nasheed')) for (const dial of ['', 'ae', 'sa', 'kw', 'qa', 'bh', 'om']) for (const oud of [0, 1, 2]) for (const voice of ['male', 'female', 'group']) for (const mood of Object.keys(S.MOODS)) {
     const h = head({ type, dial, oud, plain, voice, mood }), k = [type, dial, oud, plain, voice, mood].join();
-    assert.doesNotMatch(h, /مصر|شامي|فصحى|Egypt|Levant|undefined|NaN|\$\d|%/, k); assert.doesNotMatch(h.replace(/808|126/g, ''), /[A-Za-z]/, k); assert.match(h, /باللهجة ال/, k);
+    /* v-song-strong: الراب والتراب والدريل والدي جي وصف عزفها إنجليزيّ ووسومها مرقّمة؛ الباقي (وعود وحده) عربيّ كلّه كما كان */
+    const beat = BEAT.isBeat(type) && !(oud === 2 && type !== 'dj'), tags = beat ? BEAT.names(sections) : sections.map((s) => s.tag);
+    assert.doesNotMatch(h, /مصر|شامي|فصحى|Egypt|Levant|undefined|NaN|\$\d|%/, k); assert.match(h, /باللهجة ال/, k);
+    if (beat) { const ar = h.split('\n').filter((l) => /[\u0600-\u06FF]/.test(l)); assert.equal(ar.length, 1, k); assert.match(ar[0], /^(?:الأداء|الغناء) باللهجة ال/, k); assert.match(h, /; in Gulf Arabic, [A-Z][a-z]+ dialect\.\n/, k); }
+    else assert.doesNotMatch(h.replace(/808|126/g, ''), /[A-Za-z]/, k);
     if (oud === 2 && type !== 'dj') assert.doesNotMatch(h, /إيقاع|طبل|مرواس|دفوف|تصفيق|درامز|احتفال|حماس/, k);
-    assert.equal(p({ type, dial, oud, plain, voice, mood }).split('Lyrics:\n')[1], sections.map((s) => '[' + s.tag + ']\n' + s.lines.join('\n')).join('\n\n'), 'كلماته بحروفها');
+    assert.equal(p({ type, dial, oud, plain, voice, mood }).split('Lyrics:\n')[1], sections.map((s, i) => '[' + tags[i] + ']\n' + s.lines.join('\n')).join('\n\n'), 'كلماته بحروفها');
   }
   assert.match(head({ dial: 'kw', voice: 'female' }), /مغنية كويتية من أهل الكويت.*باللهجة الكويتية.*الجيم معطشة/); assert.doesNotMatch(head({ dial: 'om' }), /الجيم/); assert.match(head({ oud: 1 }), /جلسة عود إماراتية.*إيقاع خليجي خفيف/);
   assert.doesNotMatch(S.buildPrompt({ sections: S.splitSections('my sunny day\nin the city'), type: 'gulf', voice: 'male', mood: 'happy', oud: 2 }), /drum|percussion|clap|celebrat/);
@@ -416,10 +421,10 @@ test('١٤ السعر من جدول النقاط، وليس في رصيد «صو
 test('٢٨ v-song-full: أغنية كاملة بلازماتها — تراب ودريل، سقف كلّ نوع، والطول من سرعة أدائه وضمن رابط الإهداء', async () => {
   const S = require('../api/_lib/song.js'), V = (n) => Array.from({ length: 12 }, (_, i) => 'سطر ' + n + ' رقم ' + i + ' من كلام الراب السريع').join('\n'), H = 'علياء ومريم في الصدارة\nنمشي بكل الذوق\nاسمنا يهز المكان\nودايم فوق', full = [V('أ'), H, V('ب'), H, 'جسر قصير\nوختام', H].join('\n\n');
   const sec = S.splitSections(full); assert.deepEqual(sec.map((s) => s.tag), ['Verse', 'Chorus', 'Verse', 'Chorus', 'Verse', 'Chorus']);
-  assert.deepEqual(S.splitSections(H + '\n\n' + V('أ') + '\n\n' + H).map((s) => s.tag), ['Chorus', 'Verse', 'Chorus'], 'المتكرّر هو اللازمة ولو بدأت بها'); assert.deepEqual(S.arrange(sec, 'trap'), sec, 'لا تُزاد لازمة على أغنية كاملة');
+  assert.deepEqual(S.splitSections(H + '\n\n' + V('أ') + '\n\n' + H).map((s) => s.tag), ['Chorus', 'Verse', 'Chorus'], 'المتكرّر هو اللازمة ولو بدأت بها'); { const ar = S.arrange(sec, 'trap'); assert.equal(ar.length, sec.length, 'لا تُزاد لازمة على أغنية كاملة'); assert.deepEqual(ar.map((s) => s.lines), sec.map((s) => s.lines), 'الكلمات كما هي'); assert.deepEqual(ar.map((s) => s.tag), ['Verse', 'Chorus', 'Verse', 'Chorus', 'Bridge', 'Chorus'], 'v-song-strong: السطران بين لازمتين جسر باسمه'); assert.deepEqual(S.arrange(sec, 'gulf'), sec); }
   const secs = S.seconds(sec, 'drill'); assert.ok(secs > 110 && secs <= 155, String(secs)); assert.ok(Math.abs(S.seconds(sec, 'trap') - secs) <= 10); assert.equal(S.seconds(sec, 'gulf'), 155);
-  for (const [type, word] of [['trap', /تراب خليجي[\s\S]*رابر إماراتية/], ['drill', /دريل خليجي[\s\S]*رابر إماراتية/]]) {
-    const p = S.buildPrompt({ sections: sec, type, voice: 'female', mood: 'strong', oud: 0 }); assert.match(p, word); assert.match(p, /\nأدِّ الكلمات/); assert.doesNotMatch(p, /عُرَب/);
+  for (const [type, word] of [['trap', /Khaleeji trap[\s\S]*a female rapper[\s\S]*Emirati dialect[\s\S]*\nالأداء باللهجة الإماراتية/], ['drill', /Khaleeji drill[\s\S]*a female rapper[\s\S]*Emirati dialect[\s\S]*\nالأداء باللهجة الإماراتية/]]) {
+    const p = S.buildPrompt({ sections: sec, type, voice: 'female', mood: 'strong', oud: 0 }); assert.match(p, word); assert.match(p, /\nRap the lyrics below exactly as written/); assert.doesNotMatch(p, /عُرَب/);
     assert.match(S.buildPrompt({ sections: sec, type, voice: 'male', mood: 'strong', oud: 2 }), /وحدهما.*كالراب/); assert.match(S.buildPrompt({ sections: [], type, voice: 'none', mood: 'strong', oud: 0 }), new RegExp(type + '[^]*Instrumental only'));
     const en = S.buildPrompt({ sections: S.splitSections('my sunny day\nin the city'), type, voice: 'male', mood: 'strong' }); assert.match(en, /Rap the lyrics/); assert.doesNotMatch(en, /Arabic|Middle Eastern/);
   }

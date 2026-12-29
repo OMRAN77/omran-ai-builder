@@ -76,7 +76,7 @@
     play.textContent = au.paused ? '▶' : '❚❚'; play.setAttribute('aria-label', au.paused ? S[4] : S[5]);
     if (!drag) seek.value = d ? String(Math.round(now / d * 1000)) : '0';
     time.textContent = clock(now) + (d ? ' / ' + clock(d) : '');
-    for (var i = 0; i < st.length; i++) if (now >= st[i] - 0.15) k = i;
+    for (var i = 0; i < st.length; i++) if (now >= st[i] - 0.15 && !lines[i].u) k = i; // v-song-sung
     if (!au.currentTime && au.paused) k = -1;
     if (k !== on) {
       if (rows[on]) rows[on].classList.remove('on');

@@ -123,10 +123,11 @@ test('١٠ «سوّ شيلة مع فيديو»: الأغنية أوّلًا، ث
 test('١١ أوامر التركيب: مدد على الإطار وناتج محدّد العدد (xfade كان يدور بلا نهاية)، والكلمات في وقتها', async () => {
   const { V } = boot(), d = { w: 720, h: 1280 };
   for (const n of [1, 2, 3, 4]) {
+    const shots = n < 3 ? 4 : n; // v-song-variety: المشهد والمشهدان يعودان بلقطات أخرى (المقرَّبتان ثلثا المشهد) — tests/song-variety
     const r = V.loopArgs(Array(n).fill(10.02), d, true), fc = r.args[r.args.indexOf('-filter_complex') + 1], frames = Number(r.args[r.args.indexOf('-frames:v') + 1]);
-    assert.equal(r.args.filter((x) => x === '-i').length, n + 1); assert.equal(frames, n * 238 - n * 18, 'كلّ مشهد ناقصًا تداخله'); assert.equal(r.len, frames / 24);
-    const ends = [...fc.matchAll(/start_frame=(\d+):end_frame=(\d+)/g)].map((x) => x[2] - x[1]), offs = [...fc.matchAll(/duration=([\d.]+):offset=([\d.]+)/g)]; assert.equal(offs.length, n);
-    let len = ends[0]; offs.forEach((o, i) => { assert.ok(Math.abs(Number(o[2]) * 24 - (len - 18)) < 0.01, 'الإزاحة على إطار'); len = len - 18 + ends[i + 1]; }); assert.ok(len >= frames, 'لا إطار ناقص'); assert.equal(fc.split('tpad=').length, n + 2);
+    assert.equal(r.args.filter((x) => x === '-i').length, shots + 1); assert.equal(frames, n < 3 ? 2 * 238 + 2 * 159 - 4 * 18 : n * 238 - n * 18, 'كلّ لقطة ناقصةً تداخلها'); assert.equal(r.len, frames / 24);
+    const ends = [...fc.matchAll(/start_frame=(\d+):end_frame=(\d+)/g)].map((x) => x[2] - x[1]), offs = [...fc.matchAll(/duration=([\d.]+):offset=([\d.]+)/g)]; assert.equal(offs.length, shots);
+    let len = ends[0]; offs.forEach((o, i) => { assert.ok(Math.abs(Number(o[2]) * 24 - (len - 18)) < 0.01, 'الإزاحة على إطار'); len = len - 18 + ends[i + 1]; }); assert.ok(len >= frames, 'لا إطار ناقص'); assert.equal(fc.split('tpad=').length, shots + 2);
   }
   assert.ok(V.finalArgs(60, false, 0).join(' ').includes('-c:v copy')); const w = V.finalArgs(60, true, 800).join(' '); assert.ok(w.includes('overlay=0:800') && w.includes('-map 2:a:0') && w.includes('-t 60 '));
   const q = V.cues({ title: 'ع', lines: LINES }, 40); assert.deepEqual([...q].map((x) => x.t), ['', 'ع', '', 'سطر أوّل', 'سطر ثاني', 'سطر أوّل', '']);

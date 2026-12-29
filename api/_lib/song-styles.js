@@ -1,90 +1,243 @@
 'use strict';
-/* v-song-world (المالك ٢٩ ديسمبر ٢٠٢٦: «الدي جي والراب يكون على المستوى العالمي… يفهم الطلب لا يستوي غبي للناس ويرفض»):
-   مخرج الراب والدي جي. وصف واحد لكلّ نوع كان يُخرج الأغاني متشابهة، وبلا سرعة للراب ولا سلّم ولا خريطة ولا انطلاقة موسيقيّة للدي جي.
-     STYLES  ستايلات كلّ نوع: سرعة وسلّم ووصف بالعربيّة (للخليجيّ: نطق المحرّك يتبع لغة الوصف) وبالإنجليزيّة لغيره.
+/* v-song-strong (المالك بعد التجربة: «والدي جي والأدوات الموسيقيه غير مطابقه … وصلني على مستوى عالي»؛ ومرجعه ثلاث أغنيات تراب ودريل خليجيّ):
+   وصف الراب والتراب والدريل والدي جي لمحرّك الموسيقى. يلغي ما في v-song-world من وصف عربيّ للعزف: «تراب» تُقرأ ترابًا، واسم اللون المعتمد
+   (UK drill، tech house) لم يكن يصل، و٢١ ستايلًا من ٢٨ كان يُحشى عودًا وقانونًا.
+     STYLES  سجلّ إنجليزيّ لكلّ ستايل: اسم اللون المعتمد يفتتح الوصف، ثمّ طبوله وباسه ولحنه وأداؤه ومكساجه — من مخطّطات البحث (DECISIONS).
      brief   ما فُهم من طلب المستخدم (ستايل، سرعة، باس، انطلاقة، آلات) من قوائم ثابتة: لا نصّ حرّ ولا اسم فنّان يصل المحرّك.
-     plan    خريطة الأغنية بالثواني من كلماتها هي: مازورة = ٢٤٠ ÷ السرعة. منها الطول، ومتى يدخل الصوت، وأين الانطلاقة.
-   السرعات والأوزان من بحث ٢٩ ديسمبر (DECISIONS)؛ لم تُسمع بعد. لا يُسمّى في الوصف ما لا نريده: التسمية تستدعيه. */
-const KEYS = { d: ['D minor', 'ري الصغير'], f: ['F minor', 'فا الصغير'], g: ['G minor', 'صول الصغير'], a: ['A minor', 'لا الصغير'], c: ['C minor', 'دو الصغير'], e: ['E minor', 'مي الصغير'], h: ['D Hijaz', 'الحجاز على ري'], k: ['D Phrygian', 'الكرد على ري'], F: ['F major', 'فا الكبير'] };
-/* [السرعة، السلّم، نصف السرعة؟، وصف إنجليزيّ، وصف عربيّ] — ما بعد «|» أداء الصوت: يسقط من «بدون غناء» */
-const S = (bpm, key, half, en, ar, mute) => ({ bpm, key, half: !!half, en, ar, mute }); // mute: وصف العزف حين يُطلب «بدون غناء» وفي en أصوات بشريّة
-const HARD = S(96, 'c', 0, 'hard-hitting modern hip-hop with a heavyweight low end: punchy kick and cracking snare, deep tuned 808 bass, short brass stabs over one dark piano and string motif, a male choir swelling under the hook.|Fierce, proud, close-up rap with internal rhymes and a pause before every punchline, and a stadium chant hook',
-  'هيب هوب خليجي حديث ثقيل وقوي: كيك ضارب وسنير حاد وباس 808 عميق مضبوط على اللحن، وضربات نحاسية قصيرة فوق جملة واحدة غامضة من البيانو والوتريات، وكورال رجالي يرتفع تحت اللازمة.|راب قريب وواثق فيه فخر وقوافٍ داخلية وسكتة قبل كل ضربة كلام، ولازمة تهتف بها المدرجات', 'hard-hitting modern hip-hop with a heavyweight low end: punchy kick and cracking snare, deep tuned 808 bass and short brass stabs over one dark piano and string motif');
-const PHONK = S(130, 'k', 0, 'dark drift phonk: a pitched metallic cowbell melody up front, heavily distorted 808 bass, pounding kick, sharp clap and gritty tape texture, a night-driving atmosphere.|Low, cold vocals in short rhythmic phrases and a hypnotic hook doubled an octave down',
-  'فونك درفت خليجي مظلم: لحن جرس معدني بارز في المقدمة، وباس 808 مشبع بقوة، وكيك يضرب بثبات، وتصفيقة حادة، وملمس شريط قديم وأجواء سواقة ليلية.|أداء منخفض وبارد بجمل قصيرة، ولازمة تعلق في الرأس تحتها طبقة أعمق');
+     plan    خريطة الأغنية بالثواني من كلماتها: السطر يأخذ من الموازير ما يسع كلامه بلا زيادة، والمازورة = ٢٤٠ ÷ السرعة.
+   الهويّة الخليجيّة في الستايلات الخليجيّة وحدها، بأسماء إيقاعاتها (مرواس، طبل، طار، تصفيق جماعيّ). لم يُسمع شيء من هذا بعد: لا مفتاح محرّك هنا. */
+const KEYS = { d: 'D minor', f: 'F minor', g: 'G minor', a: 'A minor', c: 'C minor', e: 'E minor', h: 'D Phrygian dominant (Arabic Hijaz scale)', k: 'D Phrygian', F: 'F major' };
+/* سرعة، سلّم، نصف السرعة؟، اسم اللون، الطبول، الباس، اللحن (تحلّ محلّه آلات المستخدم)، الأداء (يسقط من «بدون غناء»)، المكساج، الجوّ.
+   x: fam عائلة الجوّ (dark · party · smooth) · arr عائلة الترتيب · gulf لون خليجيّ · low الباس حين يُطلب أثقل · sing نصفه غناء فلا يُقال «راب لا غناء»
+      mtag/mlead بديلا الاسم واللحن في العزف بلا غناء حين يذكران أصواتًا بشريّة */
+const S = (bpm, key, half, tag, drums, bass, lead, vox, mix, mood, x) => Object.assign({ bpm, key, half: !!half, tag, drums, bass, lead, vox, mix, mood, fam: 'dark' }, x);
 const STYLES = {
   rap: {
-    hard: HARD,
-    khaleeji: S(102, 'h', 0, 'swaggering modern Khaleeji hip-hop: interlocking Gulf hand claps, frame drums, mirwas and tabl driving a swaying two-beat groove, fused with a deep 808 bass, a clean hip-hop snare and one bold oud and surnai riff.|Proud, playful rap riding the percussion and a crowd chant hook with the whole group joining in',
-      'هيب هوب خليجي حديث فيه هيبة وفرح: تصفيق خليجي متشابك ودفوف ومرواس وطبل على إيقاع خليجي متمايل، مدموجة مع باس 808 عميق وسنير هيب هوب نظيف وجملة واحدة قوية من العود والصرناي.|راب فخور ومرح يركب على الإيقاع، ولازمة جماعية تدخل فيها المجموعة'),
-    boombap: S(92, 'd', 0, 'classic nineties-style boom-bap with loose swing: dusty punchy kick, cracking snare on beats two and four, lazy hi-hats, warm round bass and an original chopped loop of soulful piano and vintage strings with light vinyl crackle.|Dense storytelling rap right on the beat and a simple hook answered by turntable scratches',
-      'هيب هوب خليجي كلاسيكي بروح التسعينات وتأرجح مريح: كيك دافئ وقوي وسنير واضح على النبضتين الثانية والرابعة وهاي هات كسول وباس مستدير، ولوب أصلي مقطع من بيانو سول وعود قديم مع خشخشة أسطوانة خفيفة.|راب حكواتي كثيف القوافي على الإيقاع، ولازمة بسيطة ترد عليها خدشات الأسطوانات'),
-    melodic: S(146, 'a', 1, 'emotional melodic rap: fingerpicked guitar and a soft piano loop, airy pads, rounded 808 bass, a light snare on the third beat and gentle rolling hi-hats.|Half-sung, half-rapped vulnerable delivery with smooth modern pitch correction and a soaring sung hook with stacked harmonies',
-      'راب غنائي خليجي مؤثر: لوب جيتار ناعم مع بيانو هادئ وطبقات هوائية وباس 808 دافئ وسنير خفيف على النبضة الثالثة وهاي هات رقيق.|أداء صادق بين الغناء والراب مع أوتوتيون ناعم، ولازمة مغناة عالية بطبقات أصوات'),
-    westcoast: S(94, 'e', 0, 'smooth west coast G-funk style hip-hop with a laid-back swing: fat rubbery synth bass, a high whistling gliding lead, warm electric piano chords, crisp clap and snare on two and four and funky guitar scratches.|Relaxed, confident rap slightly behind the beat and a sung group hook, a sunny night-cruise mood',
-      'هيب هوب خليجي رايق بروح الويست كوست والجي فانك وتأرجح مسترخٍ: باس سنث سمين ومطاط، ولحن سنث عالٍ يصفر وينزلق، وبيانو كهربائي دافئ، وتصفيقة وسنير على النبضتين الثانية والرابعة، وجيتار فانك خفيف.|راب واثق ومسترخٍ خلف الإيقاع بقليل، ولازمة جماعية مغناة، وأجواء تمشية ليلية بالسيارة'),
-    afro: S(104, 'a', 0, 'warm afro-dancehall rap: syncopated soft kick, rim clicks in a three-three-two bounce, shakers and hand drums, springy log-drum bass, muted guitar plucks and bright marimba-like synths.|Melodic, relaxed rap that glides into singing and a simple sung hook',
-      'راب أفرو خليجي دافئ: كيك ناعم متقطع ونقرات حافة بتقسيم ثلاثة ثلاثة اثنين وشيكر وطبول يد، وباس نطاط، ونقر جيتار مكتوم وسنثات لامعة.|راب لحني مرتاح ينساب إلى الغناء، ولازمة بسيطة سهلة الترديد'),
-    jersey: S(138, 'f', 0, 'high-energy jersey club rap: a bouncing five-kick club pattern, crisp claps, chopped synth stabs, sliding 808 bass and a bright catchy synth loop.|Playful, quick rap locked to the kicks, a short repeated dance hook and stop-and-go breaks',
-      'راب خليجي راقص عالي الطاقة: خمس ضربات كيك نطاطة في كل مازورة وتصفيق حاد وتقطيعات قصيرة وباس 808 منزلق ولوب لامع من السنث والقانون.|راب سريع ومرح راكب على الكيك، ولازمة راقصة قصيرة، ووقفات ثم رجعات مفاجئة'),
-    phonk: PHONK,
-    rage: S(156, 'f', 1, 'explosive rage rap with a half-time bounce: a bright detuned supersaw riff looping like a siren, clipped distorted 808 bass, a hard clap on the third beat and fast straight hi-hats.|Short shouted, energetic phrases and a one-line stadium chant hook',
-      'راب خليجي متفجر: جملة سنث لامعة وعريضة تدور مثل الصفارة، وباس 808 مشبع، وتصفيقة قوية على النبضة الثالثة، وهاي هات سريع مستقيم.|جمل راب قصيرة عالية كلها حماس، ولازمة من سطر واحد يرددها الجمهور'),
-    soft: S(82, 'd', 0, 'intimate cinematic rap carried by its loop alone: an original repeating phrase of soul strings and piano, upright bass and faint vinyl texture.|Close, calm, commanding spoken-style rap with dense internal rhymes and deliberate pauses, a half-whispered refrain and strings swelling in the final verse',
-      'راب خليجي سينمائي هادئ نبضه من اللوب وحده: جملة أصلية متكررة من الوتريات والبيانو وباس خشبي وردود عود دافئة وملمس أسطوانة خافت.|راب قريب وهادئ وواثق كأنه كلام مباشر، بقوافٍ داخلية كثيفة وسكتات محسوبة، ولازمة شبه مهموسة، وترتفع الوتريات في المقطع الأخير'),
+    hard: S(96, 'c', 0, 'hard-hitting anthemic hip-hop',
+      'The drums are huge: a heavy kick, a layered cracking snare on beats two and four, sparse hi-hats and tom fills into every hook',
+      'The bass is a long, saturated 808 on the root notes, layered with the kick',
+      'The melody is a triumphant brass fanfare over dark string stabs',
+      'commanding on-beat bars with doubled end rhymes and a gang-shouted hook',
+      'massive, punchy, larger-than-life drums and a saturated 808, loud modern master', 'fierce, proud and triumphant'),
+    khaleeji: S(102, 'h', 0, 'Khaleeji (Gulf Arabian) hip-hop',
+      'The groove is a swaying Khaleeji bounce: interlocking group handclaps, mirwas and tabl hand drums and tar frame drums on top of a punchy hip-hop kick and snare',
+      'The bass is a deep tuned 808 with short glides that follows the riff',
+      'The melody is one bold oud riff answered by a unison Arabic string section',
+      'boastful, playful delivery riding the percussion, with the whole group shouting the hook back',
+      'percussion upfront and punchy, deep 808, a wide melody, polished modern master', 'proud, festive and swaggering', { fam: 'party', gulf: 1 }),
+    boombap: S(92, 'd', 0, '90s boom bap hip-hop',
+      'The drums are swung, dusty and crunchy: a punchy kick, a cracking snare on beats two and four and loose offbeat hi-hats',
+      'The bass is a round upright-style bassline that follows the sample',
+      'The melody is a chopped soul piano and horn sample loop with vinyl crackle and DJ scratches in the gaps',
+      'dense on-beat storytelling flow with multisyllabic rhymes and a simple hook',
+      'dusty and gritty with tape saturation and crunchy drums', 'nostalgic, streetwise and head-nodding', { fam: 'smooth' }),
+    melodic: S(146, 'a', 1, 'melodic emo rap',
+      'The drums are understated: a snare on beat three, a two-step hi-hat and few rolls',
+      'The bass is a long gliding 808 that follows the chord roots',
+      'The melody is a clean fingerpicked guitar loop in a minor key over airy pads',
+      'emotional sing-rap delivery with smooth pitch correction and stacked harmonies on the hook, the voice upfront, not a pop ballad',
+      'wide, reverb-washed and glossy, with a round 808', 'vulnerable, moody and heartfelt', { arr: 'trap', fam: 'smooth', sing: 1 }),
+    westcoast: S(94, 'e', 0, '90s West Coast G-funk',
+      'The drums are a laid-back funk groove: a simple kick, a crisp clap and snare on beats two and four, open hi-hats and a loose tambourine',
+      'The bass is a deep, squelching Moog-style synth bass playing a funk line',
+      'The melody is a high whining portamento synth lead over electric piano chords and wah guitar',
+      'relaxed, confident drawl slightly behind the beat with a smooth sung group hook',
+      'smooth and bass-heavy with a wide analog feel', 'sunny, laid-back and confident', { fam: 'smooth' }),
+    afro: S(104, 'a', 0, 'afrobeats rap',
+      'The drums are syncopated and swung: a sixteenth-note shaker, rimshots on a three-two clave, congas and a punchy kick',
+      'The bass is a bouncing log drum that hits in the gaps the kick leaves',
+      'The melody is a bright highlife-style guitar lick with marimba plucks',
+      'melodic sing-rap sitting just behind the beat with a call-and-response hook',
+      'bouncy, deep low end, crisp percussion, wide', 'sunny, bouncy and danceable', { fam: 'party', sing: 1 }),
+    jersey: S(138, 'f', 0, 'Jersey club rap',
+      'The drums are a bouncing five-kick Jersey club pattern, not four-on-the-floor, with crisp claps and a bed-squeak sample',
+      'The bass is a heavy 808-style sub that hits with every kick',
+      'The melody is chopped sample stabs and short bright synth stabs',
+      'short punchy phrases locked to the kick bounce, staccato ad-libs and a quick repeated hook',
+      'punchy kick, tight, bouncy, club-ready and loud', 'playful, hyper and bouncy', { fam: 'party' }),
+    phonk: S(130, 'k', 0, 'drift phonk',
+      'The drums are relentless: a driving kick, a hard clap on the backbeat and fast hi-hats',
+      'The bass is a long 808 driven into heavy distortion and clipping',
+      'The lead melody is a pitched, distorted 808 cowbell playing one menacing riff',
+      'low, dark, monotone delivery with a lo-fi texture and a repeated hook doubled an octave down',
+      'saturated, clipped, distorted, lo-fi and loud', 'dark, aggressive and night-driving', { low: 'a huge 808 clipped and distorted to the limit' }),
+    rage: S(156, 'f', 1, 'rage trap',
+      'The drums are a hard clap on beat three, fast straight hi-hats and open-hat pushes',
+      'The bass is a pounding distorted 808 with heavy glides, treated like a lead',
+      'The melody is a bright detuned supersaw riff looping like a siren',
+      'high-energy shouted delivery in very short lines with an ad-lib after almost every line and a one-line shouted hook',
+      'loud, aggressive and saturated with a clipped master and wide leads', 'explosive, hyper and wild', { arr: 'trap' }),
+    soft: S(82, 'd', 0, 'drumless cinematic hip-hop',
+      'There is no drum kit: the pulse comes from the loop alone',
+      'The bass is a soft upright bass following the loop',
+      'The melody is one repeating soul sample loop of lush strings and piano with vinyl crackle',
+      'calm, close-miked conversational delivery with dense internal rhymes, deliberate pauses and a half-whispered refrain, the voice upfront',
+      'dusty, warm, intimate and dry', 'intimate, reflective and commanding', { fam: 'smooth', arr: 'soft', low: 'a deep, heavy sub under the upright bass' }),
   },
-  trap: { trap: S(140, 'k', 1, 'hard, dark trap with a half-time feel: deep tuned 808 sub bass, a hard snare on the third beat, crisp hi-hats breaking into short triplet rolls and one dark bell and plucked-string motif.|Confident close-up rap with triplet bursts and a chanted hook with doubled vocals',
-    'تراب خليجي قوي ومظلم بإحساس نصف السرعة: باس 808 عميق مضبوط على اللحن، وسنير قوي على النبضة الثالثة، وهاي هات حاد بتقسيمات ثلاثية قصيرة، وجملة واحدة غامضة من الأجراس ونقر العود.|راب واثق وقريب بإلقاء ثلاثي، ولازمة حماسية مضاعفة الصوت') },
-  drill: { drill: S(142, 'h', 1, 'menacing, tense drill with a half-time feel: gliding 808 bass that slides between notes, skipping three-three-two hi-hats, a snare on beat three that lands late in every second bar, ghostly strings and a short reed-flute phrase.|Sharp, clipped rap just behind the beat, a shouted gang hook and sudden one-beat silences',
-    'دريل خليجي حاد ومتوتر بإحساس نصف السرعة: باس 808 ينزلق بين النغمات، وهاي هات متقطع بتقسيم ثلاثة ثلاثة اثنين، وسنير على النبضة الثالثة يتأخر في كل مازورة ثانية، ووتريات خافتة وجملة ناي قصيرة.|راب حاد ومتقطع خلف الإيقاع بقليل، ولازمة تهتف بها المجموعة، وسكتات مفاجئة') },
+  trap: {
+    trap: S(140, 'k', 1, 'dark Atlanta trap',
+      'The drums are a hard clap on beat three, a syncopated punchy kick and crisp hi-hats that break into fast triplet rolls',
+      'The bass is a deep, long 808 tuned to the key, sliding at the end of phrases',
+      'The melody is one dark bell and piano loop',
+      'confident close-up delivery in triplet bursts with doubled end words and a shouted hook',
+      'hard-hitting 808, crisp hats, punchy drums, loud modern master', 'dark, cold and menacing', { arr: 'trap' }),
+    khaleeji: S(140, 'h', 1, 'Khaleeji trap (Gulf Arabian trap)',
+      'The drums are a trap grid, a hard clap on beat three and rolling hi-hats with triplet rolls, layered with Khaleeji group handclaps and mirwas and tabl hand-drum fills between the snares',
+      'The bass is a deep, long 808 sub tuned to the key with short glides',
+      'The melody is one oud riff doubled by a unison Arabic string section',
+      'boastful, dense on-beat delivery with triplet bursts, doubled end words and a hook the whole group shouts',
+      'the 808 sub-bass is the loudest element under the voice, punchy drums, percussion upfront, loud modern master', 'dark, proud and swaggering', { arr: 'trap', gulf: 1 }),
+  },
+  drill: {
+    drill: S(142, 'c', 1, 'UK drill',
+      'The drums lurch: skipping hi-hats in a three-three-two grouping with triplet rolls, a snare on beat three and a second snare displaced to beat four of the next bar, and syncopated kicks',
+      'The bass is a sliding 808 that glides between notes and carries the melody',
+      'The melody is a minimal piano figure under an ominous minor string motif',
+      'cold, staccato, skippy delivery just behind the beat with sparse menacing ad-libs',
+      'dark and cold with a heavy sub, crisp hats and a wide, distant melody', 'menacing, cold and tense', { arr: 'drill', low: 'a huge sliding 808' }),
+    khaleeji: S(142, 'k', 1, 'Khaleeji drill (Gulf Arabian drill)',
+      'The drums lurch: skipping three-three-two hi-hats with triplet rolls, a snare on beat three and a displaced snare on beat four of the next bar, with tar frame-drum hits and group handclaps on the accents',
+      'The bass is a sliding 808 that glides between notes',
+      'The melody is a dark Arabic string motif answered by a low oud phrase',
+      'cold, clipped, confident delivery just behind the beat, with a hook the group shouts back',
+      'dark and heavy: the sliding 808 sub-bass dominates under the voice, with crisp hats', 'menacing, cold and proud', { arr: 'drill', gulf: 1, low: 'a huge sliding 808' }),
+    hard: S(144, 'k', 1, 'hardcore Khaleeji drill (Gulf Arabian drill)',
+      'The drums hit hard and lurch: skipping three-three-two hi-hats, a cracking snare on beat three and a displaced snare on beat four of the next bar, with pounding tar frame drums and mirwas rolls',
+      'The bass is a distorted, sliding 808 that growls between notes',
+      'The melody is one tense, low Arabic string stab riff with an oud tremolo',
+      'aggressive, shouted delivery with gang ad-libs shouted after the lines and a gang-shouted hook',
+      'raw, saturated and loud: the distorted 808 sub-bass dominates and the drums punch through', 'aggressive, relentless and fearless', { arr: 'drill', gulf: 1, low: 'a huge distorted, sliding 808' }),
+  },
   dj: {
-    club: S(124, 'f', 0, 'a big club track: solid four-on-the-floor kick under a swaying three-three-two hand-drum groove with crisp interlocking hand claps, round syncopated sub bass and one short plucked riff doubled by a bright synth.|Filtered verses and a short chanted vocal hook',
-      'دي جي خليجي للسهرات: كيك إلكتروني ثابت على كل نبضة، وفوقه إيقاع خليجي متمايل من المرواس والطبل وتصفيق متشابك حاد. باس عميق متقطع، وجملة عود قصيرة معها سنث لامع.|مقاطع مكتومة ولازمة قصيرة تُهتف'),
-    wedding: S(138, 'F', 1, 'a joyful Gulf wedding dance track in a Khaleeji rumba groove that sways at half speed: deep tabl, bright mirwas, dense layered hand claps and festive ululations, a solid modern kick and warm sub bass, singing violins and a lively keyboard melody answering every vocal line.|Lead voice and cheerful crowd in call and response',
-      'أغنية دي جي زواج خليجي على إيقاع رومبا خليجي يتمايل بنصف السرعة: طبل عميق ومرواس حاد وتصفيق كثيف متراكب وزغاريد فرح، وكيك حديث ثابت وباس دافئ، وكمنجات وأورج مرح يردان على كل جملة غناء.|الصوت الرئيسي يرد عليه الحضور بحماس', 'a joyful Gulf wedding dance groove in a Khaleeji rumba feel that sways at half speed: deep tabl, bright mirwas, dense layered hand claps, a solid modern kick and warm sub bass, singing violins and a lively keyboard melody'),
-    shaabi: S(160, 'd', 1, 'a fast Emirati shaabi party track: rolling tabl drums, rapid sharp hand claps and tambourine, Gulf bagpipe and a gritty electric keyboard trading short repeating folk riffs over a tight kick and bouncing bass.|The lead voice throws short lines and the group shouts them back',
-      'أغنية شعبيات إماراتية سريعة: طبول متدحرجة وتصفيق سريع حاد ودف بجلاجل، وهبان وأورج شعبي يتبادلان جملًا قصيرة متكررة فوق كيك مشدود وباس نطاط.|الصوت الرئيسي يرمي جملة قصيرة والمجموعة ترد عليه بصوت واحد'),
-    sheila: S(100, 'd', 0, 'a heavy sheila remix: a proud chanted Gulf poem kept at its natural pace over thunderous frame drums, a hard modern kick and long deep 808 bass.|A layered male choir hums and answers each line and a dark rebab lead plays between verses, the chant crystal clear on top',
-      'شيلة ريمكس ثقيلة: إنشاد القصيدة بفخر على مهلها الطبيعي، فوق دفوف ضخمة وكيك قوي وباس 808 عميق طويل.|مجموعة رجال تهمهم وتردد آخر كلمة من كل بيت، ولحن ربابة غامض بين المقاطع. صوت سينمائي ضخم والإنشاد واضح في الأعلى', 'a heavy sheila remix groove: thunderous frame drums, a hard modern kick, long deep 808 bass and a dark rebab lead melody'),
-    malaya: S(118, 'd', 0, "a traditional northern Omani and Emirati wedding dance groove, m'alayah style, remixed: hypnotic looping hand drums with a strong swaying accent, tambourine and tight group claps, punchy kick, round bouncing bass and a reedy folk keyboard repeating one short addictive riff.|Lead voice and group trade short lines",
-      'أغنية معلاية من فنون أعراس شمال عُمان والإمارات بتوزيع دي جي: طبول يد دائرية متكررة بضربة متمايلة قوية، ودف بجلاجل وتصفيق جماعي مشدود، وكيك قوي وباس مدوّر نطاط، وأورج شعبي بصوت المزمار يعيد جملة قصيرة تعلق في البال.|الصوت الرئيسي والمجموعة يتبادلون الجمل'),
-    liwa: S(116, 'd', 0, 'a Gulf coastal liwa celebration remixed for the dance floor: a short lone surnai call, then huge low hand-beaten drums, smaller rolling drums and a clanking metal timekeeper over a deep modern kick and warm sub, an African-Gulf polyrhythm.|Lead singer calls, a big circle of men answers and claps, and the energy keeps climbing',
-      'ليوا بحرية خليجية بتوزيع دي جي: نداء صرناي قصير منفرد، ثم طبول يد ضخمة وطبول أصغر متدحرجة وصفيحة معدنية تضبط الوحدة، وكيك حديث عميق وباس دافئ يسندان الإيقاع الإفريقي الخليجي المتداخل.|الصوت الرئيسي ينادي وحلقة رجال كبيرة ترد وتصفق، والحماس يتصاعد'),
-    khobaiti: S(170, 'd', 1, 'a Hejazi khobaiti remix that sways like 85: frame drums of different sizes weaving interlocking patterns, a deep drum on the heavy beat, fast ringing claps, a tight electronic kick and thick gliding bass, a bright plucked simsimiyya riff answering the singer.|Relaxed tuneful voice over the busy rhythm',
-      'خبيتي حجازي ريمكس يتمايل بنصف السرعة: دفوف بأحجام مختلفة تتشابك ضرباتها، وطبل الزير عميق على الضربة الثقيلة، وتصفيق سريع رنان، وكيك إلكتروني مشدود وباس سميك منزلق مع الدفوف، وجملة سمسمية لامعة ترد على الغناء.|الغناء مرتاح ومطرب فوق إيقاع مزدحم'),
-    afro: S(122, 'a', 0, 'hypnotic afro house: soft deep four-on-the-floor kick, rolling shakers, congas and hand drums in interlocking polyrhythm, warm plucked bass between the kicks, a minor-key plucked lead, airy flute phrases and wide evolving pads, deep, organic and elegant.|A short soulful vocal hook with group chants answering',
-      'أفرو هاوس خليجي ساحر: كيك عميق ناعم على كل نبضة، وشيكر متدفق وكونغا ودربوكة وطبول خليجية متشابكة، وباس دافئ بين ضربات الكيك، وعود بلحن شجي وناي هوائي وخلفيات عريضة تتطور، عميق وأنيق.|لازمة قصيرة مؤثرة تتكرر وترد عليها أصوات جماعية'),
-    techno: S(126, 'a', 0, 'cinematic melodic techno: tight round kick, crisp offbeat hats and a rolling bass pumping around the kick, a hypnotic slowly opening arpeggio, glowing pads and a haunting lead melody.|Intimate, reverberant vocals over an emotional breakdown before the lead opens wide',
-      'تكنو خليجي لحني سينمائي: كيك مدوّر مشدود وهاي هات بين النبضات وباس متدحرج ينبض حول الكيك، ونغمات سنث متتابعة ساحرة تنفتح ببطء، وخلفيات دافئة متوهجة ولحن شرقي مؤثر.|غناء قريب بصدى واسع فوق هدوء عاطفي قبل أن ينفتح اللحن عريضًا'),
-    house: S(128, 'g', 0, 'gritty bass-heavy tech house: punchy dry kick, tight offbeat hats, swinging shakers and a snappy clap with hand-drum fills. A short, growling, syncopated bassline is the star, with a dry, loud club feel.|Minimal, rhythmic verses and a tiny repeated hook that the bass answers',
-      'هاوس خليجي ثقيل: كيك جاف قوي وهاي هات مشدود بين النبضات وشيكر متأرجح وتصفيق حاد مع لمسات دربوكة. البطل خط باس قصير مزمجر متقطع بصوت نوادٍ جاف وعالٍ.|مقاطع بسيطة موزونة ولازمة صغيرة متكررة يرد عليها الباس'),
-    festival: S(128, 'f', 0, 'a massive festival EDM anthem: big emotional chords and wide supersaw synths, soft piano under the verses, a thunderous kick and one simple, huge lead riff, bright, wide and explosive.|Verses open almost alone with the piano, then a singalong chorus that a whole stadium can shout',
-      'نشيد مهرجانات إلكتروني ضخم: كوردات عاطفية كبيرة وسنثات عريضة وبيانو ناعم تحت المقاطع، وكيك هادر مع جملة شرقية واحدة بسيطة وضخمة.|المقاطع تبدأ مع البيانو وحده تقريبًا، ثم لازمة يهتف بها ملعب كامل'),
-    hard: S(150, 'k', 0, 'relentless hard techno: a pounding saturated kick with a rumbling sub tail, sharp metallic hats, industrial claps and frame-drum hits driving nonstop, a screaming synth stabbing one short riff.|A commanding vocal hook, clipped and repeated, over a dark breakdown with drone and tense strings',
-      'تكنو خليجي ثقيل لا يهدأ: كيك مشبع ضارب بذيل باس هادر وهاي هات معدني حاد وتصفيق صناعي وضربات دفوف متواصلة، وسنث صارخ يعزف جملة شرقية قصيرة.|لازمة آمرة قصيرة تتكرر، فوق هدوء مظلم ووتريات متوترة'),
-    amapiano: S(112, 'a', 0, 'warm amapiano: soft kick, a log-drum bass that leads the track, constant shakers, airy jazzy piano chords and light percussion.|Sparse, relaxed vocals and a short soulful call-and-response hook',
-      'أمابيانو دافئ: كيك ناعم وباس لوغ درم يقود الأغنية وشيكر متواصل وكوردات بيانو جاز هوائية وإيقاعات خفيفة.|غناء قليل ومرتاح ولازمة قصيرة يتجاوب فيها الصوت والمجموعة'),
-    reggaeton: S(95, 'a', 0, 'polished reggaeton: a firm dembow kick-and-snare pattern in a three-three-two bounce, deep sub bass, muted nylon guitar and glossy synth plucks.|Smooth rhythmic vocals and a sensual, catchy hook made for dancing',
-      'ريغيتون مصقول: كيك وسنير بتقسيم ثلاثة ثلاثة اثنين وباس عميق وجيتار ناعم مكتوم ونقرات سنث لامعة.|غناء موزون سلس ولازمة راقصة تعلق في البال'),
-    phonk: PHONK,
-    voices: S(110, 'd', 0, 'a Gulf party chant built only from human voices and hand percussion: large frame drums, tabl and tight layered hand claps in a driving dance rhythm. Deep male humming takes the place of the bass and processed vocal ahs rise before each refrain.|Loud, joyful group answers',
-      'أغنية أفراح خليجية من أصوات بشرية وإيقاع يد وحدها: دفوف كبيرة وطبل وتصفيق متراكب مشدود على إيقاع راقص. همهمة رجال عميقة تقوم مقام الباس، وآهات بشرية بمؤثرات تتصاعد قبل كل لازمة.|مجموعة ترد بصوت عالٍ وفرح', 'a Gulf party groove of hand percussion alone: large frame drums, tabl and tight layered hand claps in a driving dance rhythm'),
+    club: S(124, 'f', 0, 'Khaleeji house (Gulf Arabian club remix)',
+      'A punchy four-on-the-floor kick drives it, with low tabl and big tar frame drums in a swaying three-three-two Gulf pattern, fast mirwas fills and group handclaps on beats two and four',
+      'The bass is a tight sub that follows the low drum strokes and pumps against the kick',
+      'The lead is an oud riff doubled by a bright synth and answered by unison string stabs',
+      'sparse: one shouted group hook and one-shot crowd shouts used like percussion',
+      'heavy sub bass, punchy tight kick, sidechain pumping, wide crisp claps, loud club-ready master', 'festive, proud and hypnotic', { fam: 'party', gulf: 1 }),
+    wedding: S(112, 'F', 0, 'Khaleeji (Gulf Arabian) wedding dance',
+      'Big tar frame drums and shoulder-hung tabl play a swaying three-three-two Khaleeji dance rhythm with mirwas fills and dense group handclaps, over a solid modern kick',
+      'A deep sub bass doubles the low drum strokes on simple root notes',
+      'The lead is singing violins and a lively Arabic keyboard melody that answer each other',
+      'the lead is answered by a cheerful wedding crowd in call and response, with festive ululations as accents',
+      'booming wide drums, a bright melody on top, a big festive hall sound, loud master', 'joyful, festive and celebratory', { fam: 'party', arr: 'folk', gulf: 1 }),
+    shaabi: S(136, 'd', 0, 'Emirati shaabi party (Gulf Arabian bandari style)',
+      'It is in 6/8 time with a galloping triplet groove: a low drum on the two main beats, sharp high slaps filling the triplets, group handclaps and a non-stop tambourine, relentless from the first bar',
+      'A bouncing synth bass doubles the low drum with pickup notes into each beat',
+      'The lead is a gritty Arabic arranger keyboard with fast trills and pitch bends, trading riffs with a Gulf bagpipe (habban)',
+      'the lead throws short lines and the group shouts them back',
+      'a loud bright lead, cracking high drum, booming low drum, live wedding-hall energy', 'wild, festive and non-stop', { fam: 'party', arr: 'folk', gulf: 1 }),
+    sheila: S(100, 'd', 0, 'Khaleeji (Gulf Arabian) sheila remix',
+      'Thunderous tar frame drums and layered group handclaps march in a heavy Gulf rhythm, with a hard 808 kick doubling the low strokes and a hard clap on the high strokes',
+      'The bass is long 808 sub notes and slides that follow the low drum',
+      'There are almost no melody instruments: only a low drone and a dark rebab phrase between the lines',
+      'the poem is chanted proudly at its natural pace, doubled in unison and loud upfront, and a group answers the last words of each line',
+      'massive 808 sub, hard punchy kick, loud dry claps, car-system loud', 'proud, heavy and marching', { arr: 'folk', gulf: 1 }),
+    malaya: S(130, 'd', 0, "Khaleeji (Gulf Arabian) m'alayah dance remix",
+      'A heavy low hand drum on the main beats, a small high drum cracking syncopated answers and dense group handclaps interlock with an East African lilt, over a punchy electronic kick',
+      'A round, repeating sub-bass ostinato doubles the low drum',
+      'The lead is a reedy Arabic keyboard repeating one addictive riff',
+      'each lead line is answered by the group in short repeated phrases, with shouts',
+      'booming low drum, sharp high drum, loud claps, raw live energy with a heavy modern low end', 'hypnotic, festive and rising', { fam: 'party', arr: 'folk', gulf: 1 }),
+    liwa: S(116, 'd', 0, 'Khaleeji (Gulf Arabian) liwa remix',
+      'Interlocking 6/8 hand drums drive it: a huge standing low drum, rolling mid drums, a small high drum and a struck tin-can timekeeper, with a circle of handclaps over a deep modern kick',
+      'A deep sub doubles the low drum',
+      'The only lead is a piercing double-reed surnai (mizmar) riding over the drums',
+      'the lead calls and a big circle answers and claps',
+      'thunderous hand drums, a piercing lead on top, a wide circle of claps, deep sub', 'ecstatic, communal and steadily climbing', { fam: 'party', arr: 'folk', gulf: 1 }),
+    khobaiti: S(120, 'd', 0, 'Hejazi khobaiti dance remix (Arabian Peninsula folk rhythm)',
+      'Frame drums of different sizes and group handclaps interlock in a bouncing three-against-two polyrhythm, big frames on the low strokes, with only a light electronic kick underneath',
+      'A thick 808 sub doubles the low frame drum',
+      'The lead is a bright plucked simsimiyya lyre riff',
+      'relaxed and tuneful, with a group refrain in short repeated lines',
+      'a wide frame-drum ensemble, tight claps, heavy low end under the low strokes', 'bouncing, bright and celebratory', { fam: 'party', arr: 'folk', gulf: 1 }),
+    afro: S(122, 'a', 0, 'afro house',
+      'A deep four-on-the-floor kick with congas, shakers and a talking drum in interlocking syncopated layers and an offbeat open hi-hat',
+      'The bass is a deep, round plucked bass that answers each kick',
+      'The melody is one repeating kalimba and flute motif over atmospheric minor pads',
+      'sparse: one soulful hook phrase repeated, with group answers',
+      'deep sub, punchy round kick, wide organic percussion, spacious reverb', 'deep, hypnotic and elegant', { fam: 'smooth' }),
+    techno: S(126, 'a', 0, 'melodic techno',
+      'A solid four-on-the-floor kick, an offbeat open hi-hat, sixteenth-note closed hats and a clap on two and four with a long reverb tail',
+      'The bass is a rolling sixteenth-note line sidechained hard to the kick',
+      'The melody is one hypnotic minor arpeggio soaked in delay and a big detuned analog lead that opens slowly with a filter',
+      'sparse, intimate and reverberant, almost a texture',
+      'deep driving low end, pumping sidechain, huge wide reverb space, powerful kick', 'dark, cinematic and hypnotic'),
+    house: S(128, 'g', 0, 'tech house',
+      'A tight, dry four-on-the-floor kick, a snappy clap on two and four, shuffled sixteenth hi-hats and rimshots that swing',
+      'The hook is the bass: a growling two-note rolling bassline whose rhythm leads the track',
+      'There is very little melody: one synth stab and filter sweeps, no chords',
+      'rhythmic phrases used like percussion and one tiny repeated hook that the bass answers',
+      'punchy tight kick, fat rolling low end, crisp dry hats, loud', 'gritty, groovy and relentless', { low: 'a massive growling sub bassline' }),
+    festival: S(128, 'f', 0, 'big room festival EDM',
+      'An enormous kick on every beat, claps on two and four and a long snare roll in every build',
+      "In the drop the kick's long tuned tail is the bass",
+      'The breakdown has a huge anthemic supersaw chord melody; the drop is minimal, only the giant kick and one reverb-heavy lead stab riff',
+      'an anthemic singalong hook a whole stadium can shout, the verses almost alone over the chords',
+      'massive kick, huge reverb, wide leads, festival-loud master', 'euphoric, anthemic and explosive', { fam: 'party', low: 'a massive kick with a huge tuned sub tail' }),
+    hard: S(150, 'k', 0, 'hard techno',
+      'A distorted, pounding kick on every beat with a rumbling low tail, an offbeat open hi-hat, a sharp snare on two and four and a ride cymbal in the peaks',
+      'The distorted kick and its rumble are the bass',
+      'The lead is a screeching rave stab riff with an acid squelch',
+      'one distorted, commanding shouted phrase, clipped and repeated',
+      'distorted, saturated and overdriven, mono sub rumble, harsh bright hats, brutally loud', 'relentless, industrial and aggressive', { low: 'a huge distorted kick rumble' }),
+    amapiano: S(112, 'a', 0, 'amapiano',
+      'A constant sixteenth-note shaker with shifting accents, an offbeat open hi-hat, a soft kick and syncopated rimshots',
+      'The log drum is the bassline and the star: tuned, percussive hits in the gaps against the kick, with a sub under it',
+      'The melody is jazzy electric piano chords with an airy flute motif',
+      'sparse, relaxed call-and-response phrases and crowd calls',
+      'deep booming log drum, crisp shakers, warm chords, roomy and unhurried', 'laid-back, bouncy and warm', { fam: 'smooth', low: 'a huge booming log drum with a deep sub under it' }),
+    reggaeton: S(95, 'a', 0, 'reggaeton',
+      'A dembow drum pattern: the kick on every beat and a hard dry snare filling the three-three-two around it, with shakers and timbale fills',
+      'The bass is a deep, sustained, saturated 808 sub on the root notes',
+      'The melody is a dark minor motif on a plucked synth and a muted nylon guitar',
+      'melodic, rhythmic delivery and a catchy hook made for dancing',
+      'hard dry snare, thumping kick, deep 808 sub, loud and bass-heavy for cars', 'heavy, swaying and sensual', { fam: 'party' }),
+    phonk: S(130, 'k', 0, 'phonk house',
+      'A heavy four-on-the-floor house kick with a hard clap and fast hi-hats',
+      'The bass is a distorted, clipped 808 sliding between notes, loud in the mix',
+      'The lead melody is a blown-out 808 cowbell playing one menacing riff',
+      'low, cold phrases and pitched-down shouts used as stabs',
+      'clipped and saturated, gritty and lo-fi with a huge distorted low end, very loud', 'dark, menacing and driving', { low: 'a huge 808 clipped and distorted to the limit' }),
+    voices: S(110, 'd', 0, 'voices-and-hand-percussion-only Khaleeji (Gulf Arabian) party chant',
+      'Large tar frame drums play the low strokes of a swaying three-three-two Gulf rhythm, with a small high drum for fills, tight layered group handclaps and foot stomps on the main beats',
+      'There is no bass instrument: the low frame drums and stomps carry the low end, recorded big and close',
+      'There are no melodic instruments at all: the only sounds are voices, handclaps, foot stomps and hand drums',
+      'the leader calls a short line and a large group answers in unison, with deep humming underneath and joyful shouts',
+      'big, dry and close-miked, a wide crowd of claps, a deep thudding low drum, loud', 'joyful, communal and stomping',
+      { fam: 'party', arr: 'voices', gulf: 1, low: 'huge, booming low frame drums and foot stomps', mtag: 'Khaleeji (Gulf Arabian) hand-percussion party groove', mlead: 'There are no melodic instruments at all: the only sounds are handclaps, foot stomps and hand drums' }),
   },
 };
+/* الجوّ يوافق الستايل: المختار الذي يعاكسه يصير لمسة فوق جوّ الستايل أو يسقط («فرح» على دريل = نبرة انتصار، لا joyful) */
+const NUANCE = {
+  dark: { happy: 'with a celebratory, victorious edge', calm: 'delivered cold and controlled', sad: 'with pain and bitterness underneath', love: 'with fierce loyalty underneath' },
+  party: { strong: 'at full, loud energy', calm: 'easy and swaying, never frantic', sad: 'with a bittersweet, nostalgic undertone', love: 'with warm affection' },
+  smooth: { happy: 'with a bright, smiling lift', strong: 'with confident drive', sad: 'with a melancholic ache', love: 'with tender warmth' },
+};
+const mood = (st, m) => st.mood + ((NUANCE[st.fam] || {})[m] ? ', ' + NUANCE[st.fam][m] : '');
 /* ما يقرؤه الذكاء ليختار: كلمات الناس لا مصطلحات المهندسين */
 const HINTS = {
-  rap: 'hard = strong, proud, challenge, diss, team, gym; khaleeji = Gulf party, drums and claps, wedding, national day; boombap = old school, nineties, storytelling; melodic = sad, love, longing, sung rap, autotune; westcoast = relaxed, cruising, cool; afro = summer, sea, light dancing; jersey = fast dancing, TikTok trend; phonk = cars, drifting, dark night; rage = crazy energy, screaming, gaming; soft = calm, wisdom, deep words, piano only, no drums',
-  dj: 'club = general DJ night, remix, party; wedding = wedding, engagement, bride, groom, zaffa; shaabi = fast Emirati folk party, bandari, habban; sheila = sheila remix, tribe, poem with heavy bass; malaya = m\'alayah; liwa = liwa rhythm; khobaiti = khobaiti, Hejazi; afro = afro house, sunset, beach, rooftop, relaxed house; techno = melodic techno, sad or emotional electronic; house = house, tech house, heavy bass that shakes the car; festival = EDM, big drop, stadium, national day; hard = hardstyle, hard techno, gym, fastest; amapiano; reggaeton = reggaeton, Latin; phonk = phonk, cars, drifting; voices = no musical instruments, voices and percussion only, Islamic party',
+  rap: 'hard = strong, proud, challenge, diss, team, gym; khaleeji = Gulf party, drums and claps, wedding, national day; boombap = old school, nineties, storytelling, calm; melodic = sad, love, longing, sung rap, autotune; westcoast = relaxed, cruising, cool; afro = summer, sea, light dancing; jersey = fast dancing, TikTok trend; phonk = cars, drifting, dark night; rage = crazy energy, screaming, gaming; soft = wisdom, deep words, piano only, no drums',
+  trap: 'khaleeji = Khaleeji trap with Gulf claps and hand drums, the choice whenever the words are Gulf Arabic; trap = dark American trap, for other languages or when they ask for American or Atlanta trap',
+  drill: 'khaleeji = Khaleeji drill, the choice for Gulf Arabic words; hard = hardcore Khaleeji drill: the hardest, aggressive, shouting, war, diss, challenge; drill = UK or New York drill, for other languages or when they ask for UK drill',
+  dj: 'club = Gulf DJ night, Khaleeji remix, party with Gulf drums; wedding = wedding, engagement, bride, groom, zaffa; shaabi = fast Emirati folk party, bandari, habban; sheila = sheila remix, tribe, poem with heavy bass; malaya = m\'alayah; liwa = liwa rhythm; khobaiti = khobaiti, Hejazi; afro = afro house, sunset, beach, rooftop, relaxed house; techno = melodic techno, sad or emotional electronic; house = house, tech house, club music in any other language, heavy bass that shakes the car; festival = EDM, big drop, stadium, festival; hard = hardstyle, hard techno, gym, fastest; amapiano; reggaeton = reggaeton, Latin; phonk = phonk, cars, drifting; voices = no musical instruments, voices and percussion only, Islamic party',
 };
-const FIRST = { rap: { sad: 'melodic', love: 'melodic', calm: 'westcoast', happy: 'khaleeji' }, dj: { sad: 'techno', love: 'afro', calm: 'afro', strong: 'festival' } }, BASE = { rap: 'hard', trap: 'trap', drill: 'drill', dj: 'club' };
+/* الافتراضيّ حين لا يُختار ستايل: ما يتوقّعه مستمع إماراتيّ من كلمات خليجيّة، والأصل العالميّ لغيرها.
+   راب «فرح» خليجيّ = دفوف وتصفيق (أفراح وعيد وطنيّ)، ولغير الخليجيّ النشيد القويّ بلا دفوف. «هادئ» = بوم باب: الجي فانك لون يُطلب باسمه.
+   دي جي خليجيّ = كلوب بإيقاع خليجيّ حتّى «القويّ» (كان يذهب لمهرجان EDM بلا أيّ إيقاع خليجيّ)، ولغيره هاوس، والمهرجان لقويّه. */
+const FIRST = {
+  gulf: { rap: { happy: 'khaleeji', sad: 'melodic', love: 'melodic', calm: 'boombap', '': 'hard' }, trap: { '': 'khaleeji' }, drill: { strong: 'hard', '': 'khaleeji' }, dj: { sad: 'techno', love: 'afro', calm: 'afro', '': 'club' } },
+  other: { rap: { sad: 'melodic', love: 'melodic', calm: 'boombap', '': 'hard' }, trap: { '': 'trap' }, drill: { '': 'drill' }, dj: { strong: 'festival', sad: 'techno', love: 'afro', calm: 'afro', '': 'house' } },
+};
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const isBeat = (t) => has(STYLES, String(t || ''));
 /** الستايل من قائمة نوعه، وإلّا '' (تلقائيّ) */
 const styleOf = (type, id) => (isBeat(type) && has(STYLES[type], String(id || '')) ? String(id) : '');
-const auto = (type, mood) => ((FIRST[type] || {})[mood]) || BASE[type];
+/** gulf: كلماته خليجيّة */
+const auto = (type, m, gulf) => { const f = FIRST[gulf ? 'gulf' : 'other'][type] || {}; return (has(f, String(m || '')) && f[m]) || f['']; };
 
-/* آلات يسمّيها المستخدم («راب بالبيانو والكمان»): اسمها يصل المحرّك من هنا لا من نصّه */
-const WITH = { qanun: ['a qanun', 'قانون'], violin: ['a violin', 'كمان'], strings: ['a string section', 'وتريات'], piano: ['a piano', 'بيانو'], guitar: ['a guitar', 'جيتار'], flute: ['a ney flute', 'ناي'], rebab: ['a rebab', 'ربابة'], habban: ['a Gulf bagpipe', 'هبان'], brass: ['brass', 'نحاسيات'], sax: ['a saxophone', 'سكسفون'], choir: ['a choir', 'كورال'], claps: ['Khaleeji hand claps', 'تصفيق خليجي'], drums: ['Gulf frame drums and tabl', 'دفوف وطبول خليجية'], bells: ['bells', 'أجراس'] };
+/* آلات يسمّيها المستخدم («راب بالبيانو والكمان»): اسمها يصل المحرّك من هنا لا من نصّه. m لحنيّة تحلّ محلّ لحن الستايل، p إيقاعيّة، v أصوات */
+const WITH = { qanun: ['a qanun', 'm'], violin: ['a violin', 'm'], strings: ['a string section', 'm'], piano: ['a piano', 'm'], guitar: ['a guitar', 'm'], flute: ['a ney flute', 'm'], rebab: ['a rebab', 'm'], habban: ['a Gulf bagpipe (habban)', 'm'], brass: ['a brass section', 'm'], sax: ['a saxophone', 'm'], choir: ['a choir', 'v'], claps: ['Khaleeji group handclaps', 'p'], drums: ['Gulf tar frame drums and tabl', 'p'], bells: ['bells', 'm'] };
 /** ما فُهم من الطلب ← قيم معروفة وحدها، وإلّا لا شيء */
 function brief(x, type) {
   x = x && typeof x === 'object' ? x : {};
@@ -103,43 +256,186 @@ const ASK = (type) => 'Producer: read what the person wants and also return "bri
   + '"tempo" is 1 only if they want it faster, -1 only if slower, else 0. "bass" is 1 only if they ask for heavier bass, 808 or something that shakes the car. "drop" is 1 only if they ask for a big drop or an explosion of energy. "with" lists only instruments they name, from: ' + Object.keys(WITH).join(', ') + '. If they name a singer, a group or a song as an example, use only its genre and energy.';
 const SHAPE = '"brief":{"style":"","tempo":0,"bass":0,"drop":0,"with":[]}';
 
+/* ───── الآلات ───── */
+const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a.join(''));
+/** ما طلبه من آلات (والعود): all لسطر الافتتاح، lead جملة اللحن التي تحلّ محلّ لحن الستايل، side الإيقاعيّة والكورال. لا كورال في عزف بلا غناء */
+function extra(o, mute) {
+  const w = (Array.isArray(o.with) ? o.with : []).filter((k) => has(WITH, k) && !(mute && WITH[k][1] === 'v')), of = (c) => w.filter((k) => WITH[k][1] === c).map((k) => WITH[k][0]);
+  const lead = of('m').concat(+o.oud > 0 ? ['a plucked oud'] : []), side = of('p'), back = of('v');
+  return { all: lead.concat(side, back), lead: lead.length ? 'The lead melody is played by ' + list(lead) + ': one memorable riff that carries the whole track' : '',
+    side: [side.length ? list(side) + ' are loud and upfront in the groove' : '', back.length ? 'A choir backs the hook' : ''].filter(Boolean).join('. ') };
+}
+/** فقرة العزف: طبول الستايل، ثمّ باسه (أو أثقل بكثير إن طلبه: جملة مكان جملة لا كلمة تُلحق)، ثمّ لحنه أو آلات المستخدم مكانه */
+function band(p, o) {
+  const st = p.st, mute = o.voice === 'none', own = extra(o, mute);
+  const bass = o.bass ? 'The bass is far heavier than usual for this style: ' + (st.low || (p.type === 'dj' ? 'a massive sub-bass locked to the kick' : 'a huge, long, saturated 808')) + ' that shakes a car, and the sub-bass dominates the whole mix' : st.bass;
+  return [st.drums, bass, own.lead || (mute && st.mlead) || st.lead, own.side].filter(Boolean).join('. ') + '.';
+}
+
 /* ───── الخريطة ───── */
 const mm = (s) => (s = Math.round(s), Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'));
-const wordsIn = (l) => l.split(/\s+/).filter(Boolean).length;
-/** { id, bpm, key, secs, parts: [[ثانية، اسم]]، tight } — كلّ سطر مازورة (أو اثنتان فوق ١١٥ نبضة) وما يزيد إن طال كلامه. الطويل لا يُقصّ: تُختصر الانطلاقات ثمّ تسقط الأوقات */
+const wordsIn = (l) => String(l || '').split(/\s+/).filter(Boolean).length;
+/* ثانية لكلّ كلمة: سطر راب من ٧–١٠ كلمات = ٢٫٢–٣٫٢ث (المرجع ١٫٦–٣٫٢ث للسطر)، وهتاف الدي جي أبطأ */
+const RATE = { rap: 0.32, dj: 0.45 }, SQUEEZE = 0.15; // سطر يزيد على مازورته حتّى ١٥٪ يُؤدّى أسرع قليلًا ولا يأخذ مازورة شبه فارغة (أسرع المرجع ٠٫٢٣ث للكلمة)
+/* «أسرع/أبطأ» يسمعها الأذن: ١٢٪. تراب ١٤٠ ← ١٥٧ أو ١٢٣ يبقى ترابًا؛ والهاوس ١٢٨ ← ١٤٣ يخرج من مداه المدرسيّ وقُبل لأنّه طلبه */
+const pace = (bpm, t) => Math.round(bpm * (t === 1 ? 1.12 : t === -1 ? 0.88 : 1));
+/* وسوم المحرّك الموثّقة وحدها: Intro · Verse N · Chorus · Bridge · Outro. أيّ وسم آخر، بأيّ حالة حروف، يصير أقربها (وما لا يُعرف مقطع) */
+const TAGS = { intro: 'Intro', verse: 'Verse', chorus: 'Chorus', hook: 'Chorus', refrain: 'Chorus', drop: 'Chorus', bridge: 'Bridge', break: 'Bridge', breakdown: 'Bridge', outro: 'Outro' };
+/** أسماء الأقسام بترتيبها، مرقّمة المقاطع: هي نفسها في الخريطة وفي وسوم الكلمات */
+function names(sections) {
+  const a = sections || []; let v = 0;
+  return a.map((s, i) => { let t = TAGS[String((s && s.tag) || '').toLowerCase().replace(/[^a-z]/g, '')] || 'Verse'; if ((t === 'Intro' && i) || (t === 'Outro' && i < a.length - 1)) t = 'Verse'; return t === 'Verse' ? 'Verse ' + ++v : t; });
+}
+/** عزف بلا كلمات تقدّر طوله: ترتيب كامل نحو T مازورة (١٢٠–١٥٠ث) */
+function beatOnly(dj, T, big) {
+  const parts = [], add = (name, bars, x) => { if (bars > 0) parts.push(Object.assign({ name, bars }, x)); };
+  if (dj) {
+    const u = Math.max(2, Math.floor(T / 18)), rem = Math.max(0, T - 18 * u);
+    add('Intro', 2 * u); add('Verse 1', 2 * u + Math.ceil(rem / 2)); add('Build', u - 1); add('Silence', 1); add('Drop', 4 * u, { big }); add('Bridge', 2 * u + Math.floor(rem / 2)); add('Build', u - 1); add('Silence', 1); add('Drop', 4 * u, { last: true, big }); add('Outro', 2 * u);
+  } else {
+    const u = Math.max(2, Math.floor(T / 17)), r = Math.floor(Math.max(0, T - 17 * u - (big ? 3 : 0)) / 2);
+    add('Intro', u); add('Verse 1', 4 * u + r); add('Chorus', 2 * u); add('Verse 2', 4 * u + r); add('Chorus', 2 * u); add('Bridge', u); if (big) { add('Build', 2); add('Silence', 1); } add('Chorus', 2 * u, { last: true, drop: big }); add('Outro', u);
+  }
+  return { parts, bars: parts.reduce((n, x) => n + x.bars, 0) };
+}
+/** { id, type, st, bpm, key, secs, tight, parts: [{ name, at, end, bars, … }] } — الأقسام متّصلة من ٠ إلى secs.
+    السطر = أقلّ عدد موازير يسع كلامه بمعدّل RATE (لا حدّ أدنى يتبدّل عند سرعة معيّنة)، محسوبًا بسرعة الستايل الأصليّة: «أسرع» تعزف الموازير نفسها
+    أسرع فتقصر الأغنية ولا تطول. لازمة الراب القصيرة (٤ أسطر فأقلّ) تؤدّى مرّتين.
+    ما لا غناء فيه قصير؛ وإن زاد المجموع على السقف: تُقصَّر الأجزاء بلا غناء أوّلًا، ثمّ يسقط تكرار اللازمة، ثمّ تُضغط الأوقات كلّها (tight). */
 function plan(o, max) {
-  const type = o.type, id = styleOf(type, o.style) || auto(type, o.mood), st = STYLES[type][id], bpm = Math.round(st.bpm * (o.tempo === 1 ? 1.08 : o.tempo === -1 ? 0.92 : 1));
-  const bar = 240 / bpm, dj = type === 'dj', rate = dj ? 0.6 : 0.4, per = bpm > 115 ? 2 : 1, even = (n) => Math.ceil(n / 2) * 2, intro = 4 * bar <= 8.2 ? 4 : 2;
-  const secs = (o.sections || []).length ? o.sections : [{ tag: 'Verse', lines: Array(8).fill('') }, { tag: 'Chorus', lines: Array(4).fill('') }, { tag: 'Verse', lines: Array(8).fill('') }, { tag: 'Chorus', lines: Array(4).fill('') }];
-  const sung = secs.map((s) => ({ tag: s.tag, bars: even(s.lines.reduce((n, l) => n + Math.max(per, Math.ceil(wordsIn(l) * rate / bar)), 0)) }));
-  const hooks = sung.map((s, i) => (s.tag === 'Chorus' && (sung[i + 1] || {}).tag !== 'Chorus' ? i : -1)).filter((i) => i >= 0), at = hooks.length ? hooks : [sung.length - 1];
-  const lay = (first, last, solo) => {
-    const parts = [[0, 'intro', intro]]; let n = intro, k = 0;
-    const add = (name, bars) => { if (!bars) return; parts.push([n * bar, name, bars]); n += bars; };
-    sung.forEach((s, i) => { if (solo && i === sung.length - 1 && i) add('solo', solo); add(s.tag, s.bars); if (dj && at.indexOf(i) !== -1) { k++; add('drop', i === at[at.length - 1] ? last : k === 1 ? first : 0); } });
-    if (solo && sung.length < 2) add('solo', solo);
-    add('outro', intro === 4 ? 4 : 2);
-    return { parts, total: n * bar };
+  const type = o.type, dj = type === 'dj', mute = o.voice === 'none', big = Number(o.drop) === 1;
+  const words = (o.sections || []).some((s) => s && Array.isArray(s.lines) && s.lines.length);
+  /* «كلوب» زرّ عامّ في ١٤ لغة وصار وصفه خليجيًّا: لكلام غير خليجيّ يأخذ أخاه العالميّ (house). بلا كلام أو بكلام خليجيّ يبقى كما اختير */
+  const asked = styleOf(type, o.style), id = (dj && asked === 'club' && words && !o.gulf ? 'house' : asked) || auto(type, o.mood, !!o.gulf), st = STYLES[type][id];
+  const bpm = pace(st.bpm, Number(o.tempo)), bar = 240 / bpm, rate = dj ? RATE.dj : RATE.rap;
+  const all = (o.sections || []).filter((s) => s && Array.isArray(s.lines) && s.lines.length), label = names(all);
+  const text = all.map((s) => s.lines.join(' ').replace(/\s+/g, ' ').trim());
+  const sung = all.map((s, i) => ({ name: label[i], tag: label[i].replace(/ \d+$/, ''), n: s.lines.length, real: text.filter((x) => x === text[i]).length > 1, bars: s.lines.reduce((k, l) => k + Math.max(1, Math.ceil(wordsIn(l) * rate * st.bpm / 240 - SQUEEZE)), 0) }));
+  const head = sung.length > 1 && sung[0].tag === 'Intro' ? sung.shift() : null, tail = sung.length > 1 && sung[sung.length - 1].tag === 'Outro' ? sung.pop() : null;
+  const isC = (i) => (sung[i] || {}).tag === 'Chorus', ends = sung.map((s, i) => (isC(i) && !isC(i + 1) ? i : -1)).filter((i) => i >= 0), lastHook = ends[ends.length - 1];
+  /* الانطلاقة بعد أوّل لازمة وآخرها (دي جي)، وقبلهما في الراب إن طلبها */
+  const at = ends.length > 1 ? [ends[0], lastHook] : ends.length ? ends : sung.length ? [sung.length - 1] : [];
+  const start = (i) => { while (isC(i) && isC(i - 1)) i--; return i; }, pre = !dj && big ? at.map(start).filter((i) => i > 0) : [];
+  /* تُؤدّى مرّتين لازمةٌ حقيقيّة وحدها: مقطع كتبه صاحبه أكثر من مرّة بحروفه. «لازمة» التقسيم الاحتياطيّ (كلّ مقطع ثانٍ) أبيات صاحبها كتبها مرّة فتُغنّى مرّة */
+  sung.forEach((s, i) => { s.twice = !dj && isC(i) && s.n <= 4 && !isC(i - 1) && !isC(i + 1) && s.real; }); // لازمتان متتاليتان مكرّرتان أصلًا
+  const lay = (v) => {
+    const parts = []; let n = 0;
+    const add = (name, bars, x) => { if (bars > 0) { parts.push(Object.assign({ name, bars }, x)); n += bars; } };
+    add('Intro', Math.max(v.intro, head ? head.bars : 0), { sung: !!head });
+    sung.forEach((s, i) => {
+      const hit = at.indexOf(i) !== -1, fin = hit && i === at[at.length - 1], two = s.twice && (v.twice > 1 || (v.twice === 1 && i === lastHook));
+      if (v.gap && sung.length > 1 && i === sung.length - 1) add('Break', v.gap);
+      if (pre.indexOf(i) !== -1) { add('Build', v.build); add('Silence', 1); }
+      add(s.name, Math.ceil(s.bars * (two ? 2 : 1) * (1 + (v.slow || 0))), { sung: true, twice: two, drop: pre.indexOf(i) !== -1, lead: dj && hit, last: isC(i) && i === lastHook && ends.length > 1 });
+      if (dj && hit) { add('Build', v.build); add('Silence', 1); add('Drop', fin ? v.drop2 : v.drop1, { last: fin && at.length > 1, big }); }
+    });
+    if (v.gap && sung.length < 2) add('Break', v.gap);
+    add('Outro', Math.max(v.outro, tail ? tail.bars : 0), { sung: !!tail });
+    return { parts, bars: n };
   };
-  let m = lay(8, 8);
-  for (const d of [[4, 8], [0, 8], [0, 4]]) if (dj && m.total > max) m = lay(d[0], d[1]);
-  if (m.total < 44) m = lay(8, 8, even((46 - m.total) / bar)); // كلمات قليلة: عزف قبل الختام، لا كلمات يخترعها المحرّك ليملأ الوقت
-  return { id, st, bpm, key: KEYS[st.key], secs: Math.max(45, Math.min(max, Math.round(m.total / 5) * 5)), tight: m.total > max + 2, parts: m.parts };
+  const bar0 = 240 / st.bpm, i0 = dj ? (8 * bar0 <= 16 ? 8 : 4) : 4 * bar0 <= 8.5 ? 4 : 2; // بسرعة الستايل الأصليّة: «أسرع» لا تبدّل طول المقدّمة بالموازير
+  const tries = dj
+    ? [{ intro: i0, outro: 4, build: big ? 7 : 3, drop1: 8, drop2: big ? 16 : 8 }, { intro: i0, outro: 4, build: 3, drop1: 8, drop2: 8 }, { intro: 4, outro: 2, build: 3, drop1: 4, drop2: 8 }, { intro: 2, outro: 2, build: 1, drop1: 4, drop2: 4 }]
+    : [{ intro: i0, outro: i0, build: 2, twice: 2 }, { intro: 2, outro: 2, build: 1, twice: 2 }, { intro: 2, outro: 2, build: 1, twice: 1 }, { intro: 2, outro: 2, build: 1, twice: 0 }];
+  let m = null;
+  if (sung.length) {
+    for (const v of tries) { m = lay(v); if (m.bars * bar <= max) break; }
+    /* كلمات قليلة جدًّا (أقلّ من ٤٠ث): يتمهّل الإلقاء بقدر النقص وحده (حتّى الضعف)، فالغناء الممدود خير من نصف أغنية عزف؛ ثمّ فاصل قصير إن بقي نقص.
+       بقدر النقص لا ضعفًا ثابتًا: حتّى لا تقفز المدّة عند سرعة بعينها */
+    if (!mute && m.bars * bar < 40) {
+      const v0 = tries[0], voc = m.parts.reduce((k, x) => k + (x.sung ? x.bars : 0), 0), slow = Math.min(1, (40 / bar - m.bars) / Math.max(1, voc));
+      m = lay(Object.assign({}, v0, { slow }));
+      if (m.bars * bar < 40) m = lay(Object.assign({}, v0, { slow, gap: Math.ceil(40 / bar - m.bars) }));
+    }
+  }
+  if (!m || (mute && (m.bars * bar < 120 || m.bars * bar > 150))) m = beatOnly(dj, Math.round(135 / bar), big); // عزف يُغنّى عليه: ترتيب كامل ١٢٠–١٥٠ث
+  const total = m.bars * bar, f = total > max ? max / total : 1, parts = []; let t = 0;
+  for (const x of m.parts) { const a = Math.round(t * bar * f); t += x.bars; const b = Math.round(t * bar * f); if (b > a) parts.push(Object.assign({}, x, { at: a, end: b })); }
+  return { id, type, st, bpm, key: KEYS[st.key], secs: Math.round(total * f), tight: f < 1, parts };
 }
-const NAMES = { en: { intro: 'intro', Verse: 'verse', Chorus: 'hook', Bridge: 'breakdown', drop: 'instrumental drop, no vocals', solo: 'instrumental break, no vocals', outro: 'short outro' }, ar: { intro: 'مقدمة إيقاع', Verse: 'مقطع', Chorus: 'اللازمة', Bridge: 'مقطع هادئ', drop: 'انطلاقة موسيقية بلا غناء', solo: 'فاصل موسيقي بلا غناء', outro: 'خاتمة قصيرة' } };
-function mapText(p, ar) {
-  if (p.tight) return ar ? 'الكلام كثير: يدخل الصوت بسرعة، والمقاطع متلاحقة بلا فواصل موسيقية طويلة' : 'The lyrics are long: vocals enter quickly and the sections follow each other without long instrumental gaps';
-  return p.parts.map((x) => mm(x[0]) + ' ' + NAMES[ar ? 'ar' : 'en'][x[1]]).join(ar ? '، ' : ', ');
+/* ما يحدث في كلّ قسم، بألفاظ عائلته (الشعبيّ والأصوات بلا «كيك» ولا «سنث»، والهادئ بلا طبول). x.v(نصّ) = يُقال حين يوجد غناء */
+const QUIET = 'one bar of near silence, only a reverb tail';
+const drop = (x, what) => (x.last ? 'the final drop, bigger than the first: ' : '') + what + (x.big ? ', enormous and explosive' : '') + ', the loudest moment ' + (x.last ? 'of the track' : 'so far');
+const ARR = {
+  rap: {
+    Intro: (x) => (x.sung ? 'ad-libs over the lead riff' : 'the lead riff alone') + ', then a drum fill',
+    Verse: (x) => (x.n < 2 ? 'the full beat slams in on the first bar' : 'the full beat with one new layer') + x.v('; rapped verse'),
+    Chorus: (x) => (x.drop ? 'THE DROP: the full beat and bass slam back in at maximum energy with the hook' : x.last ? 'the final hook, the peak of the track, with an extra layer' : 'the hook, the biggest section so far, every layer in'),
+    Bridge: (x) => 'the drums thin out for contrast while the bass holds' + x.v('; quieter delivery'),
+    Break: () => 'the lead riff over the full beat',
+    Build: () => 'the bass cuts out and a snare roll doubles in speed under a riser',
+    Drop: (x) => drop(x, 'the full beat and bass slam back in'),
+    Outro: (x) => (x.sung ? 'last ad-libs as the beat rides out' : 'the beat rides out') + ', hard stop',
+  },
+  /* التراب والدريل لكلّ منهما حركته (من مخطّطي البحث): التراب يبدّل شيئًا كلّ ثماني موازير ويسكت قبل اللازمة، والدريل يقطع الـ808 عند ضربة الكلام */
+  trap: {
+    Intro: (x) => (x.sung ? 'ad-libs over the filtered melody' : 'the melody alone, filtered') + ', then a hi-hat roll',
+    Verse: (x) => (x.n < 2 ? 'the 808 and drums hit on the first bar and stay lean' : 'same drive, with the kick or hi-hats dropping out for a bar every eight bars') + x.v('; rapped verse'),
+    Chorus: (x) => (x.drop ? 'THE DROP: the 808 and drums slam back in at maximum energy with the hook' : x.last ? 'the final hook, fullest of all, with a counter-melody on top' : 'the hook after one beat of silence, carrying every layer: melody, 808 slides and fast hat rolls'),
+    Bridge: (x) => 'only the melody and the 808, no drums' + x.v('; quieter delivery'),
+    Break: () => 'the melody over the full beat',
+    Build: () => 'the 808 cuts out and a hi-hat roll speeds up under a riser',
+    Drop: (x) => drop(x, 'the 808 and drums slam back in'),
+    Outro: (x) => (x.sung ? 'last ad-libs over the melody alone' : 'the melody alone again') + ', hard stop',
+  },
+  drill: {
+    Intro: (x) => (x.sung ? 'ad-libs over the motif' : 'the motif alone') + ', filtered and distant',
+    Verse: (x) => (x.n < 2 ? 'the sliding 808 and skipping hats drop in together, the 808 cutting out on the punchlines' : 'the groove returns colder with a counter-line under it') + x.v('; rapped verse'),
+    Chorus: (x) => (x.drop ? 'THE DROP: the sliding 808 and drums crash back in at maximum energy with the hook' : x.last ? 'the final hook, the heaviest moment, the motif and 808 at full weight' : 'the hook after a one-bar drum dropout, the motif wide open'),
+    Bridge: (x) => 'drums out: only the motif and one held 808 note' + x.v('; colder, slower delivery'),
+    Break: () => 'the motif and the sliding 808 alone',
+    Build: () => 'the drums drop out and a riser climbs',
+    Drop: (x) => drop(x, 'the sliding 808 and drums crash back in'),
+    Outro: (x) => (x.sung ? 'last ad-libs as the 808 slides down' : 'the 808 slides down') + ' and stops dead',
+  },
+  soft: {
+    Intro: () => 'the sample loop alone',
+    Verse: (x) => (x.n < 2 ? 'the loop carries on with no drums' : 'a second layer joins the loop') + x.v('; calm rapped verse'),
+    Chorus: (x) => (x.drop ? 'the loop returns at full width' : 'the refrain: the loop swells wider'),
+    Bridge: () => 'the loop drops to a single instrument',
+    Break: () => 'the loop plays alone',
+    Build: () => 'the loop filters down until it is thin and distant',
+    Drop: (x) => drop(x, 'the loop returns at full width'),
+    Outro: () => 'the loop plays out and stops cleanly',
+  },
+  edm: {
+    Intro: () => 'kick and percussion only, no bass yet',
+    Verse: (x) => (x.n < 2 ? 'the bass and the groove enter' : 'the groove returns stripped back and rebuilds') + x.v('; sparse vocals'),
+    Chorus: (x) => (x.lead ? 'the hook over a thinned, filtered beat as tension rises' : 'the hook over the full groove at peak energy'),
+    Bridge: () => 'breakdown: the drums drop out and the melody plays alone',
+    Break: () => 'the groove rides with the lead riff',
+    Build: () => 'the kick and bass drop out, a snare roll doubles in speed and a riser climbs',
+    Drop: (x) => drop(x, 'the full kick, bass and lead riff slam in at full power') + x.v(', no vocals'),
+    Outro: () => 'drums and percussion only, hard stop',
+  },
+  folk: {
+    Intro: () => 'a short drum pickup, then hand drums and handclaps set the groove',
+    Verse: (x) => (x.n < 2 ? 'the full drum ensemble and the bass enter' : 'the full ensemble again with louder claps') + x.v('; the lead voice and the group trade lines'),
+    Chorus: (x) => (x.mute ? 'the full ensemble at its loudest' : x.lead ? 'the refrain with the whole group as the drums start to thin' : 'the refrain with the whole group at full energy'),
+    Bridge: () => 'a handclaps-only break',
+    Break: () => 'the drums and handclaps ride alone',
+    Build: () => 'the drums thin to handclaps alone and the claps double in speed',
+    Drop: (x) => drop(x, 'the full drum ensemble and bass crash back in at full force') + x.v(', no vocals'),
+    Outro: () => 'the drums drive to a hard stop',
+  },
+  voices: {
+    Intro: () => 'handclaps alone set the pulse',
+    Verse: (x) => (x.n < 2 ? 'frame drums and foot stomps join' : 'the full hand percussion again') + x.v('; the leader calls and the group answers'),
+    Chorus: (x) => (x.mute ? 'the full hand percussion at its loudest' : 'the refrain: the whole group at full voice'),
+    Bridge: () => 'a handclaps-only break',
+    Break: () => 'frame drums and handclaps alone',
+    Build: () => 'the hand drums drop out and the handclaps double in speed',
+    Drop: (x) => drop(x, 'frame drums, stomps and handclaps crash back in at full force') + x.v(', wordless shouts only'),
+    Outro: () => 'the full ensemble drives to a hard stop',
+  },
+};
+/** الخريطة بصيغة المحرّك الموثّقة: سطر لكلّ قسم «[m:ss - m:ss] الاسم: ما يحدث». اسم لا تعرفه العائلة يأخذ وصفًا عامًّا، لا undefined */
+function mapText(p, o) {
+  const mute = (o || {}).voice === 'none', A = ARR[p.st.arr || (p.type === 'dj' ? 'edm' : 'rap')];
+  return p.parts.map((x) => {
+    const tag = x.name.replace(/ \d+$/, ''), f = A[tag], y = Object.assign({}, x, { mute, sung: !!x.sung && !mute, n: Number((/\d+$/.exec(x.name) || [0])[0]), v: (s) => (mute ? '' : s) });
+    return '[' + mm(x.at) + ' - ' + mm(x.end) + '] ' + x.name + ': ' + (tag === 'Silence' ? QUIET : f ? f(y) : 'the full arrangement') + (x.twice ? '; performed twice through, back to back' : '') + '.';
+  }).join('\n');
 }
-/** حركة التوزيع: ما يفرّق المحترف عن الهاوي — شيء يدخل أو يخرج، وسكتة قبل الضربة، والأخيرة أكبر */
-function moves(type, p, o, ar) {
-  if (p.id === 'voices') return ar ? 'قبل كل لازمة تخف الدفوف وتتصاعد الأصوات ثم سكتة نبضة واحدة، ثم ترجع الدفوف والتصفيق كاملة' + (o.drop ? ' بقوة هائلة' : '') + '، واللازمة الأخيرة أكبر' : 'Before each refrain the drums thin out, then one beat of silence; frame drums and claps return in full' + (o.drop ? ', enormous' : '') + ', and the last refrain is the biggest';
-  if (type === 'dj') return ar ? 'قبل كل لازمة تصاعد: يختفي الكيك والباس ويتسارع السنير ثم سكتة نبضة واحدة. وبعدها تنطلق الموسيقى كاملة' + (o.drop ? ' بقوة هائلة' : '') + '، والانطلاقة الأخيرة أكبر وفيها طبقة جديدة'
-    : 'Before each hook a build strips out the kick and bass, a snare roll speeds up, then one beat of silence. The ' + (o.drop ? 'enormous, explosive ' : '') + 'drop lands with full kick, bass and lead; the last drop is bigger and adds a new layer';
-  if (p.id === 'soft') return ar ? 'يبقى التوزيع خفيفًا والصوت في المقدمة، وتزيد طبقة واحدة في كل مقطع' : 'The arrangement stays sparse with the voice in front, adding one layer in each section';
-  return ar ? 'كل ثماني موازير يدخل شيء أو يخرج. يسكت الإيقاع والباس نبضة قبل كل لازمة ثم يرجعان ' + (o.drop ? 'بانفجار' : 'أقوى') + '، والمقطع الثاني يبدأ خفيفًا، واللازمة الأخيرة تزيد طبقة جديدة'
-    : 'Every eight bars something enters or leaves. Drums and bass cut out for one beat before each hook and slam back ' + (o.drop ? 'explosively' : 'harder') + '; the second verse opens stripped down; the last hook adds a new layer';
-}
-const extra = (o, ar) => [o.bass ? (ar ? 'الباس أثقل وأعمق من المعتاد ويهز السيارة' : 'The bass is extra deep and heavy, made to shake a car') : '', (o.with || []).length ? (ar ? 'ويبرز في اللحن ' + o.with.map((k) => WITH[k][1]).join(' و') : 'Featuring ' + o.with.map((k) => WITH[k][0]).join(' and ') + ' in the main melody') : '', +o.oud > 0 ? (ar ? 'والعود بارز فيها' : 'A plucked oud is prominent in the melody') : ''].filter(Boolean).map((x) => x + '. ').join('');
 
-module.exports = { STYLES, KEYS, WITH, HINTS, isBeat, styleOf, auto, brief, ASK, SHAPE, plan, mapText, moves, extra, mm };
+module.exports = { STYLES, KEYS, WITH, HINTS, isBeat, styleOf, auto, brief, ASK, SHAPE, plan, mapText, names, band, extra, mood, mm, RATE };

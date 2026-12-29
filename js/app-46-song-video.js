@@ -15,6 +15,22 @@
   var live = {}, clips = {}, urls = {}, bars = {}, why = {};
   var LOOK = '\nSilent visual footage for a music video, cinematic light, smooth steady camera, rich natural detail. Keep the picture free of captions, letters, logos and watermarks.';
   var GULF = ' Unless the description says otherwise, set it in the United Arab Emirates.';
+  /* v-song-match (المالك ٢٩ ديسمبر ٢٠٢٦ بعد «الفيديو نفس المكان ينعاد»: «والصور بعد تكون متناسق»): الصورة كانت تُطلب بوصف المستخدم وحده —
+     لا تعرف نوع الأغنية ولا مزاجها، والمشهد المضاف لا يعرف الذي قبله فيخرج بناس وألوان غير. الآن جوّ الصورة من نوع الأغنية ومزاجها،
+     والمشهد المضاف يُقال له ما كان في الأوّل: الناس واللبس والألوان والضوء أنفسها، والمكان والزاوية من وصفه الجديد. وصفه يغلب دائمًا. */
+  var FEEL = {
+    rap: 'bold contrast, deep shadows and a confident, heavy stride', trap: 'night light, deep shadows, slow powerful movement and a confident attitude', drill: 'cold night tones, hard contrast and tense, sharp movement',
+    dj: 'vivid colour, moving light and motion full of rhythm and energy', gulf: 'warm golden light, elegance and an unhurried, dignified pace', shela: 'wide open landscape, warm desert light and proud, steady movement',
+    nasheed: 'soft clear light, calm and serenity', kids: 'bright cheerful colours and playful, gentle movement', pop: 'clean modern colour and lively, flowing movement', ad: 'clean bright commercial light and crisp, inviting movement' };
+  var MOOD = { happy: 'joyful and bright', calm: 'calm and gentle', love: 'tender and warm', sad: 'melancholic, with muted colour and slow movement', strong: 'powerful and dramatic' };
+  /** جوّ الصورة من الأغنية، والمشهد المضاف يكمّل الأوّل. first: وصف أوّل مشهد نجح (فارغ = هذا هو الأوّل) */
+  function match(type, mood, first){
+    var f = FEEL[type], m = MOOD[mood], out = '';
+    /* بلا علامات تنصيص ولا نقطتين ولا فعل كلام: الخادم يعدّها حوارًا فيضيف قاعدة النطق ويقصّ الوصف (video-trends hasSpeech) */
+    if(first) out += '\nAnother shot of the same music video. The earlier shot showed ' + String(first).replace(/["'«»“”‘’:：]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) + '. Unless the description above differs, keep the same people, the same clothes, the same colour grading, light and time of day as in that shot, so both cut together as one film, and change only the place and the camera angle.';
+    if(f || m) out += '\nThe picture fits the song' + (m ? ', which is ' + m : '') + (f ? ', with ' + f : '') + '. The description above always comes first.';
+    return out;
+  }
 
   function cost(){ return Number(window.__omranCosts && window.__omranCosts.minimax_video) || 0; }
   function priced(k){ return K.isOwner() || !cost() ? tt(k) : tt(k) + ' — ' + fill(tt('songPts'), { n: cost() }); }
@@ -22,24 +38,50 @@
   function r2(n){ return Math.round(n * 100) / 100; }
 
   /* ───── أوامر التركيب (دوالّ خالصة) ───── */
-  /** المشاهد تتداخل، وآخرها يتداخل مع أوّل ثانية من الأوّل: يدور بلا قطع ولا حركة معكوسة.
+  /** اللقطات (shots) تتداخل، وآخرها يتداخل مع أوّل ثانية من الأولى: يدور بلا قطع ولا حركة معكوسة.
       كلّ مدّة تُضبط على إطار كامل (tpad ثمّ trim) والناتج بعدد إطارات محدّد: xfade في نسخة المتصفّح يدور بلا نهاية إن نقصه إطار من آخر تداخل. */
   function loopArgs(durs, d, words){
-    var norm = 'fps=' + FPS + ',scale=' + d.w + ':' + d.h + ':force_original_aspect_ratio=increase,crop=' + d.w + ':' + d.h + ',setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=1';
+    var norm = function(s){ return 'fps=' + FPS + ',' + frame(d, s) + ',setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=1'; };
     var fr = function(n){ return String(Math.round(n / FPS * 1e4) / 1e4); };
     var cut = function(from, to){ return ',trim=start_frame=' + from + ':end_frame=' + to + ',setpts=PTS-STARTPTS'; };
-    var a = ['-hide_banner', '-y'], fc = [], n = durs.length, F = Math.round(FADE * FPS), len = 0, cur = 'a0';
+    var a = ['-hide_banner', '-y'], fc = [], F = Math.round(FADE * FPS), len = 0, cur = 'a0';
     durs = durs.map(function(t){ return Math.floor((t - 0.1) * FPS); });
-    for(var i = 0; i < n; i++) a.push('-i', 'c' + (i + 1) + '.mp4');
-    a.push('-i', 'c1.mp4');
-    fc.push('[0:v]' + norm + cut(F, durs[0]) + '[a0]'); len = durs[0] - F;
+    var list = shots(durs.length, !words), n = list.length;
+    /* جزء اللقطة من مشهدها بالإطارات؛ المشهد القصير يبقى كاملًا فلا يتراكب تداخلان */
+    var part = function(s){ var all = durs[s.m], ok = all >= F * 6; return [ok && s.from ? Math.round(all * s.from / 3) : 0, ok && s.to ? Math.round(all * s.to / 3) : all]; };
+    for(var i = 0; i < n; i++) a.push('-i', 'c' + (list[i].m + 1) + '.mp4');
+    a.push('-i', 'c' + (list[0].m + 1) + '.mp4');
+    var p = part(list[0]);
+    fc.push('[0:v]' + norm(list[0]) + cut(p[0] + F, p[1]) + '[a0]'); len = p[1] - p[0] - F;
     for(i = 1; i <= n; i++){
-      var last = i === n;
-      fc.push('[' + i + ':v]' + norm + cut(0, last ? F + 2 : durs[i]) + '[b' + i + ']');
+      var last = i === n, s = list[last ? 0 : i]; p = part(s); // الأخيرة هي الأولى بلقطتها نفسها: الدورة تُغلق بلا قطع
+      fc.push('[' + i + ':v]' + norm(s) + cut(p[0], last ? p[0] + F + 2 : p[1]) + '[b' + i + ']');
       fc.push('[' + cur + '][b' + i + ']xfade=transition=fade:duration=' + fr(F) + ':offset=' + fr(len - F) + '[a' + i + ']');
-      cur = 'a' + i; if(!last) len = len - F + durs[i];
+      cur = 'a' + i; if(!last) len = len - F + p[1] - p[0];
     }
-    return { len: len / FPS, args: a.concat(['-filter_complex', fc.join(';'), '-map', '[' + cur + ']', '-frames:v', String(len), '-an', '-c:v', 'libx264', '-preset', words ? 'ultrafast' : 'veryfast', '-crf', words ? '18' : '21', '-bf', '0', '-g', String(FPS * 2), '-pix_fmt', 'yuv420p', 'loop.mp4']) };
+    return { len: len / FPS, shots: n, args: a.concat(['-filter_complex', fc.join(';'), '-map', '[' + cur + ']', '-frames:v', String(len), '-an', '-c:v', 'libx264', '-preset', words ? 'ultrafast' : 'veryfast', '-crf', words ? '18' : '21', '-bf', '0', '-g', String(FPS * 2), '-pix_fmt', 'yuv420p', 'loop.mp4']) };
+  }
+  /* ───── v-song-variety (المالك بعد فيديو بمشهد واحد لأغنية ١٤٤ ثانية: «الفيديو نفس المكان ينعاد») ─────
+     المشهد المدفوع كان يعود بإطاراته نفسها كلّ تسع ثوانٍ. الآن يعود بلقطة أخرى من الإطارات نفسها — بلا توليد ولا نقاط:
+     معكوسًا (بلا فقد)، ومقرَّبًا على جهة، ومعكوسًا مقرَّبًا على الجهة الأخرى. التقريب ZOOM لا أكثر: فوقه تلين الصورة. */
+  var ZOOM = 1.2, CUT = 2; // CUT: نسخة التركيب — فيديو رُكّب قبلها يُعرض عليه التركيب من جديد مجّانًا
+  /** لقطات الدورة بترتيبها: m المشهد · flip معكوس · side جهة التقريب من المشهد (سالب يساره، موجب يمينه) · from/to أثلاث المشهد
+      (المقرَّبة تأخذ ثلثين: القطع لا يقع على اللحظة نفسها كلّ مرّة، والتركيب أخفّ). لقطتان متجاورتان من مشهد واحد لا تتّفقان في الاتّجاه.
+      مشهد ← أربع لقطات، مشهدان ← لقطتان لكلّ واحد، وثلاثة فأكثر تتنوّع بنفسها: الدورة لا تتجاوز كلفة أربعة مشاهد على الهاتف.
+      lean (بلا كلمات: الحلقة هي الناتج فترميز إطارها أثقل مرّتين ونصفًا): لقطتان للمشهد الواحد لا أربع. */
+  function shots(n, lean){
+    var A = { m: 0 }, near = { m: 0, flip: 1, side: 1, to: 2 };
+    if(n === 1) return lean ? [A, near] : [A, { m: 0, flip: 1 }, { m: 0, side: -1, from: 1 }, near];
+    if(n === 2) return [A, { m: 1 }, { m: 0, flip: 1, side: -1, from: 1 }, { m: 1, flip: 1, side: 1, to: 2 }];
+    for(var out = [], i = 0; i < n; i++) out.push({ m: i });
+    return out;
+  }
+  /** إطار اللقطة: ملء المقاس ثمّ القصّ ثمّ القلب — قبل شريط الكلمات، فالكتابة لا تُقلب ولا تتحرّك.
+      الجهة أفقيّة في المقاسين؛ والطوليّ فيه متّسع رأسيّ فتعلو لقطة وتنزل الأخرى، والعرضيّ يبقى قرب الأعلى حيث الوجوه. */
+  function frame(d, s){
+    var z = s.side ? ZOOM : 1, w = Math.round(d.w * z / 2) * 2, h = Math.round(d.h * z / 2) * 2, at = '';
+    if(s.side) at = ':' + (s.side < 0 ? '0' : 'iw-ow') + ':(ih-oh)*' + (d.h > d.w ? (s.side < 0 ? '0.25' : '0.6') : '0.3');
+    return 'scale=' + w + ':' + h + ':force_original_aspect_ratio=increase,crop=' + d.w + ':' + d.h + at + (s.flip ? ',hflip' : '');
   }
   /* v-song-cover: غلاف ثابت — ١٢ إطارًا في الثانية تكفي لحركة الكلمات، ونصف وقت التركيب على الهاتف */
   function stillArgs(d, words){
@@ -53,42 +95,115 @@
     else a.push('-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy');
     return a.concat(['-c:a', 'aac', '-b:a', '192k', '-t', String(r2(dur)), '-movflags', '+faststart', 'out.mp4']);
   }
-  /** ما يظهر على الشاشة ومتى: العنوان في المقدّمة، ثمّ كلّ سطر حتّى تاليه (٩ ثوانٍ على الأكثر)، والفراغ بينهما فارغ */
-  function cues(c, dur){
-    var st = S.starts(c, dur), ls = c.lines || [], out = [], at = 0;
+  /* ───── كلمات الفيديو: ماذا يُعرض ومتى (دوالّ خالصة) — v-song-captions ─────
+     المالك بعد أن جرّب فيديو الأغنية: «الكتابة خايسة غير مرتبة». ما رُئي في اللقطات: كلّ سطر بمقاسه، ثلاثة صفوف وكلمة يتيمة، تشكيل المغنّي
+     يزحم الحروف تحت حافّة سميكة، وسطر اللازمة يبقى تسع ثوانٍ فوق العزف. */
+  var PAGE = 48, SAFE = 0.88, DIM = 0.86, LH = 1.42, FACE = 'IBM Plex Sans Arabic', WIDE = '\u3000-\u30ff\u3400-\u9fff\uff00-\uffef'; // حروف بلا مسافات بينها (صينيّة ويابانيّة وعلاماتهما). الكوريّة تُكتب بمسافات فتُعامل كلماتٍ
+  var TOK = new RegExp('(\\s*)(\\([^()]*\\)|[' + WIDE + ']|[^\\s' + WIDE + ']+)', 'g'), ONE = new RegExp('^[' + WIDE + ']$'), WIDES = new RegExp('[' + WIDE + ']', 'g');
+  /** للعرض وحده (كلمات الأغنية المحفوظة لا تُمسّ): بلا وسم مقطع ولا تطويل، وبلا تشكيل المغنّي الذي يزحم الشاشة — الشدّة تبقى */
+  function tidy(t){ return String(t == null ? '' : t).replace(/\[[^\]\n]{0,40}\]/g, ' ').replace(/[\u0640\u064B-\u0650\u0652\u0656-\u065F\u0670]/g, '').replace(/\s+/g, ' ').trim(); }
+  /* الردّة بين قوسين قطعة واحدة لا يفرّقها صفّ؛ والصينيّة واليابانيّة بلا مسافات فحرفها قطعة */
+  /* القطعة التي سبقتها مسافة في الأصل تحملها في أوّلها: مسافة كتبها صاحب الكلمات بين حرفين صينيّين تبقى، ولا تُخترع مسافة لم يكتبها */
+  function toks(t){ var out = [], m; TOK.lastIndex = 0; while((m = TOK.exec(String(t)))) out.push((m[1] && out.length ? ' ' : '') + m[2]); return out; }
+  function glue(ws){ return ws.reduce(function(s, w){ var c = w.replace(/^ /, ''); return s + (!s ? '' : w !== c || !(ONE.test(s.slice(-1)) && ONE.test(c)) ? ' ' : '') + c; }, ''); }
+  function span(t){ return t.replace(/[\u0300-\u036f\u064B-\u065F\u0670]/g, '').length + (t.match(WIDES) || []).length; } // عرض تقريبيّ: الحركة لا تأخذ مكانًا، والحرف الصينيّ مكانين
+  /** وحدات القراءة: الكلمات، والحروف التي بلا مسافات كلّ حرفين وحدة — بعدّ المسافات وحده كان السطر الصينيّ «كلمة» فيختفي والغناء جارٍ */
+  function wcount(t){ var s = String(t), w = (s.match(WIDES) || []).length; return s.replace(WIDES, ' ').split(' ').filter(Boolean).length + Math.ceil(w / 2); }
+  /** سطر لا يسعه صفّان يُعرض صفحات متتالية متقاربة الطول، فلا يصغر خطّ الفيديو كلّه من أجله. cap: ما يسعه صفّان من الأحرف */
+  function pages(t, cap){
+    var ws = toks(t), n = Math.ceil(span(t) / (cap || PAGE)), out = [], cur = [], len = 0, per = span(t) / n;
+    if(n < 2 || ws.length < 2) return [t];
+    ws.forEach(function(w){
+      var sw = span(w.replace(/^ /, ''));
+      if(cur.length && out.length < n - 1 && len + sw / 2 > per){ out.push(glue(cur)); cur = []; len = 0; }
+      cur.push(w); len += sw + 1;
+    });
+    out.push(glue(cur));
+    return out;
+  }
+  /** صفّ واحد إن وسع، وإلّا صفّان متقاربا العرض (فلا كلمة يتيمة). wid تقيس نصًّا؛ ok = لم يخرج شيء عن العرض */
+  function rows2(ws, wid, max){
+    var all = glue(ws), best = null, bd = Infinity;
+    if(ws.length < 2 || wid(all) <= max) return { rows: [all], ok: wid(all) <= max };
+    for(var i = 1; i < ws.length; i++){
+      var a = glue(ws.slice(0, i)), b = glue(ws.slice(i)), wa = wid(a), wb = wid(b), over = Math.max(wa, wb) > max, d = Math.abs(wa - wb) + (over ? 1e6 : 0);
+      if(d < bd){ bd = d; best = { rows: [a, b], ok: !over }; }
+    }
+    return best;
+  }
+  /** أطول ما يبقى سطر على الشاشة: وقت غنائه بإيقاع الأغنية نفسها وزيادة للقراءة — بعده تفرغ الشاشة للعزف */
+  function hold(n, pace){ return Math.max(2.4, Math.min(9, 1.4 + n * pace * 1.6)); }
+  function paceOf(st, wc, dur){
+    var v = [], i, j;
+    for(i = 0; i < st.length; i = j){ j = i + 1; while(j < st.length && !(st[j] > st[i])) j++; var n = 0; for(var k = i; k < j; k++) n += Math.max(1, wc[k]); if(j < st.length) v.push((st[j] - st[i]) / n); }
+    v.sort(function(a, b){ return a - b; }); // الوسيط: فاصل العزف الطويل لا يرفع الإيقاع
+    return Math.max(0.25, Math.min(2, v.length ? v[Math.floor((v.length - 1) / 2)] : dur > 0 && wc.length ? dur * 0.8 / Math.max(1, wc[0]) : 0.6));
+  }
+  /** ما يظهر على الشاشة ومتى: العنوان في المقدّمة وحدها، ثمّ كلّ سطر من زمنه حتّى تاليه أو حتّى ينتهي وقت قراءته (hold) — والعزف بلا كلام فوقه.
+      الأزمنة الحقيقيّة من الخادم تغلب؛ وبدونها S.starts توزّع بطول النصّ بعد مقدّمة، والخاتمة تفرغ. */
+  function cues(c, dur, cap){
+    /* v-song-sung (فيديو المالك: كلمات تُعرض فوق عزف لم تُغنَّ فيه): ما علّمه الخادم «لم يُغنَّ» لا يظهر */
+    if((c.lines || []).some(function(l){ return l && l.u; })) c = Object.assign({}, c, { lines: c.lines.filter(function(l){ return !(l && l.u); }) });
+    var st = S.starts(c, dur), ls = (c.lines || []).map(function(l){ return tidy(l && l.t); }), wc = ls.map(wcount), pace = paceOf(st, wc, dur), out = [], at = 0, title = tidy(c.title);
+    var tail = (c.lines || []).every(function(l){ return l && typeof l.s === 'number'; }) ? dur : dur * 0.95; // توزيع S.starts ينتهي عند ٩٥٪: آخر سطر يأخذ حصّته لا الخاتمة كلّها
     var push = function(t, a, b){ if(b - a < 0.05) return; if(a > at + 0.05) out.push({ t: '', d: r2(a - at) }); out.push({ t: t, d: r2(b - Math.max(a, at)) }); at = b; };
-    if(ls.length && st[0] > 1.5 && c.title) push(c.title, 0.3, Math.min(st[0] - 0.3, 6));
-    for(var i = 0; i < ls.length; i++){
+    if(ls.length && st[0] > 1.5 && title) push(title, 0.3, Math.min(st[0] - 0.3, 6));
+    ls.forEach(function(t, i){
       /* أسطر بزمن واحد (المحاذاة تعطيها أحيانًا) تتقاسم الوقت حتّى أوّل زمن بعدها — كانت تؤخّر كلّ ما يليها */
       var j = i + 1; while(j < ls.length && !(st[j] > st[i])) j++;
-      var a = Math.max(at, st[i] || 0), end = Math.min(dur, j < ls.length ? st[j] : dur);
-      push(ls[i].t, a, Math.min(a + (end - a) / (j - i), a + 9));
-    }
+      var a = Math.max(at, st[i] || 0), end = Math.min(dur, j < ls.length ? st[j] : tail), b = Math.min(a + (end - a) / (j - i), a + hold(wc[i], pace));
+      if(!t) return; // وسم مقطع وحده: وقته فراغ
+      var pg = pages(t, cap), all = pg.reduce(function(n, p){ return n + wcount(p); }, 0), x = a;
+      pg.forEach(function(p){ var e = x + (b - a) * wcount(p) / all; push(p, x, e); x = e; });
+    });
     if(at < dur) out.push({ t: '', d: r2(dur - at + 1) });
     return out;
   }
   function durOf(log){ var m = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(log); return m ? m[1] * 3600 + m[2] * 60 + Number(m[3]) : 0; }
 
   /* ───── سطر الكلمات صورة شفّافة (المتصفّح يشكّل العربيّة صحيحة) ───── */
-  function wrap(g, text, max){
-    var out = [], cur = '';
-    String(text).split(/\s+/).forEach(function(w){ var n = cur ? cur + ' ' + w : w; if(cur && g.measureText(n).width > max){ out.push(cur); cur = w; } else cur = n; });
-    if(cur) out.push(cur);
-    return out;
+  /** مكان شريط الكلمات في الإطار. low: اسم الأغنية أسفل الغلاف ← الكلمات فوق */
+  function band(c, d, low){
+    return { h: Math.round(d.h * (c.shape === 'wide' ? 0.34 : c.still ? 0.28 : 0.24) / 2) * 2, y: Math.round(d.h * (c.shape === 'wide' ? 0.63 : c.still ? (low ? 0.02 : 0.7) : 0.62)) };
   }
-  function drawLine(text, w, h){
+  function sizeOf(w, h){ return Math.round(Math.min(w * 0.075, h * 0.22)); }
+  /** صفوف سطر بمقاس px: كلّ صفّ قطع، والردّة بين قوسين قطعة أصغر وأخفت */
+  function lay(g, text, px, fam, max){
+    var font = function(dim){ return '700 ' + Math.round(px * (dim ? DIM : 1)) + 'px ' + fam; };
+    var cut = function(s){ return s.split(/(\([^()]*\))/).map(function(x){ return x.trim(); }).filter(Boolean).map(function(x){ var dim = /^\(.*\)$/.test(x); g.font = font(dim); return { t: x, dim: dim, w: g.measureText(x).width }; }); };
+    var gap = px * 0.26, wid = function(s){ var us = cut(s); return us.reduce(function(n, u){ return n + u.w; }, 0) + gap * (us.length - 1); };
+    var r = rows2(toks(text), wid, max);
+    return { ok: r.ok, gap: gap, font: font, rows: r.rows.map(function(s){ return { us: cut(s), w: wid(s) }; }) };
+  }
+  /** مقاس واحد للفيديو كلّه: أكبر مقاس يسع أطول سطر في صفّين (المقاس كان يقفز من سطر لسطر).
+      والخطّ يُطلب ويُنتظر قبل القياس: canvas يرسم بخطّ النظام صامتًا إن لم يصل الخطّ بعد، فيختلف الفيديو من جهاز لجهاز. */
+  async function style(texts, w, h){
+    var ui = 'sans-serif', px = sizeOf(w, h), all = (texts || []).filter(Boolean), min = Math.round(px * 0.5);
+    try{ ui = getComputedStyle(document.body).fontFamily || ui; }catch(e){ __swallow(e, 'svid:font'); }
+    var fam = '"' + FACE + '", ' + ui, some = all.join(' ') || 'ع a';
+    try{ if(document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load('700 ' + px + 'px "' + FACE + '"', some), document.fonts.load('700 ' + px + 'px ' + ui, some)]), K.sleep(6000)]); }catch(e){ __swallow(e, 'svid:face'); }
+    try{
+      var g = document.createElement('canvas').getContext('2d'), fits = function(t){ return lay(g, t, px, fam, w * SAFE).ok; };
+      while(px > min && !all.every(fits)) px -= 2;
+    }catch(e){ __swallow(e, 'svid:fit'); }
+    return { px: px, fam: fam };
+  }
+  function drawLine(text, w, h, st){
     var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-    var g = cv.getContext('2d'), fam = 'sans-serif', px = 54, rows = [];
-    try{ fam = getComputedStyle(document.body).fontFamily || fam; }catch(e){ __swallow(e, 'svid:font'); }
+    var g = cv.getContext('2d'), px = (st && st.px) || sizeOf(w, h), fam = (st && st.fam) || 'sans-serif', L;
+    text = tidy(text);
     if(text){
-      do{ g.font = '800 ' + px + 'px ' + fam; rows = wrap(g, text, w * 0.88); if(rows.length <= 3 && rows.every(function(r){ return g.measureText(r).width <= w * 0.94; })) break; px -= 4; }while(px > 26);
-      g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      g.direction = /[\u0590-\u08FF]/.test(text) ? 'rtl' : 'ltr';
-      var lh = px * 1.42, y = h / 2 - lh * (rows.length - 1) / 2;
-      rows.forEach(function(r, i){
-        g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 16; g.strokeStyle = 'rgba(0,0,0,.8)'; g.lineWidth = px * 0.16; g.strokeText(r, w / 2, y + i * lh);
-        g.shadowBlur = 0; g.shadowColor = 'transparent'; g.fillStyle = '#fff'; g.fillText(r, w / 2, y + i * lh);
-      });
+      for(;; px -= 2){ L = lay(g, text, px, fam, w * SAFE); if(L.ok || px <= 18) break; } // لا يصغر إلّا إن رُسم بلا مقاس محسوب: لا شيء يخرج عن الإطار
+      g.font = L.font(false); var m = g.measureText('\u0627'), up = ((m.fontBoundingBoxAscent || px * 0.8) - (m.fontBoundingBoxDescent || px * 0.2)) / 2; // القطعة الأصغر على سطر الكتابة نفسه لا معلّقة في الوسط
+      var rtl = /[\u0590-\u08FF]/.test(text), lh = px * LH, y0 = h / 2 + up - lh * (L.rows.length - 1) / 2;
+      g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; g.direction = rtl ? 'rtl' : 'ltr'; g.textAlign = rtl ? 'right' : 'left';
+      var each = function(fn){ L.rows.forEach(function(r, i){ var x = w / 2 + (rtl ? r.w : -r.w) / 2; r.us.forEach(function(u){ g.font = L.font(u.dim); fn(u, x, y0 + i * lh); x += (rtl ? -1 : 1) * (u.w + L.gap); }); }); };
+      /* يُقرأ فوق أيّ مشهد بلا شريط معتم يغطّي الصورة: هالة ناعمة خلف الحروف، ثمّ حافّة رفيعة حادّة، ثمّ التعبئة فوقهما */
+      g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = px * 0.42; g.shadowOffsetY = px * 0.04; g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = px * 0.1;
+      each(function(u, x, y){ g.strokeText(u.t, x, y); });
+      g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetY = 0; g.strokeStyle = 'rgba(0,0,0,.9)'; g.lineWidth = px * 0.1;
+      each(function(u, x, y){ g.strokeText(u.t, x, y); });
+      each(function(u, x, y){ g.fillStyle = u.dim ? '#cdd4df' : '#fff'; g.fillText(u.t, x, y); });
     }
     return new Promise(function(res, rej){ cv.toBlob(function(b){ if(b) res(b); else rej(new Error('canvas')); }, 'image/png'); });
   }
@@ -132,12 +247,13 @@
       var dur = await probe('song.bin'); if(!(dur > 3)) throw new Error('song duration ' + dur);
       var lp = c.still ? { len: 4, args: stillArgs(d, words) } : loopArgs(durs, d, words), y = 0;
       var of = c.still && find(c.still), low = !!(of && of.look && of.look.place === 'bottom'); // الاسم أسفل الغلاف ← الكلمات فوق
-      span = lp.len; share = words ? 0.15 : 0.85; await run(lp.args);
+      /* v-song-variety: الحلقة صارت أطول، فحصّتها من الشريط بقياسها (ثانيتها بثانيتين من ترميز الأغنية) لا رقمًا ثابتًا يُوقف الشريط عند ١٥٪ */
+      span = lp.len; share = !words ? 0.85 : c.still ? 0.15 : Math.min(0.7, lp.len * 2 / (lp.len * 2 + dur)); await run(lp.args);
       if(words){
-        var h = Math.round(d.h * (c.shape === 'wide' ? 0.34 : c.still ? 0.28 : 0.24) / 2) * 2, list = cues(c.still ? Object.assign({}, c, { title: '' }) : c, dur), txt = 'ffconcat version 1.0\n', seen = {}, n = 0;
-        y = Math.round(d.h * (c.shape === 'wide' ? 0.63 : c.still ? (low ? 0.02 : 0.7) : 0.62));
+        var bd = band(c, d, low), h = bd.h, list = cues(c.still ? Object.assign({}, c, { title: '' }) : c, dur, Math.round(d.w / 15)), txt = 'ffconcat version 1.0\n', seen = {}, n = 0;
+        var look = await S.video.style(list.map(function(q){ return q.t; }), d.w, h); y = bd.y;
         for(i = 0; i < list.length; i++){
-          var q = list[i]; if(!seen['_' + q.t]){ seen['_' + q.t] = 'w' + (n++) + '.png'; await f.writeFile(seen['_' + q.t], await u8(await S.video.draw(q.t, d.w, h))); }
+          var q = list[i]; if(!seen['_' + q.t]){ seen['_' + q.t] = 'w' + (n++) + '.png'; await f.writeFile(seen['_' + q.t], await u8(await S.video.draw(q.t, d.w, h, look))); }
           txt += 'file ' + seen['_' + q.t] + '\nduration ' + q.d + '\n';
         }
         await f.writeFile('words.txt', new TextEncoder().encode(txt));
@@ -183,11 +299,11 @@
       try{
         r = await fetch('/api/video?action=minimax-create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(120000), body: JSON.stringify({
           token: K.token(), confirmed: true, quality: 'fast', durationSeconds: CLIP_SEC, ratio: c.shape === 'wide' ? '1280:720' : '720:1280',
-          promptText: desc.slice(0, MAX_DESC) + LOOK + (c.type === 'gulf' || c.type === 'shela' ? GULF : '') }) });
+          promptText: desc.slice(0, MAX_DESC) + LOOK + (c.type === 'gulf' || c.type === 'shela' ? GULF : '') + match(c.type, (find(c.from) || {}).mood, (c.clips || 0) >= 1 ? c.first : '') }) }); // التناسق آخرًا: لو قصّ الخادم الوصف الطويل فالقواعد الثابتة تبقى
         d = await K.json(r);
       }catch(e){ __swallow(e, 'svid:create'); back(id, tt('svidELost')); return; }
       if(!r.ok || !d.task_id){ back(id, !d.error && (r.ok || r.status >= 500) ? tt('svidELost') : msgFor(d, r.status)); return; } // بوّابة سقطت بلا جسم: لا نعرف هل خُصم
-      set(id, { task: String(d.task_id) });
+      set(id, { task: String(d.task_id), said: desc.slice(0, MAX_DESC) });
       await follow(id);
     }finally{ delete live[id]; K.refresh(id); K.wallet(); }
   }
@@ -208,7 +324,7 @@
     if(!b){ set(id, { err: tt('songOffline') }); return; } // المهمّة لا تُنسى إلّا بجواب صريح من الخادم: المشهد مدفوع
     var n = (c.clips || 0) + 1, ts = (c.tasks || []).slice(), kept = await keep(id + '-' + n, b); ts[n - 1] = c.task;
     K.mark(id, false);
-    set(id, { state: 'vmix', clips: n, tasks: ts, task: '', got: 0, desc: '', err: '', unsaved: kept ? 0 : 1 });
+    set(id, { state: 'vmix', clips: n, tasks: ts, task: '', got: 0, desc: '', first: c.first || c.said || '', err: '', unsaved: kept ? 0 : 1 });
     await mix(id);
   }
   async function keep(k, b){ clips[k] = b; try{ await idbSet('song-' + k, b); return true; }catch(e){ __swallow(e, 'svid:keep'); return false; } }
@@ -253,7 +369,7 @@
       K.blobs[id] = out;
       var kept = true; try{ await idbSet('song-' + id, out); }catch(e){ kept = false; __swallow(e, 'svid:keep-out'); }
       K.eachMsg(id, function(m, song){ delete m._sys; m.content = '🎬 ' + (song.title || tt('svidReady')); }); // ناتج مولَّد: وسمه يظهر تحته
-      set(id, { state: 'vdone', err: '', bytes: out.size, mixed: parts.length, unsaved: kept ? 0 : 1 });
+      set(id, { state: 'vdone', err: '', bytes: out.size, mixed: parts.length, cut: CUT, unsaved: kept ? 0 : 1 });
       if((c.clips || 0) < 2) redraw(); // نصّ الرسالة تغيّر
     }catch(e){ __swallow(e, 'svid:mix'); var u = find(id); set(id, { err: tt(u && u.unsaved ? 'svidUnsaved' : 'svidEMix') }); }
     finally{ if(was) live[id] = was; else delete live[id]; K.refresh(id); }
@@ -312,6 +428,8 @@
     if(c.task) r.appendChild(btn('', tt('songCheck'), function(){ recheck(c.id); })); // مشهد جديد لم يصل بعد
     else if((c.mixed || 0) < (c.clips || 0)) r.appendChild(btn('', '🔁 ' + tt('svidRemix'), function(){ mix(c.id); }));
     else if(!c.still && (c.clips || 0) < MAX_CLIPS) r.appendChild(btn('', '➕ ' + tt('svidMore'), function(){ set(c.id, { state: 'vform', err: '' }); }));
+    /* v-song-variety: مشهد أو مشهدان رُكّبا قبل تنويع اللقطات — يُعاد تركيبهما من الملفّات المحفوظة بلا دفع (الزرّ القائم نفسه) */
+    if(!c.task && !c.still && (c.cut || 1) < CUT && c.clips > 0 && c.clips <= 2 && (c.mixed || 0) >= c.clips){ r.__re = 1; r.appendChild(btn('', '🔁 ' + tt('svidRemix'), function(){ mix(c.id); })); }
     if(c.unsaved) note.textContent = tt('svidUnsaved');
     box.appendChild(note);
   }
@@ -489,5 +607,5 @@
     return { song: before + (scene && !both ? '' : after) + (nl < 0 ? '' : raw.slice(nl)), desc: scene ? K.rawFrom(head, scene.length).trim().slice(0, MAX_DESC) : '' };
   }
 
-  S.video = { draw: drawLine, engine: engine, fill: draw, resume: resume, open: open, still: still, stillArgs: stillArgs, show: show, send: send, split: split, ask: askVideo, askClip: askClip, redraw: redraw, loopArgs: loopArgs, finalArgs: finalArgs, cues: cues, durOf: durOf, assemble: assemble };
+  S.video = { match: match, draw: drawLine, style: style, band: band, captions: { tidy: tidy, pages: pages, rows2: rows2, hold: hold, sizeOf: sizeOf, count: wcount, toks: toks, glue: glue }, engine: engine, fill: draw, resume: resume, open: open, still: still, stillArgs: stillArgs, show: show, send: send, split: split, ask: askVideo, askClip: askClip, redraw: redraw, loopArgs: loopArgs, finalArgs: finalArgs, cues: cues, durOf: durOf, assemble: assemble };
 })();

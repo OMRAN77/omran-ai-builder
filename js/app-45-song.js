@@ -15,6 +15,7 @@
   var MOODS = ['happy', 'calm', 'love', 'sad', 'strong'];
   var MAX = 1800, MAX_SUNG = 1200; // = MAX_LYRICS وMAX_SUNG في الخادم: الراب أسرع فيسع أكثر
   function maxOf(type){ return /^(?:rap|trap|drill)$/.test(type) ? MAX : MAX_SUNG; }
+  function sizeOf(s){ return String(s || '').replace(/[\u0610-\u061A\u064B-\u065F\u0670\u0640]/g, '').length; } // v-song-strong: التشكيل لا يُحسب من السقف (= الخادم)
   var mounted = {}, live = {}, blobs = {}, homes = {};
 
   /* ── أدوات صغيرة ── */
@@ -819,7 +820,7 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
     ['style', 'tempo', 'bass', 'drop', 'with', 'wish'].forEach(function(k){ if(want[k]) song[k] = want[k]; }); // v-song-world (app-50)
     if(want.video) song.video = want.video;
     if(want.cover) song.cover = 1; if(want.pics) Object.assign(song, window.__omranSong.cover.take(want.pics));
-    if(want.lyrics.length > maxOf(want.type)) song.err = 'songELong';
+    if(sizeOf(want.lyrics) > maxOf(want.type) || want.lyrics.length > 3 * maxOf(want.type)) song.err = 'songELong';
     return { role: 'assistant', _sys: 'song', content: tt('songIntro') + (want.again ? '\n«' + tt('songMake') + '» 🎵' : ''), cards: { kind: 'song', song: song } };
   }
   function send(text){
@@ -923,7 +924,7 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
     live[id] = true; set(id, { state: 'writing', err: '' });
     var up = { state: 'form' };
     try{
-      var c = find(id) || {}, r = await post('write', { token: token(), topic: idea, type: c.type, mood: c.mood, dial: c.dial || undefined, voice: sung(c) }, 45000), d = await json(r);
+      var c = find(id) || {}, r = await post('write', { token: token(), topic: idea, type: c.type, mood: c.mood, dial: c.dial || undefined, voice: sung(c) }, 95000), d = await json(r); // v-song-write: الكاتب يفكّر الآن (حتّى ٧٥ث في الخادم)
       if(r.ok && d.lyrics){ up.lyrics = d.lyrics; up.title = d.title || ''; up.to = d.to || ''; up.topic = idea; up.wrote = d.lyrics; if(d.brief) up.auto = Object.assign({}, d.brief, { type: c.type }); } else up.err = errKey(d.error, r.status);
     }catch(e){ __swallow(e, 'song:write'); up.err = 'songEWrite'; }
     delete live[id];
@@ -946,7 +947,7 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
     for(var k in live) if(live[k] === 'make'){ set(id, { err: 'songEBusy' }); return; }
     var lyr = cleanWords(c.lyrics);
     if(sung(c) !== 'none' && lyr.replace(/\s/g, '').length < 8){ set(id, { err: 'songEShort' }); return; }
-    if(lyr.length > maxOf(c.type)){ set(id, { err: 'songELong' }); return; }
+    if(sizeOf(lyr) > maxOf(c.type) || lyr.length > 3 * maxOf(c.type)){ set(id, { err: 'songELong' }); return; }
     var job = newJob(), home = projOf(id), M = window.__omranSong.mind;
     homes[job] = home && home.id;
     live[id] = 'make'; mark(job, true);
@@ -997,7 +998,7 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
     if((meta.ack || meta.id) && kept && p) post('ack', { token: token(), job: job }, 20000).catch(function(e){ __swallow(e, 'song:ack'); });
     mark(job, false);
     if(p && !find(sid)){
-      var lines = (Array.isArray(meta.lines) ? meta.lines : []).map(function(l){ return typeof l.s === 'number' ? { t: String(l.t || ''), s: l.s } : { t: String((l && l.t) || '') }; });
+      var lines = (Array.isArray(meta.lines) ? meta.lines : []).map(function(l){ var o = typeof l.s === 'number' ? { t: String(l.t || ''), s: l.s } : { t: String((l && l.t) || '') }; if(l && l.u) o.u = 1; return o; }); // u (v-song-sung): سطر لم يغنِّه المحرّك
       p.messages.push({ role: 'assistant', content: '🎵 ' + (meta.title || tt('songReady')), cards: { kind: 'song', song: { id: sid, state: 'done', from: id, title: meta.title || '', to: meta.to || '', type: meta.type, voice: meta.voice, mood: meta.mood, lines: lines, sid: meta.id || '', bytes: blob.size, unsaved: kept ? 0 : 1 } } });
       p.updatedAt = Date.now(); p.lastMsgWasImageEdit = false; touch(p);
     }
@@ -1106,7 +1107,7 @@ var b0 = wordy(W.slice(0, at).join(' ')), says0 = /(?:^|\s)((?:(?:ما (?:ابي
     if(!u.drag) u.seek.value = dur ? String(Math.round(now / dur * 1000)) : '0';
     u.time.textContent = clock(now) + (dur ? ' / ' + clock(dur) : '');
     var st = starts(c, dur), on = -1;
-    for(var i = 0; i < st.length; i++) if(now >= st[i] - 0.15) on = i;
+    for(var i = 0; i < st.length; i++) if(now >= st[i] - 0.15 && !(c.lines[i] && c.lines[i].u)) on = i; // v-song-sung: ما لم يُغنَّ لا يُضاء
     if(on !== u.on){
       if(u.rows[u.on]) u.rows[u.on].classList.remove('on');
       u.on = on;
