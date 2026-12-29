@@ -44,6 +44,7 @@ function app(o) {
   if (o.clip) { vm.runInContext(read('js/app-32-video-watch.js'), ctx); vm.runInContext(read('js/app-47-song-own.js'), ctx); }
   if (o.cover) vm.runInContext(read('js/app-49-song-cover.js'), ctx); // بعد الفيديو
   if (o.cloud) vm.runInContext(read('js/app-48-song-cloud.js'), ctx);
+  if (!o.plain) vm.runInContext(read('js/app-50-song-mind.js'), ctx); // v-song-world: كما في الحزمة
   const song = (st) => { const all = []; state.projects.forEach((p) => p.messages.forEach((m) => { if (m.cards && m.cards.kind === 'song') all.push(m.cards.song); })); return all.filter((s) => !st || s.state === st).pop(); };
   return { win, ctx, state, calls, idb, ls, prompt, log, song, ask: win.omranSongAsk, card: (s) => win.omranSongCard(s) };
 }

@@ -38,7 +38,7 @@ const REVIEWED = {
   __STUDIO_MORE: 'يُتبنّى في مستمع om:late-ready (app-13)',
   callAgentBusy: 'بدء مكالمة مها بحارس typeof', omranCallCard: 'omranRenderCards يحجز مكانها حتّى om:late-ready',
   omranOfficeCard: 'omranRenderCards يحجز مكانها حتّى om:late-ready',
-  omranSongCard: 'omranRenderCards يحجز مكانها حتّى om:late-ready', omranSongSend: 'الإرسال', omranSongAfter: 'بعد الردّ بحارس typeof (sendPrompt ينتظر om:late-ready قبله)', omranSongPause: 'stopAllSpeaking بحارس typeof', /* v-song */
+  omranSongCard: 'omranRenderCards يحجز مكانها حتّى om:late-ready', omranSongSend: 'الإرسال', omranSongMind: 'الإرسال بحارس typeof', omranSongAfter: 'بعد الردّ بحارس typeof (sendPrompt ينتظر om:late-ready قبله)', omranSongPause: 'stopAllSpeaking بحارس typeof', /* v-song */
   omranToolCard: 'omranRenderCards يحجز مكانها حتّى om:late-ready', omranToolSend: 'الإرسال', omranToolInChat: 'ضغطة على ملاحظة تحت الردّ أو قائمة القدرات، بحارس typeof', /* v-tool-dock */
   omranOfficeLast: 'الإرسال ينتظر om:late-ready', omranOfficeHintWanted: 'الإرسال ينتظر om:late-ready',
 };

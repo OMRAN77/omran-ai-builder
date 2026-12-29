@@ -6100,7 +6100,7 @@ async function __sendPromptCore(){
   }
   /* v-video-watch: فيديو مرفق = يُشاهَد ويُسمَع (app-32) — قبل بوّابات الوسائط كي لا يُفهم «وش يقول في الفيديو؟» طلبَ إنشاء فيديو. */
   const __vwAtt = pendingAttachments.find(a => a && a.isVideoWatch); if(!__vwAtt && typeof window.omranClipSend === 'function' && window.omranClipSend(text)) return; /* v-music-upload: مقطع صوت ← بطاقته (app-47) */
-  if(typeof window.omranVideoWriteSend === 'function' && omranVideoWriteGate(text, __vwAtt)){ await window.omranVideoWriteSend(text, __vwAtt); return; } if(__vwAtt && typeof window.omranVideoWatchSend === 'function'){ await window.omranVideoWatchSend(text, __vwAtt); return; } if(typeof window.omranSongSend === 'function' && window.omranSongSend(text)) return; /* v-song */ if(typeof window.omranToolSend === 'function' && window.omranToolSend(text)) return; /* v-tool-dock */
+  if(typeof window.omranVideoWriteSend === 'function' && omranVideoWriteGate(text, __vwAtt)){ await window.omranVideoWriteSend(text, __vwAtt); return; } if(__vwAtt && typeof window.omranVideoWatchSend === 'function'){ await window.omranVideoWatchSend(text, __vwAtt); return; } if(typeof window.omranSongSend === 'function' && window.omranSongSend(text)) return; if(typeof window.omranSongMind === 'function' && await window.omranSongMind(text)) return; /* v-song */ if(typeof window.omranToolSend === 'function' && window.omranToolSend(text)) return; /* v-tool-dock */
 
   /* v-media-gate: طبقتان قبل أيّ مسار وسائط كلماتيّ — (١) كلام «عن» الوسائط = لا إنشاء؛ (٢) وإلّا المصنّف الرخيص
      على الخادم. يُستدعى فقط حين تحوي الرسالة كلمة وسائط وبلا صورة مرفقة؛ تعذّره = null فتحكم التعابير المضيَّقة. */
@@ -6519,7 +6519,7 @@ async function __sendPromptCore(){
   }catch(e){ typeof __swallow === 'function' && __swallow(e, 'app-09-attach:4602'); /* guard-ok — التخفيف تحسينيّ */ }
   window.__chatEditRequest = null;
   setChatEditNotice(false);
-  promptEl.value = '';
+  promptEl.value = window.__omranTyped || ''; window.__omranTyped = '';
   try{ window.__promptAutoGrow && window.__promptAutoGrow(); }catch(e){ __swallow(e, "upload:app-09-attach#13"); }
   try{ $('#btnSend').classList.remove('ready'); }catch(e){ __swallow(e, "upload:app-09-attach#14"); }
   pendingAttachments = [];

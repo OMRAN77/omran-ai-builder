@@ -5,6 +5,7 @@
  *   cdone   الاسم يُكتب هنا فوق الصورة (canvas): حادّ بأيّ لغة، ويُغيَّر مجّانًا. تنزيل، مشاركة، «فيديو بالغلاف» (app-46، بلا خصم)، وغلاف ثانٍ بسعره.
  * v-song-cover-ai (المالك ٢٩ ديسمبر: «تخلي الذكاء الاصطناعي هو الي يختار مش من عندك … الكتابه … اقدر ارفق صور»): لا مشهد ولا لون محفوظ هنا.
  *   مدير فنّيّ (api/_lib/song-cover.js) يقرأ الأغنية فيقرّر المشهد، ثمّ يرى الغلاف فيقرّر خطّ الاسم وألوانه ومكانه. «خطّ ثاني» مجّانيّ.
+ *   v-song-world: «غلاف جاهز ببلاش» — صور صنعها المالك (assets/covers) للراب والتراب والدريل والدي جي والزفّة والشيلة: الذكاء يختار المناسبة، بلا محرّك صور ولا خصم.
  *   صوره (حتّى ٤): تدخل المشهد بأمانة الدمج نفسها، أو تكون هي الغلاف كما هي بلا خصم ولا أيّ تعديل عليها.
  * الصورة بلا الاسم في IndexedDB على الجهاز (song-<id>-bg)؛ لا بايتات في المحادثة. ١٤ لغة بمفاتيح songCover*. */
 (function(){
@@ -107,10 +108,12 @@
     return toBlob(cv, 0.93);
   }
   async function base(c){
+    if(c.stock){ var k = 'ready:' + c.stock; if(!bg[k]){ try{ bg[k] = await readyPic(c.stock); }catch(e){ __swallow(e, 'cover:stock'); } } return bg[k] || null; }
     var b = bg[c.id] || null;
     if(!b){ try{ b = await Promise.race([idbGet('song-' + c.id + '-bg'), K.sleep(6000)]); }catch(e){ __swallow(e, 'cover:idb'); } if(b) bg[c.id] = b; }
     return b || null;
   }
+  async function readyPic(k){ var r = await fetch('/assets/covers/' + k + '.webp', { signal: AbortSignal.timeout(60000) }); if(!r.ok) throw new Error('cover stock ' + r.status); return S.cover.square(await r.blob()); }
   /** الغلاف كاملًا بالاسم الحاليّ، أو null إن لم يكن على هذا الجهاز. المعروض وحده بلا اسم ريثما يُختار شكله؛ ما يخرج من التطبيق باسمه دائمًا */
   async function image(c, shown){ var b = await base(c); return b ? S.cover.compose(b, shown && pen[c.id] ? '' : nameOf(c), c.look) : null; }
   /** تحديث في المكان: إعادة بناء البطاقة تُتخطّى وهو يكتب في خانة الاسم، فتعلق على «يختار الشكل» */
@@ -159,10 +162,10 @@
   }
 
   /* ───── المدير الفنّيّ: فشله أو صمته = {}، ولا يوقف الغلاف ───── */
-  async function direct(step, c, pics, past){
+  async function direct(step, c, pics, past, wait){
     try{
       var s = find(c.from) || {}, f = find(s.from) || {};
-      var r = await fetch('/api/media?action=song&op=cover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(26000), body: JSON.stringify({ token: K.token(), step: step, title: nameOf(c), type: c.type, mood: c.mood, topic: String(f.topic || s.topic || '').slice(0, 400), lines: (c.lines || []).map(function(l){ return l && l.t; }), past: past, photos: pics }) });
+      var r = await fetch('/api/media?action=song&op=cover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(wait || 26000), body: JSON.stringify({ token: K.token(), step: step, ready: c.stock || undefined, title: nameOf(c), type: c.type, mood: c.mood, topic: String(f.topic || s.topic || '').slice(0, 400), lines: (c.lines || []).map(function(l){ return l && l.t; }), past: past, photos: pics }) });
       return r.ok ? (await K.json(r)) || {} : {};
     }catch(e){ __swallow(e, 'cover:direct'); return {}; }
   }
@@ -174,7 +177,7 @@
     catch(e){ __swallow(e, 'cover:letters'); }
     finally{ delete pen[id]; K.persist(); paint(id); }
   }
-  function ready(id, pic, more){ bg[id] = pic; set(id, Object.assign({ state: 'cdone', err: '', at: Date.now() }, more)); K.persist(); V.redraw(); letter(id); } // لا يُنتظر: الأزرار لا تتجمّد ريثما يُختار الشكل
+  function ready(id, pic, more){ if(pic) bg[id] = pic; set(id, Object.assign({ state: 'cdone', stock: '', err: '', at: Date.now() }, more)); K.persist(); V.redraw(); letter(id); } // لا يُنتظر: الأزرار لا تتجمّد ريثما يُختار الشكل
   /** «صورتي كما هي»: لا محرّك صور ولا خصم ولا قصّ ولا تعديل عليها — الاسم فوقها */
   async function mine(id){
     var c = find(id); if(!c || live[id] || adding[id] || c.state !== 'cform') return; live[id] = 1;
@@ -185,6 +188,23 @@
       ready(id, pic, { mine: 1, unsaved: kept ? 0 : 1 });
     }catch(e){ __swallow(e, 'cover:mine'); set(id, { err: tt('songEPhoto') }); }
     finally{ delete live[id]; K.refresh(id); }
+  }
+
+  /* ───── «غلاف جاهز»: مجّانيّ. الذكاء يختار الصورة، وصمته = الأقرب لنوع الأغنية ───── */
+  var STOCK = { rap: 'rap', trap: 'trap', drill: 'drill', dj: 'dj', shela: 'shela' };
+  var WED = /(?:^|[^ء-ي])(?:ال|لل|ل|ب|و)?(?:زف[ةه]|زفاف|عرس|أعراس|اعراس|زواج|عروس|معرس)|\bwedding\b|\bbride\b/i;
+  function nearest(c){ var s = find(c.from) || {}, f = find(s.from) || s, st = c.type !== 'dj' ? '' : c.style || s.style || f.style || (f.auto && f.auto.type === c.type && f.auto.style) || '', say = [c.title, s.title, s.topic, f.topic, f.title].join(' '); return /^(?:wedding|malaya|shaabi|khobaiti)$/.test(st) || (/^(?:gulf|pop)$/.test(c.type) && WED.test(say) && !/فراق|طلاق|حزن|حزين|breakup|divorce/i.test(say) && c.mood !== 'sad') ? 'wedding' : /^(?:sheila|liwa)$/.test(st) ? 'shela' : STOCK[c.type]; }
+  async function stock(id){
+    var c = find(id); if(!c || live[id] || adding[id] || pen[id] || !nearest(c) || !/^c(?:form|done)$/.test(c.state) || (c.state === 'cdone' && !c.stock)) return; var ok = 0; live[id] = 1; pen[id] = 1; paint(id);
+    try{
+      var used = (c.used || []).slice(), ids = STOCK[c.type] ? Object.keys(STOCK).concat('wedding') : ['wedding']; if(used.length >= ids.length) used = c.stock ? [c.stock] : []; // دارت كلّها: من الأوّل بلا تكرار الحاليّة
+      var d = K.token() && ids.length > 1 ? await direct('ready', c, [], used, 9000) : {}, near = nearest(c), pick = ids.indexOf(d.ready) >= 0 && used.indexOf(d.ready) < 0 ? d.ready : used.indexOf(near) < 0 ? near : ids.filter(function(x){ return used.indexOf(x) < 0; })[0];
+      bg['ready:' + pick] = bg['ready:' + pick] || await readyPic(pick); c = find(id);
+      if(!c || c.state === 'cwork' || (c.state === 'cdone' && !c.stock)) return;
+      K.eachMsg(id, function(m){ m.content = '🎨 ' + tt('songCover'); }); ok = 1;
+      delete pen[id]; ready(id, null, { stock: pick, used: used.concat(pick), look: null, unsaved: 0 });
+    }catch(e){ __swallow(e, 'cover:stock'); set(id, { err: tt('songCoverFail') }); }
+    finally{ delete live[id]; if(!ok) delete pen[id]; K.refresh(id); }
   }
 
   /* ───── التوليد: ضغطة = طلب واحد ───── */
@@ -277,11 +297,11 @@
       sh = btn('', tt('shareNextBtn'), withPic(function(b, x){ window.omranShareMedia({ src: b, name: fileOf(x), kind: 'image', download: function(){ msgSaveExport(b, fileOf(x)); } }); }));
     box.appendChild(img); nameBox(box, c, show); err(box, c);
     var st = btn('', '✍️ ' + tt('songCoverStyle'), function(){ var x = find(c.id) || c; letter(c.id, x.look || {}); });
-    acts.appendChild(vid); acts.appendChild(dl); acts.appendChild(sh); acts.appendChild(st); picker(box, c, acts); var again = payBtn('', '🔁 ', 'songCoverAgain', c.id); acts.appendChild(again); box.appendChild(acts);
+    acts.appendChild(vid); acts.appendChild(dl); acts.appendChild(sh); acts.appendChild(st); var sw = btn('', '🔀 ' + tt('songCoverReady'), function(){ stock(c.id); }); if(c.stock && STOCK[c.type]) acts.appendChild(sw); picker(box, c, acts); var again = payBtn('', '🔁 ', 'songCoverAgain', c.id); acts.appendChild(again); box.appendChild(acts);
     box.appendChild(note);
     var view = views[c.id] = function(){
       var x = find(c.id) || c, p = !!pen[c.id], a = !!adding[c.id];
-      st.disabled = vid.disabled = dl.disabled = sh.disabled = p; again.disabled = a; note.textContent = a ? tt('songCoverAdding') : p ? tt('songCoverPen') : x.unsaved ? tt('svidUnsaved') : ''; return show();
+      sw.disabled = st.disabled = vid.disabled = dl.disabled = sh.disabled = p; again.disabled = a; note.textContent = a ? tt('songCoverAdding') : p ? tt('songCoverPen') : x.unsaved ? tt('svidUnsaved') : ''; return show();
     };
     view();
   }
@@ -293,11 +313,11 @@
       var bar = el('div', 'omSgBar'); bar.appendChild(el('i')); box.appendChild(bar); return;
     }
     nameBox(box, c); box.appendChild(el('div', 'omSgS', tt(c.shots ? 'songCoverHow' : 'songCoverAi'))); strip4(box, c); err(box, c);
-    var r = el('div', 'omSgRow omSgActs'); r.appendChild(payBtn('omSgMain', '🎨 ', 'songCoverMake', c.id));
+    var r = el('div', 'omSgRow omSgActs'); r.appendChild(payBtn('omSgMain', '🎨 ', 'songCoverMake', c.id)); if(nearest(c) && !c.shots) r.appendChild(btn('', '✨ ' + tt('songCoverReady'), function(){ stock(c.id); }));
     if(c.shots) r.appendChild(btn('', '🖼️ ' + tt('songCoverMine'), function(){ mine(c.id); }));
     if((c.shots || 0) < MAX_PICS) picker(box, c, r);
     box.appendChild(r); var note = el('div', 'omSgS', ''); note.setAttribute('role', 'status'); box.appendChild(note);
-    (views[c.id] = function(){ var a = !!adding[c.id]; note.textContent = a ? tt('songCoverAdding') : ''; Array.prototype.forEach.call(r.children, function(b){ b.disabled = a; }); })();
+    (views[c.id] = function(){ var p = !!pen[c.id], a = !!adding[c.id] || p; note.textContent = p ? tt('songCoverPen') : a ? tt('songCoverAdding') : ''; Array.prototype.forEach.call(r.children, function(b){ b.disabled = a; }); })();
   }
   /** بطاقة علقت: بدأت هنا وأُغلقت الصفحة، أو مضت عليها ستّ دقائق. غير ذلك جهازه الآخر يرسمها الآن، ونتيجتها تأتي بالمزامنة */
   function resume(c){
@@ -370,5 +390,5 @@
     var keys = function(on){ var o = {}; state.projects.forEach(function(p){ if((p.id === pid) !== on) return; (p.messages || []).forEach(function(m){ var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; if(!c) return; if(c.pic) o['song-' + c.id + '-bg'] = 1; if(c.ph) o['song-' + c.ph + '-ph'] = 1; }); }); return o; }, gone = keys(true), stay = keys(false);
     Object.keys(gone).forEach(function(k){ if(!stay[k]) idbDel(k).catch(function(e){ __swallow(e, 'cover:del'); }); });
   }
-  S.cover = { whole: whole, attached: attached, take: take, add: add, mine: mine, letter: letter, fit: fit, lookOf: lookOf, forget: forget, fill: draw, resume: resume, open: open, make: make, send: send, split: split, asks: asks, image: image, compose: compose, square: square, promptOf: promptOf };
+  S.cover = { whole: whole, attached: attached, take: take, add: add, mine: mine, stock: stock, nearest: nearest, letter: letter, fit: fit, lookOf: lookOf, forget: forget, fill: draw, resume: resume, open: open, make: make, send: send, split: split, asks: asks, image: image, compose: compose, square: square, promptOf: promptOf };
 })();

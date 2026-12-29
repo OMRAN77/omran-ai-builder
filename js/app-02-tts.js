@@ -664,7 +664,7 @@ function omranImgItems(body){
 function omranImgPartial(l){
   const t = String(l || '').trim();
   if(!t || /\]\]$/.test(t)) return false;
-  return /^\[\[(?:IMG|CONTACT):/i.test(t) || '[[IMG:'.indexOf(t.toUpperCase()) === 0 || '[[CONTACT:'.indexOf(t.toUpperCase()) === 0; // v-reply-blocks: وسطر بطاقة التواصل
+  return /^\[\[(?:IMG|CONTACT|SONG):/i.test(t) || '[[SONG:'.indexOf(t.toUpperCase()) === 0 || '[[IMG:'.indexOf(t.toUpperCase()) === 0 || '[[CONTACT:'.indexOf(t.toUpperCase()) === 0; // v-reply-blocks: وسطر بطاقة التواصل
 }
 function omranMdImgMark(text){
   const lines = String(text || '').split('\n'), out = [], list = [];
@@ -778,7 +778,7 @@ function omranGalleryEl(it){
 }
 /** القراءة الصوتيّة: كلمات سطر الصور تبقى بعددها (محاذاة tts-word) لكنّها لا تُنطق. */
 function omranSpeechNoImg(text){
-  text = omranSpeechNoCt(text); // v-reply-blocks: وأسطر بطاقات التواصل كذلك
+  text = omranSpeechNoCt(String(text || '').replace(/\[\[SONG:[^\]\n]*(?:\]\]|$)/gi, '')); // v-song-world: علامة البطاقة لا تُنطق. v-reply-blocks: وأسطر بطاقات التواصل كذلك
   const s = String(text || '');
   if(s.indexOf('[[IMG') < 0 && s.indexOf('[[img') < 0) return s;
   return s.split('\n').map(function(l){ return OMRAN_IMG_LINE.test(l) ? l.replace(/\S+/g, '\u2060') : l; }).join('\n');
@@ -1740,9 +1740,10 @@ function omranMathOpenBlock(h){
 function renderStreamingAssistant(el, text){
   if(!el) return;
   el.classList.add('msg-streaming');
+  if(String(text || '').indexOf('[[SONG') >= 0) text = String(text).replace(/(?:(?:^|\s)[>*_`-]+[ \t]*|[ \t\n]+)?\[\[SONG(?::[^\]\n]*\]{0,2})?$/, ''); // v-song-world: علامة البطاقة وهي تُكتب، ولو وسط السطر
   { const __raw = String(text || ''), __rl = __raw.lastIndexOf('\n'); if(omranImgPartial(__raw.slice(__rl + 1))) text = __raw.slice(0, __rl + 1).trimEnd(); } // v-reply-blocks: سطر [[…]] الناقص يُخفى قبل أن يقصّ العرض أوّل «[» منه
   let __st = streamingMarkdownDisplayText(text);
-  if(__st && __st.indexOf('[[') >= 0) __st = __st.replace(/\[\[(?:OPT|MULTI)\]\][\s\S]*$/, '').trimEnd();
+  if(__st && __st.indexOf('[[') >= 0) __st = __st.replace(/\[\[(?:(?:OPT|MULTI)\]\]|SONG:)[\s\S]*$/, '').trimEnd();
   if(__st){ const __nl = __st.lastIndexOf('\n'); if(omranImgPartial(__st.slice(__nl + 1))) __st = __st.slice(0, __nl + 1).trimEnd(); } // v-rich-reply
   var cut = omranStreamSplitPoint(__st);
   if(cut < 0){
