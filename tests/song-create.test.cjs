@@ -105,7 +105,7 @@ test('١ أغنية ناجحة: ٢٠ نقطة مرّة واحدة، والردّ
     const e = w.log.engine[0];
     assert.match(e.url, /\/interactions$/); assert.equal(e.body.model, 'lyria-4'); assert.deepEqual(e.body.response_modalities, ['audio', 'text']);
     assert.ok(!e.url.includes('key='), 'المفتاح في الرأس لا في الرابط');
-    assert.match(e.body.input, /Khaleeji/); assert.match(e.body.input, /female lead/); assert.match(e.body.input, /\[Verse\]\nيا أمي/);
+    assert.match(e.body.input, /أغنية خليجية/); assert.match(e.body.input, /مغنية إماراتية/); assert.match(e.body.input, /\[Verse\]\nيا أمي/);
     assert.equal(w.store.has(w.song.lockKey('sara')), false, 'القفل يُفكّ');
   });
 });
@@ -124,6 +124,7 @@ test('٣ كلّ فشل يردّ النقاط كاملة مرّة واحدة، و
   const cases = [
     [{ status: 400, body: { error: { message: 'The prompt was blocked: prohibited_content (Google)' } } }, 422, 'song_blocked', 0],
     [{ status: 200, body: { steps: [{ type: 'model_output', content: [{ type: 'text', text: 'no' }] }] } }, 422, 'song_blocked', 10],
+    [{ status: 400, body: { error: { code: 'recitation', message: 'Request blocked due to copyright/recitation content.' } } }, 422, 'song_copy', 0],
     [{ status: 429, body: { error: { message: 'Gemini quota exceeded' } } }, 503, 'unavailable', 0],
     [{ status: 500, body: { error: { message: 'internal lyria' } } }, 503, 'unavailable', 0],
   ];
@@ -236,7 +237,7 @@ test('١٢ وصف الأسلوب من قوائم ثابتة: لا نصّ حرّ 
   await inWorld({}, async (w) => {
     await w.call('create', Object.assign({}, good, { type: 'بصوت فنّان معروف', voice: '__proto__', mood: 'constructor' }));
     const p = w.log.engine[0].body.input.split('Lyrics:')[0];
-    assert.ok(!/فنّان|__proto__|constructor/.test(p)); assert.match(p, /Khaleeji/);
+    assert.ok(!/فنّان|__proto__|constructor/.test(p)); assert.match(p, /خليجية/);
   });
   const S = require('../api/_lib/song.js');
   assert.match(S.buildPrompt({ sections: [{ tag: 'Verse', lines: ['ا ب'] }], type: 'nasheed', voice: 'male', mood: 'calm' }), /no musical instruments/);
@@ -250,13 +251,15 @@ test('١٣ كتابة الكلمات: مجّانيّة بحصّة يوميّة،
     assert.deepEqual(r.json, { title: 'سلامتك', to: 'أمي موزة', lyrics: 'سطر أوّل جميل\nسطر ثانٍ جميل' }); assert.equal(w.log.spends, 0);
   });
   await inWorld({ text: null }, async (w) => { const r = await w.call('write', { topic: 'أغنية' }); assert.equal(r.json.error, 'song_write_failed'); assert.equal(w.log.writeBack, 1); });
-  await inWorld({ text: { refuse: 'copy' } }, async (w) => { assert.equal((await w.call('write', { topic: 'كلمات أغنية مشهورة' })).json.error, 'song_copy'); });
+  // v-song-only-two: طلب كلمات أغنية مشهورة لا يُرفض — تُكتب كلمات جديدة عن فكرتها
+  await inWorld({ text: { refuse: 'copy', title: 'ليل', lyrics: 'سطر جديد جميل\nسطر ثانٍ جديد' } }, async (w) => { assert.equal((await w.call('write', { topic: 'كلمات أغنية مشهورة' })).json.lyrics, 'سطر جديد جميل\nسطر ثانٍ جديد'); });
   await inWorld({ writeGate: { allowed: false, reason: 'limit' } }, async (w) => { assert.equal((await w.call('write', { topic: 'أغنية' })).json.error, 'song_write_limit'); });
 });
 
-test('١٥ لا يمرّ شيء بلا فاحص: حجبه = رفض، وتعثّره = حكم مختصر مرّة، وتعذّره = لا تلحين ولا خصم', async () => {
+test('١٥ الفاحص يُسأل دائمًا: حجبه مرّتين لا يوقف كلمات صاحبها (تصل المحرّك بحروفها)، وتعثّره = حكم مختصر مرّة، وتعذّره = لا تلحين ولا خصم', async () => {
   for (const raw of [{ promptFeedback: { blockReason: 'SAFETY' } }, { candidates: [{ finishReason: 'PROHIBITED_CONTENT' }] }]) {
-    await inWorld({ text: { raw } }, async (w) => { const r = await w.call('create', good); assert.equal(r.json.error, 'song_unsafe'); assert.equal(w.log.spends + w.log.engine.length, 0); });
+    await inWorld({ text: { raw } }, async (w) => { const r = await w.call('create', good); assert.equal(r.code, 200, 'المالك: «فقط يبني الاغنيه»'); assert.equal(w.log.text, 2); assert.equal(w.log.engine.length, 1); for (const l of good.lyrics.split('\n').filter(Boolean)) assert.ok(w.log.engine[0].body.input.includes(l), l); });
+    await inWorld({ text: { raw }, engine: async () => ({ status: 400, body: { error: { message: 'Input blocked', code: 'prohibited_content' } } }) }, async (w) => { const r = await w.call('create', good); assert.equal(r.json.error, 'song_blocked'); assert.equal(w.balance, 100); });
   }
   await inWorld({ text: null }, async (w) => { const r = await w.call('create', good); assert.equal(r.code, 503); assert.equal(w.log.text, 2); assert.equal(w.log.spends + w.log.engine.length, 0); });
   let n = 0; // قصيدة معروفة: ترديدها يُقطع (RECITATION) والحكم وحده يمرّ
@@ -266,7 +269,7 @@ test('١٥ لا يمرّ شيء بلا فاحص: حجبه = رفض، وتعثّ�
 test('١٦ محاولات اليوم لكلّ حساب تُحسب قبل الفاحص ولا تُردّ: حساب واحد لا يستهلك سقف الكلّ', async () => {
   await inWorld({ triesMax: 3, engine: async () => ({ status: 200, body: {} }) }, async (w) => {
     for (let i = 0; i < 5; i++) { const r = await w.call('create', Object.assign({}, good, { job: 'd'.repeat(20) + i })); assert.equal(r.json.error, i < 3 ? 'song_blocked' : 'song_full'); }
-    assert.equal(w.log.text, 3); assert.equal(w.log.engine.length, 3); assert.equal(w.balance, 100);
+    assert.equal(w.log.text, 3, 'فحص واحد لكلّ مرفوضة، بلا اقتراح'); assert.equal(w.log.engine.length, 6, 'محاولة ثانية واحدة لا أكثر'); assert.equal(w.balance, 100);
   });
 });
 
@@ -275,6 +278,114 @@ test('١٧ الآيات بالرسم العثمانيّ تُعرف، والدع�
   for (const a of ['ٱهۡدِنَا ٱلصِّرَٰطَ ٱلۡمُسۡتَقِيمَ', 'قُلۡ يَٰٓأَيُّهَا ٱلۡكَٰفِرُونَ', 'وَٱلضُّحَىٰ وَٱلَّيۡلِ إِذَا سَجَىٰ']) assert.ok(S.isQuran(a), a);
   for (const a of ['يا أمي يا نور البيت سلامتك', 'الحمد لله رب العالمين على سلامتك', 'يا رب احفظ لي أمي وأبوي', 'والله ما نسينا يا دار زايد', 'محمد الهادي هدانا للصراط المستقيم', 'قال هو له أحد غيري', 'هذا جانا نصر الله والفتح المبين']) assert.ok(!S.isQuran(a), a);
   assert.equal(S.cleanLyrics('[' + 'spoken words by a famous singer '.repeat(3) + ']\nسطر [أوّل'), 'سطر أوّل');
+});
+
+/* v-song-norefuse (المالك ٢٨ ديسمبر: «اهم شي مااريد اي رفض من المزود يعني الشخص بيكون تعبان في الكلمات واخر شي يرفض») */
+const ok = { status: 200, body: { steps: [{ type: 'model_output', content: [{ type: 'audio', mime_type: 'audio/mpeg', data: MP3.toString('base64') }] }] } };
+test('١٨ حجب المحرّك وزحامه: محاولة ثانية واحدة بخصم واحد، والمحجوبة بكلمات صاحبها كما كتبها', async () => {
+  const review = { refuse: '', title: 'نور', sections: [{ tag: 'verse', lines: ['يَا أُمِّي يَا نُورَ البَيْت', 'يَا رِيحَةَ العُودِ وَالطِّيب', 'سَلامَتِك يَا الغَالْيَة', 'وَكِلّ عَام وَأَنْتِي بْخَيْر'] }] };
+  for (const bad of [{ status: 400, body: { error: { message: 'blocked', code: 'prohibited_content' } } }, { status: 200, body: { promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } } }, { status: 200, body: { candidates: [{ finishReason: 'RECITATION' }] } }]) {
+    await inWorld({ text: review, engine: async (n) => (n === 1 ? bad : ok) }, async (w) => {
+      const r = await w.call('create', good); assert.equal(r.code, 200); assert.ok(r.mp3.equals(MP3));
+      assert.equal(w.log.engine.length, 2); assert.equal(w.log.spends, 1); assert.equal(w.log.refunds, 0); assert.equal(w.balance, 80);
+      const [a, b] = w.log.engine.map((e) => e.body.input); assert.ok(a.includes('يَا أُمِّي')); assert.ok(b.includes('يا أمي يا نور البيت') && !b.includes('يَا أُمِّي')); assert.match(b, /باللهجة الإماراتية/); assert.ok(b.length < a.length);
+      assert.deepEqual(r.meta.lines.slice(0, 4).map((x) => x.t), LYR.split('\n'), 'أسطر العرض هي ما غُنّي');
+    });
+  }
+  for (const status of [429, 500, 503]) await inWorld({ engine: async (n) => (n === 1 ? { status, body: { error: { message: 'overloaded' } } } : ok) }, async (w) => {
+    const r = await w.call('create', good); assert.equal(r.code, 200); assert.equal(w.log.engine[0].body.input, w.log.engine[1].body.input); assert.equal(w.log.spends, 1);
+    assert.equal(Number(w.store.get([...w.store.keys()].find((k) => k.startsWith('db/song/spent/')))), 10, 'المزدحم لا يُحسب على السقف');
+  });
+  // عطب عندنا (رصيد المزوّد): لا محاولة ثانية
+  await inWorld({ engine: async () => ({ status: 429, body: { error: { message: 'Your prepayment credits are depleted' } } }) }, async (w) => { const r = await w.call('create', good); assert.equal(r.code, 503); assert.equal(w.log.engine.length, 1); });
+  // حُجبت ثمّ ازدحم: الجواب يبقى عن الكلمات. وجسم ٢٠٠ مقطوع = شبكة: لا محاولة ثانية ولا لوم للكلمات
+  await inWorld({ engine: async (n) => (n === 1 ? { status: 200, body: {} } : { status: 503, body: { error: { message: 'overloaded' } } }) }, async (w) => { const r = await w.call('create', good); assert.equal(r.json.error, 'song_blocked'); assert.equal(w.log.engine.length, 2); assert.equal(w.balance, 100); });
+  await inWorld({}, async (w) => { const f = global.fetch; let k = 0; global.fetch = async (u, i) => (/flash/.test(u) ? f(u, i) : (k++, new Response('{"steps":[{"type"', { status: 200 }))); const r = await w.call('create', good); assert.equal(r.json.error, 'unavailable'); assert.equal(k, 1); assert.equal(w.balance, 100); });
+  // المحاولة الثانية انقطعت: ردّ كامل، والجواب عن الكلمات لا «غير متاح»
+  await inWorld({ engine: async (n) => { if (n === 1) return { status: 200, body: {} }; throw new Error('timeout'); } }, async (w) => { const r = await w.call('create', good); assert.equal(r.json.error, 'song_blocked'); assert.equal(w.balance, 100); assert.equal(w.log.refunds, 1); });
+});
+
+/* v-song-words (المالك ٢٨ ديسمبر: «الكلمات لا يوقفها ولا يغيرها شو ماكانت … لا يغير اي كلمه») */
+test('١٩ لا اقتراح بدل كلماته: حجبها المحرّك أو منعها الفاحص، الجواب خطأ وحده والنقاط ترجع', async () => {
+  const blocked = async () => ({ status: 200, body: {} });
+  for (const refuse of ['', 'copy']) await inWorld({ text: { refuse, theme: 'شوق', lines: [{ n: 1, to: 'سطر بديل' }] }, engine: blocked }, async (w) => {
+    const r = await w.call('create', good); assert.equal(r.code, 422); assert.deepEqual(r.json, { error: 'song_blocked' }); assert.equal(w.balance, 100); assert.equal(w.log.refunds, 1); assert.equal(w.log.text, 1);
+    for (const e of w.log.engine) for (const l of LYR.split('\n')) assert.ok(e.body.input.includes(l), l);
+    assert.deepEqual((await w.call('status', { job: JOB })).json, { state: 'failed', error: 'song_blocked' });
+  });
+  for (const [refuse, error] of [['quran', 'song_quran'], ['unsafe', 'song_unsafe']]) await inWorld({ text: { refuse } }, async (w) => { const r = await w.call('create', good); assert.deepEqual(r.json, { error }); assert.equal(w.log.text, 1); });
+  await inWorld({ text: { refuse: 'copy' } }, async (w) => { assert.equal((await w.call('create', good)).code, 200, 'قصيدة معروفة قبلها المحرّك تُغنّى'); });
+});
+
+test('٢٠ المالك: «فقط القرآن وكلام السب مايستوي»: لا منع ثالث من فاحصنا، وحجبه مرّة لا يرفض', async () => {
+  let rules = '', n = 0;
+  await inWorld({ text: (b) => { rules = b.contents[0].parts[0].text; return ++n === 1 ? { raw: { promptFeedback: { blockReason: 'SAFETY' } } } : { refuse: '' }; } }, async (w) => { const r = await w.call('create', good); assert.equal(r.code, 200); assert.equal(w.log.text, 2); assert.equal(w.log.spends, 1); });
+  assert.match(rules, /ONLY if it contains abusive language/); assert.match(rules, /Nothing else is unsafe/); assert.match(rules, /"quran" if the words are verses/); assert.ok(!/drugs|terrorism|sexual/.test(rules));
+  for (const refuse of ['violence', 'copy', 'politics', '']) await inWorld({ text: { refuse } }, async (w) => { assert.equal((await w.call('create', good)).code, 200, refuse); });
+  for (const [refuse, error] of [['quran', 'song_quran'], ['unsafe', 'song_unsafe']]) await inWorld({ text: { refuse } }, async (w) => { const r = await w.call('create', good); assert.equal(r.json.error, error); assert.equal(w.log.spends + w.log.engine.length, 0); });
+});
+
+test('٢١ راب ودي جي: وصف المحرّك لكلّ نوع، و«عود فقط» لا يلغي إيقاع الدي جي', () => {
+  const S = require('../api/_lib/song.js'), sections = S.splitSections(good.lyrics), p = (o) => S.buildPrompt(Object.assign({ sections, voice: 'male', mood: 'happy' }, o));
+  const rap = p({ type: 'rap' }), dj = p({ type: 'dj', voice: 'female', dial: 'sa' });
+  assert.match(rap, /هيب هوب خليجي[\s\S]*رابر إماراتي/); assert.match(rap, /\nأدِّ الكلمات/); assert.doesNotMatch(rap, /عُرَب/);
+  assert.match(dj, /دي جي[\s\S]*مغنية سعودية/); assert.match(dj, /\nغنِّ الكلمات/); assert.doesNotMatch(dj, /عُرَب/);
+  assert.match(p({ type: 'dj', oud: 2 }), /دي جي.*والعود بارز/); assert.doesNotMatch(p({ type: 'dj', oud: 2 }), /وحدهما/); assert.match(p({ type: 'rap', oud: 2 }), /وحدهما.*كالراب/);
+  const en = (o) => S.buildPrompt(Object.assign({ sections: S.splitSections('my sunny day\nin the city'), voice: 'male', mood: 'happy' }, o));
+  assert.match(en({ type: 'rap' }), /hip-hop.*\n?Rap the lyrics/s); assert.doesNotMatch(en({ type: 'dj' }), /Arabic|Khaleeji/); assert.match(p({ type: 'gulf' }), /\nغنِّ/);
+});
+
+test('٢٢ المالك: «الصوت مش خليجي مصري طلع … العود طلع ايقاعات معاه»: الوصف بالعربيّة، بلا اسم لهجة أخرى، وعود وحده بلا ذكر إيقاع', () => {
+  const S = require('../api/_lib/song.js'), sections = S.splitSections(good.lyrics), p = (o) => S.buildPrompt(Object.assign({ sections, type: 'gulf', voice: 'male', mood: 'happy' }, o)), head = (o) => p(o).split('Lyrics:')[0];
+  for (const plain of [false, true]) for (const type of Object.keys(S.TYPES).filter((k) => k !== 'nasheed')) for (const dial of ['', 'ae', 'sa', 'kw', 'qa', 'bh', 'om']) for (const oud of [0, 1, 2]) for (const voice of ['male', 'female', 'group']) for (const mood of Object.keys(S.MOODS)) {
+    const h = head({ type, dial, oud, plain, voice, mood }), k = [type, dial, oud, plain, voice, mood].join();
+    assert.doesNotMatch(h, /مصر|شامي|فصحى|Egypt|Levant|undefined|NaN|\$\d|%/, k); assert.doesNotMatch(h.replace(/808|126/g, ''), /[A-Za-z]/, k); assert.match(h, /باللهجة ال/, k);
+    if (oud === 2 && type !== 'dj') assert.doesNotMatch(h, /إيقاع|طبل|مرواس|دفوف|تصفيق|درامز|احتفال|حماس/, k);
+    assert.equal(p({ type, dial, oud, plain, voice, mood }).split('Lyrics:\n')[1], sections.map((s) => '[' + s.tag + ']\n' + s.lines.join('\n')).join('\n\n'), 'كلماته بحروفها');
+  }
+  assert.match(head({ dial: 'kw', voice: 'female' }), /مغنية كويتية من أهل الكويت.*باللهجة الكويتية.*الجيم معطشة/); assert.doesNotMatch(head({ dial: 'om' }), /الجيم/); assert.match(head({ oud: 1 }), /جلسة عود إماراتية.*إيقاع خليجي خفيف/);
+  assert.doesNotMatch(S.buildPrompt({ sections: S.splitSections('my sunny day\nin the city'), type: 'gulf', voice: 'male', mood: 'happy', oud: 2 }), /drum|percussion|clap|celebrat/);
+});
+
+test('٢٣ مراجعة قبل النشر: كلمة أو حرف مزخرف لا يُخرج قصيدة خليجيّة من صوتها، والفاحص لا يبدّل حرفًا ولا علامة ولا تشكيلًا كتبه', async () => {
+  const S = require('../api/_lib/song.js'), head = (l, o) => S.buildPrompt(Object.assign({ sections: S.splitSections(l), type: 'gulf', voice: 'male', mood: 'happy' }, o)).split('Lyrics:')[0];
+  for (const l of ['آوي إلى حضنك وأرتاح\nيا بعد روحي وعمري', 'بدى ليلي طويل بلاك\nيا بعد روحي وعمري', 'فازت برشا والعيال فرحانين\nيا بعد روحي', 'قلبي بحبك يا بلادي\nفوق السحاب اسمك علم', 'يا ھلا يا ھلا بالغالي\nيا بعد روحي وعمري', 'يا بعد روحی وعمري\nوين رايح يا غالي']) assert.match(head(l), /باللهجة الإماراتية/, l);
+  for (const plain of [false, true]) { assert.match(head('عايز اقولك بحبك اوي\nانت حبيبي وروحي', { plain }), /in the dialect the lyrics are written in/); assert.match(head('عايز اقولك بحبك اوي\nانت حبيبي وروحي', { plain, dial: 'kw' }), /باللهجة الكويتية/); }
+  assert.doesNotMatch(head('دل من تنها بود\nگل من چرا رفت از خانه'), /الإماراتية/); assert.doesNotMatch(head('میں تم سے پیار کرتا ہوں\nیہ دل تمہارا ہے'), /الإماراتية/);
+  const his = 'سأل القلب عنك وأنا علي بابك\nيا حياة الروح، يا آمال قلبي!\nيا حُبّ قلبي؟ [يا ليل يا عين]', sung = async (lyrics, lines) => { let out; await inWorld({ text: { refuse: '', title: 'ت', sections: [{ tag: 'verse', lines }] } }, async (w) => { const r = await w.call('create', Object.assign({}, good, { lyrics })); assert.equal(r.code, 200); out = w.log.engine[0].body.input.split('Lyrics:\n')[1]; }); return out; };
+  const a = await sung(his, ['سال القَلْب عنك وانا على بابك', 'يا حياه الرُّوح يا امال قلبي', 'يا حَبّ قلبي يا ليل يا عين']);
+  for (const x of ['سأل القَلْب عنك وأنا علي بابك', 'يا حياة الرُّوح، يا آمال قلبي!', 'يا حُبّ قلبي؟ يا ليل يا عين']) assert.ok(a.includes(x), x + ' ⇐ ' + a);
+  const b = await sung(his, ['سأل القلب عنك وأنا عند بابك', 'يا حياة الروح يا آمال قلبي', 'يا حب قلبي يا ليل يا عين']); assert.ok(b.includes('علي بابك') && !b.includes('عند'));
+  assert.equal(S.cleanLyrics('[Verse 1]\nيا حبي\u200bبي وينك\n[لازمة]\nتعال [Chorus] لا تروح'), 'يا حبيبي وينك\n\nتعال لا تروح');
+});
+
+test('٢٤ المالك: قصيدة منشورة حجبها المحرّك وقيل له «جرّب مرّة ثانية»: السبب المسمّى يصله، ولا يضيع في المحاولة الثانية، ونقاطه ترجع', async () => {
+  const copy = { status: 400, body: { error: { code: 'recitation', message: 'Request blocked due to copyright/recitation content.' } } }, other = { status: 400, body: { error: { code: 'prohibited_content', message: 'Input blocked: x' } } }, old = { status: 200, body: { candidates: [{ finishReason: 'RECITATION' }] } };
+  for (const [a, b, want] of [[copy, copy, 'song_copy'], [copy, other, 'song_copy'], [other, copy, 'song_copy'], [other, other, 'song_blocked'], [old, old, 'song_copy'], [copy, { status: 503, body: { error: { message: 'overloaded' } } }, 'song_copy']])
+    await inWorld({ engine: async (n) => (n === 1 ? a : b) }, async (w) => { const r = await w.call('create', good); assert.equal(r.code, 422); assert.deepEqual(r.json, { error: want }); assert.equal(w.balance, 100); assert.deepEqual((await w.call('status', { job: JOB })).json, { state: 'failed', error: want }); });
+  await inWorld({ engine: async (n) => (n === 1 ? copy : undefined) }, async (w) => { const r = await w.call('create', good); assert.ok(r.code === 200 || r.json.error === 'song_copy'); });
+});
+
+test('٢٥ عطل الأغنية يترك رمزه في سجلّ الخادم (بلا كلمات ولا اسم)، وقصيدة معروفة يقطع الفاحص ترديدها تصل المحرّك', async () => {
+  const f = require.resolve('../api/_lib/log-error.js'), old = require.cache[f], seen = [], m = new Module(f);
+  m.exports = { logErrorAndFlush: async (scope, err, meta) => { seen.push([scope, err.message, JSON.stringify(meta)]); } }; m.loaded = true; require.cache[f] = m;
+  const run = async (o) => { seen.length = 0; let r; await inWorld(o, async (w) => { r = await w.call('create', good); r.left = w.balance; r.engine = w.log.engine.length; }); assert.ok(!/أمي|sara|يا نور/.test(JSON.stringify(seen)), 'لا كلمات ولا اسم'); return r; };
+  try {
+    await run({ engine: async () => ({ status: 400, body: { error: { code: 'recitation', message: 'Blocked due to copyright: ' + LYR } } }) }); assert.deepEqual(seen.map((x) => x.slice(0, 2)), [['song/engine-1', '400 recitation known'], ['song/engine-2', '400 recitation known']]);
+    await run({ engine: async () => ({ status: 200, body: { promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } } }) }); assert.match(seen[0][1], /^200 .*PROHIBITED_CONTENT/);
+    await run({ engine: async () => ({ status: 404, body: { error: { status: 'NOT_FOUND', message: 'model x not found' } } }) }); assert.deepEqual(seen.map((x) => x[1]), ['404 NOT_FOUND']);
+    let r = await run({ text: null }); assert.equal(r.code, 503); assert.deepEqual(seen.map((x) => x.slice(0, 2)), [['song/checker', 'no answer']]); assert.equal(r.left, 100);
+    r = await run({ text: { raw: { candidates: [{ finishReason: 'RECITATION' }] } } }); assert.equal(r.code, 200); assert.equal(r.engine, 1); assert.deepEqual(seen, []);
+    r = await run({ engine: async () => { throw new Error('socket ' + LYR); } }); assert.equal(r.left, 100); assert.equal(seen[0][0], 'song/crash');
+  } finally { if (old) require.cache[f] = old; else delete require.cache[f]; }
+});
+
+test('٢٦ بطاقة المالك تحمل رمز العطل (وحالته المحفوظة كذلك)، وغيره لا يرى رمزًا', async () => {
+  const eng = { engine: async () => ({ status: 400, body: { error: { code: 'recitation', message: 'copyright ' + LYR } } }) }, why = '400 recitation known / 400 recitation known';
+  await inWorld(Object.assign({ user: 'boss' }, eng), async (w) => { const r = await w.call('create', good); assert.deepEqual(r.json, { error: 'song_copy', why }); assert.deepEqual((await w.call('status', { job: JOB })).json, { state: 'failed', error: 'song_copy', why }); });
+  await inWorld({ user: 'boss', text: null }, async (w) => { assert.deepEqual((await w.call('create', good)).json, { error: 'unavailable', why: 'checker no answer' }); });
+  await inWorld({ user: 'boss', engine: async () => { throw new TypeError('x ' + LYR); } }, async (w) => { assert.deepEqual((await w.call('create', good)).json, { error: 'unavailable', why: 'crash TypeError' }); });
+  await inWorld(eng, async (w) => { assert.deepEqual((await w.call('create', good)).json, { error: 'song_copy' }); assert.deepEqual((await w.call('status', { job: JOB })).json, { state: 'failed', error: 'song_copy' }); });
 });
 
 test('١٤ السعر من جدول النقاط، وليس في رصيد «صور وفيديو»، والمتغيّرات موصوفة', () => {
