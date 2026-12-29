@@ -273,20 +273,22 @@ function alignLines(lines, words, dur) {
     const q = same(L[i].w, W[j].w);
     D[i][j] = Math.max(D[i + 1][j], D[i][j + 1], q ? q + D[i + 1][j + 1] : 0);
   }
-  const at = new Array(lines.length).fill(null), used = new Set();
+  const at = new Array(lines.length).fill(null), used = new Set(), hit = lines.map(() => []);
   for (let i = 0, j = 0; i < n && j < m;) {
     const q = same(L[i].w, W[j].w);
-    if (q && Math.abs(D[i][j] - (q + D[i + 1][j + 1])) < 1e-4) { if (at[L[i].li] == null) at[L[i].li] = Math.max(0, W[j].s - L[i].wi * 0.4); used.add(j); i++; j++; }
+    if (q && Math.abs(D[i][j] - (q + D[i + 1][j + 1])) < 1e-4) { if (at[L[i].li] == null) at[L[i].li] = Math.max(0, W[j].s - L[i].wi * 0.4); used.add(j); hit[L[i].li].push(j); i++; j++; }
     else if (D[i + 1][j] >= D[i][j + 1]) i++;
     else j++;
   }
+  /* كلمة واحدة لا تثبّت سطرًا من أربع كلمات فأكثر: «في» من جملة مختلَقة («اشتركوا في القناة») ثبّتت سطرًا في أغنيتين حقيقيّتين قبل موضعه بثوانٍ وقسمت الفجوة */
+  { const nw = lines.map((t) => norm(t).split(' ').filter(Boolean).length); hit.forEach((h, li) => { if (nw[li] >= 4 && h.length === 1) { at[li] = null; used.delete(h[0]); } }); }
   if (at.filter((x) => x != null).length < Math.max(1, Math.ceil(lines.length * 0.4))) return null;
   const len = lines.map((t) => norm(t).length + 4), out = at.slice(), unsung = new Array(lines.length).fill(false);
   for (let i = 0, prev = 0; i < out.length; i++) { if (out[i] != null) { if (out[i] < prev) out[i] = null; else prev = out[i]; } }
-  /* v-song-sung (فيديو المالك ٢٩ ديسمبر: «شوف الفرق الصوت والكتابة» — أوّل ٦٥ ثانية عزف والكتابة تعرض مقطعًا لم يُغنَّ).
-     التفريغ وحده لا يفرّق «لم يُغنَّ» عن «غُنّي وأخطأه»، فالحكم حذِر على مرحلتين:
-     (١) سطر بلا مطابقة لكن سُمع كلام في مكانه الملاصق لجاره المطابق (بعده مباشرة أو قبل الذي يليه) = غُنّي وأخطأه التفريغ: يأخذ زمن ما سُمع ويبقى؛
-     (٢) ما بقي: سطران فأكثر، في نافذة عزف حقيقيّة (١٢ث فأكثر)، ولم يُسمع فيها إلّا خُمس كلماتهما أو أقلّ = لم يُغنَّيا. يبقى لهما زمن (العميل القديم يحتاجه) وعلامة تمنع عرضهما */
+  /* v-song-sung، مصحَّحة بـv-song-relisten: التفريغ يفوّت نوافذ كاملة من غناء حقيقيّ (قيس على أغنيتين: ٢٥ث و٤٥ث مغنّاة لم يُفرَّغ منها حرف)،
+     فـ«لم يُسمع» ليس «لم يُغنَّ» — قاعدة «لم يُسمع» أخفت أسطرًا مغنّاة وأُلغيت. الباقي:
+     (١) سطر بلا مطابقة لكن سُمع كلام في مكانه الملاصق لجاره المطابق (بعده مباشرة أو قبل الذي يليه) = غُنّي وأخطأه التفريغ: يأخذ زمن ما سُمع؛
+     (٢) ما بقي يُوزَّع بين جاريه بطوله، ولا يُعلَّم «لم يُغنَّ» إلّا آخر الكلمات حين لا يسعه ما بقي من التسجيل ولو بضعف سرعة الأغنية (كلمات أطول من التسجيل). له زمن (العميل القديم يحتاجه) وعلامة تمنع عرضه */
   const wc = lines.map((t) => Math.max(1, norm(t).split(' ').filter(Boolean).length));
   const gaps = []; for (let k = 0; k + 1 < at.length; k++) if (out[k] != null && out[k + 1] != null && out[k + 1] > out[k]) gaps.push((out[k + 1] - out[k]) / wc[k]);
   gaps.sort((a, b) => a - b);
@@ -297,18 +299,18 @@ function alignLines(lines, words, dur) {
     if (out[i] != null) continue;
     let b = i; while (b < out.length && out[b] == null) b++;
     let a = i, c = b;
-    if (i) for (let t = out[i - 1] + wc[i - 1] * pace * 0.6; a < c; a++) { const h = inside(t, t + wc[a] * pace * 1.6 + 1.5); if (!enough(h.length, a)) break; out[a] = h[0]; t = h[0] + wc[a] * pace * 0.6; }
+    if (i) for (let t = out[i - 1] + wc[i - 1] * pace * 0.6; a < c; a++) { const h = inside(t, Math.min(t + wc[a] * pace * 1.6 + 1.5, b < out.length ? out[b] - 0.01 : Infinity)); if (!enough(h.length, a)) break; out[a] = h[0]; t = h[0] + wc[a] * pace * 0.6; }
     if (b < out.length) for (let t = out[b]; c > a; c--) { const k = c - 1, h = inside(Math.max(a ? out[a - 1] : 0, t - wc[k] * pace * 1.6 - 1), t - 0.01); if (!enough(h.length, k)) break; out[k] = h[0]; t = h[0]; }
     i = b - 1;
   }
+  const heard = out.map((x) => x != null); // مطابَق أو سُمع في مكانه: ما عداه فجوة يُعاد سماعها (timeLines)
   for (let i = 0; i < out.length; i++) {
     if (out[i] != null) continue;
     let b = i; while (b < out.length && out[b] == null) b++;
     const from = i ? out[i - 1] : 0, to = b < out.length ? out[b] : Math.max(from + (b - i) * 3, Number(dur) || 0);
-    if (b - i > 1 && to - from >= 12) {
-      let need = 0; for (let k = i; k < b; k++) need += wc[k];
-      if (inside(from + (i ? wc[i - 1] * pace * 0.6 : 0), to - 0.01).length <= need * 0.2) for (let k = i; k < b; k++) unsung[k] = true;
-    }
+    let need = 0; for (let k = i; k < b; k++) need += wc[k];
+    /* آخر الأغنية وحده، والمدّة معروفة: بين جارين «لا يسعه الوقت» كان في كلّ ما قيس عَرَضَ جار ثُبّت في غير موضعه لا سطرًا لم يُغنَّ (خاتمة دريل حقيقيّ أُخفيت به) */
+    if (b === out.length && Number(dur) > 0 && Number(dur) - from - (i ? wc[i - 1] * pace * 0.6 : 0) < need * pace * 0.5) for (let k = i; k < b; k++) unsung[k] = true;
     const startLen = i ? len[i - 1] : 0;
     let total = startLen; for (let k = i; k < b; k++) total += len[k];
     let acc = startLen;
@@ -317,20 +319,94 @@ function alignLines(lines, words, dur) {
   }
   const res = out.map((x) => Math.round(x * 100) / 100);
   Object.defineProperty(res, 'unsung', { value: unsung }); // خارج العدّ: المصفوفة تبقى أزمنة كما كانت
+  Object.defineProperty(res, 'heard', { value: heard });
   return res;
 }
-async function timeLines(buf, mime, lines) {
-  const key = process.env.GROQ_API_KEY;
-  if (!key) return null;
+/** نداء تفريغ واحد: { words: [{w, s}], dur } أو { fail: رمز الردّ } */
+async function hear(key, buf, mime, name, ms) {
   const form = new FormData();
-  form.append('file', new Blob([buf], { type: mime || 'audio/mpeg' }), 'song.mp3');
+  form.append('file', new Blob([buf], { type: mime || 'audio/mpeg' }), name || 'song.mp3');
   form.append('model', 'whisper-large-v3');
   form.append('response_format', 'verbose_json');
   form.append('timestamp_granularities[]', 'word');
-  const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: form, signal: AbortSignal.timeout(15000) });
-  if (!r.ok) { console.error('[song-share] timing ' + r.status); return null; }
+  const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: form, signal: AbortSignal.timeout(Math.max(3000, ms)) });
+  if (!r.ok) { console.error('[song-share] timing ' + r.status); return { fail: r.status }; }
   const d = await r.json();
-  return alignLines(lines, (d.words || []).map((w) => ({ w: w.word, s: w.start })), d.duration);
+  return { words: (d.words || []).map((w) => ({ w: w.word, s: Number(w.start) })), dur: Number(d.duration) || 0 };
+}
+/* v-song-relisten (أوّل أغانٍ حقيقيّة قيست، ٢٩ ديسمبر ٢٠٢٦): المحرّك غنّى كلّ الكلمات في مواضعها، والتفريغ أسقط نافذة كاملة تبدأ بعزف —
+   فكانت أسطرها تُوزَّع بالتخمين («شوف الفرق الصوت والكتابة»). كلّ فجوة يُعاد سماعها بقطع ٢٨ث تبدأ كلّ ٧ث على طولها: القطعة التي تبدأ عند الغناء تُفرَّغ.
+   ثمانٍ على الأكثر، أربعًا أربعًا، وبمهلة؛ فشلها = التوقيت الأوّل كما هو. */
+const PIECE = 28, STRIDE = 7, MAX_PIECES = 8, HOLE = 8, QUIET = 12;
+/** فجوات الأسطر: أسطر متتالية لم تُسمع بين جارين مسموعين بينهما ٨ث فأكثر (أو من أوّل الأغنية، أو إلى آخرها) */
+function holesOf(times, n, dur) {
+  if (!times) return [[0, dur]];
+  const out = [], h = times.heard || [];
+  for (let i = 0; i < n; i++) {
+    if (h[i]) continue;
+    let b = i; while (b < n && !h[b]) b++;
+    const from = i ? times[i - 1] : 0, to = b < n ? times[b] : dur;
+    if (to - from >= HOLE) out.push([from, to]);
+    i = b - 1;
+  }
+  return out;
+}
+/** فجوات التفريغ: ١٢ث فأكثر بلا كلمة مسموعة وفي الأغنية سطر لم يُسمع — نافذة سقطت وجاراها ثُبّتا في غير موضعهما فلا تظهر بين الأسطر */
+function quietOf(times, n, dur, words) {
+  const out = [], h = (times && times.heard) || [];
+  if (!times || !h.slice(0, n).some((x) => !x)) return out;
+  let prev = 0;
+  for (const x of (words || []).map((w) => Number(w && w.s)).filter(Number.isFinite).sort((p, q) => p - q).concat([dur])) { if (x - prev >= QUIET) out.push([prev, x]); prev = Math.max(prev, x); }
+  return out;
+}
+/** قطع كلّ فجوة على طولها (لا تبدأ من الصفر: نافذة السماع الأوّل نفسها)، ثمّ حصّة لكلّ فجوة من الثماني، متباعدةً فيها بالتساوي */
+function piecesOf(holes, dur, room) {
+  const max = Math.max(0, Math.min(MAX_PIECES, room == null ? MAX_PIECES : room));
+  if (!Number.isFinite(dur) || !(dur > 0) || !max) return [];
+  const per = [];
+  for (const [from, to] of holes) {
+    if (!Number.isFinite(from) || !Number.isFinite(to)) continue;
+    const end = Math.min(dur, to), list = [];
+    for (let s = Math.max(3, from - 2), k = 0; s < end - 3 && k < 64; s += STRIDE, k++) if (Math.min(dur, s + PIECE) - s >= 5 && !per.some((l) => l.some((q) => Math.abs(q[0] - s) < 3))) list.push([s, Math.min(dur, s + PIECE)]);
+    if (list.length) per.push(list);
+  }
+  const quota = per.map(() => 0);
+  for (let left = max, any = true; left > 0 && any;) { any = false; let best = -1; per.forEach((l, i) => { if (quota[i] < l.length && (best < 0 || quota[i] / l.length < quota[best] / per[best].length)) best = i; }); if (best >= 0) { quota[best]++; left--; any = true; } }
+  return per.reduce((out, l, i) => out.concat(Array.from({ length: quota[i] }, (_, j) => l[Math.floor(j * l.length / quota[i])])), []);
+}
+/** كلمات السماع الأوّل وما أُعيد سماعه (قائمة لكلّ سماع) بترتيب الزمن؛ الكلمة نفسها في الموضع نفسه من سماعين تُؤخذ مرّة، والمكرّرة في سماع واحد تبقى */
+function mergeWords(lists) {
+  const { norm } = require('./song.js'), all = [], out = [];
+  (lists || []).forEach((l, src) => (l || []).forEach((x) => { if (x && Number.isFinite(Number(x.s))) all.push({ w: x.w, s: Number(x.s), src }); }));
+  for (const x of all.sort((p, q) => p.s - q.s || p.src - q.src)) {
+    const n = norm(x.w).replace(/ /g, '');
+    if (!n || out.slice(-8).some((y) => y.n === n && y.src !== x.src && x.s - y.s < 0.7)) continue;
+    out.push({ w: x.w, s: x.s, n, src: x.src });
+  }
+  return out.map((x) => ({ w: x.w, s: x.s }));
+}
+async function timeLines(buf, mime, lines, opt) {
+  const key = process.env.GROQ_API_KEY;
+  if (!key) return null;
+  const raw = Number(opt && opt.budgetMs), t0 = Date.now(), budget = Math.max(8000, Math.min(40000, Number.isFinite(raw) ? raw : 25000)), left = () => budget - (Date.now() - t0);
+  const first = await hear(key, buf, mime, 'song.mp3', Math.min(15000, budget));
+  if (!first || first.fail) return null;
+  const C = require('./song-cut.js').cutter(buf), dur = first.dur || (C && C.dur) || 0, span = C ? Math.min(dur, C.dur) : 0;
+  const times = alignLines(lines, first.words, dur);
+  let pieces = [];
+  if (span > 0 && lines.length) { pieces = piecesOf(holesOf(times, lines.length, span), span); pieces = pieces.concat(piecesOf(quietOf(times, lines.length, span, first.words), span, MAX_PIECES - pieces.length).filter((p) => !pieces.some((q) => Math.abs(q[0] - p[0]) < 3))); }
+  const got = [];
+  for (let i = 0, full = false; i < pieces.length && !full && left() > 6000; i += 4) {
+    const wave = await Promise.all(pieces.slice(i, i + 4).map(async ([a, b]) => {
+      try { const p = C.cut(a, b), r = p && await hear(key, p.buf, p.mime, p.name, Math.min(10000, left() - 1000)); if (r && r.fail === 429) full = true; return r && r.words ? r.words.map((w) => ({ w: w.w, s: w.s + p.from })) : null; }
+      catch (e) { return null; /* guard-ok — قطعة لم تُسمع (مهلة أو شبكة): الباقي يكفي أو يبقى التوقيت الأوّل */ }
+    }));
+    wave.forEach((w) => { if (w) got.push(w); }); // ٤٢٩ = حصّة الخدمة امتلأت (يشاركها الإملاء الصوتيّ): لا موجة ثانية
+  }
+  if (!got.length) return times;
+  const again = alignLines(lines, mergeWords([first.words].concat(got)), dur), count = (t, k) => (t && t[k] ? t[k].filter(Boolean).length : 0);
+  console.error('[song-share] relisten ' + got.length + '/' + pieces.length + ' pieces, lines heard ' + count(times, 'heard') + ' -> ' + count(again, 'heard') + ' of ' + lines.length);
+  return again && count(again, 'heard') >= count(times, 'heard') && count(again, 'unsung') <= count(times, 'unsung') ? again : times;
 }
 
 /** قاعدة ممتلئة: النسخ العابرة أوّل ما يُمحى (media-purge) */
@@ -347,4 +423,4 @@ async function bytes(meta) {
   const b = all.every(Boolean) ? Buffer.concat(all.map((s) => Buffer.from(String(s), 'base64'))) : null;
   return b && b.length === meta.bytes ? b : null;
 }
-module.exports = { KEY, COPY, marks, room, drop, bytes, dropCopies, DRAFT_TTL, SHARE_TTL, RAW, MAX_AUDIO, DAILY_SHARES, IDX, put, putDraft, load, parseRange, audio, photo, publish, unpublish, ownedSongKeys, page, alignLines, timeLines, cleanLines };
+module.exports = { KEY, COPY, marks, room, drop, bytes, dropCopies, DRAFT_TTL, SHARE_TTL, RAW, MAX_AUDIO, DAILY_SHARES, IDX, put, putDraft, load, parseRange, audio, photo, publish, unpublish, ownedSongKeys, page, alignLines, timeLines, cleanLines, holesOf, quietOf, piecesOf, mergeWords };
