@@ -641,7 +641,7 @@ async function opCreate(req, res, body, user, t0) {
     }
     const lines = mute ? [] : sections.reduce((a, s) => a.concat(s.lines), []);
     /* التوقيت تحسين (تمشي الكلمات مع الغناء): فشله = يوزّعها العميل بالطول */
-    const times = mute ? null : await share.timeLines(out.song.buf, out.song.mime, lines).catch(() => null);
+    const times = mute ? null : await share.timeLines(out.song.buf, out.song.mime, lines, { budgetMs: left() - 20000 }).catch(() => null);
     const meta = { title: clip(body.title, 60) || rv.title || clip(mute ? lyrics.split('\n')[0] : lines[0], 40), to: clip(body.to, 40), type, voice, mood, mime: out.song.mime, lines: lines.map((t, i) => (times ? (times.unsung && times.unsung[i] ? { t, s: times[i], u: 1 } : { t, s: times[i] }) : { t })) }; // u (v-song-sung): سطر لم يُسمع في التسجيل ← لا يُعرض في الفيديو ولا يُضاء
     if (times && times.unsung && times.unsung.some(Boolean)) console.error('[song] sung ' + times.unsung.filter((x) => !x).length + '/' + lines.length + ' lines, type ' + type);
     const gone = !!(res.destroyed || (req.socket && req.socket.destroyed) || req.aborted);
