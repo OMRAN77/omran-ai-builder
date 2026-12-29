@@ -13,6 +13,9 @@ const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 delete process.env.CODE_DELEGATE_ENABLED;
 const D = require('../api/_lib/agent-delegate.js');
 
+/* حلّ اسم ثابت كإخوته (agent-delegate، branch-ci): بلاه كان ghFetch يحلّ api.github.com بـDNS حقيقيّ قبل fetchImpl المحاكى، فيفشل الاختبار
+   بـblocked_outbound_host حيث يرجّع الحلّ عنوانًا خاصًّا أو لا شيء (مشغّل CI) ويمرّ محلّيًّا — اختبار بلا شبكة لا يعتمد على شبكة. */
+const lookup = async () => [{ address: '140.82.112.3', family: 4 }];
 function gh() {
   const calls = [];
   const fetchImpl = async (url, init) => {
@@ -21,7 +24,7 @@ function gh() {
     if (/\/dispatches$/.test(String(url))) return new Response(null, { status: 204 });
     return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
-  return { calls, opts: { fetchImpl, env: { GITHUB_TOKEN: 'tok', GITHUB_DEFAULT_REPO: 'o/r' } } };
+  return { calls, opts: { fetchImpl, lookup, env: { GITHUB_TOKEN: 'tok', GITHUB_DEFAULT_REPO: 'o/r' } } };
 }
 const TASK = { task: 'أصلح تمرير المحادثة في js/app-09-attach.js حين يصل ردّ طويل' };
 
