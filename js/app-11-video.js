@@ -393,6 +393,59 @@
       if(box) box.textContent = lines.join('\n');
     }catch(e){ if(box) box.textContent = '❌ ' + oT('ownerCostsFail') + ': ' + oErr(e); }
   };
+  /* v-mail-why (المالك ١٠ ديسمبر: «المحادثات ماوصلت على الايميل ولا اي شي»): إيميل تجربة وإشعار تجربة الآن، وردّ مزوّد البريد نفسه
+     (الرمز والسبب) مع ما يعنيه، ونتيجة آخر جرد يوميّ — بدل أن يسكت البريد ولا يُعرف أين انقطع. الخادم: mail-check.js. */
+  window.mailPushCheck = async function(){
+    /* كلّ ضغطة إيميل حقيقيّ وإشعار حقيقيّ وواحدة من ستّ في الساعة، والردّ قد يتأخّر ٢٠ ث: لا ضغطة ثانية حتّى يعود الأوّل */
+    if(window.__omMailBusy) return;
+    window.__omMailBusy = true;
+    const box = document.getElementById('adminHealthBox'), btn = document.getElementById('adminMailCheckBtn');
+    if(btn) btn.disabled = true;
+    if(box) box.textContent = oT('ownerMailRunning');
+    oShow(box);
+    try{
+      const r = await fetch('/api/system?action=health&mailtest=1&token=' + (typeof ownerToken === 'function' ? ownerToken() : ''), { cache: 'no-store' });
+      const d = await r.json().catch(() => ({}));
+      if(d && d.error === 'too_many'){ if(box) box.textContent = '⏳ ' + oT('ownerMailTooMany'); return; }
+      if(!r.ok || !d || !d.ok){ if(box) box.textContent = '❌ ' + oT('ownerMailFail') + ' (' + r.status + ')' + (d && d.message ? ': ' + oLtr(d.message) : ''); return; }
+      const k = d.keys || {}, m = d.mail || {}, p = d.push || {}, lines = [];
+      const why = String(m.why || '');
+      if(m.reason === 'no-key') lines.push('❌ ' + oT('ownerMailMissing', { name: oLtr('RESEND_API_KEY') }));
+      else if(m.reason === 'no-owner-email') lines.push('❌ ' + oT('ownerMailMissing', { name: oLtr('OWNER_NOTIFY_EMAIL') }));
+      else if(m.ok) lines.push('✅ ' + oT('ownerMailSent', { to: oLtr(m.to || '') }));
+      else if(!m.status) lines.push('⚠️ ' + oT('ownerMailNoAnswer') + (m.error ? ' ' + oLtr('(' + m.error + ')') : ''));
+      else {
+        /* ٤٢٩ بلا «quota» (حدّ الطلبات في الثانية) و٥xx: عابر عند المزوّد — لا «لا يصل أيّ إيميل» ولا نصيحة ترقية باقة */
+        const temp = !/quota/i.test(why) && (m.status === 429 || m.status >= 500);
+        lines.push(temp ? '⚠️ ' + oT('ownerMailTemp', { status: m.status }) : '❌ ' + oT('ownerMailRefused', { status: m.status }));
+        if(why) lines.push('   ' + oLtr(why));
+        /* المعنى من الرمز والنصّ: مرسل الاختبار يصل صاحب الحساب وحده · مفتاح غلط · حصّة · نطاق غير موثّق */
+        if(temp){ /* السطر أعلاه يكفي */ }
+        else if(m.status === 403 && (/testing emails|own email|verify a domain/i.test(why) || (d.sender === 'resend.dev' && !/api key/i.test(why)))) lines.push('↳ ' + oT('ownerMailHintSender', { to: oLtr('OWNER_NOTIFY_EMAIL'), from: oLtr('MAIL_FROM') }));
+        else if(m.status === 401 || /api.?key/i.test(why)) lines.push('↳ ' + oT('ownerMailHintKey', { name: oLtr('RESEND_API_KEY') }));
+        else if(/quota/i.test(why)) lines.push('↳ ' + oT('ownerMailHintQuota', { name: oLtr('USER_MSG_MAIL_DAY_CAP') }));
+        else if(/domain/i.test(why)) lines.push('↳ ' + oT('ownerMailHintDomain', { name: oLtr('MAIL_FROM') }));
+      }
+      if(k.chatMail === false) lines.push('↳ ' + oT('ownerMailOff', { name: oLtr('CHAT_MAIL=off') }));
+      if(p.sent) lines.push('✅ ' + oT('ownerPushSent'));
+      else if(p.reason === 'gone') lines.push('❌ ' + oT('ownerPushGone'));
+      else if(p.reason === 'no-subscription') lines.push('❌ ' + oT('ownerPushNone'));
+      else lines.push('❌ ' + oT('ownerPushFailed', { why: oLtr(p.reason === 'no-vapid' ? 'VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY' : (p.reason + (p.status ? ' ' + p.status : ''))) }));
+      if(k.ownerLive === false) lines.push('↳ ' + oT('ownerMailOff', { name: oLtr('OWNER_LIVE=off') }));
+      const L = d.last, c = L && L.chats, at = L && L.at ? (function(){ try{ return new Date(L.at).toLocaleString('en-GB', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }); }catch(_){ return String(L.at); } })() : '';
+      lines.push('');
+      if(!L || !c) lines.push('🗓️ ' + oT('ownerDigestNever'));
+      else if(c.error) lines.push('🗓️ ' + oT('ownerDigestLast', { at: oLtr(at), n: 0 }) + '\n   ❌ ' + oLtr(c.error));
+      else if(c.reason === 'off') lines.push('🗓️ ' + oT('ownerDigestOff', { at: oLtr(at) }));
+      else if(c.reason === 'empty') lines.push('🗓️ ' + oT('ownerDigestEmpty', { at: oLtr(at) }));
+      else {
+        lines.push('🗓️ ' + oT('ownerDigestLast', { at: oLtr(at), n: c.sent || 0 }));
+        (c.days || []).forEach(function(x){ const r = [x.reason, x.status, x.why].filter(Boolean).join(' '); lines.push('   · ' + oLtr(x.day + ': ' + x.count + ' ' + (x.ok ? '✓' : '✗' + (r ? ' (' + r + ')' : '')))); });
+      }
+      if(box) box.textContent = lines.join('\n');
+    }catch(e){ if(box) box.textContent = '❌ ' + oT('ownerMailFail') + ': ' + oErr(e); }
+    finally{ window.__omMailBusy = false; if(btn) btn.disabled = false; }
+  };
   /* v-media-purge: «تنظيف التطبيق» عند المالك — يحذف روابط المشاركة الأقدم من ٧ أيّام (الخادم يتحقّق من المالك). */
   window.purgeOldMedia = async function(){
     const btn = document.getElementById('acctCleanupBtnEl');
@@ -675,6 +728,84 @@
   }
 
   window.__omranConcatScenes = function(urls){ return concatScenes(urls); }; /* v-video-trends: دمج مشاهد القصة */
+
+  /* v-chat-ad-video (المالك ١٦ نوفمبر: «أحطّ حذاء ويطلع تصميم ٥ أو ١٠ ثواني… مع الصوت، وضيف الكتابة والاسم»): يُكمل فيديو إعلان المحادثة.
+     الاسم والسطر يُرسمان على لوحة بمقاس الفيديو نفسه (حروف حادّة بأيّ لغة — CLAUDE.md: لا كتابة داخل الصورة المولَّدة) ويُركَّبان بـffmpeg
+     من ٠٫٤ ث، والتعليق بصوت مها (/api/tts كتعليق صانع الفيديو، بجنسه وسرعته) يُدمج بطول الفيديو. كلّ خطوة مستقلّة: فشل الصوت يُبقي
+     الكتابة، وفشل الكتابة يُبقي الصوت؛ لا شيء منهما = null فيبقى الأصليّ. يعيد { url, blob, text, voice }. */
+  function adClip(s, n){ return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n); }
+  function videoDims(blob){
+    return new Promise((resolve) => {
+      const v = document.createElement('video'), u = URL.createObjectURL(blob);
+      const done = (d) => { try{ URL.revokeObjectURL(u); }catch(e){ __swallow(e, 'video:ad-dims-revoke'); } resolve(d); };
+      v.preload = 'metadata'; v.muted = true;
+      v.onloadedmetadata = () => done({ w: v.videoWidth || 1280, h: v.videoHeight || 720 });
+      v.onerror = () => done({ w: 1280, h: 720 });
+      setTimeout(() => done({ w: v.videoWidth || 1280, h: v.videoHeight || 720 }), 8000);
+      v.src = u;
+    });
+  }
+  /** لوحة شفّافة بمقاس الفيديو: تدرّج داكن في الأسفل، الاسم عريض أبيض، والسطر ذهبيّ تحته؛ يصغر الخطّ حتّى يتّسع، وسطران للاسم الطويل. */
+  async function makeAdOverlayPng(title, line, w, h){
+    try{ if(document.fonts && document.fonts.ready) await document.fonts.ready; }catch(e){ __swallow(e, 'video:ad-fonts'); }
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d');
+    const base = Math.min(w, h), maxW = w * 0.88, rtl = /[؀-ۿ]/.test(title + line);
+    x.direction = rtl ? 'rtl' : 'ltr'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    const fit = (txt, size, min, weight) => { let s = size; x.font = weight + ' ' + s + 'px ' + CANVAS_FONT; while(s > min && x.measureText(txt).width > maxW){ s -= 2; x.font = weight + ' ' + s + 'px ' + CANVAS_FONT; } return s; };
+    const wrap = (txt) => { const ws = txt.split(' '); if(ws.length < 2 || x.measureText(txt).width <= maxW) return [txt]; let best = 1, bw = Infinity; for(let i = 1; i < ws.length; i++){ const m = Math.max(x.measureText(ws.slice(0, i).join(' ')).width, x.measureText(ws.slice(i).join(' ')).width); if(m < bw){ bw = m; best = i; } } return [ws.slice(0, best).join(' '), ws.slice(best).join(' ')]; };
+    let tSize = 0, tLines = [], lSize = 0;
+    if(title){ tSize = fit(title, Math.round(base * 0.095), Math.round(base * 0.06), '800'); tLines = wrap(title); if(tLines.length > 1) tSize = Math.max(Math.round(base * 0.06), Math.min(...tLines.map((l) => fit(l, tSize, Math.round(base * 0.05), '800')))); }
+    if(line){ lSize = fit(line, Math.round(base * 0.055), Math.round(base * 0.035), '700'); }
+    const gap = Math.round(base * 0.025), pad = Math.round(h * 0.06);
+    const blockH = tLines.length * tSize * 1.15 + (line ? lSize * 1.2 + (title ? gap : 0) : 0);
+    const top = h - pad - blockH;
+    const g = x.createLinearGradient(0, Math.max(0, top - h * 0.12), 0, h);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.45, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0.8)');
+    x.fillStyle = g; x.fillRect(0, Math.max(0, top - h * 0.12), w, h - Math.max(0, top - h * 0.12));
+    x.shadowColor = 'rgba(0,0,0,0.6)'; x.shadowBlur = Math.round(base * 0.012); x.shadowOffsetY = Math.round(base * 0.004);
+    let y = top;
+    if(title){ x.font = '800 ' + tSize + 'px ' + CANVAS_FONT; x.fillStyle = '#ffffff'; for(const l of tLines){ y += tSize * 1.15; x.fillText(l, w / 2, y - tSize * 0.15); } }
+    if(line){ y += (title ? gap : 0) + lSize * 1.2; x.font = '700 ' + lSize + 'px ' + CANVAS_FONT; x.fillStyle = '#FFD36B'; x.fillText(line, w / 2, y - lSize * 0.2); }
+    return await new Promise((resolve) => c.toBlob((b) => resolve(b), 'image/png'));
+  }
+  async function overlayAdText(videoBlob, pngBlob){
+    const ffmpeg = await getFFmpeg();
+    const { fetchFile } = await import('/ffmpeg/util/index.js');
+    const rm = async (n) => { try{ await ffmpeg.deleteFile(n); }catch(e){ __swallow(e, 'video:ad-clean'); } };
+    try{
+      await ffmpeg.writeFile('adin.mp4', await fetchFile(videoBlob));
+      await ffmpeg.writeFile('adov.png', await fetchFile(pngBlob));
+      if(await ffmpeg.exec(['-i', 'adin.mp4', '-i', 'adov.png', '-filter_complex', "[0:v][1:v]overlay=0:0:enable='gte(t,0.4)'", '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'copy', 'adout.mp4'], 180000) !== 0) throw new Error('ad overlay failed');
+      const data = await ffmpeg.readFile('adout.mp4');
+      return new Blob([data.buffer], { type: 'video/mp4' });
+    } finally {
+      for(const f of ['adin.mp4', 'adov.png', 'adout.mp4']) await rm(f);
+    }
+  }
+  window.__omranAdFinish = async function(videoUrl, o){
+    o = o || {};
+    const title = adClip(o.title, 60), line = adClip(o.text, 90), voice = cleanNarrationText(adClip(o.voice, 260));
+    if(!title && !line && !voice) return null;
+    let blob = await proxyBlob(videoUrl), text = false, voiced = false;
+    if(title || line){
+      try{
+        const d = await videoDims(blob);
+        blob = await overlayAdText(blob, await makeAdOverlayPng(title, line, d.w, d.h));
+        text = true;
+      }catch(e){ __swallow(e, 'video:ad-text'); }
+    }
+    if(voice){
+      try{
+        const r = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: voice, voice: 'maha', lang: narrLang(voice), gender: getNarrationGender(), speed: getNarrationSpeed(), token: ttsAuthToken(), guestId: ttsGuestId() }) });
+        if(r.ok){ blob = await muxNarrationAny(blob, await r.blob(), false); voiced = true; }
+      }catch(e){ __swallow(e, 'video:ad-voice'); }
+    }
+    if(!text && !voiced) return null;
+    return { url: URL.createObjectURL(blob), blob, text, voice: voiced };
+  };
+  window.__omranAdOverlayPng = makeAdOverlayPng; /* للتحقّق البصريّ (scripts/ui-shot.mjs --eval) */
   async function concatScenes(urls){
     const ffmpeg = await getFFmpeg();
     const { fetchFile } = await import('/ffmpeg/util/index.js');
@@ -794,7 +925,12 @@
     return ratio === '720:1280' ? { w: 720, h: 1280 } : { w: 1280, h: 720 };
   }
 
-  function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight){
+  /* v-sig-rtl (٩ ديسمبر): لوحة الرسم المنفصلة اتّجاهها ltr، فالنصّ المختلط يُرتَّب معكوسًا — «صُنع بواسطة om ai» كانت تُقرأ
+     «om ai صُنع بواسطة» وتوقيع «اسمي AI» «AI اسمي». الاتّجاه من أوّل حرف في النصّ (قاعدة dir=auto) — لا من أيّ حرف عربيّ فيه،
+     وإلّا انقلبت «Made by: <اسم عربيّ>» في الواجهات غير العربيّة (المراجعة المستقلّة) */
+  function canvasDir(t){ const m = String(t || '').match(/\p{L}/u); return m && /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(m[0]) ? 'rtl' : 'ltr'; }
+  /* maxLines (v-sig-rtl): عنوان المقدّمة هو وصف المستخدم كاملًا — وصف ٢٨٠ حرفًا كان يخرج من إطار 16:9؛ يُقصّ بـ«…» */
+  function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines){
     const words = String(text).split(/\s+/);
     let line = '';
     const lines = [];
@@ -808,6 +944,12 @@
       }
     }
     if(line) lines.push(line);
+    if(maxLines && lines.length > maxLines){
+      lines.length = maxLines;
+      let last = lines[maxLines - 1];
+      while(last && ctx.measureText(last + '…').width > maxWidth) last = last.replace(/\s*\S+$/, '');
+      lines[maxLines - 1] = (last || lines[maxLines - 1].slice(0, 12)) + '…';
+    }
     const startY = y - ((lines.length - 1) * lineHeight) / 2;
     lines.forEach((l, i) => ctx.fillText(l, x, startY + i * lineHeight));
   }
@@ -867,12 +1009,14 @@
           ctx.fillStyle = '#fff';
           ctx.textAlign = 'center';
           ctx.font = 'bold ' + Math.round(w * 0.045) + 'px ' + CANVAS_FONT;
-          wrapCanvasText(ctx, title, w / 2, h / 2, w * 0.8, Math.round(w * 0.06));
+          ctx.direction = canvasDir(title);
+          wrapCanvasText(ctx, title, w / 2, h / 2, w * 0.8, Math.round(w * 0.06), 3);
         }
         if(signature){
           ctx.fillStyle = 'rgba(255,255,255,0.85)';
           ctx.textAlign = 'center';
           ctx.font = Math.round(w * 0.028) + 'px ' + CANVAS_FONT;
+          ctx.direction = canvasDir(signature);
           ctx.fillText(signature, w / 2, h - h * 0.08);
         }
         raf = requestAnimationFrame(draw);
@@ -897,6 +1041,7 @@
       ctx.font = Math.round(barH * 0.5) + 'px ' + CANVAS_FONT;
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'right';
+      ctx.direction = canvasDir(signature); /* v-sig-rtl */
       const textW = ctx.measureText(signature).width + 24;
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.fillRect(canvas.width - textW - 10, barH * 0.15, textW, barH * 0.7);
@@ -974,7 +1119,22 @@
   /* v-video-modes-by-result: «مقدّمة وخاتمة بتوقيعك» — ما كان وضع «الدمج» يفعله بعد لقطة المحرّك الأساسيّ صار يعمل على لقطة
      أيّ محرّك ذكاء (رابط أو Blob): مقدّمة كانفا بالعنوان + اللقطة (+ علامة التوقيع) + خاتمة كانفا + تعليق صوتيّ اختياريّ.
      صوت اللقطة نفسها (سريع بصوت / سينمائيّ) يبقى: يُؤخّر ثانيتَي المقدّمة ويُدمج؛ لقطة بلا مسار صوت تخرج صامتة كما كانت. */
+  /* v-wrap-safe (٩ ديسمبر): فشل القوالب (ffmpeg، الذاكرة، جلب اللقطة) كان يرمي «❌ خطأ» فيضيع فيديو مدفوع جاهز —
+     الآن تظهر اللقطة نفسها بلا مقدّمة وخاتمة. */
   async function wrapWithCanvas(mainSrc, text, ratio, signature, wantNarration, narrationVal){
+    try{ return await wrapWithCanvasRun(mainSrc, text, ratio, signature, wantNarration, narrationVal); }
+    catch(e){
+      __swallow(e, 'video:wrap');
+      const u = (typeof Blob !== 'undefined' && mainSrc instanceof Blob) ? URL.createObjectURL(mainSrc) : mainSrc;
+      setStatus(bT('✅ تم الانتهاء!','✅ Done!'));
+      resultEl.src = u;
+      resultEl.style.display = 'block';
+      downloadEl.href = u;
+      downloadEl.style.display = 'block';
+      autoSaveVideo(u);
+    }
+  }
+  async function wrapWithCanvasRun(mainSrc, text, ratio, signature, wantNarration, narrationVal){
     setStatus(bT('🎨 جاري إنشاء المقدمة...','🎨 Building intro...'));
     const introBlob = await recordCanvasClip({ title: text, signature: '', seconds: 2, ratio });
     setStatus(bT('🎨 جاري إنشاء الخاتمة...','🎨 Building outro...'));
@@ -991,16 +1151,16 @@
     await ffmpeg.writeFile('outro.webm', await fetchFile(outroBlob));
     await ffmpeg.writeFile('main.mp4', await fetchFile(mainSrc));
 
-    let mainForConcat = 'main.mp4';
+    /* v-sig-place (٩ ديسمبر): العلامة كانت تُلصق على اللقطة بمقاسها الأصليّ قبل تحجيمها، وعرضها من النسبة المختارة — مخرج
+       ١٩٢٠×١٠٨٠ يضعها وسط الأسفل، و٩٦٠×١٢٨٠ بنسبة 16:9 يُخفيها كلّها. الآن تُلصق بعد التحجيم داخل رسم الدمج نفسه، فعرضها = عرض
+       الإطار دائمًا وزاويتها أسفل اليمين، وبلا ترميز إضافيّ للّقطة كلّها.
+       v-video-first-frame باقٍ: بلا shortest — صورة wm.png إطار واحد يتكرّر (eof_action=repeat) وطول اللقطة طولها. */
+    let wm = false;
     if(signature){
       setStatus(bT('✍️ جاري إضافة توقيعك على الفيديو...','✍️ Adding your signature watermark...'));
       const wmBlob = await makeWatermarkPng(signature, ratio);
       await ffmpeg.writeFile('wm.png', await fetchFile(wmBlob));
-      /* v-video-first-frame (فيديو المالك ٣٫٩ث: مقدّمة + إطار واحد من الفيديو + خاتمة): «shortest=1» مع صورة ثابتة
-         (wm.png إطار واحد) يُنهي الناتج عند أقصر الدخلين — فيُقصّ فيديو الذكاء كلّه إلى إطار واحد (قيس: ١٢٠ ← ١).
-         بلا shortest يتكرّر آخر إطار للتوقيع (eof_action=repeat) طوال الفيديو، والطول طول الفيديو نفسه. */
-      await ffmpeg.exec(['-i', 'main.mp4', '-i', 'wm.png', '-filter_complex', 'overlay=0:H-h', '-c:a', 'copy', 'main_wm.mp4']);
-      mainForConcat = 'main_wm.mp4';
+      wm = true;
     }
 
     setStatus(bT('🔗 جاري دمج القوالب مع فيديو الذكاء الاصطناعي...','🔗 Merging template + AI video...'));
@@ -1008,15 +1168,16 @@
     /* v-video-identity-pose (فحص الهويّة ٣ نوفمبر): scale=W:H كان يمطّ مقطع الذكاء إلى ١٢٨٠×٧٢٠ أو ٧٢٠×١٢٨٠ بالضبط — ومخرج «فيديو سريع»
        بصورة بنسبة الصورة نفسها (3:4، مربّعة…) فيطول الوجه أو يعرض. الآن بنسبته داخل الإطار وحواشٍ سوداء، والقالبان كما كانا. */
     const fit = (i, o) => '[' + i + ':v]scale=' + w + ':' + h + ':force_original_aspect_ratio=decrease:force_divisible_by=2,pad=' + w + ':' + h + ':(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[' + o + '];';
-    await ffmpeg.exec([
-      '-i', 'intro.webm', '-i', mainForConcat, '-i', 'outro.webm',
+    const rcCat = await ffmpeg.exec([
+      '-i', 'intro.webm', '-i', 'main.mp4', '-i', 'outro.webm'].concat(wm ? ['-i', 'wm.png'] : []).concat([
       '-filter_complex',
       fit(0, 'v0') +
-      fit(1, 'v1') +
+      (wm ? fit(1, 'v1s') + '[v1s][3:v]overlay=0:H-h,format=yuv420p[v1];' : fit(1, 'v1')) +
       fit(2, 'v2') +
       '[v0][v1][v2]concat=n=3:v=1:a=0[outv]',
       '-map', '[outv]', 'final.mp4',
-    ]);
+    ]));
+    if(rcCat !== 0) throw new Error('wrap concat ' + rcCat); /* v-wrap-safe: يظهر الفيديو بلا قوالب لا ملفّ تالف */
     let finalName = 'final.mp4';
     try{
       const rc = await ffmpeg.exec(['-i', 'final.mp4', '-i', 'main.mp4', '-filter_complex', '[1:a]adelay=2000|2000[a]', '-map', '0:v:0', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', 'final_a.mp4']);
@@ -1170,12 +1331,15 @@
     const turns = [];
     if (/saying exactly these (?:Arabic )?words/i.test(s)) return turns; // «ممثل يتكلم»: كلامه بالحرف
     const words = (x) => String(x || '').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
-    const notSpeaker = /^(?:المكان|المشهد|الزمان|الوقت|الكاميرا|التصوير|الأسلوب|الستايل|الإضاءة|الموسيقى|الخلفية|ملاحظة|scene|setting|location|place|time|camera|shot|style|lighting|music|background|note)$/i;
+    /* v-video-full-dialogue: عناوين المشهد («🇦🇪 مشهد قصير: أحب وطني»، «الشخصيات: طفلة وأمها») ليست كلامًا — كانت تُحسب أدوارًا فتأكل من
+       ميزانيّة الكلام وتطيل التوليدة. العنوان يُقارن بحروفه وحدها (بلا رموز ولا تشكيل) */
+    const notSpeaker = /^(?:المكان|(?:ال)?مشهد(?: \S+){0,2}|الزمان|الوقت|الكاميرا|التصوير|الأسلوب|الستايل|الإضاءة|الموسيقى|الخلفية|ملاحظة|(?:ال)?شخصيات|العنوان|الوصف|الفكرة|scene(?: \S+){0,2}|setting|location|place|time|camera|shot|style|lighting|music|background|note|characters?|cast|title|description)$/i;
+    const label = (x) => String(x).replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     let off = 0;
     for (const line of s.split('\n')) {
       /* سطر فيه تنصيصان فأكثر («البنت تسأل: «…» والأم ترد: «…»») = عدّة أدوار تُعدّ بتنصيصاتها، لا دور واحد باسم قبل النقطتين */
       const m = (line.match(/«[^»]+»|"[^"]+"|“[^”]+”/g) || []).length < 2 && /^\s*([^\s:：][^:：]{0,24}?)\s*[:：]\s*(\S.*)$/.exec(line);
-      if (m && !/\d$/.test(m[1]) && !notSpeaker.test(m[1].trim())) {
+      if (m && !/\d$/.test(m[1]) && !notSpeaker.test(label(m[1]))) {
         turns.push({ a: off, b: Math.min(s.length, off + line.length + 1), w: words(m[2].replace(/[«»"“”]/g, ' ')), said: m[2].trim(), lead: m[1].trim() + ': ', open: '', close: '', line: true });
       } else {
         const re = /«([^»]+)»|"([^"]+)"|“([^”]+)”/g;
@@ -1192,14 +1356,15 @@
     }
     return turns;
   }
-  function fitDialogue(desc, seconds) {
+  function fitDialogue(desc, seconds, lead) {
     const s = String(desc || '');
     const sec = Math.max(3, Math.min(15, Math.round(Number(seconds) || 8)));
-    const budget = Math.max(4, Math.floor((sec - 1) * 1.7));
+    /* v-video-say-natural: نطق طبيعيّ (٢٫٢ كلمة/ث) ووقفة ٠٫٤ث بين الأدوار — budget بوحدة «كلمات + ٠٫٨٨ لكلّ دور» */
+    const budget = (sec - (lead > 0 ? lead : 1) + 0.4) * 2.2;
     const turns = dialogueTurns(s);
     const res = { text: s, budget, turns: turns.length, kept: 0, dropped: 0, words: turns.reduce((n, t) => n + t.w, 0), keptWords: 0, last: '' };
-    let used = 0, kept = 0;
-    for (const t of turns) { if (kept && used + t.w > budget) break; used += t.w; kept++; }
+    let used = 0, kept = 0, room = 0;
+    for (const t of turns) { if (kept && room + t.w + 0.4 * 2.2 > budget + 1e-9) break; room += t.w + 0.4 * 2.2; used += t.w; kept++; }
     res.kept = kept; res.keptWords = used; res.last = kept ? turns[kept - 1].said : '';
     if (kept === turns.length) return res;
     let out = s;
@@ -1213,15 +1378,31 @@
      كلامه، ثمّ تُلصق. التوزيع متوازن (أقلّ «أطول مقطع») لا «املأ الأوّل واترك للأخير جملة»، ودور أطول من مقطع يُقسم عند نهاية جملة ثمّ
      فاصلة. المشهد (كلّ ما ليس حوارًا) يتكرّر حول كلام كلّ مقطع. فوق DIALOGUE_CLIPS_MAX مقاطع = يُقال ما تتّسع له ويُنبَّه على الباقي. */
   const DIALOGUE_CLIPS_MAX = 4;
-  function planDialogue(desc, maxClips) {
+  /* v-video-one-shot (المالك ١٧ نوفمبر: «اريده فيديو كامل مره وحده مااريد فيديو مقاطع»): caps = أقصى ثواني كلّ مقطع بترتيبه (آخر قيمة
+     تتكرّر). الافتراضيّ [10] كما كان؛ [15] = أقصى توليدة واحدة عند المحرّك (٢٣ كلمة) فالحوار الذي تتّسع له يخرج فيديو واحدًا بتوليدة واحدة؛
+     و«سينمائي» [15, 10, …] = التوليدة ثمّ تمديدات المحرّك نفسه (planDialogueOne). */
+  /* v-video-full-dialogue (المالك ١٩ نوفمبر: «الفيديو بني ١٤ ثانية ما كمل الي اخر شي» — حواره ٤٤ كلمة في سبعة أدوار، والخطّة كانت
+     تُسقط آخر دورين حتّى لو مدّ المحرّك): one = فيديو واحد يمدّه المحرّك — توليدة حتّى first ثانية ثمّ تمديدات حتّى step ثانية، والفيديو
+     كلّه حتّى total. التمديد يكمل مشهدًا جاريًا بلا ثانية افتتاح فميزانيّته بـlead صمتًا (١٦ كلمة في ١٠ث — كالخادم EXTEND_SAY_LEAD).
+     التوزيع: أقلّ خطوات تقول الحوار كلّه داخل المجموع، ثمّ أكثرها توازنًا (السؤال مع جوابه)؛ وما لا يتّسع كلّه يُقال أطول ما يتّسع. */
+  const DIALOGUE_ONE = { first: 15, step: 10, total: 30, lead: 0.5 };
+  function planDialogue(desc, maxClips, caps, one) {
     const s = String(desc || '');
-    const B = 15, cap = Math.max(1, maxClips || DIALOGUE_CLIPS_MAX);
-    const budgetOf = (sec) => Math.max(4, Math.floor((sec - 1) * 1.7));
-    const secFor = (w, floor) => { for (let k = floor; k < 10; k++) if (budgetOf(k) >= w) return k; return 10; };
+    const capS = one ? [one.first, one.step] : ((Array.isArray(caps) && caps.length) ? caps : [10]);
+    const secCap = (k) => capS[Math.min(k, capS.length - 1)];
+    /* v-video-say-natural (المالك ١٩ نوفمبر: «التوقيت خل التوقيت على حسب الكلام مش محدد» — الكلمة تُمطّ قرابة ثانية): المحرّك يملأ المدّة
+       المطلوبة بالكلام، فالمدّة تُحسب بنطق طبيعيّ — RATE كلمة/ث داخل الدور و GAP ثانية بين كلّ دورين (كالخادم SAY_RATE/SAY_GAP) — لا
+       ١٫٧ كلمة/ث للكلّ. الحساب بوحدة «كلمات + وقفة لكلّ دور» (e)، وأدنى المقطع ٤ ثوانٍ (كان ٦ فيُمطّ السطر القصير). */
+    const RATE = 2.2, GAP = 0.4, EPS = 1e-9;
+    const budgetOf = (sec, k) => (sec - ((one && k) ? one.lead : 1) + GAP) * RATE;
+    const wordCap = (k) => budgetOf(secCap(k), k);
+    const B = Math.max(4, Math.floor(Math.min(wordCap(0), wordCap(1)) - GAP * RATE + EPS)), cap = Math.max(1, maxClips || DIALOGUE_CLIPS_MAX);
+    const secFor = (e, floor, max, k) => { for (let x = floor; x < max; x++) if (budgetOf(x, k) + EPS >= e) return x; return max; };
     const turns = dialogueTurns(s);
-    const res = { clips: [], turns: turns.length, words: turns.reduce((n, t) => n + t.w, 0), dropped: 0, last: '', seconds: 0, need: 0 };
+    /* script = الوصف حوار مكتوب أسطرًا («اسم: كلام») — مدّة الفيديو المفرد حاجة كلامه لا المدّة المختارة */
+    const res = { clips: [], turns: turns.length, words: turns.reduce((n, t) => n + t.w, 0), dropped: 0, last: '', seconds: 0, need: 0, script: turns.length > 0 && turns.every((t) => t.line) };
     if (!turns.length) return res;
-    res.need = secFor(res.words, 4);
+    res.need = secFor(res.words + turns.length * GAP * RATE, 4, secCap(0));
     /* المشهد: ما قبل أوّل دور وما بعده من غير الأدوار — يحيطان بكلام كلّ مقطع في مكانهما */
     const tidy = (x) => x.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/[ \t]{2,}/g, ' ').trim();
     const t0 = turns[0].a;
@@ -1253,27 +1434,57 @@
       }
     });
     let kept = parts.length, K = 1, sum = 0;
-    for (let i = 0; i < parts.length; i++) {
-      if (sum && sum + parts[i].w > B) { if (K === cap) { kept = i; break; } K++; sum = 0; }
-      sum += parts[i].w;
+    /* pre = مجموع «كلمات + وقفة» (e) للحساب، و prw = مجموع الكلمات للعرض */
+    for (const p of parts) p.e = p.w + GAP * RATE;
+    const pre = [0], prw = [0]; for (const p of parts) { pre.push(pre[pre.length - 1] + p.e); prw.push(prw[prw.length - 1] + p.w); }
+    let bounds = [];
+    if (one) {
+      /* كلّ تقسيم متتالٍ لأوّل m جملة: كلّ خطوة داخل ميزانيّتها، ومجموع الثواني داخل حدّ المحرّك */
+      const fitOne = (m) => {
+        let got = null;
+        const walk = (from, cuts, secs, top) => {
+          const k = cuts.length;
+          for (let to = from + 1; to <= m; to++) {
+            const w = pre[to] - pre[from];
+            if (w > wordCap(k) + EPS) break;
+            const total = secs + secFor(w, k ? 3 : 4, secCap(k), k);
+            if (total > one.total) break;
+            const next = cuts.concat([[from, to]]), t = Math.max(top, w);
+            if (to < m) { if (next.length < cap) walk(to, next, total, t); }
+            else if (!got || next.length < got.cuts.length || (next.length === got.cuts.length && t < got.top - EPS)) got = { cuts: next, top: t };
+          }
+        };
+        walk(0, [], 0, 0);
+        return got;
+      };
+      let got = null;
+      while (kept > 1 && !(got = fitOne(kept))) kept--;
+      bounds = (got || fitOne(1)).cuts;
+    } else {
+      for (let i = 0; i < parts.length; i++) {
+        let k = K, cur = sum;
+        if (cur && cur + parts[i].e > wordCap(k - 1) + EPS) { if (k === cap) { kept = i; break; } k++; cur = 0; }
+        if (parts[i].e > wordCap(k - 1) + EPS) { kept = i; break; } /* مقطع لاحق أقصر لا يتّسع للجملة كاملةً: تقف الخطّة قبلها */
+        K = k; sum = cur + parts[i].e;
+      }
     }
     const keep = parts.slice(0, kept), n = keep.length;
     res.dropped = parts.length - kept;
     res.last = keep[n - 1].said;
-    const pre = [0]; for (const p of keep) pre.push(pre[pre.length - 1] + p.w);
-    const best = [], cut = [];
-    for (let k = 0; k <= K; k++) { best.push(new Array(n + 1).fill(Infinity)); cut.push(new Array(n + 1).fill(0)); }
-    best[0][0] = 0;
-    for (let k = 1; k <= K; k++) for (let i = k; i <= n; i++) for (let j = k - 1; j < i; j++) {
-      const w = pre[i] - pre[j];
-      if (w > B) continue;
-      const v = Math.max(best[k - 1][j], w);
-      if (v < best[k][i]) { best[k][i] = v; cut[k][i] = j; }
+    if (!one) {
+      const best = [], cut = [];
+      for (let k = 0; k <= K; k++) { best.push(new Array(n + 1).fill(Infinity)); cut.push(new Array(n + 1).fill(0)); }
+      best[0][0] = 0;
+      for (let k = 1; k <= K; k++) for (let i = k; i <= n; i++) for (let j = k - 1; j < i; j++) {
+        const w = pre[i] - pre[j];
+        if (w > wordCap(k - 1) + EPS) continue;
+        const v = Math.max(best[k - 1][j], w);
+        if (v < best[k][i] - EPS) { best[k][i] = v; cut[k][i] = j; }
+      }
+      for (let k = K, i = n; k >= 1; k--) { bounds.unshift([cut[k][i], i]); i = cut[k][i]; }
     }
-    const bounds = [];
-    for (let k = K, i = n; k >= 1; k--) { bounds.unshift([cut[k][i], i]); i = cut[k][i]; }
-    res.clips = bounds.map(([a, b]) => {
-      const g = keep.slice(a, b), w = pre[b] - pre[a];
+    res.clips = bounds.map(([a, b], at) => {
+      const g = keep.slice(a, b), w = prw[b] - prw[a], e = pre[b] - pre[a];
       let said = '';
       g.forEach((p, i) => {
         const prev = g[i - 1];
@@ -1282,11 +1493,18 @@
         said += (prev ? ((p.line || prev.line) ? '\n' : ' ') : '') + p.lead + p.open + p.said + p.close;
       });
       const text = (before ? before + (g[0].line ? '\n' : ' ') : '') + said + (after ? (g[g.length - 1].line ? '\n' : ' ') + after : '');
-      return { text, words: w, sec: secFor(w, 6), last: g[g.length - 1].said };
+      /* fresh = مدّة الجزء نفسه مقطعًا جديدًا (ثانية افتتاح) — حين يُرفض التمديد فيُولَّد بلقطة مرجعيّة، فلا يقصّ الخادم آخر سطر فيه */
+      /* say = كلام الجزء وحده (بلا وصف المشهد) — يُعرض إن رفضه المحرّك (v-video-real-person) */
+      return (one && at) ? { text, say: said, words: w, sec: secFor(e, 3, secCap(at), at), fresh: secFor(e, 4, one.first), last: g[g.length - 1].said }
+        : { text, say: said, words: w, sec: secFor(e, 4, secCap(at)), last: g[g.length - 1].said };
     });
     res.seconds = res.clips.reduce((x, c) => x + c.sec, 0);
     return res;
   }
+  /* v-video-one-shot: خطّة «سينمائي» — فيديو واحد: توليدة واحدة حتّى ١٥ ثانية، وما زاد يمدّه المحرّك نفسه في آخر الفيديو (٣–١٠ ثوانٍ
+     للمرّة، والفيديو كلّه حتّى ٣٠ ثانية — توثيق المحرّك). v-video-full-dialogue: التوزيع بحدّ المجموع نفسه لا بثلاثة قوالب ثابتة
+     (كانت تُسقط آخر دورين من حوار يتّسع له الفيديو). */
+  function planDialogueOne(desc) { return planDialogue(desc, 0, null, DIALOGUE_ONE); }
   /* v-video-dialogue-clips: حوار لا تتّسع له المقاطع كلّها (فوق DIALOGUE_CLIPS_MAX) — يُنبَّه قبل أيّ نداء أو خصم: «سيُقال إلى …» */
   function dialogCapOk(plan){
     if(!plan.dropped) return true;
@@ -1305,7 +1523,110 @@
   }
   function dialogRetryText(i, n){ return dialogNoteText('vmkDialogRetry', '⏳ المقطع {i} من {n}: المحرّك رفض اللقطة المرجعيّة — يُعاد بمرجع آخر، والمرفوض لا يُخصم...', '⏳ Clip {i} of {n}: the engine refused the reference frame — retrying with another reference; the refused attempt is not charged...', { i, n }); }
   function dialogNoRefText(i){ return dialogNoteText('vmkDialogNoRef', '⚠️ المقطع {i} بلا لقطة مرجعيّة (رفضها المحرّك أو تعذّرت) — قد يختلف شكل الشخصيّات فيه.', '⚠️ Clip {i} has no reference frame (refused by the engine or unavailable) — the characters may look different in it.', { i }); }
-  function dialogPartText(k, n){ return dialogNoteText('vmkDialogPart', 'اكتمل {k} من {n} مقاطع في فيديو واحد — والباقي لم يُخصم.', 'Finished {k} of {n} clips as one video — the rest was not charged.', { k, n }); }
+  function dialogPartText(k, n){ return dialogNoteText('vmkDialogPart', 'اكتمل {k} من {n} مقاطع في فيديو واحد — والباقي لم يُخصم. اضغط زرّ الإنشاء مرّة ثانية ليكمل الباقي وحده.', 'Finished {k} of {n} clips as one video — the rest was not charged. Press the create button again to finish only the rest.', { k, n }); }
+  /* v-video-one-shot: «سينمائي» — فيديو واحد يمدّه المحرّك: سطر التقدّم وسطر ما وصل إليه عند التوقّف (بلا «مقاطع») */
+  function dialogOneText(i, n, secs){ return dialogNoteText('vmkDialogOne', '🎬 فيديو واحد متّصل بالحوار كاملًا (~{s} ثانية) — يُبنى الجزء {i} من {n}...', '🎬 One continuous video with the full dialogue (~{s} seconds) — building part {i} of {n}...', { i, n, s: secs }); }
+  /* v-video-real-person: الكلام الذي رفضه المحرّك (اسم شخص حقيقيّ) كما كتبه المستخدم — في سطر واحد وبحدّ */
+  function dialogRefusedText(say){
+    const one = String(say || '').split('\n').map((l) => l.trim()).filter(Boolean).join(' / ');
+    return dialogNoteText('vmkDialogRefused', 'الكلام المرفوض: {lines}', 'Refused lines: {lines}', { lines: '«' + (one.length > 220 ? one.slice(0, 220) + '…' : one) + '»' });
+  }
+  function dialogOnePartText(k, n){ return dialogNoteText('vmkDialogOnePart', 'الفيديو وصل إلى الجزء {k} من {n} — والباقي لم يُخصم. اضغط زرّ الإنشاء مرّة ثانية ليكمل الباقي وحده.', 'The video reached part {k} of {n} — the rest was not charged. Press the create button again to finish only the rest.', { k, n }); }
+  /* v-video-dialogue-merge: استئناف سلسلة توقّفت، وتعذّر الدمج على الجهاز */
+  function dialogResumeText(k, n){ return dialogNoteText('vmkDialogResume', '✅ {k} من {n} مقاطع جاهزة من المحاولة السابقة — بلا خصم ثانٍ. يكمل الباقي...', '✅ {k} of {n} clips are ready from the previous attempt — not charged again. Finishing the rest...', { k, n }); }
+  function dialogJoinFailText(){ return dialogNoteText('vmkDialogJoin', '⚠️ تعذّر دمج المقاطع على هذا الجهاز — اضغط زرّ الإنشاء مرّة ثانية ليُعاد الدمج بلا خصم.', '⚠️ The clips could not be merged on this device — press the create button again to retry the merge at no charge.', {}); }
+  /* v-video-dialogue-merge (المالك ١٧ نوفمبر: «الي اريده فيديو مدموج وليس مقاطع» — أمامه مشهدان متفرّقان من تشغيلة دُفع ثمنها ثمّ توقّفت):
+     سلسلة الحوار تُحفظ في المتصفّح بعد كلّ مقطع (بصمة الخطّة والوضع والنسبة والأسلوب + روابط المقاطع المكتملة). إعادة الضغط بالحوار نفسه
+     خلال ٢٠ ساعة تحمّل المكتمل (ما لا يُحمَّل يُسقط هو وما بعده) وتولّد الناقص وحده ثمّ تدمج — لا يُدفع مقطع مرّتين، وتعذّر الدمج يُعاد
+     بلا خصم. تُمحى عند اكتمال الفيديو. */
+  const DLG_CHAIN_KEY = 'omran_vmk_dlg_chain', DLG_CHAIN_TTL = 20 * 3600 * 1000;
+  function dlgChainSig(parts){
+    const s = parts.join('\u0001');
+    let h = 5381;
+    for(let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return String(h >>> 0) + ':' + s.length;
+  }
+  function dlgChainLoad(sig, more){
+    try{
+      const j = JSON.parse(localStorage.getItem(DLG_CHAIN_KEY) || 'null');
+      const live = !!j && Array.isArray(j.urls) && (Date.now() - Number(j.at)) < DLG_CHAIN_TTL;
+      /* v-video-real-person: الحوار عُدّل بعد أن رفض المحرّك جزءًا منه (اسم شخص حقيقيّ) — البصمة كلّها تغيّرت، لكنّ الأجزاء الأولى التي لم
+         يتغيّر كلامها ولا مدّتها (keys) بالإعدادات نفسها (ctx) هي هي: تُحمَّل ولا تُدفع ثانيةً، والفيديو يُكمَل من بعدها. سجلّ قديم بلا keys
+         = البصمة الكاملة وحدها كما كان */
+      let k = 0;
+      if(live && j.sig === sig) k = j.urls.length;
+      else if(live && more && more.ctx && j.ctx === more.ctx && Array.isArray(j.keys) && Array.isArray(more.keys)){
+        while(k < j.urls.length && k < j.keys.length && j.keys[k] === more.keys[k]) k++;
+      }
+      /* v-video-one-shot: more = معرّف كلّ خطوة عند المحرّك (يُمدّ منه) وأوّل خطوة يحويها فيديوها */
+      if(more){ more.ops = (k && Array.isArray(j.ops)) ? j.ops : []; more.base = (k && Array.isArray(j.base)) ? j.base : []; }
+      if(k) return j.urls.slice(0, k).filter((u) => typeof u === 'string' && u);
+    }catch(e){ __swallow(e, 'vmk:chain-load'); }
+    return [];
+  }
+  function dlgChainSave(sig, urls, ops, base, more){
+    try{
+      if(urls.length) localStorage.setItem(DLG_CHAIN_KEY, JSON.stringify(Object.assign({ sig, at: Date.now(), urls }, ops ? { ops, base } : {},
+        (more && more.ctx && Array.isArray(more.keys)) ? { ctx: more.ctx, keys: more.keys.slice(0, urls.length) } : {})));
+      else localStorage.removeItem(DLG_CHAIN_KEY);
+    }catch(e){ __swallow(e, 'vmk:chain-save'); }
+  }
+  /* مقاس مقطع (من بياناته الوصفيّة) — null إن تعذّر */
+  function clipDims(blob, ms){
+    return new Promise((res) => {
+      const v = document.createElement('video'), url = URL.createObjectURL(blob);
+      let done = false;
+      const fin = (out) => { if(done) return; done = true; clearTimeout(tm); v.onloadedmetadata = v.onerror = null; v.removeAttribute('src'); try{ v.load(); }catch(e){ __swallow(e, 'vmk:dims-unload'); } URL.revokeObjectURL(url); res(out); };
+      const tm = setTimeout(() => fin(null), ms || 6000);
+      v.muted = true; v.preload = 'metadata';
+      v.onerror = () => fin(null);
+      v.onloadedmetadata = () => fin(v.videoWidth ? { w: v.videoWidth, h: v.videoHeight, d: isFinite(v.duration) ? v.duration : 0 } : null);
+      v.src = url;
+    });
+  }
+  /* لصق بإعادة الترميز: مقاطع اختلف مقاسها أو فشل لصقها بالنسخ — كلّها إلى مقاس الأوّل و٣٠ إطارًا وصوت ٤٨ك ستيريو، ملفّ واحد */
+  async function concatScenesEncode(urls, w, h){
+    const ffmpeg = await getFFmpeg();
+    const { fetchFile } = await import('/ffmpeg/util/index.js');
+    const rm = async (n) => { try{ await ffmpeg.deleteFile(n); } catch(e){ __swallow(e, 'vmk:join-enc-clean'); } };
+    const args = [];
+    let fc = '', tail = '';
+    for(let i = 0; i < urls.length; i++){
+      await ffmpeg.writeFile('enc' + i + '.mp4', await fetchFile(await proxyBlob(urls[i])));
+      args.push('-i', 'enc' + i + '.mp4');
+      fc += '[' + i + ':v]scale=' + w + ':' + h + ':force_original_aspect_ratio=decrease:force_divisible_by=2,pad=' + w + ':' + h + ':(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[v' + i + '];'
+        + '[' + i + ':a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a' + i + '];';
+      tail += '[v' + i + '][a' + i + ']';
+    }
+    let rc = 1;
+    try{
+      rc = await ffmpeg.exec([...args, '-filter_complex', fc + tail + 'concat=n=' + urls.length + ':v=1:a=1[v][a]', '-map', '[v]', '-map', '[a]',
+        '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23', '-c:a', 'aac', 'encout.mp4'], 480000);
+    } finally { for(let i = 0; i < urls.length; i++) await rm('enc' + i + '.mp4'); }
+    if(rc !== 0){ await rm('encout.mp4'); throw new Error('join encode failed'); }
+    const data = await ffmpeg.readFile('encout.mp4');
+    await rm('encout.mp4');
+    return new Blob([data.buffer], { type: 'video/mp4' });
+  }
+  /* دمج مقاطع الحوار في ملفّ واحد: النسخ السريع حين تتطابق المقاسات ويخرج الملفّ بحجم مدخلاته، وإلّا إعادة الترميز. null = تعذّر الاثنان */
+  async function joinDialogClips(list, blobs){
+    let dims = [];
+    try{ dims = await Promise.all(blobs.map((b) => (b ? clipDims(b) : null))); }catch(e){ __swallow(e, 'vmk:join-dims'); dims = []; }
+    const d0 = dims[0];
+    const same = !dims.length || dims.every((d) => !d || !d0 || (d.w === d0.w && d.h === d0.h));
+    const total = blobs.reduce((s, b) => s + (b ? b.size : 0), 0), known = blobs.every((b) => !!b);
+    if(same){
+      try{
+        const out = await concatScenes(list);
+        if(out && out.size > 1000 && (!known || out.size >= total * 0.9)) return out;
+      }catch(e){ __swallow(e, 'vmk:join-copy'); }
+    }
+    try{
+      const out = await concatScenesEncode(list, (d0 && d0.w) || 1280, (d0 && d0.h) || 720);
+      if(out && out.size > 1000) return out;
+    }catch(e){ __swallow(e, 'vmk:join-encode'); }
+    return null;
+  }
   /* لقطة من مقطع (JPEG base64) ليبدأ منها المقطع التالي — الوجوه والمكان نفسها: آخر لقطة ('last')، أو أوّل لقطة ('first') حين يرفض
      المحرّك الأخيرة (v-video-dialogue-reject). إطار لم يُرسم بعد يُرسم شفّافًا (PITFALLS): ننتظر أوّل بكسل معتم. null عند أيّ عطب. */
   function clipFrameB64(blob, where, ms){
@@ -1526,6 +1847,8 @@
       /* v-credit-out (أمر المالك ٢١ أكتوبر): رصيد مزوّد الفيديو نفد أو عطب عندنا — النصّ القائم بالـ14 لغة، والنقاط رُدّت في الخادم */
       if(code === 'unavailable' && typeof window.t === 'function') return '⚠️ ' + window.t('svcPaused');
       if(code === 'video_subscribers' && typeof window.t === 'function') return '⚠️ ' + window.t('plansWhyVideoSubs'); // v-video-subs: الفيديو للمشتركين (والباقات تُفتح من app-33)
+      /* v-video-real-person: المحرّك رفض الطلب لاسم شخص حقيقيّ أو ملامحه — يُقال السبب نفسه لا «غيّر الوصف أو الصورة» */
+      if(code === 'video_rejected' && err && err.reason === 'real_person') return '⚠️ ' + vmkT('vidRealPerson', 'محرّك الفيديو لا يقبل أسماء الأشخاص الحقيقيّين ولا ملامحهم — غيّر الاسم في الوصف (أو الصورة) وأعد المحاولة.', "The video engine does not accept real people's names or likenesses — change the name in the description (or the photo) and try again.");
       if((code === 'video_busy' || code === 'video_rejected') && typeof window.t === 'function') return '⚠️ ' + window.t(code === 'video_busy' ? 'vidBusy' : 'vidRejected'); // v-vid-codes
       if(code === 'auth_required') return bT('🔑 يجب تسجيل الدخول أولًا لاستخدام صانع الفيديو.','🔑 Please log in first to use the Video Maker.');
       /* v-ai-video-speed: ⏳ «مشغول» في بطاقة الانتظار — رسالة الخطأ به كانت تُبقي بطاقة «يتولّد» وعدّادها فوق المشهد بلا نهاية → 🕒 */
@@ -1604,12 +1927,13 @@
 
     /* v-video-dialogue-clips: مقطع واحد عند المحرّك («سريع» أو «سينمائي») — إنشاء ثمّ استطلاع حتّى رابطه. confirmed:true يحمله المتّصل بعد
        سؤال السعر بالمجموع. الأخطاء برموزها (المهلة بين الفيديوهات، النقاط…) كما في المسار المفرد. */
-    async function engineClip(mode, payload, onTick){
+    async function engineClip(mode, payload, onTick, meta){
       const mm = mode === 'minimax';
       const cr = await fetch('/api/video?action=' + (mm ? 'minimax-create' : 'veo-create'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const c0 = await cr.json().catch(() => ({}));
       const id = mm ? c0.task_id : c0.op;
-      if(!cr.ok || c0.error || !id) throw Object.assign(new Error(c0.error || 'create failed'), { code: c0.error, retryAfter: c0.retryAfter || 0 });
+      if(!cr.ok || c0.error || !id) throw Object.assign(new Error(c0.error || 'create failed'), { code: c0.error, reason: c0.reason, retryAfter: c0.retryAfter || 0 });
+      if(meta) meta.id = id; /* v-video-one-shot: رقم العمليّة — منه يُمدّ الفيديو */
       return await new Promise((resolve, reject) => {
         const guard = makePollGuard(reject, 8000);
         const iv = setInterval(async () => {
@@ -1633,16 +1957,24 @@
     async function runDialogueClips(plan, mode){
       const n = plan.clips.length;
       if(!dialogCapOk(plan)){ setStatus(''); return; }
-      const price = { clips: n, engine: mode, promptText: 'dialogue', token };
-      const pr = await (window.postWithConfirm ? window.postWithConfirm('/api/video?action=veo-price', price)
-        : fetch('/api/video?action=veo-price', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(price) }));
-      throwIfDeclined(pr);
-      const pj = await pr.json().catch(() => ({}));
-      if(!pr.ok || pj.priceOk !== true) throw Object.assign(new Error(pj.error || ('HTTP ' + pr.status)), { code: pj.error, retryAfter: pj.retryAfter || 0 });
       /* سطر مستقلّ أوّل الوصف وبلا نقطتين ولا تنصيص: ملتصقًا بآخر سطر حوار كان الخادم يعدّه من كلام المتكلّم فيحذف الجملة الأخيرة (كشفه المسبار) */
       const CONT = 'Continue the same scene from the attached first frame — the same people, voices, clothes and place; the conversation simply carries on.';
-      const urls = [], local = [];
+      /* v-video-dialogue-merge: «واقعي» بلا صورة بطل يُقال للمحرّك في كلّ مقطع — مقطع يُعاد بلا لقطة مرجعيّة لا ينقلب رسمًا بين مقاطع مصوَّرة.
+         سطر مستقلّ بلا نقطتين ولا تنصيص (كـCONT). الأنمي له سطره على الخادم، وصورة البطل تبقى بأسلوبها */
+      const LOOK = (!filmHeroBase64 && style === 'realistic') ? '\nPhotorealistic live-action footage with real-looking people, not animation.' : '';
+      /* v-video-one-shot (المالك ١٧ نوفمبر: «اريده فيديو كامل مره وحده مااريد فيديو مقاطع»): «سينمائي» — الجزء التالي يمدّه المحرّك نفسه في
+         آخر الفيديو (extendOp = رقم عمليّة سابقه): الوجوه والأصوات والمكان من الفيديو نفسه، والناتج فيديو واحد متّصل بلا لصق ولا لقطة
+         مرجعيّة. base[i] = أوّل خطوة يحويها فيديو الخطوة i (التمديد يحوي ما قبله)؛ رفض التمديد أو تعذّره = المراجع القديمة بترتيبها
+         (لقطة ثمّ لصق) فلا يضيع المدفوع. «سريع» لا تمديد عنده: مقاطعه كما كانت. */
+      const ext = mode === 'veo';
+      const ctxParts = [mode, ratio, style, wantQuality ? 'hq' : 'fast', filmHeroBase64 ? 'hero' + filmHeroBase64.length : ''];
+      const sig = dlgChainSig(ctxParts.concat(plan.clips.map((x) => x.sec + '|' + x.text)));
+      /* v-video-real-person: بصمة الإعدادات وبصمة كلّ جزء — ليُكمَل الفيديو بعد تعديل سطر رفضه المحرّك من حيث وقف */
+      const more = { ctx: dlgChainSig(ctxParts), keys: plan.clips.map((x) => dlgChainSig([x.sec + '|' + x.text])) };
+      const urls = [], local = [], blobs = [], ops = [], base = [];
       let last = null, prevBlob = null, noRef = 0;
+      const segs = () => { const idx = []; for(let k = urls.length - 1; k >= 0; k = base[k] - 1) idx.unshift(k); return idx; };
+      const whole = async () => { const idx = segs(); return (idx.length === 1 && blobs[idx[0]]) ? blobs[idx[0]] : await joinDialogClips(idx.map((k) => local[k]), idx.map((k) => blobs[k])); };
       const show = (blob) => {
         const out = URL.createObjectURL(blob);
         resultEl.src = out;
@@ -1651,10 +1983,33 @@
         downloadEl.download = dlName('omran-ai-video', blob.type);
         downloadEl.style.display = 'block';
       };
+      /* مقاطع اكتملت في محاولة سابقة للحوار نفسه: تُحمَّل ولا تُولَّد (ولا تُدفع) ثانيةً */
+      for(const u of dlgChainLoad(sig, more).slice(0, n)){
+        let b = null;
+        try{ b = await proxyBlob(u); }catch(e){ __swallow(e, 'vmk:chain-fetch'); }
+        if(!b || !(b.size > 1000)) break;
+        urls.push(u); local.push(URL.createObjectURL(b)); blobs.push(b);
+      }
+      const done = urls.length;
+      for(let k = 0; k < done; k++){ ops.push(typeof more.ops[k] === 'string' ? more.ops[k] : ''); base.push((Number.isInteger(more.base[k]) && more.base[k] >= 0 && more.base[k] <= k) ? more.base[k] : k); }
+      if(done){
+        setStatus(dialogResumeText(done, n));
+        prevBlob = done < n ? blobs[done - 1] : null;
+        last = prevBlob ? await clipFrameB64(prevBlob, 'last') : null;
+      }
+      if(done < n){
+        const price = { clips: n - done, engine: mode, promptText: 'dialogue', token };
+        if(done) price.resume = true;
+        const pr = await (window.postWithConfirm ? window.postWithConfirm('/api/video?action=veo-price', price)
+          : fetch('/api/video?action=veo-price', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(price) }));
+        throwIfDeclined(pr);
+        const pj = await pr.json().catch(() => ({}));
+        if(!pr.ok || pj.priceOk !== true) throw Object.assign(new Error(pj.error || ('HTTP ' + pr.status)), { code: pj.error, retryAfter: pj.retryAfter || 0 });
+      }
       try{
-        for(let i = 0; i < n; i++){
+        for(let i = done; i < n; i++){
           const clip = plan.clips[i];
-          const say = () => setStatus(dialogClipsText(i + 1, n, plan.seconds));
+          const say = () => setStatus(ext ? dialogOneText(i + 1, n, plan.seconds) : dialogClipsText(i + 1, n, plan.seconds));
           say();
           /* v-video-dialogue-reject (المالك ١٧ نوفمبر بعد #1344: مقطعان تولّدا والثالث رفضه المحرّك «أسماء أو ملامح أشخاص حقيقيّين»، فرأى
              مشهدين متفرّقين ورسالة رفض — «تريد ان تخسرني فقط»): الرفض جاء مع لقطة مرجعيّة (الوصف نفسه بلا صورة كان يمرّ). مراجع المقطع
@@ -1662,46 +2017,60 @@
              صورة. رفض المحرّك للطلب (video_rejected) لا يولّد ولا يُخصم (الخادم يردّ النقاط ويفكّ القفل) فيُعاد المقطع بالمرجع التالي؛
              وأيّ خطأ آخر يوقف كما كان. المقطع الأوّل بمحاولته الواحدة: صورة البطل المرفوضة لا تُستبدل بفيديو بلا وجه صاحبها. */
           const refs = [];
+          if(ext && i > 0 && ops[i - 1]) refs.push({ ext: ops[i - 1] }); /* v-video-one-shot: المحرّك يمدّ فيديوه — قبل أيّ لقطة مرجعيّة */
           if(i > 0 && last) refs.push({ img: last, cont: true });
           if(i > 0 && prevBlob) refs.push({ first: true, cont: true });
           if(filmHeroBase64) refs.push({ img: filmHeroBase64, mime: filmHeroMime || 'image/jpeg' });
           if(i > 0 || !refs.length) refs.push({});
-          let url = null;
+          let url = null, got = null, meta = {};
           for(let k = 0; k < refs.length && !url; k++){
             const r = refs[k];
             if(r.first){ r.img = await clipFrameB64(prevBlob, 'first'); if(!r.img || r.img === last) continue; }
-            const payload = { promptText: (r.cont ? CONT + '\n' : '') + clip.text, ratio, token, quality: wantQuality ? 'high' : 'fast', style, durationSeconds: clip.sec, confirmed: true };
+            /* v-video-full-dialogue: جزء خُطّط تمديدًا ويُولَّد مقطعًا جديدًا (رُفض تمديده) بمدّته مقطعًا — ثانية الافتتاح */
+            const payload = { promptText: r.ext ? clip.text : (r.cont ? CONT + '\n' : '') + clip.text + LOOK, ratio, token, quality: wantQuality ? 'high' : 'fast', style, durationSeconds: r.ext ? clip.sec : (clip.fresh || clip.sec), confirmed: true };
+            if(r.ext) payload.extendOp = r.ext;
+            else if(ext && i < n - 1) payload.extendable = true; /* سيُمدّ: على إصدار المحرّك الذي يمدّ */
             if(r.img){ payload.imageBase64 = r.img; payload.imageMime = r.mime || 'image/jpeg'; if(r.cont) payload.keepPhoto = true; }
-            try{ url = await sceneInSequence(i + 1, n, () => engineClip(mode, payload, say)); }
+            meta = {};
+            try{ url = await sceneInSequence(i + 1, n, () => engineClip(mode, payload, say, meta)); got = r; }
             catch(e){
-              if(!(e && e.code === 'video_rejected') || k === refs.length - 1) throw e;
+              /* رفض المحرّك (لا يُخصم) يُعاد بالمرجع التالي؛ وتعذّر التمديد وحده (unavailable) يُعاد بلقطة مرجعيّة كذلك */
+              if(!(e && (e.code === 'video_rejected' || (r.ext && e.code === 'unavailable'))) || k === refs.length - 1) throw e;
               setStatus(dialogRetryText(i + 1, n));
               continue;
             }
-            if(i > 0 && !r.img && !noRef) noRef = i + 1;
+            if(i > 0 && !r.img && !r.ext && !noRef) noRef = i + 1;
           }
           urls.push(url); scenesDone++;
+          ops.push(String(meta.id || '')); base.push((got && got.ext) ? base[i - 1] : i);
+          dlgChainSave(sig, urls, ops, base, more); /* v-video-dialogue-merge: المكتمل محفوظ من لحظته — توقّف لاحق لا يُدفع له ثانيةً */
           let blob = null;
           try{ blob = await proxyBlob(url); }catch(e){ __swallow(e, 'vmk:dialog-clip-dl'); }
-          local.push(blob ? URL.createObjectURL(blob) : url);
+          if(got && got.ext && blob){
+            /* التمديد يعيد الفيديو كلّه (ما قبله + التكملة) فمدّته أطول من التكملة؛ بمدّة التكملة وحدها = يُلصق بما قبله كمقطع */
+            const dm = await clipDims(blob);
+            if(dm && dm.d > 0 && dm.d <= clip.sec + 2.5){ base[i] = i; dlgChainSave(sig, urls, ops, base, more); }
+          }
+          local.push(blob ? URL.createObjectURL(blob) : url); blobs.push(blob);
           prevBlob = (blob && i < n - 1) ? blob : null;
           last = prevBlob ? await clipFrameB64(prevBlob, 'last') : null;
         }
       }catch(e){
         if(!urls.length) throw e;
-        /* ما اكتمل يُسلَّم فيديو واحدًا ملصوقًا لا مشاهد متفرّقة، مع السبب و«اكتمل k من n — والباقي لم يُخصم» */
-        const why = friendlyError(e);
-        let part = null;
-        if(local.length > 1){ try{ part = await concatScenes(local); }catch(e2){ __swallow(e2, 'vmk:dialog-part-join'); } }
+        /* ما اكتمل يُسلَّم فيديو واحدًا ملصوقًا لا مشاهد متفرّقة، مع السبب و«اكتمل k من n — والباقي لم يُخصم»، ويبقى محفوظًا ليُكمَل */
+        /* v-video-real-person: المحرّك رفض الجزء لاسم شخص حقيقيّ — يُقال السبب والكلام المرفوض نفسه ليُعدَّل، ثمّ يُكمَل الفيديو من حيث وقف */
+        const stuck = plan.clips[urls.length];
+        const why = friendlyError(e) + ((e && e.reason === 'real_person' && stuck && stuck.say) ? ' ' + dialogRefusedText(stuck.say) : '');
+        const part = (local.length > 1 || (ext && blobs[0])) ? await whole() : null;
         if(!part){ showPartialScenes(urls, n, why); return; }
         show(part);
-        setStatus(why + ' ' + dialogPartText(urls.length, n));
+        setStatus(why + ' ' + (ext ? dialogOnePartText(urls.length, n) : dialogPartText(urls.length, n)));
         return;
       }
-      setStatus(bT('🔗 جاري دمج المشاهد معًا...','🔗 Joining scenes together...'));
-      let joined = null;
-      try{ joined = await concatScenes(local); }catch(e){ __swallow(e, 'vmk:dialog-join'); }
-      if(!joined){ showPartialScenes(urls, n, '⚠️'); return; }
+      if(segs().length > 1) setStatus(bT('🔗 جاري دمج المشاهد معًا...','🔗 Joining scenes together...'));
+      const joined = await whole(); /* v-video-one-shot: فيديو مدّه المحرّك = هو نفسه بلا لصق */
+      if(!joined){ showPartialScenes(urls, n, dialogJoinFailText()); return; } /* السلسلة باقية محفوظة: إعادة الضغط تعيد الدمج بلا خصم */
+      dlgChainSave(sig, []);
       if(wantCanvasWrap()){ await wrapWithCanvas(joined, text, ratio, signature, wantNarration, (narrationText.value || '').trim()); return; }
       show(joined);
       setStatus(bT('✅ تم الانتهاء!','✅ Done!') + (noRef ? ' ' + dialogNoRefText(noRef) : ''));
@@ -1881,7 +2250,25 @@
         throwIfDeclined(cr);
         const d = await cr.json();
         if(!cr.ok || d.error) throw Object.assign(new Error(d.error || 'omni failed'), { code: d.error });
-        const videoUrl = d.url || d.dataUrl;
+        /* v-lock-vid (srv-video-5): الخادم يحفظ الناتج بمعرّف omni/… وتذكرة — الاستلام استطلاع veo-status يسوّيها (من أغلق التطبيق قبل الاستلام
+           يردّ الكنس نقاطه). الرابط المباشر (d.url) يبقى لردّ خادم أقدم أو تعذّر الحفظ. */
+        const videoUrl = d.op ? await new Promise((resolve, reject) => {
+          const guard = makePollGuard(reject, 3000);
+          const iv = setInterval(async () => {
+            if(!guard.tick(iv)) return;
+            try{
+              const st = await fetch('/api/video?action=veo-status&op=' + encodeURIComponent(d.op));
+              const s = await st.json();
+              guard.ok();
+              if(s.error){
+                if(s.error !== 'unavailable' && (st.status >= 500 || st.status === 429)){ guard.fail(iv, s.error); return; } /* عابر: الفيديو جاهز ومدفوع — يُعاد */
+                clearInterval(iv); reject(Object.assign(new Error(s.error), { code: s.error })); return;
+              }
+              if(s.status === 'SUCCEEDED' && s.output && s.output[0]){ clearInterval(iv); resolve(s.output[0]); }
+              else if(s.status === 'FAILED'){ clearInterval(iv); reject(new Error(vmkT('axAttachVidFailed', 'فشل إنشاء الفيديو', 'Video generation failed'))); }
+            } catch(e){ guard.fail(iv); }
+          }, 3000);
+        }) : (d.url || d.dataUrl);
         if(!videoUrl) throw new Error('no video');
         setStatus(bT('⬇️ جاري تحميل الفيديو...','⬇️ Downloading the video...'));
         let vurl;
@@ -1894,7 +2281,7 @@
         setStatus(bT('✅ تم الانتهاء!','✅ Done!'));
         resultEl.src = vurl;
         resultEl.style.display = 'block';
-        downloadEl.href = d.url || vurl;
+        downloadEl.href = d.dataUrl ? vurl : videoUrl; /* v-lock-vid: الرابط الموقّع المسلَّم (من الاستطلاع أو الردّ المباشر) */
         downloadEl.style.display = 'block';
         autoSaveVideo(vurl);
       } catch(e){
@@ -1908,17 +2295,18 @@
     if(creationMode === 'minimax'){
       try{
         /* v-video-dialogue-clips: الحوار كامل — مقطع واحد إن اتّسع له (ومدّته لا تقلّ عن حاجة كلامه)، وإلّا مقاطع متتالية */
-        const dlg = planDialogue(text);
+        const dlg = planDialogue(text, 0, isOwnerAccount() ? [15] : [10]); /* v-video-one-shot: حساب المالك حتّى ١٥ ثانية للتوليدة (الخادم يقبلها له وحده) */
         if(dlg.clips.length > 1){ await runDialogueClips(dlg, 'minimax'); return; }
         setStatus(bT('🚀 جاري إرسال الطلب لمحرك الفيديو...','🚀 Sending the request to the video engine...'));
-        const payload = { promptText: text, ratio, token, quality: wantQuality ? 'high' : 'fast', style, durationSeconds: Math.max(durSecs, dlg.need) || undefined }; /* v-video-first-frame: الأسلوب كان لا يصل · v-video-durations: والمدّة */
+        /* v-video-say-natural: حوار مكتوب أسطرًا = مدّة الفيديو حاجة كلامه (لا المدّة المختارة — الأطول منها يمطّ النطق) */
+        const payload = { promptText: text, ratio, token, quality: wantQuality ? 'high' : 'fast', style, durationSeconds: (dlg.script ? dlg.need : Math.max(durSecs, dlg.need)) || undefined }; /* v-video-first-frame: الأسلوب كان لا يصل · v-video-durations: والمدّة */
         if(filmHeroBase64){ payload.imageBase64 = filmHeroBase64; payload.imageMime = filmHeroMime || 'image/jpeg'; }
         const cr = await (window.postWithConfirm
           ? window.postWithConfirm('/api/video?action=minimax-create', payload)
           : fetch('/api/video?action=minimax-create', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) }));
         throwIfDeclined(cr);
         const crData = await cr.json();
-        if(!cr.ok || crData.error || !crData.task_id) throw Object.assign(new Error(crData.error || 'create failed'), { code: crData.error });
+        if(!cr.ok || crData.error || !crData.task_id) throw Object.assign(new Error(crData.error || 'create failed'), { code: crData.error, reason: crData.reason });
         const videoUrl = await new Promise((resolve, reject) => {
           const guard = makePollGuard(reject, 8000);
           const iv = setInterval(async () => {
@@ -2018,10 +2406,10 @@
             + 'Perfect accurate lip-sync matching the Arabic words, natural authentic Emirati voice and accent, natural hand gestures, cinematic lighting' + (filmHeroBase64 ? '' : ', realistic') + '. No subtitles, no captions, no text on screen.';
         }
         /* v-video-dialogue-clips: كـ«سريع» — والممثّل كلامه بالحرف فلا خطّة له */
-        const dlg = creationMode === 'veo' ? planDialogue(veoPrompt) : { clips: [], need: 0 };
+        const dlg = creationMode === 'veo' ? planDialogueOne(veoPrompt) : { clips: [], need: 0 }; /* v-video-one-shot: توليدة واحدة حتّى ١٥ ثانية، وما زاد يمدّه المحرّك */
         if(dlg.clips.length > 1){ await runDialogueClips(dlg, 'veo'); return; }
         setStatus(bT('🚀 جاري الإرسال إلى المحرّك السينمائيّ...','🚀 Sending to the cinematic engine...')); /* v-no-provider-names */
-        const veoPayload = { promptText: veoPrompt, ratio, token, quality: wantQuality ? 'high' : 'fast', style, durationSeconds: (creationMode === 'veo' && Math.max(durSecs, dlg.need)) || undefined }; /* v-video-first-frame · v-video-durations: مدّة «سينمائي» المختارة (الممثّل على قدّ كلامه) */
+        const veoPayload = { promptText: veoPrompt, ratio, token, quality: wantQuality ? 'high' : 'fast', style, durationSeconds: (creationMode === 'veo' && (dlg.script ? dlg.need : Math.max(durSecs, dlg.need))) || undefined }; /* v-video-first-frame · v-video-durations: مدّة «سينمائي» المختارة (الممثّل على قدّ كلامه) */
         if(filmHeroBase64){ veoPayload.imageBase64 = filmHeroBase64; veoPayload.imageMime = filmHeroMime || 'image/jpeg'; } /* v-video-photo-identity */
         /* v-cinema-omni (مراجعة ٢٧ أكتوبر): «سينمائي» صار للزبون — الطلب يمرّ بنافذة الخصم (١٧٥) كالاقتصاديّ؛ كان fetch خامًا بلا confirmed
            فيقف كلّ غير المالك عند ٤٢٨ «confirm_required». والرموز تُحفظ (المهلة، النقاط، المشتركون) لرسائلها. */
@@ -2030,7 +2418,7 @@
           : fetch('/api/video?action=veo-create', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(veoPayload) }));
         throwIfDeclined(cr);
         const crData = await cr.json();
-        if(!cr.ok || crData.error || !crData.op) throw Object.assign(new Error(crData.error || 'veo create failed'), { code: crData.error, retryAfter: crData.retryAfter || 0 });
+        if(!cr.ok || crData.error || !crData.op) throw Object.assign(new Error(crData.error || 'veo create failed'), { code: crData.error, retryAfter: crData.retryAfter || 0 }, { reason: crData.reason }); /* v-video-real-person: سبب الرفض */
         const videoUrl = await new Promise((resolve, reject) => {
           const guard = makePollGuard(reject, 8000);
           const iv = setInterval(async () => {
@@ -2054,11 +2442,13 @@
         let vres = null;
         for(let k = 0; k < 3 && !(vres && vres.ok); k++){
           if(k) await new Promise((r) => setTimeout(r, 2000 * k));
-          try{ vres = await fetch(proxyVideoUrl(videoUrl)); }catch(de){ vres = null; __swallow(de, 'video:veo-dl'); }
+          /* v-cinema-backup-play (٩ ديسمبر): رابط الاحتياط مطلق (veo-status) فيمرّ بالبروكسي — fetch بلا ترويسة كان ٤٠١ ثلاث مرّات،
+             ثمّ المشغّل على رابط البروكسي نفسه بلا جلسة: «تم الانتهاء!» فوق مشغّل فارغ بعد خصم ١٧٥. الجلب بالجلسة كبقيّة الأوضاع */
+          try{ vres = await proxyFetch(videoUrl); }catch(de){ vres = null; __swallow(de, 'video:veo-dl'); }
         }
         if(!vres || !vres.ok){
           setStatus(bT('✅ تم الانتهاء!','✅ Done!'));
-          resultEl.src = proxyVideoUrl(videoUrl);
+          resultEl.src = videoUrl; /* v-cinema-backup-play: الرابط الخامّ كـ«سريع» وRunway — رابط خادمنا (/) يحمل الكوكي بنفسه */
           resultEl.style.display = 'block';
           downloadEl.href = proxyVideoUrl(videoUrl);
           downloadEl.style.display = 'block';

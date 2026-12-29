@@ -175,7 +175,7 @@ test('٦. صورة النمط الاحتياطيّة (امرأة) للنساء �
   const f = s.indexOf("const res = await fetch('/api/fashion-suggest'");
   const pay = s.slice(s.lastIndexOf('const payload = {', f), f);
   assert.ok(pay.includes('gender: currentGender(),'));
-  assert.ok(read('js/app.bundle.js').includes('gender: currentGender(), /* v-fx-gender-pics'));
+  assert.ok((read('js/app.bundle.js') + read('js/app.late.js')).includes('gender: currentGender(), /* v-fx-gender-pics'));
 });
 
 test('٧. الخادم: الاقتراح لفئته (المعالج الحقيقيّ بنموذج وهميّ)، وقيمة غريبة = نسائي', async () => {
@@ -226,5 +226,5 @@ test('٨. سطر التعديل واقتراح الإطلالة بعد نتيج�
   assert.ok(src.includes("window.addEventListener('fashion-gender-change', __refineTexts);"), 'سطر ظاهر يتبع الفئة');
   assert.ok(src.includes("setStatus(__refineG('need', 'fashionRefineNeed',"));
   assert.ok(src.includes("(currentGender() === 'men' ? '💼 ' : '👜 ') + String(s.accessories || '')")); // v-sec-card-xss: البطاقة بـtextContent
-  assert.ok(read('js/app.bundle.js').includes('const FX_REFINE_G = {'), 'الحزمة مبنيّة');
+  assert.ok((read('js/app.bundle.js') + read('js/app.late.js')).includes('const FX_REFINE_G = {'), 'الحزمة مبنيّة');
 });

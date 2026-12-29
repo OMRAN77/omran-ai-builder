@@ -20,7 +20,7 @@ test('٢) الشارة خارج إطار المشروع ولا تُحقن في �
   const wrapEnd = html.indexOf('</div>', html.indexOf('<div id="chatWrap">') + 30);
   assert.ok(wrapAt > 0 && badgeAt > wrapEnd, 'بعد إغلاق frameWrap');
   // v-audit-pages: الكود يُعرض كما هو مع طبقة التخزين وحدها (كالمعاينة) — الشارة لا تدخله
-  assert.match(html, /frame\.srcdoc = pInject\(data\.code\);/, 'كود المستخدم يُعرض كما هو');
+  assert.match(html, /const pHtml = pInject\(data\.code\);/, "كود المستخدم يُعرض كما هو (عبر /sandbox.html — v-sandbox-origin)");
   assert.doesNotMatch(html.slice(html.indexOf('const P_SHIM'), html.indexOf('const pInject')), /omMadeWith|OM Ai/, 'الشارة دخلت كود المستخدم');
   assert.match(html, /#omMadeWith\{position:fixed;[^}]*z-index:50/);
 });

@@ -262,7 +262,7 @@ test('٩. Haiku 4.5 لا يصله adaptive ولا effort أبدًا (المال�
   }
   // دردشة Max (السؤال نفسه الذي كان على Haiku 4.5) صارت GPT-6 Sol — عبر الوسيط بلا OPENAI_API_KEY — بلا تكيّفيّ ولا جهد
   const sol = await asMax(() => run('maxuser', { provider: 'claude', messages: [{ role: 'user', content: 'وش أفضل وقت للمشي؟' }] }, (u) => (!isOR(u) ? new Response('{}', { status: 404 }) : text('الفجر', 'openai/gpt-6-sol'))));
-  assert.ok(sol.calls.length >= 1 && sol.calls.every((c) => isOR(c.url) && c.body.model === 'openai/gpt-6-sol'), JSON.stringify(sol.calls.map((c) => c.url + ' ' + c.body.model)));
+  assert.ok(sol.calls.length >= 1 && sol.calls.every((c) => isOR(c.url) && c.body.model === 'openai/gpt-6.2-sol'), JSON.stringify(sol.calls.map((c) => c.url + ' ' + c.body.model)));
   for (const c of sol.calls) {
     assert.ok(!(c.body.thinking && c.body.thinking.type === 'adaptive'), 'maxuser: لا adaptive');
     assert.equal(c.body.output_config, undefined, 'maxuser: لا effort');

@@ -98,7 +98,7 @@ test('٣. الخادم: كلام الفيديو بلغة الواجهة في ا�
 test('٤. صانع الفيديو: الراوي والسيناريو بلغة الواجهة الأربع عشرة لا عربيّ/إنجليزيّ فقط', () => {
   const s = read('js/app-11-video.js');
   assert.ok(!/lang: \(?bT\('ar','en'\)/.test(s), 'لا lang من bT');
-  assert.equal((s.match(/voice: 'maha', lang: narrLang\(/g) || []).length, 5, 'كلّ نداءات الراوي');
+  assert.equal((s.match(/voice: 'maha', lang: narrLang\(/g) || []).length, 6, 'كلّ نداءات الراوي (السادس: تعليق إعلان المحادثة — v-chat-ad-video)');
   assert.equal((s.match(/style, lang: uiLangCode\(\)/g) || []).length, 2, 'الفيلم والفيديو الطويل');
   const ctx = { lang: 'fr', localStorage: { getItem: () => null } };
   vm.createContext(ctx);
@@ -143,7 +143,7 @@ test('٦. مخرج التطبيق: لغة الفيديو تتبع الواجهة
 test('٧. صور انتظار الفيديو بلا نصّ محروق: النسخ النظيفة بمقاس أصولها، والأصول باقية', () => {
   const s = read('js/app-34-gen-wait.js');
   const srcs = [...s.matchAll(/src: '\/assets\/videos\/scenes\/([a-z0-9-]+)\.webp\?v=\d+'/g)].map((m) => m[1]).filter((n) => !/-r1$/.test(n)); /* أقواس الحلقات قصّات بلا نصّ */
-  assert.equal(srcs.length, 18);
+  assert.equal(srcs.length, 17); /* v-genw-order (٩ ديسمبر): brief-clean خرج من القائمة (شعارات علامات) — الملفّ والأصل باقيان */
   const dims = (f) => { const b = fs.readFileSync(path.join(root, 'assets/videos/scenes', f + '.webp')); const k = b.slice(12, 16).toString('latin1');
     if (k === 'VP8 ') { const i = b.indexOf(Buffer.from([0x9d, 0x01, 0x2a])); return [b.readUInt16LE(i + 3) & 0x3fff, b.readUInt16LE(i + 5) & 0x3fff]; }
     if (k === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];

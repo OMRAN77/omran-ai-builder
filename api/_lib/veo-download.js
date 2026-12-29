@@ -124,7 +124,12 @@ module.exports = async (req, res) => {
     try { used = Number(await require('./kv.js').kvGetRaw(veoBytesKey(file.ref))) || 0; } catch (e) { used = 0; } // تعذّر القراءة = لا يُمنع
     if (used >= capB) { res.status(429).json({ error: 'daily_limit_reached' }); return; }
 
-    const upstream = await fetchPublicUrl(file.url, { headers: { 'x-goog-api-key': apiKey } }, {
+    /* v-video-range (٩ ديسمبر): Safari/iOS لا يشغّل <video> من خادم يتجاهل Range (يطلب bytes=0-1 ويريد ٢٠٦)، والتقديم معطّل في
+       كلّ المتصفّحات — الطلب يُمرَّر للمصدر وجوابه الجزئيّ يُعاد كما هو (٢٠٦ وContent-Range). مصدر يتجاهله = ٢٠٠ كما كان. */
+    const range = String((req.headers && (req.headers.range || req.headers.Range)) || '').trim();
+    const upHeaders = { 'x-goog-api-key': apiKey };
+    if (/^bytes=\d*-\d*$/.test(range) && range !== 'bytes=-') upHeaders.Range = range;
+    const upstream = await fetchPublicUrl(file.url, { headers: upHeaders }, {
       allowedHosts: [HOST], lookup: deps.lookup, fetchFn: deps.fetchFn,
     });
     if (!upstream.ok) {
@@ -151,7 +156,12 @@ module.exports = async (req, res) => {
     if (cl) res.setHeader('Content-Length', cl);
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Disposition', 'attachment; filename="omran-ai-video.mp4"');
-    res.status(200);
+    const ar = upstream.headers.get('accept-ranges');
+    if (ar) res.setHeader('Accept-Ranges', ar);
+    const cr = upstream.headers.get('content-range');
+    const partial = upstream.status === 206 && !!cr;
+    if (partial) res.setHeader('Content-Range', cr);
+    res.status(partial ? 206 : 200);
     // backpressure يعرف رحيل العميل (pipeBody)؛ المبثوث يُعدّ أثناء البثّ ويُسوّى الحجز به في النهاية
     const meter = { sent: 0 };
     try {

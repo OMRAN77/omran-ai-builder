@@ -86,6 +86,9 @@
       /* v-stocks-fail (تدقيق ١٨ أكتوبر + الدفعة ٥): الخادم يرسل رمزًا لا رسالة مزوّد الأسعار (كانت «**symbol** or **figi** … https://…» باسمه ورابطه وبالإنجليزيّ) */
       if(j.error === 'symbol_not_found') throw new Error(t('stocksSymbolNotFound'));
       if(j.error === 'unavailable') throw new Error(t('svcPaused'));
+      /* v-lock-quotaa (srv-search-2): رمزا الحصّة كانا يظهران خامّين «⚠️ daily_limit_reached» — المفتاحان العامّان القائمان (١٤ لغة) */
+      if(j.error === 'daily_limit_reached') throw new Error(t('portraitLimitReached'));
+      if(j.error === 'auth_required') throw new Error(t('portraitNeedLogin'));
       throw Object.assign(new Error(j.error || 'HTTP '+r.status), { data: j }); /* v-audit-search: الرمز وحقوله لمن يترجمه (pfErrText) */
     }
     return j;
@@ -321,7 +324,9 @@
     analysisEl.textContent = '🤖 ...';
     try{
       const lang = localStorage.getItem('aiapp_lang')||'ar'; /* v-audit-search (srv-search-8): الرمز كاملًا — slice(0,2) كان يجعل fil «fi» */
-      const j = await api({ mode:'analyze', symbol: currentSym, question: questionEl.value.trim(), lang: lang });
+      /* v-lock-quotaa (srv-search-2، باب المال بموافقة المالك): بلا رمز الجلسة كان الخادم يعدّ كلّ مستخدم ضيفًا بشبكته على سقف الأساس (٣٠)
+         — المشترك لا يأخذ سقف باقته (v-plan-caps)، والمالك يُحجب، ومن يتشاركون شبكة واحدة يتقاسمون سلّة واحدة. كزرّ «علّمني» في المحفظة. */
+      const j = await api({ mode:'analyze', symbol: currentSym, question: questionEl.value.trim(), lang: lang, token: pfTok(), guestId: (window.getGuestId ? getGuestId() : '') });
       if(j.analysis) setMd(analysisEl, j.analysis); else analysisEl.textContent = '⚠️'; // v-md-lite
     }catch(err){
       analysisEl.textContent = '⚠️ ' + (err && err.message || err);
@@ -347,7 +352,7 @@
     lessonEl.textContent = '🎓 ...';
     try{
       const lang = localStorage.getItem('aiapp_lang')||'ar'; /* v-audit-search (srv-search-8) */
-      const j = await api({ mode:'learn', topic: topic||'', question: question||'', symbol: currentSym || 'AAPL', lang: lang });
+      const j = await api({ mode:'learn', topic: topic||'', question: question||'', symbol: currentSym || 'AAPL', lang: lang, token: pfTok(), guestId: (window.getGuestId ? getGuestId() : '') }); /* v-lock-quotaa (srv-search-2) */
       /* v-md-lite · v-stocks-fail: الفشل سطر وظيفيّ بلغة الواجهة، لا claudeError (نصّ المزوّد الخامّ) */
       if(j.lesson) setMd(lessonEl, j.lesson); else lessonEl.textContent = '⚠️ ' + t('svcPaused');
     }catch(err){
@@ -2218,8 +2223,17 @@
     merge: [],
   };
   /* v-studio-14: الميزات الأربع عشرة الجديدة (app-12-studio-more.js) */
-  const MORE = window.__STUDIO_MORE || { features: [], options: {} };
-  Object.keys(MORE.options).forEach((k) => { STUDIO_OPTIONS[k] = MORE.options[k]; });
+  /* v-late-2: app-12-studio-more صار في app.late.js (بيانات ١٩٧ ك.ب لا تحتاجها الشاشة الأولى) فلا يوجد عند تنفيذ هذا الجزء —
+     يُتبنّى عند om:late-ready: خياراته تُدمج في STUDIO_OPTIONS وتبويباته تُحقن. فتح الاستوديو ضغطةٌ يمسكها app-98-late حتّى الجاهزيّة. */
+  let MORE = { features: [], options: {} };
+  function adoptMore(){
+    const m = window.__STUDIO_MORE;
+    if(!m || m === MORE || !m.options) return;
+    MORE = m;
+    Object.keys(MORE.options).forEach((k) => { STUDIO_OPTIONS[k] = MORE.options[k]; });
+    injectMoreTabs();
+  }
+  window.addEventListener('om:late-ready', adoptMore); // بلا once: قد يصل الجزء بعد إعادة المحاولة (v-late-retry)
   /* v-style-match (تدقيق ٢٥ أكتوبر، «الصور ما تطابق الشي اللي اخترته»): البطاقات المصحَّحة لها رقم مراجعة — نفس
      REV في api/_lib/studio-card-fix.js (tests/studio-card-fix يقارنهما). الرقم في الرابط (&r=) لأنّ الصورة القديمة
      مخزّنة «immutable» سنة كاملة في المتصفّح وكاش الشبكة؛ و__tab يأخذ مراجعة أوّل خيار (الخادم يرسمه هو). */
@@ -2758,8 +2772,12 @@
     if(typeof studioUpdateCta === 'function') studioUpdateCta();
   }
 
-  Array.from(tabsWrap.querySelectorAll('.studioAiTabBtn')).forEach((b) => {
-    b.onclick = () => setFeature(b.dataset.feature);
+  /* v-studio-tabs-click (لقطة المالك ٥ ديسمبر: «هذا الي اضغط عليهم ولا واحد يدخل» — صورة رسميّة … العمر): الربط كان لكلّ بطاقة موجودة
+     ساعة التحميل، والبطاقات الأربع عشرة الإضافيّة تُحقن بعده عند om:late-ready (v-late-2) فبقيت بلا ضغطة. الآن مستمع واحد على الشريط
+     يخدم كلّ بطاقة متى أُضيفت؛ ومنع الضغطة بعد السحب (مستمع الالتقاط في stripDesktopScroll) يسبقه كما كان. */
+  tabsWrap.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('.studioAiTabBtn') : null;
+    if(b && tabsWrap.contains(b) && b.dataset.feature) setFeature(b.dataset.feature);
   });
 
   /* v-studio-strip-desktop (المالك ١٧ أكتوبر: «شريط اختر التعديل مايتحرك» على الكمبيوتر، ثمّ «يتحرّك بعجلة الماوس والسحب، بدون أيّ
@@ -2959,8 +2977,20 @@
     btnGenerate.textContent = studioMissing() ? t('studioAddPhotoCta') : t('studioAiGenerateBtn');
     refreshGenerateLabel(); /* v-studio-chain: العدد على الزرّ */
   }
+  /* v-studio-heic (المالك ٥ ديسمبر: «في الاستايل… اختيار الصور من الخارج ما يفتحون»): صورة HEIC (آيفون/هواوي) كانت تُقرأ خامًا فلا يفكّها
+     المتصفّح — مربّع أسود بأيقونة صورة مكسورة، وتُرسل للخادم كما هي. الآن تُحوَّل JPEG بالمحوّل المشترك (omranNormalizeImageFile، كمرفقات
+     الدردشة وباقي الاستوديوهات عبر __compressImg) قبل القصّ؛ وإن تعذّر التحويل لا معاينة مكسورة بل «ارفع صورة». */
+  const studioIsHeic = (f) => /hei[cf]/i.test((f && f.type) || '') || /\.hei[cf]$/i.test((f && f.name) || '');
   function studioSetPhoto(which, file){
     if(!file || !/^image\//.test(file.type || 'image/')) return;
+    if(studioIsHeic(file) && !file.__omranNorm && typeof omranNormalizeImageFile === 'function'){
+      omranNormalizeImageFile(file).then((f) => {
+        if(!f || studioIsHeic(f)){ setStatus(t('studioAiNeedImage') + (window.__omranHeicErr ? ' (' + window.__omranHeicErr + ')' : '')); return; }
+        try{ f.__omranNorm = true; }catch(e){ typeof __swallow === 'function' && __swallow(e, 'studio:heic-mark'); /* guard-ok: علامة تمنع التكرار فقط */ }
+        studioSetPhoto(which, f);
+      }, (e) => { __swallow(e, 'studio:heic'); setStatus(t('studioAiNeedImage')); });
+      return;
+    }
     normalizeStudioPhoto(file, { trimBands: true }).then((r) => { /* v-studio-bands: رفع المستخدم وحده */
       if(!r) return;
       const pv = which === 'A' ? previewA : previewB;

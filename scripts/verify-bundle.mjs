@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
-const FILES = ['js/app.bundle.js', 'index.html', 'sw.js'];
+const FILES = ['js/app.bundle.js', 'js/app.late.js', 'index.html', 'sw.js'];
 const before = new Map();
 for (const f of FILES) if (existsSync(f)) before.set(f, readFileSync(f));
 

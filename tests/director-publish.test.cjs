@@ -350,7 +350,7 @@ test('٧. لا نشر مرّتين في منصّة: المجموعة المتد�
 test('٨. الموجّه والواجهة: media يوزّع الإجراء، والزرّ للمالك تحت الفيديو، واللوحة تُصفَّر حيث يتغيّر الفيديو', () => {
   assert.match(read('api/media.js'), /case 'social-publish': return require\('\.\/_lib\/social-publish\.js'\);/);
   const src = read('api/_lib/social-publish.js');
-  assert.doesNotMatch(src.split('module.exports = async')[0].replace(/const (upKey|upUser|falKey) = \(\) => [^\n]+/g, ''), /process\.env/, 'المفاتيح تُقرأ داخل المعالج');
+  assert.doesNotMatch(src.split('module.exports = async')[0].replace(/const (upKey|upUser|falKey|brSecret|brBase) = \(\) => [^\n]+/g, ''), /process\.env/, 'المفاتيح تُقرأ داخل المعالج');
   const v = read('js/video.js');
   assert.match(v, /id="vdPubBtn"/); assert.match(v, /id="vdPub" hidden/);
   assert.match(v, /'\/api\/media\?action=social-publish&op='\+op/);
@@ -368,7 +368,7 @@ function mkEl(tag) {
   let text = '';
   const cls = new Set();
   const el = {
-    tagName: tag, children: [], value: '', checked: false, disabled: false, type: '', hidden: false, className: '',
+    tagName: tag, children: [], value: '', checked: false, disabled: false, type: '', hidden: false, className: '', style: {},
     classList: { toggle: (c, on) => { if (on) cls.add(c); else cls.delete(c); }, add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c) },
     appendChild(c) { el.children.push(c); return c; },
     focus() {}, attrs: {}, setAttribute(k, v2) { el.attrs[k] = String(v2); }, getAttribute(k) { return k in el.attrs ? el.attrs[k] : null; },
@@ -387,7 +387,7 @@ function mkEl(tag) {
 function panel() {
   const els = { vdPubCap: mkEl('textarea'), vdPubPlats: mkEl('div'), vdPubMsg: mkEl('p'), vdPubRes: mkEl('ul'), vdPub: mkEl('div'),
     vdRes: mkEl('div'), vdVideo: mkEl('video'), vdDl: mkEl('a'), vdUpMsg: mkEl('p') }; /* v-director-upload */
-  const api = [], puts = [], timers = [], replies = {}, sent = [], blobFetches = [], urls = { made: [], revoked: [] };
+  const api = [], notes = [], puts = [], timers = [], replies = {}, sent = [], blobFetches = [], urls = { made: [], revoked: [] };
   const ctx = {
     id: (k) => els[k] || null, L: (k) => k, drT: (k, o) => k + (o ? ' ' + JSON.stringify(o) : ''),
     drTok: () => 'tok', drOwner: () => true, DR: { out: 'blob:v1' }, syncDirector() {}, __swallow() {}, drMsg() {},
@@ -397,7 +397,8 @@ function panel() {
     fetch: async (url, o) => {
       const u = String(url);
       if (u.startsWith('blob:')) { blobFetches.push(u); return { blob: async () => ({ size: 10, type: ctx.blobType || 'video/mp4' }) }; }
-      const op = /[?&]op=(\w+)/.exec(u)[1], body = JSON.parse(o.body);
+      const op = /[?&]op=([\w-]+)/.exec(u)[1], body = JSON.parse(o.body); // net-connect / meta-connect بشرطتهما
+      if (op === 'note') { notes.push([body.stage, body.why]); return { json: async () => ({ ok: true }) }; } // v-socpub-note: بلاغ الوقوف يُعدّ وحده — `api` نداءات النشر
       api.push({ op, body });
       const r = replies[op], out = typeof r === 'function' ? r(body) : r;
       return { json: async () => J(await out) }; // ردّ قد يكون وعدًا معلَّقًا (خادم بطيء)
@@ -413,19 +414,24 @@ function panel() {
     localStorage: { getItem: (k) => (k in ctx.ls ? ctx.ls[k] : null), setItem: (k, v2) => { ctx.ls[k] = String(v2); } },
   };
   ctx.window = ctx; ctx.confirm = (q) => { ctx.confirms.push(q); return ctx.answer; };
+  // v-socpub-switch: تبويب الربط الجديد ومستمعو النافذة (رجوع الربط من التبويب الآخر)
+  ctx.opened = []; ctx.listeners = {}; ctx.blockPopup = false;
+  ctx.open = (u, t) => { if (ctx.blockPopup) return null; const w = { url: u, target: t, location: { href: '' }, opener: ctx, closed: false, close() { w.closed = true; } }; ctx.opened.push(w); return w; };
+  ctx.addEventListener = (t, f) => { ctx.listeners[t] = f; };
   clientSlice('js/video.js', '  var PB={busy:false', '  function syncDirector(){', ctx);
   const boxes = () => els.vdPubPlats.children.filter((l) => l.tagName === 'label')
     .map((l) => ({ p: l.children[0].value, on: l.children[0].checked, off: l.children[0].disabled, text: l.textContent, box: l.children[0] }));
-  return { ctx, els, api, puts, timers, replies, boxes, sent, blobFetches, urls };
+  return { ctx, els, api, notes, puts, timers, replies, boxes, sent, blobFetches, urls };
 }
 const F24 = 'f'.repeat(24);
 
 test('٩. اللوحة تعمل: إلغاء الموافقة لا يرفع ولا ينشر، والموافقة = هدف ثمّ رفع ثمّ نشر، والفيديو نفسه لا يُرفع مرّتين ولا يُرسل لمنصّة أخذته، و«no_file» يرفع مرّة في الضغطة نفسها', async () => {
-  const { ctx, els, api, puts, timers, replies, boxes } = panel();
+  const { ctx, els, api, notes, puts, timers, replies, boxes } = panel();
   ctx.PB.plats = ['instagram', 'x']; ctx.pbPlats();
   els.vdPubCap.value = 'نصّ المنشور';
   ctx.answer = false; await ctx.pbGo();
   assert.deepEqual([api.length, puts.length, ctx.confirms.length], [0, 0, 1], 'إلغاء = لا شيء');
+  assert.deepEqual(notes, [['cancel', '']], 'v-socpub-note: الإلغاء يُبلَّغ للسجلّ');
   ctx.answer = true;
   replies.target = { ok: true, id: F24, up: 'https://up.example/put?sig=1', ctype: 'video/mp4' };
   replies.publish = { ok: true, request: 'r1', already: [] };
@@ -437,6 +443,7 @@ test('٩. اللوحة تعمل: إلغاء الموافقة لا يرفع ول�
   // ضغطة ثانية بلا منصّة متاحة = لا نداء
   api.length = 0; await ctx.pbGo();
   assert.deepEqual([api.length, els.vdPubMsg.textContent], [0, 'vdPubPick']);
+  assert.deepEqual(notes[notes.length - 1], ['nopick', ''], 'v-socpub-note');
   // الاستطلاع: إنستغرام نزل وX ما نزل ← X يُختار من جديد (غير مؤشَّر: الإعادة بقصد)
   replies.status = { ok: true, state: 'done', results: [{ platform: 'instagram', state: 'ok', url: '', error: '' }, { platform: 'x', state: 'fail', url: '', error: 'too long' }] };
   timers.pop()(); await flush();
@@ -523,15 +530,15 @@ test('١١. الحسابات تُسأل عند كلّ فتح: الموصول ح�
   assert.match(els.vdPubMsg.textContent, /^vdPubFail/);
 });
 
-test('١٢. النصوص الخمسة والعشرون بالـ١٤ لغة بلا اسم مزوّد، والوسوم مرفوعة', () => {
+test('١٢. النصوص الستّة والعشرون بالـ١٤ لغة بلا اسم مزوّد، والوسوم مرفوعة', () => {
   const KEYS = ['vdPubBtn', 'vdPubCap', 'vdPubPh', 'vdPubGo', 'vdPubLoading', 'vdPubNoAcc', 'vdPubReauth', 'vdPubNoKey', 'vdPubNeedCap', 'vdPubPick', 'vdPubConfirm',
     'vdPubUp', 'vdPubSent', 'vdPubOk', 'vdPubNo', 'vdPubWait', 'vdPubOpen', 'vdPubDone', 'vdPubSlow', 'vdPubFail', 'vdPubLimit', 'vdPubBig',
-    'vdPubAgain', 'vdPubUnsure', 'vdPubLost'];
+    'vdPubAgain', 'vdPubUnsure', 'vdPubLost', 'vdPubSwitch']; // v-socpub-switch: «غيّر الحساب»
   const BANNED = /claude|anthropic|gemini|google|\bgpt|openai|runway|\bveo\b|kling|minimax|\bluma\b|\bsora\b/i;
   const base = { $: () => null, document: { getElementById: () => null, querySelector: () => null }, window: {}, localStorage: { getItem: () => null } }; base.window = base;
   vm.runInNewContext(read('js/app-03-i18n-data.js'), base);
   for (const lg of ['ar', 'en']) for (const k of KEYS) { const v = base.I18N[lg][k]; assert.ok(v && v.length > 1, lg + ' ' + k); assert.doesNotMatch(v, BANNED, lg + ' ' + k); }
-  const seen = new Set(), seenNew = new Set();
+  const seen = new Set(), seenNew = new Set(), seenSw = new Set();
   for (const lg of ['fr', 'es', 'tr', 'ru', 'zh', 'hi', 'ur', 'bn', 'ne', 'ml', 'id', 'fil']) {
     const m = read('i18n/' + lg + '.js').match(/v-director-publish[^\n]*Object\.assign\(I18N\["(\w+)"\], (\{.*\})\);/);
     assert.ok(m && m[1] === lg, lg + ' كتلة الترجمة');
@@ -540,13 +547,15 @@ test('١٢. النصوص الخمسة والعشرون بالـ١٤ لغة بل�
       assert.ok(o[k] && o[k].trim().length > 1, lg + ' ' + k); assert.doesNotMatch(o[k], BANNED, lg + ' ' + k);
       assert.equal((o[k].match(/\{\w+\}/g) || []).sort().join(), (base.I18N.en[k].match(/\{\w+\}/g) || []).sort().join(), lg + ' ' + k + ' المتغيّرات');
     }
-    seen.add(o.vdPubBtn); seenNew.add(o.vdPubAgain + o.vdPubUnsure + o.vdPubLost);
+    seen.add(o.vdPubBtn); seenNew.add(o.vdPubAgain + o.vdPubUnsure + o.vdPubLost); seenSw.add(o.vdPubSwitch);
   }
   assert.equal(seen.size, 12, 'ترجمات لا نسخ');
   assert.equal(seenNew.size, 12, 'النصوص الثلاثة الجديدة مترجمة لا منسوخة');
+  assert.equal(seenSw.size, 12, '«غيّر الحساب» مترجم لا منسوخ');
+  assert.ok(!['ar', 'en'].some((lg) => [...seenSw].includes(base.I18N[lg].vdPubSwitch)), 'ولا نسخة من العربيّ أو الإنجليزيّ');
   const v = read('js/video.js');
   /* المفاتيح = كلّ نصّ 'vdPub…' في الكود ما عدا معرّفات العناصر (id('…') و'#…') — L(r.state==='ok'?'vdPubOk':…) يُعدّ */
-  const used = new Set([...v.matchAll(/(?<!id\()'(vdPub\w+)'/g)].map((m) => m[1]));
+  const used = new Set([...v.matchAll(/(?<!id\()'(vdPub\w+)'/g)].map((m) => m[1]).filter((k) => !/^vdPubSnap|^vdPubFbPages$/.test(k))); // v-pub-snap: نصّاه في كتلتهما (tests/pub-snap.test.cjs) · v-fb-page-pick: نصّه في كتلته (tests/fb-page-pick.test.cjs)
   for (const k of used) assert.ok(KEYS.includes(k), 'غير معرَّف: ' + k);
   for (const k of KEYS) assert.ok(used.has(k), 'غير مستعمل: ' + k);
   const tag = read('js/app-04-i18n-state.js').match(/\.js\?v=(\d+)';[^\n]* v-director-publish \((\d+)\): [^\n]*\*\//);
@@ -1281,4 +1290,316 @@ test('٢٤. ecMake نفسه بأداة مزيّفة: آخر لقطة من آخر
   assert.deepEqual([L.els.vdUpMsg.textContent, L.ctx.EC.busy, steps(L.F)], ['', false, ['probe', 'atb']], 'لا رسالة ولا أمر بعد الإلغاء');
   L.F.holds[0](); await flush();
   assert.equal(L.els.vdUpMsg.textContent, '');
+});
+
+test('٢٥. v-meta-publish-reason: بعد نشر فيه «ما نزل» تُسأل الحسابات من جديد فتنقلب المنصّة المرفوضة «يحتاج إعادة ربط» بزرّها ورمزها وتبقى رسالة النتيجة؛ ونشر نزل كلّه لا يسأل؛ والسبب جنب الحالة لا سطرًا بعيدًا', async () => {
+  const run = async (results) => {
+    const p = panel();
+    p.ctx.PB.plats = ['instagram', 'facebook', 'x']; p.ctx.pbPlats();
+    p.els.vdPubCap.value = 'نصّ';
+    p.replies.target = { ok: true, id: F24, up: 'https://up.example/put?sig=1', ctype: 'video/mp4' };
+    p.replies.publish = { ok: true, request: 'r1', already: [], held: {} };
+    await p.ctx.pbGo();
+    p.replies.status = () => ({ ok: true, state: 'done', results });
+    p.replies.accounts = { ok: true, on: ['x'], reauth: ['instagram', 'facebook'], connect: ['instagram', 'facebook'], why: '', whyBy: { instagram: 'e200', facebook: 'e200' } };
+    p.api.length = 0;
+    p.timers.pop()(); await flush(); await flush();
+    return p;
+  };
+  // ما نزل: instagram وfacebook
+  let p = await run([
+    { platform: 'instagram', state: 'fail', url: '', error: 'e200' }, { platform: 'facebook', state: 'fail', url: '', error: 'e200' },
+    { platform: 'x', state: 'ok', url: 'https://x.com/i/1', error: '' },
+  ]);
+  assert.deepEqual(p.api.map((a) => a.op), ['status', 'accounts'], 'فيه ما لم ينزل ← الحسابات من جديد');
+  assert.equal(p.els.vdPubMsg.textContent, 'vdPubDone {"ok":1,"n":3}', 'رسالة النتيجة تبقى (pbKeep) ولا يمحوها السؤال');
+  const offs = p.els.vdPubPlats.children.filter((c) => c.className === 'off');
+  assert.deepEqual(offs.map((o) => o.textContent), ['vdPubReauth {"p":"Instagram"} (e200)', 'vdPubReauth {"p":"Facebook"} (e200)'], 'يحتاج إعادة ربط ورمزه جنبه');
+  assert.deepEqual(offs.map((o) => typeof o.onclick), ['function', 'function'], 'قابل للضغط (الربط)');
+  assert.deepEqual(p.els.vdPubPlats.children.filter((c) => c.tagName === 'label').map((l) => l.children[0].value), ['x'], 'لا ✓ على ما رُفض');
+  // نزل كلّه: لا سؤال زائد
+  p = await run([
+    { platform: 'instagram', state: 'ok', url: 'https://i/1', error: '' }, { platform: 'facebook', state: 'ok', url: 'https://f/1', error: '' },
+    { platform: 'x', state: 'ok', url: 'https://x.com/i/1', error: '' },
+  ]);
+  assert.deepEqual(p.api.map((a) => a.op), ['status'], 'نزل كلّه ← لا نداء حسابات');
+  assert.equal(p.els.vdPubMsg.textContent, 'vdPubDone {"ok":3,"n":3}');
+  // الستايل: السبب في الصفّ نفسه على الحاسوب وحده، والجوّال كما كان (سطر كامل) — لا تُلمس تخطيطات الجوّال بلا طلب
+  const css = fs.readFileSync(path.join(root, 'css/modules.css'), 'utf8');
+  const rule = /(?:^|\n)html:not\(\.mobile-ui\) #videoMakerModal \.vmk-pub-res small\{([^}]*)\}/.exec(css);
+  assert.ok(rule, 'قاعدة الحاسوب موجودة وبحصر html:not(.mobile-ui)');
+  assert.doesNotMatch(rule[1], /flex-basis\s*:\s*100%/, 'لا سطر كامل يلصق النصّ اللاتينيّ باليسار بعيدًا عن الحالة');
+  assert.match(rule[1], /flex\s*:\s*0 1 auto/);
+  assert.match(rule[1], /unicode-bidi\s*:\s*isolate/);
+  const base = /(?:^|\n)#videoMakerModal \.vmk-pub-res small\{([^}]*)\}/.exec(css);
+  assert.ok(base && /flex-basis\s*:\s*100%/.test(base[1]), 'القاعدة العامّة (الجوّال) كما كانت: سطر كامل');
+});
+
+test('٢٦. v-socpub-who: اسم الحساب المربوط جنب كلّ منصّة (المربوطة و«يحتاج إعادة ربط») — بيانات لا نصّ واجهة، ولا عنصر بلا اسم، وعلى الحاسوب وحده', async () => {
+  const p = panel();
+  p.replies.accounts = { ok: true, on: ['youtube', 'x'], reauth: ['instagram'], connect: ['instagram'], why: '', whyBy: { instagram: 'e200' }, who: { youtube: 'قناة عمران', instagram: '@om.ai' } };
+  p.ctx.pbLoad(); await flush(); await flush();
+  const kids = p.els.vdPubPlats.children;
+  const whoEl = (el) => el.children.find((c) => c.className === 'vmk-pub-who');
+  const label = (v) => kids.find((c) => c.tagName === 'label' && c.children[0].value === v);
+  assert.equal(whoEl(label('youtube')).textContent, 'قناة عمران', 'اسم القناة جنب يوتيوب');
+  assert.ok(!whoEl(label('youtube')).dir, 'لا dir=auto: يقلب «البداية» للاسم اللاتينيّ فتنتقل المسافة للجهة الخطأ — اتجاه النصّ من unicode-bidi:plaintext');
+  assert.equal(label('youtube').textContent, 'YouTubeقناة عمران', 'اسم المنصّة ثمّ الحساب، بلا نصّ زائد');
+  assert.equal(label('x').textContent, 'X', 'بلا اسم: المنصّة وحدها');
+  assert.equal(whoEl(label('x')), undefined, 'بلا اسم: لا عنصر فارغ');
+  const off = kids.find((c) => c.className === 'off');
+  assert.equal(whoEl(off).textContent, '@om.ai', 'المربوط القديم يُسمّى أيضًا جنب «يحتاج إعادة ربط»');
+  assert.equal(off.textContent, 'vdPubReauth {"p":"Instagram"} (e200)@om.ai', 'السبب ثمّ الاسم');
+  // أخذ الفيديو (is-sent): الحالة ثمّ الاسم
+  p.ctx.PB.sent = { youtube: 'ok' }; p.ctx.pbPlats();
+  const sent = p.els.vdPubPlats.children.find((c) => c.tagName === 'label' && c.children[0].value === 'youtube');
+  assert.deepEqual([sent.className, sent.textContent], ['is-sent', 'YouTube · vdPubOkقناة عمران']);
+  p.ctx.PB.sent = {};
+  // كلّ ردّ حسابات يستبدل الأسماء: ربط حُذف أو تغيّر لا يبقى اسمه القديم
+  p.replies.accounts = { ok: true, on: ['youtube', 'x'], reauth: [], connect: [], why: '', whyBy: {}, who: { x: '@omran' } };
+  p.ctx.pbLoad(); await flush(); await flush();
+  const lab2 = (v) => p.els.vdPubPlats.children.find((c) => c.tagName === 'label' && c.children[0].value === v);
+  assert.deepEqual([whoEl(lab2('youtube')), lab2('x').textContent], [undefined, 'X@omran'], 'الردّ الثاني بلا يوتيوب ← لا اسم قديم');
+  p.replies.accounts = { ok: true, on: ['youtube', 'x'], reauth: [], connect: [], why: '', whyBy: {} };
+  p.ctx.pbLoad(); await flush(); await flush();
+  assert.deepEqual(p.els.vdPubPlats.children.filter((c) => c.tagName === 'label').map((l) => whoEl(l)), [undefined, undefined], 'ردّ بلا who (خادم أقدم) ← لا أسماء');
+  const css = fs.readFileSync(path.join(root, 'css/modules.css'), 'utf8');
+  const rule = /(?:^|\n)html:not\(\.mobile-ui\) #videoMakerModal \.vmk-pub-who\{([^}]*)\}/.exec(css);
+  assert.ok(rule, 'الحاسوب وحده: بحصر html:not(.mobile-ui)');
+  assert.match(rule[1], /display:inline-block/, 'بجنب المنصّة');
+  assert.match(rule[1], /unicode-bidi:plaintext/, 'اتجاه الاسم من نصّه ومعزول عمّا حوله (بديل dir=auto)');
+  assert.match(rule[1], /margin-inline-start:6px/, 'المسافة على جهة ما قبله باتجاه الواجهة');
+  assert.doesNotMatch(rule[1], /margin-inline:/, 'لا مسافة على الجهتين');
+  assert.match(css, /(?:^|\n)html\.mobile-ui #videoMakerModal \.vmk-pub-who\{display:none\}/, 'الجوّال كما كان');
+});
+
+test('٢٧. v-socpub-switch: الموصول الذي يربطه التطبيق يُعاد ربطه بحساب آخر من اسمه (أو «غيّر الحساب» بلا اسم) — في تبويب جديد فلا يضيع الفيديو ولا متابعة النشر، ونتيجة الربط ترجع للوحة، وموصول الوسيط بلا مدخل', async () => {
+  const p = panel();
+  p.ctx.location = { href: '', search: '' };
+  p.replies.accounts = { ok: true, on: ['youtube', 'x', 'tiktok'], reauth: [], connect: [], why: '', whyBy: {}, who: { youtube: 'Omran Personal' }, relink: ['youtube', 'x'] };
+  p.replies['net-connect'] = (b) => ({ ok: true, url: 'https://accounts.google.com/o/oauth2/v2/auth?p=' + b.platform, host: 'accounts.google.com' });
+  p.ctx.pbLoad(); await flush(); await flush();
+  const whoEl = (el) => el.children.find((c) => /(^| )vmk-pub-who( |$)/.test(c.className));
+  const label = (v) => p.els.vdPubPlats.children.find((c) => c.tagName === 'label' && c.children[0].value === v);
+  const yt = whoEl(label('youtube'));
+  assert.deepEqual([yt.className, yt.textContent, yt.attrs.role, yt.tabIndex, yt.title, yt.attrs['aria-label']],
+    ['vmk-pub-who is-swap', 'Omran Personal', 'button', 0, 'vdPubSwitch', 'Omran Personal — vdPubSwitch'], 'الاسم نفسه يُضغط ويقول ما يفعل');
+  const x = whoEl(label('x'));
+  assert.deepEqual([x.className, x.textContent, x.attrs['aria-label']], ['vmk-pub-who is-swap', 'vdPubSwitch', 'vdPubSwitch'], 'بلا اسم: «غيّر الحساب» نصًّا');
+  assert.equal(whoEl(label('tiktok')), undefined, 'موصول عند الوسيط (لا يربطه التطبيق) ولا اسم: لا عنصر');
+  // الضغط: يمنع تبديل الخانة (العنصر داخل label)، ويفتح تبويبًا جديدًا في الضغطة نفسها (قبل ردّ الخادم — وإلّا حجبه المتصفّح) ثمّ صفحة ربط المنصّة فيه
+  const box = label('youtube').children[0], before = box.checked;
+  const ev = { prevented: 0, stopped: 0, preventDefault() { this.prevented++; }, stopPropagation() { this.stopped++; } };
+  yt.onclick(ev);
+  assert.deepEqual([p.ctx.opened.length, p.ctx.opened[0].url, p.ctx.opened[0].target, p.ctx.opened[0].opener], [1, 'about:blank', '_blank', null], 'التبويب في الضغطة نفسها، بلا رابط للأصل');
+  yt.onclick(ev); // ضغطة ثانية والرابط في الطريق
+  await flush(); await flush();
+  assert.deepEqual([ev.prevented, ev.stopped, box.checked], [2, 2, before]);
+  assert.deepEqual([p.ctx.opened.length, p.api.filter((a) => a.op === 'net-connect').map((a) => a.body.platform)], [1, ['youtube']], 'لا تبويب ثانٍ ولا سؤال ثانٍ');
+  assert.deepEqual([p.ctx.opened[0].location.href, p.ctx.location.href], ['https://accounts.google.com/o/oauth2/v2/auth?p=youtube', ''], 'تبويب المخرج باقٍ بفيديوه ونصّه ومتابعته');
+  // لوحة المفاتيح: Enter ومسافة، وغيرهما لا
+  const k = (key) => ({ key, preventDefault() {}, stopPropagation() {} });
+  x.onkeydown(k('Tab')); await flush();
+  assert.equal(p.api.filter((a) => a.op === 'net-connect').length, 1, 'Tab لا يفتح');
+  x.onkeydown(k('Enter')); await flush(); await flush();
+  x.onkeydown(k(' ')); await flush(); await flush();
+  assert.deepEqual(p.api.filter((a) => a.op === 'net-connect').map((a) => a.body.platform), ['youtube', 'x', 'x']);
+  // أثناء نشر ومتابعته: يُفتح أيضًا (تبويب آخر) ولا يُلمس شيء من حالة النشر هنا
+  p.ctx.PB.busy = true; p.ctx.PB.reqs = { 'sd-1': { plats: ['linkedin'], n: 1 } };
+  yt.onclick(ev); await flush(); await flush();
+  assert.deepEqual([p.ctx.opened.length, Object.keys(p.ctx.PB.reqs), p.ctx.location.href], [4, ['sd-1'], '']);
+  p.ctx.PB.busy = false;
+  // المتصفّح حجب التبويب: يُقال، ولا سؤال ولا انتقال
+  p.ctx.blockPopup = true;
+  yt.onclick(ev); await flush();
+  assert.deepEqual([p.api.filter((a) => a.op === 'net-connect').length, p.els.vdPubMsg.textContent, p.ctx.location.href], [4, 'vdPubFail (popup)', '']);
+  p.ctx.blockPopup = false;
+  // رفض الخادم: التبويب الفارغ يُغلق والسبب يُقال
+  p.replies['net-connect'] = { ok: false, error: 'bad_platform' };
+  yt.onclick(ev); await flush(); await flush();
+  assert.equal(p.ctx.opened[4].closed, true, 'لا تبويب فارغ معلَّق');
+  p.replies['net-connect'] = (b) => ({ ok: true, url: 'https://accounts.google.com/o/oauth2/v2/auth?p=' + b.platform, host: 'accounts.google.com' });
+  // نتيجة الربط من التبويب الآخر: الحسابات من جديد، والفشل يُقال ولو فوق نتيجة نشر (ردّ على ضغطة المالك نفسه)
+  yt.onclick(ev); await flush(); await flush();
+  p.ctx.PB.rows = { linkedin: { state: 'ok' } }; p.els.vdPubMsg.textContent = 'vdPubDone';
+  const acc = () => p.api.filter((a) => a.op === 'accounts').length, n0 = acc();
+  p.ctx.listeners.storage({ key: 'other', newValue: 'youtube-fail-nochannel|1' });
+  p.ctx.listeners.storage({ key: 'aiapp_socpub_back', newValue: '<img src=x>|1' });
+  assert.equal(acc(), n0, 'مفتاح آخر أو قيمة بغير شكل ?socpub: لا شيء');
+  p.ctx.listeners.storage({ key: 'aiapp_socpub_back', newValue: 'youtube-fail-nochannel|' + 1 });
+  await flush(); await flush();
+  assert.deepEqual([acc(), p.els.vdPubMsg.textContent], [n0 + 1, 'vdPubReauth {"p":"YouTube"} (fail-nochannel)']);
+  p.ctx.listeners.storage({ key: 'aiapp_socpub_back', newValue: 'youtube-ok|2' });
+  p.ctx.listeners.focus();
+  await flush();
+  assert.equal(acc(), n0 + 1, 'بعد النتيجة: لا ربط مفتوح فلا سؤال');
+  // X بعد ربط: اسمه لا «Instagram / Facebook»؛ والعودة للتبويب أثناء الربط تحدّث الحسابات
+  x.onkeydown(k('Enter')); await flush(); await flush();
+  p.ctx.listeners.focus(); await flush(); await flush();
+  assert.equal(acc(), n0 + 2, 'العودة أثناء الربط: الحسابات من جديد');
+  p.ctx.listeners.storage({ key: 'aiapp_socpub_back', newValue: 'x-fail-token-e400|3' }); await flush(); await flush();
+  assert.equal(p.els.vdPubMsg.textContent, 'vdPubReauth {"p":"X"} (fail-token-e400)');
+  // النتيجة والسؤال في الطريق: سؤال بعده بالحساب الجديد
+  yt.onclick(ev); await flush(); await flush();
+  let hold; p.replies.accounts = () => new Promise((r) => { hold = r; });
+  p.ctx.listeners.focus(); await flush();
+  p.ctx.listeners.storage({ key: 'aiapp_socpub_back', newValue: 'youtube-ok|4' });
+  const t0 = p.timers.length;
+  hold({ ok: true, on: ['youtube'], reauth: [], connect: [], who: { youtube: 'OM' }, relink: ['youtube'] }); await flush(); await flush();
+  assert.equal(p.timers.length, t0 + 1, 'سؤال واحد بعده');
+  p.replies.accounts = { ok: true, on: ['youtube', 'x'], reauth: [], connect: [], why: '', whyBy: {}, who: { youtube: 'OM' }, relink: ['youtube', 'x'] };
+  p.timers.pop()(); await flush(); await flush();
+  assert.equal(whoEl(label('youtube')).textContent, 'OM', 'الاسم الجديد بلا إعادة تحميل');
+  // الجوّال كما كان: الصفحة نفسها، بلا تبويب
+  const pm = panel();
+  pm.ctx.location = { href: '', search: '' };
+  pm.ctx.document.documentElement = { classList: { contains: (c) => c === 'mobile-ui' } };
+  pm.replies['net-connect'] = p.replies['net-connect'];
+  pm.ctx.pbConnect('youtube'); await flush(); await flush();
+  assert.deepEqual([pm.ctx.opened.length, pm.ctx.location.href], [0, 'https://accounts.google.com/o/oauth2/v2/auth?p=youtube']);
+  // صفحة الرجوع (التبويب الجديد): تمحو ?socpub من العنوان وتكتب النتيجة لتبويب المخرج
+  const back = (search) => {
+    const c = { location: { search, pathname: '/', hash: '' }, history: { replaceState: (a1, a2, u) => { c.url = u; } }, stored: {}, __swallow() {} };
+    c.localStorage = { setItem: (k2, v2) => { c.stored[k2] = v2; } };
+    clientSlice('js/video.js', "  var PB_BACK='';", '  var PB={busy:false', c);
+    return c;
+  };
+  let cb = back('?socpub=youtube-fail-nochannel');
+  assert.deepEqual([cb.PB_BACK, cb.url, /^youtube-fail-nochannel\|\d+$/.test(cb.stored.aiapp_socpub_back)], ['youtube-fail-nochannel', '/', true]);
+  cb = back('?q=1');
+  assert.deepEqual([cb.PB_BACK, cb.stored], ['', {}], 'بلا رجوع: لا كتابة');
+  // ردّ بلا relink (خادم أقدم): كما كان — الاسم وحده بلا ضغط
+  p.replies.accounts = { ok: true, on: ['youtube', 'x'], reauth: [], connect: [], why: '', whyBy: {}, who: { youtube: 'Omran Personal' } };
+  p.ctx.pbLoad(); await flush(); await flush();
+  const yt2 = whoEl(label('youtube'));
+  assert.deepEqual([yt2.className, yt2.attrs.role, typeof yt2.onclick, whoEl(label('x'))], ['vmk-pub-who', undefined, 'undefined', undefined]);
+  // الستايل: الحاسوب وحده، يُعرف أنّه يُضغط
+  const css = fs.readFileSync(path.join(root, 'css/modules.css'), 'utf8');
+  assert.match(css, /(?:^|\n)html:not\(\.mobile-ui\) #videoMakerModal \.vmk-pub-who\.is-swap\{[^}]*cursor:pointer[^}]*text-decoration:underline dotted/);
+  assert.match(css, /(?:^|\n)html\.mobile-ui #videoMakerModal \.vmk-pub-who\{display:none\}/, 'الجوّال كما كان');
+});
+
+test('٢٨. v-fb-page-pick: اسم حساب فيسبوك يفتح قائمة الصفحات الممنوحة ليختار المالك صفحة النشر — وصفحة واحدة تفتح الربط مع شرحه، وإنستغرام لا يُمسّ', async () => {
+  const p = panel();
+  p.ctx.location = { href: '', search: '' };
+  const two = [{ id: '111', name: 'OM Ai', cur: true }, { id: '222', name: 'Omran Ai Alshamsi', cur: false }];
+  p.replies.accounts = { ok: true, on: ['instagram', 'facebook', 'youtube'], reauth: [], connect: [], why: '', whyBy: {}, who: { instagram: '@omranaibuilder', facebook: 'OM Ai', youtube: 'Omran AI' }, relink: ['instagram', 'facebook', 'youtube'], fbPages: two };
+  p.replies['meta-connect'] = { ok: true, url: 'https://www.facebook.com/v23.0/dialog/oauth?x=1', host: 'www.facebook.com' };
+  p.replies['net-connect'] = (b) => ({ ok: true, url: 'https://accounts.google.com/o/oauth2/v2/auth?p=' + b.platform, host: 'accounts.google.com' });
+  p.ctx.PB_BACK = ''; // كما في الصفحة: بلا رجوع من ربط (الشريحة لا تحمل تعريفه)
+  p.ctx.pbLoad(); await flush(); await flush();
+  assert.equal(p.els.vdPubMsg.textContent, '', 'سؤال ناجح لا يكتب «ما قدر ينشر» — else كانت معلّقة بشرط الرجوع من الربط');
+  const whoEl = (el) => el.children.find((c) => /(^| )vmk-pub-who( |$)/.test(c.className));
+  const label = (v) => p.els.vdPubPlats.children.find((c) => c.tagName === 'label' && c.children[0].value === v);
+  const pick = () => p.els.vdPubPlats.children.find((c) => c.className === 'vmk-pub-pick');
+  const ev = { preventDefault() {}, stopPropagation() {} };
+  assert.equal(pick(), undefined, 'القائمة مغلقة حتّى يُضغط الاسم');
+  // الضغط على اسم فيسبوك: قائمة لا ربط — لا تبويب ولا سؤال خادم
+  assert.equal(whoEl(label('facebook')).attrs['aria-expanded'], 'false');
+  whoEl(label('facebook')).onclick(ev); await flush();
+  assert.deepEqual([p.ctx.opened.length, p.api.filter((a) => a.op === 'meta-connect').length], [0, 0], 'أكثر من صفحة: لا يُفتح الربط');
+  assert.deepEqual([whoEl(label('facebook')).attrs['aria-expanded'], whoEl(label('instagram')).attrs['aria-expanded']], ['true', undefined], 'القارئ يعرف أنّ القائمة فُتحت — لفيسبوك وحده');
+  const btns = () => pick().children.filter((c) => c.tagName === 'button');
+  assert.deepEqual([pick().attrs.role, pick().attrs['aria-label']], ['group', 'Facebook']);
+  assert.deepEqual(btns().map((b) => [b.textContent, b.className, b.attrs['aria-pressed'] || '', b.disabled, b.type]), [
+    ['OM Ai', 'vmk-pub-pick-b is-cur', 'true', true, 'button'], ['Omran Ai Alshamsi', 'vmk-pub-pick-b', 'false', false, 'button'], ['vdPubSwitch', 'vmk-pub-pick-b is-relink', '', false, 'button']],
+    'أسماء الصفحات بيانات، والحاليّة معلَّمة ومقفلة، وآخرها «غيّر الحساب»');
+  // اختيار الصفحة الثانية: طلب واحد بمعرّفها (ضغطتان = طلب)، ثمّ تُغلق القائمة وتُسأل الحسابات من جديد
+  let release; p.replies['meta-page'] = () => new Promise((r) => { release = r; });
+  const acc0 = p.api.filter((a) => a.op === 'accounts').length;
+  btns()[1].onclick(); btns()[1].onclick(); await flush();
+  assert.deepEqual(p.api.filter((a) => a.op === 'meta-page').map((a) => a.body.id), ['222'], 'ضغطة ثانية والطلب في الطريق: لا طلب ثانٍ');
+  assert.ok(btns().every((b) => b.disabled), 'الأزرار مقفلة أثناء التبديل');
+  p.replies.accounts = Object.assign({}, p.replies.accounts, { who: { instagram: '@omranaibuilder', facebook: 'Omran Ai Alshamsi', youtube: 'Omran AI' }, fbPages: two.map((x) => ({ id: x.id, name: x.name, cur: x.id === '222' })) });
+  release({ ok: true, page: 'Omran Ai Alshamsi' }); await flush(); await flush(); await flush();
+  assert.equal(p.api.filter((a) => a.op === 'accounts').length, acc0 + 1, 'الحسابات تُسأل بعد التبديل');
+  assert.deepEqual([pick(), whoEl(label('facebook')).textContent, whoEl(label('instagram')).textContent], [undefined, 'Omran Ai Alshamsi', '@omranaibuilder'], 'فيسبوك بالصفحة الجديدة، وإنستغرام كما هو');
+  // فشل التبديل: يُقال بسببه والقائمة تبقى مفتوحة بأزرار حيّة
+  whoEl(label('facebook')).onclick(ev); await flush();
+  p.replies['meta-page'] = { ok: false, error: 'no_page' };
+  btns()[0].onclick(); await flush(); await flush();
+  assert.match(p.els.vdPubMsg.textContent, /^vdPubReauth \{"p":"Facebook"\} \(no_page/, 'ليس «ما قدر ينشر»: التبديل ليس نشرًا');
+  assert.deepEqual(btns().map((b) => b.disabled), [false, true, false], 'الحاليّة وحدها مقفلة بعد الفشل');
+  // فيديو فيسبوك ما زال يُعالَج، أو رفع النشر جارٍ: الصفحة لا تُبدَّل تحته (المتابعة بتوكن صفحته) — و«غيّر الحساب» يبقى
+  const mp0 = p.api.filter((a) => a.op === 'meta-page').length;
+  p.ctx.PB.sent.facebook = 'wait'; p.ctx.pbPlats();
+  assert.deepEqual(btns().map((b) => b.disabled), [true, true, false]);
+  btns()[0].onclick(); await flush();
+  delete p.ctx.PB.sent.facebook; p.ctx.PB.busy = true; p.ctx.pbPlats();
+  assert.deepEqual(btns().map((b) => b.disabled), [true, true, false]);
+  btns()[0].onclick(); await flush();
+  assert.equal(p.api.filter((a) => a.op === 'meta-page').length, mp0, 'لا طلب تبديل ونشر فيسبوك جارٍ');
+  p.ctx.PB.busy = false; p.ctx.pbPlats();
+  // نشر انتهى ورسالته قائمة، وانقطع طلب التبديل: نتيجة النشر لا تُغطّى
+  p.ctx.PB.rows = { facebook: { platform: 'facebook', state: 'ok' } }; p.els.vdPubMsg.textContent = 'vdPubDone';
+  p.replies['meta-page'] = () => Promise.reject(new Error('net'));
+  btns()[0].onclick(); await flush(); await flush();
+  assert.deepEqual([p.els.vdPubMsg.textContent, btns().map((b) => b.disabled)], ['vdPubDone', [false, true, false]]);
+  p.ctx.PB.rows = {}; p.els.vdPubMsg.textContent = '';
+  btns()[0].onclick(); await flush(); await flush();
+  assert.match(p.els.vdPubMsg.textContent, /^vdPubFail \(/, 'بلا نشر قائم: انقطاع الطلب يُقال');
+  // «غيّر الحساب» آخر القائمة: يشرح أنّ النشر للصفحات ثمّ يفتح الربط في تبويب، وتُغلق القائمة
+  btns()[2].onclick(); await flush(); await flush();
+  assert.deepEqual([pick(), p.ctx.opened.length, p.api.filter((a) => a.op === 'meta-connect').length, p.ctx.opened[0].location.href], [undefined, 1, 1, 'https://www.facebook.com/v23.0/dialog/oauth?x=1']);
+  // إنستغرام ويوتيوب: الاسم يفتح الربط كما كان (لا قائمة)
+  whoEl(label('youtube')).onclick(ev); await flush(); await flush();
+  assert.deepEqual([pick(), p.api.filter((a) => a.op === 'net-connect').length], [undefined, 1]);
+  // صفحة واحدة (أو خادم أقدم بلا fbPages): الاسم يشرح ثمّ يفتح الربط — لا قائمة فارغة
+  const q = panel();
+  q.ctx.location = { href: '', search: '' };
+  q.replies.accounts = { ok: true, on: ['facebook'], reauth: [], connect: [], why: '', whyBy: {}, who: { facebook: 'OM Ai' }, relink: ['facebook'] };
+  q.replies['meta-connect'] = { ok: true, url: 'https://www.facebook.com/v23.0/dialog/oauth?x=2', host: 'www.facebook.com' };
+  q.ctx.pbLoad(); await flush(); await flush();
+  const fb = q.els.vdPubPlats.children.find((c) => c.tagName === 'label' && c.children[0].value === 'facebook');
+  whoEl(fb).onclick(ev);
+  assert.equal(q.els.vdPubMsg.textContent, 'vdPubFbPages', 'يُقال أوّلًا: النشر التلقائيّ للصفحات، اختر صفحاتك عند فيسبوك');
+  await flush(); await flush();
+  assert.deepEqual([q.ctx.opened.length, q.api.filter((a) => a.op === 'meta-connect').length, q.els.vdPubPlats.children.some((c) => c.className === 'vmk-pub-pick')], [1, 1, false]);
+  // رجع من نافذة فيسبوك وما زالت صفحة واحدة: الشرح باقٍ (كان يُمسح لحظة الرجوع فلا يُقرأ أبدًا)
+  q.ctx.PB_BACK = '';
+  q.ctx.listeners.focus(); await flush(); await flush();
+  assert.deepEqual([q.els.vdPubMsg.textContent, q.els.vdPubPlats.children.some((c) => c.className === 'vmk-pub-pick')], ['vdPubFbPages', false]);
+  // ربط ثانٍ منح صفحتين: القائمة تُفتح له وحدها عند الرجوع، والشرح يزول (أدّى غرضه)
+  whoEl(q.els.vdPubPlats.children.find((c) => c.tagName === 'label' && c.children[0].value === 'facebook')).onclick(ev); await flush(); await flush();
+  q.replies.accounts = Object.assign({}, q.replies.accounts, { fbPages: [{ id: '111', name: 'OM Ai', cur: true }, { id: '222', name: 'Omran Ai Alshamsi', cur: false }] });
+  q.ctx.listeners.focus(); await flush(); await flush();
+  const qPick = q.els.vdPubPlats.children.find((c) => c.className === 'vmk-pub-pick');
+  assert.deepEqual([q.els.vdPubMsg.textContent, !!qPick, qPick && qPick.children.filter((c) => c.tagName === 'button').map((b) => b.textContent)], ['', true, ['OM Ai', 'Omran Ai Alshamsi', 'vdPubSwitch']]);
+  // سؤال لاحق لا يعيد فتح قائمة أغلقها المالك، وفيديو جديد يمسح الشرح المعلّق
+  whoEl(q.els.vdPubPlats.children.find((c) => c.tagName === 'label' && c.children[0].value === 'facebook')).onclick(ev); await flush();
+  q.ctx.pbLoad(); await flush(); await flush();
+  assert.equal(q.els.vdPubPlats.children.some((c) => c.className === 'vmk-pub-pick'), false);
+  q.ctx.PB.fbHint = true; q.ctx.pbNewVideo(); assert.equal(q.ctx.PB.fbHint, false);
+  // الشرح ينتظر ربط فيسبوك فُتح فعلًا وحده: نافذة محجوبة أو رفض الخادم لا يتركانه معلّقًا، وربط منصّة أخرى يمسحه
+  const z = panel();
+  z.ctx.location = { href: '', search: '' }; z.ctx.PB_BACK = '';
+  z.replies.accounts = { ok: true, on: ['facebook', 'youtube'], reauth: [], connect: [], why: '', whyBy: {}, who: { facebook: 'OM Ai', youtube: 'Omran AI' }, relink: ['facebook', 'youtube'] };
+  z.replies['net-connect'] = (b) => ({ ok: true, url: 'https://accounts.google.com/o/oauth2/v2/auth?p=' + b.platform, host: 'accounts.google.com' });
+  z.ctx.pbLoad(); await flush(); await flush();
+  const zWho = (v) => whoEl(z.els.vdPubPlats.children.find((c) => c.tagName === 'label' && c.children[0].value === v));
+  z.ctx.blockPopup = true; zWho('facebook').onclick(ev); await flush(); await flush();
+  assert.deepEqual([z.els.vdPubMsg.textContent, !!z.ctx.PB.fbHint, !!z.ctx.PB.fbAsk], ['vdPubFail (popup)', false, false], 'نافذة محجوبة: لا شرح معلّق');
+  z.ctx.blockPopup = false; z.replies['meta-connect'] = { ok: false, error: 'no_key' };
+  zWho('facebook').onclick(ev); await flush(); await flush();
+  assert.deepEqual([!!z.ctx.PB.fbHint, !!z.ctx.PB.fbAsk], [false, false], 'الخادم رفض فتح الربط: لا شرح معلّق');
+  z.replies['meta-connect'] = { ok: true, url: 'https://www.facebook.com/v23.0/dialog/oauth?x=3', host: 'www.facebook.com' };
+  zWho('facebook').onclick(ev); await flush(); await flush();
+  assert.equal(z.ctx.PB.fbHint, true, 'تبويب فيسبوك فُتح: الشرح ينتظر الرجوع');
+  z.ctx.listeners.storage({ key: 'aiapp_socpub_back', newValue: 'fail-denied|1' }); await flush(); await flush();
+  assert.deepEqual([/^vdPubReauth /.test(z.els.vdPubMsg.textContent), z.ctx.PB.fbHint], [true, false], 'ربط فشل: خطؤه يُقال والشرح يسقط معه');
+  zWho('facebook').onclick(ev); await flush(); await flush();
+  assert.equal(z.ctx.PB.fbHint, true);
+  zWho('youtube').onclick(ev); await flush(); await flush();
+  assert.equal(z.ctx.PB.fbHint, false, 'ربط يوتيوب بعده: شرح فيسبوك لا يظهر عند رجوعه');
+  z.ctx.listeners.storage({ key: 'aiapp_socpub_back', newValue: 'youtube-ok|2' }); await flush(); await flush();
+  assert.equal(z.els.vdPubMsg.textContent, '');
+  // أثناء نشر قائم: الشرح لا يغطّي رسالة النشر، والربط يُفتح
+  q.ctx.PB.busy = true; q.els.vdPubMsg.textContent = 'vdPubUp';
+  whoEl(fb).onclick(ev); await flush(); await flush();
+  assert.deepEqual([q.els.vdPubMsg.textContent, q.ctx.opened.length], ['vdPubUp', 2]);
+  q.ctx.PB.busy = false;
+  // الجوّال كما كان: القائمة محصورة بالحاسوب
+  const css = fs.readFileSync(path.join(root, 'css/modules.css'), 'utf8');
+  assert.match(css, /(?:^|\n)html:not\(\.mobile-ui\) #videoMakerModal \.vmk-pub-pick\{[^}]*flex-basis:100%/);
+  assert.match(css, /(?:^|\n)html\.mobile-ui #videoMakerModal \.vmk-pub-pick\{display:none\}/);
 });

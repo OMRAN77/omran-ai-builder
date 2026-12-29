@@ -117,7 +117,7 @@ test('٥. النصوص بالـ14 لغة وبلا اسم مزوّد', () => {
 });
 
 test('٦. الحزمة مبنيّة، والترتيب: الوصف ← السطر ← البطاقات ← المطويّ', () => {
-  const b = read('js/app.bundle.js');
+  const b = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(b.includes("box.id = 'cxStart'"), 'الجزء داخل الحزمة');
   assert.ok(b.includes("box.id = 'cxBrief'"), 'الطبقة ١ داخل الحزمة');
   // السطر يُدرج بعد الوصف، والبطاقات بعد السطر، والمطويّ بعد البطاقات

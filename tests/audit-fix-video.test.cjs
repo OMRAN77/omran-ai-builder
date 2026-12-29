@@ -519,9 +519,10 @@ test('cli-video-6 (ب): سطور «المحرّك مزدحم، إعادة الم
 
 test('srv-video-4 (د): الواجهة تعرض حدّ اليوم بنصّ الـ١٤ لغة القائم (portraitLimitReached) لا «تعذّر التحليل»', () => {
   const s = read('js/app-32-video-watch.js');
-  const fn = s.slice(s.indexOf('function errText(d){'), s.indexOf('var lastWatch'));
+  const fn = s.slice(s.indexOf('function errText(d, att){'), s.indexOf('/* v-owner-solo-all'));
   const box = { t: (k) => 'T:' + k };
-  vm.runInNewContext(fn + '\nthis.errText = errText;', box);
+  vm.runInNewContext(s.slice(s.indexOf('function tx('), s.indexOf('function isVideoFile(')) + fn + '\nthis.errText = errText;', box);
   assert.equal(box.errText({ error: 'limit' }), 'T:portraitLimitReached');
   assert.equal(box.errText({ error: 'failed' }), 'T:vwFailed');
+  assert.equal(box.errText({ error: 'failed' }, { isAudioClip: true }), 'T:auFailed');
 });
