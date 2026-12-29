@@ -171,7 +171,7 @@ const NOV4 = ['lonelywalk', 'chestroll', 'babysway', 'panelcut'];
 test('١٠. ترندات نوفمبر الأربعة: آخر القائمة، ١٤ لغة، صورة واحدة، تصنيفها، على وصف مصادرها، وبلا أسماء حقيقيّة', () => {
   const keys = D.trends.map((t) => t.key);
   assert.ok(keys.length >= 75, 'عدد الترندات: ' + keys.length);
-  assert.deepEqual(keys.slice(-4), NOV4, 'آخر القائمة بالترتيب');
+  assert.deepEqual(keys.slice(keys.indexOf(NOV4[0]), keys.indexOf(NOV4[0]) + 4), NOV4, 'متتالية بالترتيب'); // v-trend-shark: ترند بعدها
   const TP = require('../api/_lib/trend-people.js');
   /* أسماء تحرّكت عليها هذه الموجات (أغانٍ، فنّانون، علامات، أدوات) — لا تُكتب في قالب ولا بطاقة */
   const BANNED = /\b(Mi Chico|Michico|Goja|Derulo|Melody|Prada|Kai Angel|KANA|Kunwaro|Last Call|Yordan|Viggle|Kling|Seedance|CapCut|TikTok|devil)\b/i;
@@ -211,4 +211,37 @@ test('١٠. ترندات نوفمبر الأربعة: آخر القائمة، ١
   for (const re of [/selfie in a bedroom at home/, /lip-syncs/, /both index fingers beside the top of the head/, /two plain white panels shut/, /cuts to part two and their outfit changes/, /windy city street at night/, /oversized black leather jacket over modest clothes/]) assert.match(TRENDS.panelcut.prompt, re);
   /* عيد الاتحاد قائم ولم يُكرَّر */
   assert.ok(TRENDS.nationalday && keys.filter((k) => /national/i.test(k)).length === 1);
+});
+
+/* v-trend-shark (المالك ١٥ ديسمبر بعد صورة سيلفي مع قرش ولوحة «أنواع القرش»: «قرش الحوت سوّه… نوعين او ثلاث يسبح مع القرش وتخليهم
+   بدون ملابس، واذا طلب الشخص لبس حجاب او غيره بيكتب في الترند»): سيلفي تحت الماء مع ثلاثة أسماك قرش. «بدون ملابس» = لبس سباحة لا عري،
+   والخانة الاختياريّة «اكتب اللي تبيه» (USER DIRECTION) تغلب اللبس؛ وما على الرأس (حجاب، غترة) يبقى من الصورة بقفل الإطار. */
+test('١١. سباحة مع القرش: آخر القائمة، ١٤ لغة رسميّة، صورة واحدة، إطار الشخص وحده، ثلاثة أنواع بسلام، ولبس السباحة يغلبه توجيه المستخدم', () => {
+  const keys = D.trends.map((t) => t.key);
+  assert.equal(keys[keys.length - 1], 'sharkswim');
+  assert.equal(new Set(keys).size, keys.length, 'بلا مفتاح مكرّر');
+  const c = D.trends.find((t) => t.key === 'sharkswim'), T = TRENDS.sharkswim;
+  const TP = require('../api/_lib/trend-people.js');
+  assert.equal(c.engine, T.engine); assert.equal(c.ratio, '720:1280'); assert.equal(c.photo, 'req'); assert.equal(c.kind, 'none'); assert.equal(c.maxPeople, 1);
+  assert.ok(TP.SOLO_FRAME_TRENDS.has('sharkswim') && TP.SINGLE_SUBJECT_TRENDS.has('sharkswim') && TP.ALONE_SCENE_TRENDS.has('sharkswim'));
+  assert.ok(!TP.OMNI_MORPH_TRENDS.has('sharkswim') && !TP.AGE_SHIFT_TRENDS.has('sharkswim') && !TP.MULTI_SHOT_TRENDS.has('sharkswim'));
+  assert.equal(c.title.ar, 'سباحة مع القرش');
+  for (const l of LANGS) {
+    assert.ok(c.title[l] && c.sub[l], 'sharkswim/' + l);
+    assert.doesNotMatch(c.title[l] + c.sub[l], /[\u200c\u200d]/, 'sharkswim/' + l + ': حرف رابط خفيّ');
+    assert.doesNotMatch(c.title[l] + ' ' + c.sub[l], /مجّان|مجان|ببلاش|\bfree\b|\$/i);
+  }
+  assert.doesNotMatch(c.title.hi + c.sub.hi, /तुम/); assert.doesNotMatch(c.title.bn + c.sub.bn, /তুমি|তোমা/);
+  assert.doesNotMatch(c.title.ne + c.sub.ne, /तिमी|तिम्रो/); assert.doesNotMatch(c.title.ml + c.sub.ml, /(^|\s)നീ(\s|$)|നിന്റെ|നിന്നെ/);
+  assert.ok(T.prompt.length <= 700);
+  for (const re of [/whale shark/, /hammerhead shark/, /tiger shark/, /pass peacefully/, /one continuous shot/, /selfie/, /face large and clearly lit/, /No diving mask over the face/,
+    /simple swimwear \(swim shorts or a swimsuit\) unless the user direction names other clothing, such as a hijab or a wetsuit, then exactly that/]) assert.match(T.prompt, re);
+  assert.doesNotMatch(T.prompt + ' ' + T.preview.frame, /naked|nude|topless|blood|bite|attack/i, 'لبس سباحة لا عري، وبلا عنف');
+  assert.match(T.preview.frame, /whale shark/);
+  /* توجيه المستخدم يصل الأمر كاملًا على مسار الترندات الحقيقيّ (veo-create: سقف ٢٦٠٠ ناقص قفل الإطار) — حتّى أطول توجيه (٤٠٠ حرف) */
+  const cap = 2600 - TP.FRAME_LOCK.length;
+  const ask = 'لابسة حجاب وبدلة سباحة كاملة ' + 'x'.repeat(360);
+  const built = require('../api/_lib/video-trends.js').buildTrendPrompt('sharkswim', { extra: ask, hasImage: true, people: 1 }, { cap });
+  assert.ok(built.prompt.includes('USER DIRECTION') && built.prompt.includes(ask), 'التوجيه كاملًا');
+  assert.ok(built.prompt.length + TP.FRAME_LOCK.length <= 2600);
 });

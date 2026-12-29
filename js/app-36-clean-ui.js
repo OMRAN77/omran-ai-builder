@@ -46,6 +46,12 @@
      فالتنظيف داخله = لا إطار بالإيموجي أبدًا، في كلّ نصّ يُكتب بإيموجي لا هذا الزرّ وحده. */
   var queue = [];
   function flush(){ var q = queue; queue = []; q.forEach(walk); }
+  /* v-genw-order (المالك ٩ ديسمبر «الفيديوات ماتشتغل»): بطاقة انتظار التوليد تعرف الانشغال من إيموجي سطر الحالة («🚀 جاري…»)،
+     ومراقبها كان يُنشأ قبل هذا فيقرأ النصّ الخامّ أوّلًا. v-late-2 نقل app-34 إلى الحزمة المؤجّلة فصار مراقبها بعد هذا — والمراقبون
+     يُنادَون بترتيب إنشائهم — فلا ترى إلّا النصّ المنظَّف: لا بطاقة في صانع الفيديو والأنماط والأزياء والاستوديو والديكور منذ ١ ديسمبر.
+     من يحتاج النصّ قبل التنظيف يسجّل قارئه هنا، فيُنادى قبل flush أيًّا كان ترتيب التحميل. */
+  var preClean = window.__omPreClean = window.__omPreClean || [];
+  function readRaw(){ for(var i = 0; i < preClean.length; i++){ try{ preClean[i](); }catch(e){ __swallow(e, 'clean-ui:pre-clean'); } } }
   function schedule(n){ queue.push(n); }
   function start(){
     if(!document.body) return;
@@ -57,6 +63,7 @@
           else if(m.type === 'characterData') schedule(m.target);
           else if(m.type === 'attributes') schedule(m.target);
         });
+        readRaw(); /* v-genw-order: قبل أن يُقصّ الإيموجي */
         flush(); /* قبل الرسم */
       }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title', 'aria-label'] });
     }catch(e){ __swallow(e, 'clean-ui:observer'); }

@@ -107,6 +107,6 @@ test('٥. الواجهة العربيّة كما كانت حرفًا: «تعذّ
 
 test('٦. oneClip يحمل failureCode من الاستطلاع إلى errText، والحزمة مبنيّة من الجزء', () => {
   assert.match(SRC, /if\(sj && sj\.status === 'FAILED'\) throw Object\.assign\(new Error\(sj\.failure \|\| sj\.error \|\| 'failed'\), \{ failureCode: sj\.failureCode \|\| '' \}\);/);
-  const bundle = fs.readFileSync(path.join(ROOT, 'js', 'app.bundle.js'), 'utf8');
+  const bundle = (fs.readFileSync(path.join(ROOT, 'js', 'app.bundle.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'js', 'app.late.js'), 'utf8'));
   assert.ok(bundle.includes("return (fc === 'safety' && W('vidRejected')) || (fc === 'failed' && W('vidBusy')) || ui('fail');"), 'npm run bundle');
 });

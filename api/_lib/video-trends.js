@@ -908,6 +908,18 @@ const TRENDS = {
      "frame": "photorealistic vertical night still on a windy city street with glass towers and traffic lights: a confident young woman in a headscarf and an oversized black leather jacket over modest clothes walking toward the camera, one hand on the jacket collar",
      "gender": "w"
    }
+ },
+ "sharkswim": {
+  "engine": "veo",
+  "ratio": "720:1280",
+  "photo": "req",
+  "kind": "none",
+  "prompt": "Underwater selfie video in one continuous shot, clear turquoise sea over a coral reef, sunlight shafts from the surface: the person from the reference image swims holding the camera at arm's length, smiling at the lens, their face large and clearly lit. They wear simple swimwear (swim shorts or a swimsuit) unless the user direction names other clothing, such as a hijab or a wetsuit, then exactly that. Calmly gliding past them: a huge spotted whale shark right beside them, a hammerhead shark and a striped tiger shark behind. They give a thumbs up as the sharks pass peacefully. No diving mask over the face, photorealistic, calm underwater sound.",
+  "scenes": null,
+  "preview": {
+   "frame": "photorealistic vertical underwater selfie in clear turquoise water over a coral reef with sun rays from above: a smiling young man in swim shorts giving a thumbs up, a huge spotted whale shark gliding right beside him and a hammerhead shark behind",
+   "gender": "m"
+  }
  }
 };
 /* v-trend-extra: الحدّ ٢٤٠ ← ٤٠٠ — المالك يكتب أكثر من جملة («دمج الكلمات») */

@@ -34,6 +34,10 @@ const REQ_RE = /^[A-Za-z0-9_-]{6,80}$/;
 const PENDING = ['queued', 'pending', 'processing', 'retryable']; // retryable: فشل والخدمة تعيد المحاولة بنفسها — لم يُحسم
 const PRE_SEND = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'UND_ERR_CONNECT_TIMEOUT']; // الطلب ما خرج أصلًا
 const fileKey = (id) => 'socpub:file:' + id;
+/* v-socpub-paused: خدمة النشر أوقفت الحساب (٤٠٢ — دفعة لم تمرّ): منصّاتها ليست «موصولة» يومًا كاملًا، فلا تُعرض ✓ على ما لن ينزل
+   ويظهر مدخل الربط المباشر لما له ربط مباشر. نشر تقبله الخدمة يمحو العلامة. */
+const PAUSED = 'socpub:paused';
+const PAUSED_TTL = 86400;
 const sentKey = (v, p) => 'socpub:sent:' + v + ':' + p; // المنصّة p أخذت الفيديو v بالطلب المخزَّن قيمةً
 const reqKey = (r) => 'socpub:req:' + r; // وقت الطلب وقبول الخدمة له: «لا طلب» في المهلة = ينتظر، وبعدها = ما وصل
 const seenKey = (r) => 'socpub:seen:' + r; // الخدمة أرت الطلب حيًّا مرّة: غيابه بعدها نسيان لا ضياع
@@ -44,6 +48,27 @@ const lc = (v) => String(v == null ? '' : v).trim().toLowerCase();
 const norm = (p) => { const q = lc(p); return q === 'twitter' ? 'x' : q; };
 const fail = (res, status, error, extra) => res.status(status).json(Object.assign({ ok: false, error }, extra || {}));
 const upKey = () => String(process.env.UPLOAD_POST_API_KEY || '').trim();
+const BOT_USER = 'omaisocial'; // اسم حساب البوت كما في scripts/social-bot.mjs (BOT_USER)
+const BOT_OPS = ['target', 'publish', 'status', 'accounts', 'bot-log'];
+/* v-bot-direct: سجلّ حلقات البوت في KV بدل سجلّ خدمة النشر — بالشكل الذي يقرؤه البوت (external_id, upload_timestamp, post_title)، ٥٠٠ صفّ */
+const BOT_LOG = 'socbot:history';
+const EXT_RE = /^(omai-ep-\d{1,4}(-(site|video|styles))?|mira-[a-z0-9:-]{1,40})$/;
+async function botLog(res, body) {
+  const { kvPipeline } = require('./kv.js');
+  const a = body.add;
+  if (a && typeof a === 'object') {
+    const ext = String(a.external_id || '');
+    if (!EXT_RE.test(ext)) return fail(res, 400, 'bad_id');
+    const urls = {};
+    for (const [k, v] of Object.entries(a.urls && typeof a.urls === 'object' ? a.urls : {})) if (PLATFORMS.concat('linkedin').includes(k) && isHttps(v)) urls[k] = String(v).slice(0, 300);
+    const row = { external_id: ext, upload_timestamp: new Date().toISOString(), post_title: cut(String(a.post_title || ''), 600), success: true, urls };
+    await kvPipeline([['RPUSH', BOT_LOG, JSON.stringify(row)], ['LTRIM', BOT_LOG, '-500', '-1']]);
+    return res.status(200).json({ ok: true });
+  }
+  const r = await kvPipeline([['LRANGE', BOT_LOG, '0', '-1']]);
+  const items = (Array.isArray(r[0]) ? r[0] : []).map((x) => { try { return JSON.parse(x); } catch (e) { return null; } }).filter(Boolean); // صفّ تالف يُترك
+  return res.status(200).json({ ok: true, items });
+}
 const upUser = () => String(process.env.UPLOAD_POST_USER || 'omranaibuilder').trim();
 const falKey = () => String(process.env.FAL_KEY || '').trim();
 
@@ -149,28 +174,55 @@ async function accounts(res, key) {
   const profs = r.j.profiles || (r.j.profile ? [r.j.profile] : []);
   const prof = profs.find((p) => p && p.username === upUser()) || null;
   if (!prof) return fail(res, 404, 'no_profile');
-  return res.status(200).json(Object.assign({ ok: true }, accountsOf(prof.social_accounts || {})));
+  const a = accountsOf(prof.social_accounts || {});
+  if (await kvGetRaw(PAUSED)) return res.status(200).json({ ok: true, on: [], reauth: a.reauth.concat(a.on), paused: true });
+  return res.status(200).json(Object.assign({ ok: true }, a));
+}
+
+/* v-socpub-bridge: مزوّد التخزين المؤقّت رفض (٤٠٣ — حسابه موقوف) فلم يبلغ النشر أيّ منصّة. الاحتياط جسر المالك نفسه:
+   تذكرة رفع قصيرة العمر (HMAC بسرّ الجسر، لاسم عشوائيّ وحجم محدّد — نفس صيغة cc-bridge/pub.mjs)، والمنصّات تقرأ الملفّ من الاسم نفسه. */
+const brSecret = () => String(process.env.CC_BRIDGE_SECRET || '').trim();
+const brBase = () => String(process.env.DIRECTOR_BRIDGE_URL || process.env.CC_BRIDGE_URL || '').trim().replace(/\/+$/, '');
+const bridgeCfg = () => { const secret = brSecret(), base = brBase(); return secret && isHttps(base) ? { secret, base } : null; };
+const UP_TICKET_MS = 2 * 3600 * 1000;
+function upTicket(name, size, secret, exp) {
+  const p = Buffer.from(JSON.stringify({ n: name, s: size, exp: exp || (Date.now() + UP_TICKET_MS) })).toString('base64url');
+  return p + '.' + crypto.createHmac('sha256', String(secret)).update('pub.' + p).digest('base64url');
+}
+async function falTarget(fk, ctype, ext) {
+  const life = JSON.stringify({ expiration_duration_seconds: FILE_TTL });
+  let r = null, d = null;
+  try {
+    r = await fetch(INITIATE, {
+      method: 'POST',
+      headers: { Authorization: 'Key ' + fk, 'Content-Type': 'application/json', 'X-Fal-Object-Lifecycle': life, 'X-Fal-Object-Lifecycle-Preference': life },
+      body: JSON.stringify({ file_name: 'om-' + crypto.randomBytes(8).toString('hex') + '.' + ext, content_type: ctype }),
+    });
+    d = r.ok ? await r.json().catch(() => null) : null;
+  } catch (e) { require('./_swallow.js').swallow(e, 'socpub:storage'); } // انقطاع = كرفض: يجرَّب الاحتياط
+  if (!d || !isHttps(d.upload_url) || !isHttps(d.file_url)) return { ok: false, status: r ? r.status : 0 };
+  return { ok: true, up: d.upload_url, file: d.file_url };
 }
 
 async function target(res, body) {
-  const fk = falKey();
-  if (!fk) return fail(res, 503, 'no_storage');
+  const fk = falKey(), br = bridgeCfg();
+  if (!fk && !br) return fail(res, 503, 'no_storage');
   const ctype = String(body.type || '').toLowerCase().split(';')[0].trim();
   const ext = TYPES[ctype];
   const size = Number(body.size);
   if (!ext) return fail(res, 400, 'bad_type');
   if (!(size > 0) || size > MAX_BYTES) return fail(res, 413, 'too_big', { maxMB: MAX_BYTES / 1048576 });
-  const life = JSON.stringify({ expiration_duration_seconds: FILE_TTL });
-  const r = await fetch(INITIATE, {
-    method: 'POST',
-    headers: { Authorization: 'Key ' + fk, 'Content-Type': 'application/json', 'X-Fal-Object-Lifecycle': life, 'X-Fal-Object-Lifecycle-Preference': life },
-    body: JSON.stringify({ file_name: 'om-' + crypto.randomBytes(8).toString('hex') + '.' + ext, content_type: ctype }),
-  });
-  const d = r.ok ? await r.json().catch(() => null) : null;
-  if (!d || !isHttps(d.upload_url) || !isHttps(d.file_url)) return fail(res, 502, 'storage', { status: r.status });
+  let t = fk ? await falTarget(fk, ctype, ext) : { ok: false, status: 0 };
+  let via = '';
+  if (!t.ok && br) {
+    const name = crypto.randomBytes(16).toString('hex') + '.' + ext;
+    t = { ok: true, up: br.base + '/pub/' + name + '?t=' + upTicket(name, size, br.secret), file: br.base + '/pub/' + name };
+    via = 'bridge';
+  }
+  if (!t.ok) return fail(res, 502, 'storage', { status: t.status });
   const id = crypto.randomBytes(12).toString('hex');
-  await kvSetRaw(fileKey(id), d.file_url, FILE_TTL);
-  return res.status(200).json({ ok: true, id, up: d.upload_url, ctype });
+  await kvSetRaw(fileKey(id), t.file, FILE_TTL);
+  return res.status(200).json(Object.assign({ ok: true, id, up: t.up, ctype }, via ? { via } : {}));
 }
 
 async function publish(res, body, key) {
@@ -261,6 +313,7 @@ async function publish(res, body, key) {
     // الإرسال) و408/409 فقد يكون الطلب وصل وأُنشئ — وثائق الخدمة: لا تُعِد بعد مهلة — فلا تحرير: «غير متأكّد» والاستطلاع يحسم.
     if (r.status >= 400 && r.status < 500 && r.status !== 408 && r.status !== 409) {
       await release();
+      if (r.status === 402) await kvSetRaw(PAUSED, '1', PAUSED_TTL).catch((e) => logErr('paused', e)); // v-socpub-paused
       return fail(res, 502, r.status === 429 ? 'limit' : 'publish', { status: r.status, detail: cut(String(r.j.message || r.j.error || ''), 160) });
     }
     return res.status(200).json({ ok: true, request: reqId, unsure: true, already, held: hold });
@@ -268,6 +321,7 @@ async function publish(res, body, key) {
   // قبلته الخدمة صراحةً: غيابه عندها لاحقًا (نسيان) لا يحرّر حجوزه أبدًا
   const accepted = JSON.stringify({ at, id, v: vid, p: send, ok: 1 });
   await kvSetRaw(reqKey(reqId), accepted, SENT_TTL);
+  await kvDel(PAUSED).catch((e) => logErr('paused', e)); // v-socpub-paused: قبلت = عادت
   const got = String(r.j.request_id || '');
   const request = REQ_RE.test(got) ? got : reqId;
   if (request !== reqId) {
@@ -289,9 +343,45 @@ async function status(res, body, key) {
   return res.status(200).json(Object.assign({ ok: true }, statusOf(r.j)));
 }
 
+/* v-socpub-trace (المالك ٢٧ نوفمبر: «ماينشر على المواقع… افحص»): سبب الفشل كان يذهب للوحة وحدها، فالسجلّ فارغ ولا يُفحص النشر إلّا بلقطة
+   شاشة. الآن كلّ ردّ للوحة يُسجَّل سطرًا: الإجراء والحالة والخطأ ونتيجة كلّ منصّة برمزها — بلا روابط ولا توكنات ولا نصّ المنشور. */
+const clip = (v) => String(v == null ? '' : v).replace(/https?:\/\/\S+/g, '<url>').replace(/[\r\n]+/g, ' ').slice(0, 80);
+/* v-socnet-hint: السطر يحمل رمز كلّ منصّة وحده — نصّ المنصّة (حتّى ١٠٠ حرف) كان يأكل الثمانين فتسقط رموز المنصّات التالية؛ النصّ في سطر [social-net] */
+const whyCodes = (w) => { const o = {}; for (const [k, v] of Object.entries(w && typeof w === 'object' ? w : {})) o[k] = String(v == null ? '' : v).split(' ')[0]; return o; };
+function traceLine(op, code, b) {
+  const o = b && typeof b === 'object' ? b : {};
+  const parts = ['op=' + clip(op), 'code=' + code, 'ok=' + !!o.ok];
+  if (o.error) parts.push('error=' + clip(o.error), 'status=' + clip(o.status), 'detail=' + clip(o.detail));
+  if (Array.isArray(o.on)) parts.push('on=' + o.on.join(','), 'reauth=' + (o.reauth || []).join(','), 'why=' + clip(JSON.stringify(whyCodes(o.whyBy))));
+  if (o.request) parts.push('req=' + clip(o.request));
+  if (Array.isArray(o.already) && o.already.length) parts.push('already=' + o.already.join(','));
+  if (o.state) parts.push('state=' + clip(o.state));
+  if (o.via) parts.push('via=' + clip(o.via)); // v-socpub-bridge: أيّ تخزين أخذ الملفّ
+  if (o.note) parts.push('note=' + clip(o.note)); // v-socpub-note: أين وقف المتصفّح قبل أن يصل النشر
+  if (Array.isArray(o.results)) parts.push('results=' + o.results.map((x) => clip(x.platform) + ':' + clip(x.state) + (x.error ? '(' + clip(x.error) + ')' : '')).join(','));
+  return '[socpub] ' + parts.join(' ');
+}
+function traceRes(res, op) {
+  let code = 200;
+  const st = res.status, js = res.json;
+  res.status = function (c) { code = c; return st.call(this, c); };
+  res.json = function (b) {
+    try { console.log(traceLine(op, code, b)); } catch (e) { require('./_swallow.js').swallow(e, 'socpub:trace'); } // السجلّ لا يكسر الردّ
+    return js.call(this, b);
+  };
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') { res.status(204).end(); return; }
+  const direct = require('./social-direct.js'); // v-social-direct: النشر المباشر بلا وسيط — ساكت ما لم تُضبط مفاتيح Meta
+  if (req.method === 'GET' && String((req.query && req.query.op) || '') === 'meta-cb' && direct.configured()) {
+    try { return await direct.callback(req, res); } catch (e) { console.error('[social-publish] meta-cb: ' + String((e && e.message) || e).slice(0, 200)); return fail(res, 503, 'retry'); }
+  }
+  // v-social-net: رجوع LinkedIn ويوتيوب وتيك توك (‎/api/social-cb يُعاد كتابته إلى هنا)
+  if (req.method === 'GET' && String((req.query && req.query.op) || '') === 'net-cb' && direct.net.any()) {
+    try { return await direct.net.callback(req, res); } catch (e) { console.error('[social-publish] net-cb: ' + String((e && e.message) || e).slice(0, 200)); return fail(res, 503, 'retry'); }
+  }
   if (req.method !== 'POST') return fail(res, 405, 'method');
   let body = req.body;
   if (!body || typeof body === 'string') { try { body = JSON.parse(body || '{}'); } catch (e) { body = {}; } }
@@ -299,11 +389,35 @@ module.exports = async (req, res) => {
   req.body = body;
   const user = sessionUser(tokenOf(req));
   if (!user) return fail(res, 401, 'auth');
-  if (!isOwnerName(user)) return fail(res, 403, 'owner_only');
   const op = String((req.query && req.query.op) || body.op || '');
+  /* v-bot-direct (المالك ٢ ديسمبر: «نعم» — البوت ينشر من ربط المالك المباشر بدل خدمة النشر): حساب البوت ينشر في حسابات المالك الموصولة مباشرة،
+     بشرطين: اسمه اسم البوت، وهو في قائمة VIP (لا يدخلها إلّا المالك أو مفتاح المراقب) — فاسم البوت وحده لا يكفي لو حُذف حسابه وسجّله غيره.
+     عمليّاته محصورة: رفع، نشر، حالة، الموصول، وسجلّ الحلقات. الربط وفكّه للمالك وحده، ولا طريق قديم (خدمة النشر) للبوت. */
+  const bot = !isOwnerName(user) && lc(user) === BOT_USER && BOT_OPS.includes(op) && await require('./_vip.js').isVip(user).catch(() => false);
+  if (!isOwnerName(user) && !bot) return fail(res, 403, 'owner_only');
+  traceRes(res, op); // v-socpub-trace: كلّ ردّ للوحة يُسجَّل ملخّصًا — بلا رابط ولا مفتاح
   try {
+    // v-socpub-note: اللوحة تبلّغ أين وقفت قبل الخادم (بلا نصّ، رفع ما اكتمل، إلغاء) — مرحلة ورمز، لا رابط ولا نصّ المنشور
+    if (op === 'note') return res.status(200).json({ ok: true, note: String(body.stage || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 24) + ':' + clip(body.why) });
     if (op === 'target') return await target(res, body);
-    const key = upKey();
+    if (op === 'bot-log') return await botLog(res, body);
+    const key = bot ? '' : upKey();
+    if (direct.active()) {
+      // ردّ الطريق القديم يُلتقط بدل أن يُرسل، فيُضمّ إلى المباشر في ردّ واحد
+      const cap = () => ({ code: 200, body: null, status(c) { this.code = c; return this; }, json(o) { this.body = o; return this; }, setHeader() {} });
+      if (op === 'meta-connect' && direct.configured()) return await direct.connect(res, user);
+      if (op === 'meta-page' && direct.configured()) return await direct.pickPage(res, body); // v-fb-page-pick: المالك وحده (البوت خارج BOT_OPS)
+      if (op === 'net-connect') return await direct.net.connect(res, user, String(body.platform || '').toLowerCase());
+      if (op === 'accounts') return await direct.accounts(res, key ? async () => { const r = cap(); await accounts(r, key); return r.body && r.body.ok ? r.body : null; } : null, { codes: bot });
+      if (op === 'publish') {
+        return await direct.publish(res, body, {
+          captions, fileOf: (id) => kvGetRaw(fileKey(id)),
+          upPublish: key ? (b) => publish(res, b, key) : null,
+          upCapture: key ? async (b) => { const r = cap(); await publish(r, b, key); return r; } : null,
+        });
+      }
+      if (op === 'status' && direct.isReq(body.request)) return await direct.status(res, body, { upStatus: key ? (r) => upStatus(key, r) : null, statusOf, fileOf: (id) => kvGetRaw(fileKey(id)) });
+    }
     if (!key) return fail(res, 503, 'no_key');
     if (op === 'accounts') return await accounts(res, key);
     if (op === 'publish') return await publish(res, body, key);

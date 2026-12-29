@@ -156,6 +156,7 @@ function bridge(pick, replies) {
     fetch: async () => { const d = replies.shift() || { error: 'pending' }; return { ok: !('pending' === d.error), json: async () => d }; },
     AbortSignal: { timeout: () => undefined },
     authGet: () => null, authSet: () => {}, noteSession: () => {},
+    authCs: () => ({ cs: 1, remember: true }), authRemembered: () => true, // v-cookie-session: طلب الاستلام يطلب كوكي الجلسة
     onAuthed: (u) => seen.authed.push(u), showGoogleAuthError: (e) => seen.errors.push(e), __swallow() {},
     window: { addEventListener() {} }, document: { addEventListener() {} },
     setInterval: (f) => { seen.interval = f; return 1; }, clearInterval: () => { seen.cleared = true; },

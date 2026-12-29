@@ -135,7 +135,7 @@ test('زرّ «اقتراحات» يفتح الشاشة، والاقتراحات
   assert.doesNotMatch(open, /sendPrompt|callAI|\/api\//, 'لا نداء موديل عند الفتح');
   assert.match(open, /state\.projects\.push\(cur\)/);
   assert.doesNotMatch(src, EMOJI, 'لا رموز تعبيريّة في الشاشة');
-  const b = rd('js/app.bundle.js');
+  const b = (rd('js/app.bundle.js') + rd('js/app.late.js'));
   assert.ok(b.includes('const INSPIRE_CITY = ['), 'الوحدة في الحزمة');
 });
 
@@ -153,7 +153,7 @@ test('النصوص الستّة بالـ١٤ لغة، ووسم تحميل الل
       assert.doesNotMatch(c.I18N[l][k], EMOJI);
     }
   }
-  assert.ok(rd('js/app-04-i18n-state.js').includes("'i18n/' + lg + '.js?v=806'"));
+  assert.ok(rd('js/app-04-i18n-state.js').includes("'i18n/' + lg + '.js?v=829'"));
 });
 
 test('مصادر التجارب لا تُنشر، والمبنيّ يُنشر', () => {
@@ -335,7 +335,7 @@ test('سقف سحب لوحة المعاينة يتّسع للنافذة (كان 
   assert.equal(run(1535, 0), 1155, 'القائمة مطويّة: أوسع');
   assert.equal(run(900, 250), 700, 'النافذة الضيّقة: لا ينزل عن ٧٠٠ القديم');
   assert.equal(run(1535, null), 1155, 'بلا قائمة في الصفحة');
-  assert.match(rd('index.html'), /\/js\/ui-wiring\.js\?v=670/, 'وسم الملفّ مرفوع كي لا يبقى سقف ٧٠٠ في كاش المتصفّح');
+  assert.match(rd('index.html'), /\/js\/ui-wiring\.js\?v=673/, 'وسم الملفّ مرفوع كي لا يبقى سقف ٧٠٠ في كاش المتصفّح');
 });
 
 test('فتح تجربة «الإلهام» يوسّع اللوحة لسقفها دون تخزين، ولا يمسّ الجوّال، ويعيد العرض حين يُعرض مشروع آخر ما لم يحرّكه المستخدم', () => {

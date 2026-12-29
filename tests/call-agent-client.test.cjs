@@ -590,8 +590,10 @@ test('١١. الربط: سطر app-37 أوّل omranRenderCards، والجزء �
   const grid = c.omranRenderCards({ kind: 'product', q: 'x', chips: [], items: [] });
   assert.equal(grid.className, 'omCardsWrap', 'باقي الأنواع كما كانت');
   const bundle = read('js/app.bundle.js');
-  const at = bundle.indexOf('window.omranCallCard = function(call, cardsObj){');
-  assert.ok(at > bundle.indexOf('v-three-colors') && at < bundle.indexOf('window.__omranBundleOk = true;'), 'ترتيب الحزمة');
+  /* v-late-2: الجزء في app.late.js (بعد ظهور الشاشة)؛ omranRenderCards يحجز مكان البطاقة حتّى om:late-ready */
+  const late = read('js/app.late.js');
+  const at = late.indexOf('window.omranCallCard = function(call, cardsObj){');
+  assert.ok(at > 0 && at < late.indexOf('window.__omLatePartsOk = true;') && !bundle.includes('window.omranCallCard = function('), 'ترتيب الحزمة');
   assert.ok(bundle.includes("if(cards && cards.kind === 'call' && typeof window.omranCallCard === 'function')"));
   assert.doesNotMatch(PART, /innerHTML|insertAdjacentHTML|outerHTML/, 'DOM فقط — نصّ الخادم لا يصير HTML');
   assert.doesNotMatch(PART, /^(?:async\s+)?(?:function|const|let|var|class)\s/m, 'كلّه داخل IIFE — لا تصادم أسماء علويّة في الحزمة');

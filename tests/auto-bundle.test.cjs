@@ -74,7 +74,7 @@ function expected(mutate) {
   fs.copyFileSync(path.join(root, 'scripts/build.mjs'), path.join(dir, 'scripts/build.mjs'));
   fs.copyFileSync(path.join(root, 'api/_lib/bundle-core.js'), path.join(dir, 'api/_lib/bundle-core.js'));
   execFileSync(process.execPath, ['scripts/build.mjs', '--force'], { cwd: dir, stdio: 'ignore' });
-  const out = { bundle: fs.readFileSync(path.join(dir, 'js/app.bundle.js'), 'utf8'), html: fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), sw: fs.readFileSync(path.join(dir, 'sw.js'), 'utf8') };
+  const out = { late: fs.readFileSync(path.join(dir, 'js/app.late.js'), 'utf8'), bundle: fs.readFileSync(path.join(dir, 'js/app.bundle.js'), 'utf8'), html: fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), sw: fs.readFileSync(path.join(dir, 'sw.js'), 'utf8') };
   fs.rmSync(dir, { recursive: true, force: true });
   return out;
 }
@@ -90,8 +90,10 @@ test('edit_github on a UI part: one commit carries the part + the rebuilt bundle
   const exp = expected((dir) => { const f = path.join(dir, 'js', PART); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(OLD, NEW)); });
   const tree = treeOf(n.calls);
   const paths = tree.map((e) => e.path).sort();
-  assert.deepEqual(paths, ['index.html', 'js/' + PART, 'js/app.bundle.js', 'sw.js'].sort(), 'التزام واحد بالجزء والحزمة والختم');
+  assert.deepEqual(paths, ['index.html', 'js/' + PART, 'js/app.bundle.js', 'js/app.late.js', 'sw.js'].sort(), 'التزام واحد بالجزء والحزمة والمؤجّلة والختم'); // v-fast-boot
   const bigs = blobPosts(n.calls);
+  const lateEntry = tree.find((e) => e.path === 'js/app.late.js');
+  assert.ok(lateEntry.content === exp.late || bigs.includes(exp.late), 'المؤجّلة مطابقة لـbuild.mjs حرفًا (v-fast-boot)');
   const bundleEntry = tree.find((e) => e.path === 'js/app.bundle.js');
   assert.ok(bundleEntry.sha && bigs.includes(exp.bundle), 'الحزمة (فوق سقف الشجرة) رُفعت blobًا ومطابقة لـbuild.mjs حرفًا');
   assert.ok(exp.bundle.includes(NEW), 'التعديل داخل الحزمة');

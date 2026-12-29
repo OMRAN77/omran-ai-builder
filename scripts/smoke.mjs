@@ -115,6 +115,8 @@ async function health() {
   rd === true ? ok('redisOk: true') : no('redis ' + JSON.stringify(rd));
   const e = d && d.env;
   if (e) (e.healthy ? ok : no)(`env healthy=${e.healthy} ${e.setCount ?? '?'}/${e.total ?? '?'}`);
+  /* v-song-why: رموز أعطال الأغاني (رمز وعدد وتاريخ، بلا كلمات) — للقراءة، لا تُسقط الفحص */
+  for (const x of ((d && d.serverErrors) || []).filter((y) => /^swallowed:song\//.test(String(y.route || '')))) console.log(`  · أغنية: ${x.route.slice(10)} | ${String(x.message).replace(/[^\w .-]+/g, ' ').slice(0, 120)} | ×${x.count} | ${x.lastAt || x.at}`);
 }
 
 // ⑥ مسارات يفتحها المتصفّح بتصفُّح كامل — انهيارها يُري الزائر صفحة Vercel

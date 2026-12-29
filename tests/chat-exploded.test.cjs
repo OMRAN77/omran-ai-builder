@@ -12,7 +12,7 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const rp = (f) => require.resolve(path.join(root, f));
-const A9 = fs.readFileSync(path.join(root, 'js/app-09-attach.js'), 'utf8');
+const A9 = require('./_send-split.cjs').unsplit(fs.readFileSync(path.join(root, 'js/app-09-attach.js'), 'utf8')); // v-send-split: فروع __sendPromptCore المنقولة تُقرأ في مكانها الأصليّ
 
 /* ── النيّة: الدالّة نفسها معزولة بثوابتها (كما في الحزمة) ── */
 function loadAsk() {
@@ -362,6 +362,19 @@ test('١٤. لقطة المالك: صورة في رسالة ثمّ «فككه» 
   assert.match(A9, /if\(__vidSrc && __vidSrc\.b64 && \(__srcImg \|\| __explodedTurn \|\|/);
   // النيّة نفسها: «فكك الفاتورة» لا تطلقه ولو كانت هناك صورة سابقة
   assert.equal(ask('فكك الفاتورة', true), false); assert.equal(ask('فككه', true), true);
+});
+
+
+/* ── لقطة المالك الثانية: «عدّل الصورة وخلّ السيارة مفككة إلى قطع متباعدة» + صورة خرجت صورة معدّلة — وهو يريد فيديو ── */
+test('١٥. حالة التفكيك المطلوبة («خلّها مفكّكة»، «مفكّكة إلى قطع»، «قطع متباعدة») = فيديو التفكيك، والنفي والتعديل العاديّ لا', () => {
+  for (const t of ['عدّل الصورة وخلّ السيارة مفككة إلى قطع متباعدة', 'خل السيارة مفككة إلى قطع متباعدة', 'خلها مفككة', 'خليها مفككة قطع',
+    'اجعل الساعة مفككة', 'ابيها مفككة', 'السيارة مفككة الى قطع', 'القطع متباعدة']) assert.equal(ask(t, true), true, 'فيديو تفكيك: ' + t);
+  for (const t of ['لا تخليها مفككة', 'ما ابيها مفككة', 'هو مفكك', 'الجوال مفكك عندي وش اسوي؟', 'خل الصورة واضحة', 'عدل الصورة وخلها أوضح'])
+    assert.equal(ask(t, true), false, 'ليس طلب تفكيك: ' + t);
+  assert.equal(ask('خلها مفككة', false), false, 'بلا صورة لا شيء');
+  const h = require('./_route-src.cjs').load(root);
+  assert.equal(h.wantsVideo('عدّل الصورة وخلّ السيارة مفككة إلى قطع متباعدة', true, null), true, 'فيديو لا تعديل صورة');
+  assert.equal(h.wantsVideo('عدل الصورة وخلها أوضح', true, null), false);
 });
 
 console.log('✓ chat-exploded: صورة + «فكّكه» = فيديو تفكيك ٥ث من صورته نفسها، بأمر واحد وتلميح فئة، وسؤال الخصم نفسه، والنفي والمعاني الأخرى لا تطلقه');

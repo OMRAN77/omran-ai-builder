@@ -40,7 +40,7 @@ function load(src, header) {
   return ctx.bindPsheetHeaderCollapse;
 }
 
-for (const file of ['js/app-12-studios.js', 'js/app.bundle.js']) {
+for (const file of ['js/app-12-studios.js', 'js/app.late.js']) {
   test(file + ': السكرول بعد ٢٠px يضيف pstyleHeaderSmall، والعودة للقمّة تزيله', () => {
     const src = fs.readFileSync(path.join(root, file), 'utf8');
     const header = makeHeader();
@@ -77,7 +77,7 @@ test('js/partials-core.js: رأس المعرض وعنوانه يحملان id ي
   assert.match(src, /id="portraitStyleSheetTitle"/, 'العنوان يحمل id');
 });
 
-for (const file of ['js/app-12-studios.js', 'js/app.bundle.js']) {
+for (const file of ['js/app-12-studios.js', 'js/app.late.js']) {
   test(file + ': ensurePsheetChrome يربط تصغير الرأس بسكرولر المعرض', () => {
     const src = fs.readFileSync(path.join(root, file), 'utf8');
     const i = src.indexOf('function ensurePsheetChrome');

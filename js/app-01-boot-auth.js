@@ -499,12 +499,27 @@ try{
   }
   try{ memoryLoad(); }catch(e){ __swallow(e, "misc:app-01-boot-auth#8"); }
   function authRemove(key){ localStorage.removeItem(key); sessionStorage.removeItem(key); cookieRemove(key); }
+  /* v-cookie-session (تقييم ١ ديسمبر: «رمز الدخول محفوظ في مكان يقدر أيّ كود خبيث يوصل له»): الرمز الحقيقيّ في كوكي HttpOnly يضعه
+     الخادم ولا تقرؤه الصفحة؛ التخزين المحلّيّ يحمل العلامة 'om-cookie' والخادم يبدّلها بالرمز (api/_lib/_session.js). كلّ نداء يعيد
+     رمزًا يطلب الكوكي بـcs، ومعه «تذكّرني» (بلاها كوكي جلسة يموت بإغلاق المتصفّح). رمز قديم محفوظ يتحوّل في أوّل verify. */
+  function authCs(remember){
+    let r = remember;
+    if(r === undefined){ try{ r = !sessionStorage.getItem('aiapp_auth_token'); }catch(e){ r = true; } }
+    return { cs: 1, remember: r !== false };
+  }
+  /* الخروج يمسح الكوكي من الخادم (الصفحة لا تقدر). after: وعد ينتظره (طلب بالرمز قبل مسحه). keepalive: يكمل لو أُغلقت الصفحة. */
+  function authServerLogout(after){
+    const go = () => fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }), keepalive: true })
+      .catch(e => __swallow(e, 'auth:server-logout'));
+    return Promise.resolve(after).catch(e => __swallow(e, 'auth:server-logout-wait')).then(go);
+  }
   // Expose globally so other parts of the app (outside this auth IIFE) can
   // read the token/username honoring the "remember me" choice.
   window.authGet = authGet;
   // لوحات المالك تنادي النقاط الرقابية برمز جلستها، لا بسرٍّ مكتوبٍ في الحزمة.
   window.ownerToken = function ownerToken(){ try{ return encodeURIComponent(authGet('aiapp_auth_token') || ''); }catch(e){ return ''; } };
   window.authSet = authSet;
+  window.authCsLogin = function authCsLogin(){ return authCs(authRemembered()); }; // v-cookie-session: لمسار رمز البريد خارج هذا النطاق
   window.onAuthed = onAuthed;
   window.curT = curT;
   window.authRemove = authRemove;
@@ -540,13 +555,13 @@ try{
     try{
       const sw = navigator.serviceWorker;
       if(!sw || typeof sw.getRegistration !== 'function') return;
-      sw.getRegistration().then(reg => (reg && reg.pushManager) ? reg.pushManager.getSubscription() : null).then(sub => {
+      return sw.getRegistration().then(reg => (reg && reg.pushManager) ? reg.pushManager.getSubscription() : null).then(sub => {
         if(!sub) return;
         if(token){
-          fetch('/api/push-subscribe?endpoint=' + encodeURIComponent(sub.endpoint || ''), {
+          return fetch('/api/push-subscribe?endpoint=' + encodeURIComponent(sub.endpoint || ''), {
             method: 'DELETE', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
             body: JSON.stringify({ endpoint: sub.endpoint || '' }),
-          }).catch(e => __swallow(e, 'auth:push-delete'));
+          }).catch(e => __swallow(e, 'auth:push-delete')).then(() => sub.unsubscribe()); // v-cookie-session: الخروج من الخادم ينتظر هذا
         }
         return sub.unsubscribe();
       }).catch(e => __swallow(e, 'auth:push-drop'));
@@ -567,7 +582,10 @@ try{
     }
     emailConfirmAlert(null); // v-unverified-email: تنبيه الحساب لا يبقى بعد خروجه
     recoveryAlert(false); // v-recovery-hint
-    pushDropDevice(authGet('aiapp_auth_token')); // v-audit-boot (srv-maha-6): الرمز قبل مسحه
+    { const fb = $('#friendsHintBar'); if(fb) fb.remove(); } // v-talk-room-simple
+    const __hadSession = !!authGet('aiapp_auth_token');
+    const __pushDrop = pushDropDevice(authGet('aiapp_auth_token')); // v-audit-boot (srv-maha-6): الرمز قبل مسحه
+    if(__hadSession) authServerLogout(__pushDrop); // v-cookie-session: الكوكي HttpOnly يُمسح بعد حذف اشتراك الجهاز (يحتاج الجلسة)
     authRemove('aiapp_auth_token');
     authRemove('aiapp_username');
     localStorage.removeItem('aiapp_avatar');
@@ -929,7 +947,7 @@ try{
       const d = a.data;
       const pays = Array.isArray(d.payments) ? d.payments : [];
       const skipped = pays.filter(x => x && ['refunded', 'blocked', 'unverified', 'review', 'old'].includes(x.state)).length;
-      if(!(d.toGrant > 0) && d.linkedTo && d.linkedTo === d.username){ alert(skipped ? ownT('ownerLinkSubSkipped', { n: skipped }) : ownT('ownerLinkSubNothing')); return; } // مربوط ولا جديد: لا تأكيد
+      if(!(d.toGrant > 0) && !(d.supersede > 0) && d.linkedTo && d.linkedTo === d.username){ alert(skipped ? ownT('ownerLinkSubSkipped', { n: skipped }) : ownT('ownerLinkSubNothing')); return; } // مربوط ولا جديد: لا تأكيد — v-audit-main-b: ولا اشتراك زائد يُلغى (إلغاء فشل في ضغطة سابقة)
       const ae = String(d.accountEmail || ''), se = String(d.customerEmail || '');
       const lines = [];
       if(d.previous) lines.push(ownT('ownerLinkSubPrev', { u: ownIso(d.previous) }));
@@ -1325,6 +1343,20 @@ try{
     } catch(e){ __swallow(e, 'auth:google-login-hint'); }
   }
 
+  /* v-google-inapp (٢٢ نوفمبر ٢٠٢٦، مسبار رحلة الزائر: متابع تيك توك يضغط «المتابعة عبر Google» ← يعلق):
+     متصفّحات تطبيقات التواصل (تيك توك، إنستغرام، فيسبوك، سناب، X، لينكدإن) ويب-فيو، وجوجل ترفض الدخول منها
+     (403 disallowed_useragent). الدالّة تعيد رابطًا يفتح الصفحة نفسها في المتصفّح الخارجيّ، أو '' لغيرها:
+     أندرويد intent:// (النظام يختار المتصفّح الافتراضيّ)، آيفون x-safari-https:// (iOS 17+). لا تنقّل داخل الويب-فيو. */
+  function googleInAppBrowser(ua, absUrl){
+    const u = String(ua || '');
+    if(!/musical_ly|BytedanceWebview|TikTok|trill_|Instagram|Snapchat|FBAN|FBAV|FB_IAB|FB4A|Twitter|LinkedInApp/i.test(u)) return '';
+    const rest = String(absUrl || '').replace(/^https?:\/\//i, '');
+    if(!rest) return '';
+    if(/Android/i.test(u)) return 'intent://' + rest + '#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end';
+    if(/iPhone|iPad|iPod/i.test(u)) return 'x-safari-https://' + rest;
+    return '';
+  }
+
   const googleBtnEl = $('#authGoogleBtn');
   if(googleBtnEl){
     googleBtnEl.onclick = () => {
@@ -1372,6 +1404,23 @@ try{
             bx.textContent = authMsg('axBootGoogleInBrowser', 'Finish signing in with Google in the browser, then come back here — you will be signed in automatically.', 'أكمل الدخول بجوجل في المتصفح، ثم ارجع هنا — الدخول يكتمل تلقائيًا.'); // v-audit-boot (cli-boot-6)
           }
         } catch(e){ __swallow(e, 'auth:google-hint'); }
+        return;
+      }
+      /* v-google-inapp: متصفّح تطبيق تواصل ← جوجل في المتصفّح الخارجيّ بـ&app=1 (صفحة «ارجع للتطبيق» هناك)، وهذا التبويب
+         يبقى مكانه فيستلم جسر oauth-claim أدناه الجلسة عند العودة. يسبق فحص «; wv)» التالي: ويب-فيو هذه التطبيقات على
+         أندرويد يحمل العلامة نفسها، فكان يحمّل جوجل داخله ويُرفض. */
+      let inAppOut = '';
+      try { inAppOut = googleInAppBrowser(navigator.userAgent || '', location.origin + gStartUrl + '&app=1'); } catch(e){ __swallow(e, 'auth:google-inapp-detect'); }
+      if (inAppOut) {
+        try {
+          const bx = $('#authError');
+          if (bx) {
+            bx.style.color = 'var(--accent, #7c6cff)';
+            bx.textContent = authMsg('axBootGoogleInBrowser', 'Finish signing in with Google in the browser, then come back here — you will be signed in automatically.', 'أكمل الدخول بجوجل في المتصفح، ثم ارجع هنا — الدخول يكتمل تلقائيًا.');
+          }
+        } catch(e){ __swallow(e, 'auth:google-hint-inapp'); }
+        noteSession('جوجل-متصفّح-تواصل');
+        try { window.location.href = inAppOut; } catch(e){ __swallow(e, 'auth:google-inapp-open'); }
         return;
       }
       /* v-google-login-help: غلاف أندرويد الخام (WebView — MahaWebViewFallbackActivity، «; wv)» في هويّته) يفتح جوجل في
@@ -1432,7 +1481,7 @@ try{
         const r = await fetch('/api/account?action=oauth-claim', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ state: st, claim: pk && pk.claim }),
+          body: JSON.stringify({ state: st, claim: pk && pk.claim, ...authCs(authRemembered()) }),
           signal: AbortSignal.timeout(10000), // v-perf-boot-defer: تعليق الشبكة كان يبقي busy=true للأبد
         });
         if(r.ok){
@@ -1444,6 +1493,7 @@ try{
             authSet('aiapp_username', d.user);
             if(d.avatar) localStorage.setItem('aiapp_avatar', d.avatar);
             noteSession('جوجل-جسر-آيفون');
+            if(d.isNew === true && typeof freshHint === 'function') freshHint(); // v-talk-room-simple: حساب أُنشئ الآن
             onAuthed(d.user, d.avatar || null);
           } else if(d && d.error) claimFail(d.error, pk ? '' : st);
         }
@@ -1557,7 +1607,7 @@ try{
         const res = await fetch('/api/auth', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'resetWithToken', username, resetToken: window.__pendingResetToken, newPassword: password, lang: (localStorage.getItem('aiapp_lang') || 'ar') }),
+          body: JSON.stringify({ action: 'resetWithToken', username, resetToken: window.__pendingResetToken, newPassword: password, lang: (localStorage.getItem('aiapp_lang') || 'ar'), ...authCs(authRemembered()) }),
           signal: AbortSignal.timeout(15000), // v-perf-boot-defer: صفر مهلة = تعليق أبديّ (v600)
         });
         const data = axAuthL10n(await res.json()); // v-audit-auth (srv-auth-13)
@@ -1587,7 +1637,7 @@ try{
       const res = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: mode, username, password, lang: (localStorage.getItem('aiapp_lang') || 'ar'), ref: (mode === 'signup' ? (localStorage.getItem('aiapp_pending_ref') || undefined) : undefined) }),
+        body: JSON.stringify({ action: mode, username, password, lang: (localStorage.getItem('aiapp_lang') || 'ar'), ref: (mode === 'signup' ? (localStorage.getItem('aiapp_pending_ref') || undefined) : undefined), ...authCs(authRemembered()) }),
         signal: AbortSignal.timeout(15000), // v-perf-boot-defer: صفر مهلة = تعليق أبديّ (v600) — «أحيانًا ما يدخل»
       });
       const data = axAuthL10n(await res.json()); // v-audit-auth (srv-auth-13)
@@ -1596,6 +1646,7 @@ try{
         if(mode === 'login' && res.status === 401 && username.indexOf('@') !== -1) googleLoginHint(); // v-google-login-help
         return;
       }
+      const freshAcct = mode === 'signup' && !window.__pendingCheckoutPlan; // v-talk-room-simple: حساب جديد، وليس في طريقه للدفع (onAuthed تصفّر الخطّة المعلّقة)
       authSet('aiapp_auth_token', data.token);
       if(mode === 'signup'){
         localStorage.removeItem('aiapp_pending_ref');
@@ -1603,6 +1654,7 @@ try{
       onAuthed(data.username, data.avatar);
       emailConfirmAlert(data.emailToConfirm); // v-unverified-email
       recoveryAlert(data.addRecovery); // v-recovery-hint
+      if(freshAcct) friendsAlert(); // v-talk-room-simple
     } catch(e){
       errBox.textContent = netErr();
     } finally {
@@ -1684,6 +1736,28 @@ try{
      هنا ننتظر النتيجة كلّ ٣ ثوانٍ. رابط إعادة كلمة المرور لا يمرّ من هنا أبدًا: يصل محادثة الرقم نفسه. */
   let phonePoll = null;
   function phoneSay(el, txt, color){ if(el){ el.textContent = txt || ''; el.style.color = color || 'var(--muted,#999)'; } }
+  /* v-lock-r2 (userdata-4): البريد والهاتف قناتا استرجاع — الخادم يطلب كلمة المرور الحاليّة لربطهما ممّن وضعها (password_required)،
+     فخانة كلمة مرور تظهر فوق سطر الرسالة عند طلبها وحده (بنصّ acctCurrentPasswordLabel القائم بالـ١٤ لغة)، وتُرسل مع المحاولة التالية. */
+  function acctPassBox(msgEl, id, show){
+    let box = $('#' + id);
+    if(!box && show && msgEl && msgEl.parentNode){
+      box = document.createElement('input');
+      box.type = 'password';
+      box.id = id;
+      box.setAttribute('autocomplete', 'current-password');
+      box.setAttribute('dir', 'auto');
+      box.style.cssText = 'display:block; width:100%; box-sizing:border-box; height:44px; margin-top:8px; padding:0 10px; border-radius:var(--r-2);';
+      msgEl.parentNode.insertBefore(box, msgEl);
+    }
+    if(box){
+      box.style.display = show ? 'block' : 'none';
+      box.placeholder = curT().acctCurrentPasswordLabel || '';
+      if(!show) box.value = '';
+      else box.focus();
+    }
+    return box;
+  }
+  function acctPassVal(id){ const b = $('#' + id); return (b && b.style.display !== 'none') ? b.value : ''; }
   async function phoneFlow(btn){
     const t2 = curT();
     const recover = btn.getAttribute('data-recover') === '1';
@@ -1696,15 +1770,21 @@ try{
     let data = null;
     try {
       const body = { action: recover ? 'phone-recover-start' : 'phone-link-start', channel };
-      if(!recover) body.token = authGet('aiapp_auth_token');
+      if(!recover){ body.token = authGet('aiapp_auth_token'); const pw = acctPassVal('acctPhonePass'); if(pw) body.password = pw; } // v-lock-r2 (userdata-4)
       const res = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       data = axAuthL10n(await res.json()); // v-audit-auth (srv-auth-13)
-      if(!res.ok || !data || !data.link) throw Object.assign(new Error('start'), { said: (data && data.error) || t2.acctGenericError });
+      if(!res.ok || !data || !data.link) throw Object.assign(new Error('start'), { said: (data && data.error) || t2.acctGenericError, code: data && data.code });
     } catch(e){
       if(win) try { win.close(); } catch(e2){ window.__swallow(e2, 'phone-link:close'); }
+      if(!recover && e && (e.code === 'password_required' || e.code === 'wrong_password')){ // v-lock-r2 (userdata-4)
+        acctPassBox(msgEl, 'acctPhonePass', true);
+        phoneSay(msgEl, e.code === 'wrong_password' ? t2.acctDeleteWrongPass : t2.acctCurrentPasswordLabel, '#ef4444');
+        return;
+      }
       phoneSay(msgEl, e && e.said ? e.said : t2.acctNetError, '#ef4444');
       return;
     }
+    if(!recover) acctPassBox(msgEl, 'acctPhonePass', false);
     if(win && !win.closed){ win.opener = null; win.location.href = data.link; }
     phoneSay(msgEl, t2.phoneWaiting);
     if(!win || win.closed){ // النوافذ محجوبة: رابط يُضغط بدلها
@@ -1761,9 +1841,14 @@ try{
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(confirming
             ? { action: 'email-otp-verify', purpose: 'change', token, email: emailVal, otp: code, lang }
-            : { action: 'email-otp-request', purpose: 'change', token, email: emailVal, lang }),
+            : Object.assign({ action: 'email-otp-request', purpose: 'change', token, email: emailVal, lang }, acctPassVal('acctEmailPass') ? { password: acctPassVal('acctEmailPass') } : {})),
         });
         const data = await res.json().catch(() => ({}));
+        if(data.code === 'password_required' || data.code === 'wrong_password'){ // v-lock-r2 (userdata-4): كلمة المرور الحاليّة لربط بريد استرجاع
+          acctPassBox(acctEmailMsg, 'acctEmailPass', true);
+          say(data.code === 'wrong_password' ? t2.acctDeleteWrongPass : t2.acctCurrentPasswordLabel, '#ef4444');
+          return;
+        }
         if(!res.ok || data.error){
           // رسالة الخادم عربيّة/إنجليزيّة فقط — الحالات المعروفة بنصّ الواجهة بلغتها الـ١٤
           const byCode = { bad_otp: t2.acctEmailBadCode, email_taken: t2.acctEmailTaken, bad_email: t2.acctInvalidEmail,
@@ -1783,6 +1868,7 @@ try{
         }
         acctEmailPending = emailKey;
         acctEmailPendingUser = authGet('aiapp_username') || '';
+        acctPassBox(acctEmailMsg, 'acctEmailPass', false); // v-lock-r2 (userdata-4): أُرسل الرمز — لا تبقى الكلمة في الصفحة
         const box = acctEmailCodeBox(true);
         if(box){ box.value = ''; box.focus(); }
         say(String(t2.acctEmailCodeSent || '').replace('{email}', emailVal), 'var(--muted,#999)');
@@ -1895,6 +1981,49 @@ try{
     document.body.appendChild(bar);
   }
   window.recoveryAlert = recoveryAlert;
+  /* v-talk-room-simple (المالك ٢٦ نوفمبر: «اذا الشخص سوى اشتراك يكون فيه جهة الاتصال ويشبك على طول»): حساب جديد على جوّال يرى مرّة واحدة
+     شريط «خل ربعك يلقونك» — ضغطة تأخذه لـ/room?welcome=1 (اسمح بجهاتك، اربط رقمك). لا تحويل تلقائيّ: التسجيل كثيرًا ما يكون في وسط
+     شيء آخر (شراء، رسالة، صورة) والتحويل يقطعه؛ ولا شريط فوق شريط البريد/الاسترجاع، ولا لمن سجّل ليدفع. */
+  function friendsAlert(){
+    const old = $('#friendsHintBar');
+    if(old) old.remove();
+    if(!/Android|iPhone|iPad|iPod|Mobile|Huawei|HarmonyOS/i.test(navigator.userAgent || '')) return;
+    if($('#emailConfirmBar') || $('#recoveryHintBar') || !authGet('aiapp_auth_token')) return;
+    const t2 = curT();
+    if(!t2.friendsHintTitle || !t2.friendsHintGo) return;
+    let top = 8;
+    try{ const h = document.querySelector('header'); if(h) top = Math.max(0, h.getBoundingClientRect().bottom) + 8; }catch(e){ __swallow(e, 'friends-hint:top'); }
+    const bar = document.createElement('div');
+    bar.id = 'friendsHintBar';
+    bar.setAttribute('role', 'alert');
+    bar.style.cssText = 'position:fixed; top:' + top + 'px; left:50%; transform:translateX(-50%); z-index:50; width:min(460px, calc(100vw - 24px)); box-sizing:border-box; display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--panel2, #1c2230); color:var(--text, #eee); border:1px solid rgba(201,162,39,.45); border-radius:var(--r-3, 14px); box-shadow:var(--sh-2, 0 8px 24px rgba(0,0,0,.45)); font-size:var(--fs-3, 14px);';
+    const txt = document.createElement('div');
+    txt.style.cssText = 'flex:1; min-width:0; line-height:1.5;';
+    txt.setAttribute('data-i18n', 'friendsHintTitle');
+    txt.textContent = t2.friendsHintTitle;
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'btn primary';
+    go.style.cssText = 'flex:none; white-space:nowrap;';
+    go.setAttribute('data-i18n', 'friendsHintGo');
+    go.textContent = t2.friendsHintGo;
+    go.onclick = () => { bar.remove(); window.location.href = '/room?welcome=1'; };
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.textContent = '✕';
+    x.setAttribute('aria-label', '✕');
+    x.style.cssText = 'flex:none; background:none; border:none; color:var(--muted, #999); font-size:16px; line-height:1; cursor:pointer; padding:4px;';
+    x.onclick = () => { bar.remove(); };
+    bar.append(txt, go, x);
+    document.body.appendChild(bar);
+  }
+  window.friendsAlert = friendsAlert;
+  /* تُنادى قبل onAuthed لحساب أنشأه الدخول للتوّ (isNew من الخادم — Google): الشريط بعد أن تنتهي onAuthed، إلّا لمن سجّل ليدفع
+     (onAuthed تصفّر الخطّة المعلّقة، فتُقرأ هنا قبلها). */
+  function freshHint(){
+    if(window.__pendingCheckoutPlan) return;
+    setTimeout(friendsAlert, 0);
+  }
   // v-perf-boot-defer: كان يُستدعى أيضًا عند DOMContentLoaded — نداء fetch(getProfile) إضافيّ يتزاحم
   // مع verify الحرج عند كلّ إقلاع، لحقل بريد في لوحة إعدادات لا يراها أحد قبل فتحها فعليًّا. النداء
   // الوحيد الباقي (أدناه) يُحدَّث حين يُفتح فعلًا، وهو يكفي — لا فرق مرئيّ لأنّ اللوحة مخفيّة أصلًا.
@@ -1984,7 +2113,7 @@ try{
         const res = await fetch('/api/auth', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'changeUsername', token, newUsername: newUsernameVal, lang: (localStorage.getItem('aiapp_lang') || 'ar') }),
+          body: JSON.stringify({ action: 'changeUsername', token, newUsername: newUsernameVal, lang: (localStorage.getItem('aiapp_lang') || 'ar'), ...authCs() }),
         });
         const data = axAuthL10n(await res.json()); // v-audit-auth (srv-auth-13)
         if(!res.ok || data.error){
@@ -2028,7 +2157,7 @@ try{
         const res = await fetch('/api/auth', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'changePassword', token, currentPassword: curPass, newPassword: newPass, lang: (localStorage.getItem('aiapp_lang') || 'ar') }),
+          body: JSON.stringify({ action: 'changePassword', token, currentPassword: curPass, newPassword: newPass, lang: (localStorage.getItem('aiapp_lang') || 'ar'), ...authCs() }),
         });
         const data = axAuthL10n(await res.json()); // v-audit-auth (srv-auth-13)
         if(!res.ok || data.error){
@@ -2115,7 +2244,7 @@ try{
       const res = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'verify', token }),
+        body: JSON.stringify({ action: 'verify', token, ...authCs() }), // v-cookie-session: رمز قديم محفوظ يتحوّل هنا إلى كوكي HttpOnly
         signal: AbortSignal.timeout(10000), // v-perf-boot-defer: بلا هذا، تعليق الشبكة يبقي شاشة
         // الدخول معلَّقة بلا قرار؛ التعليق الآن يسقط في مسار «تعذّر الاتّصال» أدناه (جلسة مخبَّأة).
       });
@@ -2133,6 +2262,7 @@ try{
         }
       } else if(data && data.banned){
         noteSession('حساب-موقوف');
+        authServerLogout(); // v-cookie-session
         authRemove('aiapp_auth_token');
         // v-audit-boot (cli-boot-6): العلم banned ثابت — النصّ من قاموس الواجهة لا من الخادم (عربيّ لغير الإنجليزيّة)
         alert('🚫 ' + authMsg('axBootBanned', 'This account has been suspended by the administration', 'تم إيقاف هذا الحساب من قبل الإدارة'));
@@ -2358,7 +2488,7 @@ try{
         const r = await fetch('/api/account?action=email-otp-verify', {
           method: 'POST',
           headers: {'Content-Type':'application/json'},
-          body: JSON.stringify({ action: 'email-otp-verify', email: otpEmail, otp: code, lang })
+          body: JSON.stringify({ action: 'email-otp-verify', email: otpEmail, otp: code, lang, ...(window.authCsLogin ? window.authCsLogin() : {}) })
         });
         const d = window.axAuthL10n ? window.axAuthL10n(await r.json()) : await r.json(); // v-audit-auth (srv-auth-13)
         if(d.ok){
@@ -2367,7 +2497,9 @@ try{
           window.authSet('aiapp_auth_token', d.token);
           otpEmailInput.value = '';
           otpCodeInput.value = '';
+          const freshAcct = d.isNew === true && !window.__pendingCheckoutPlan; // v-talk-room-simple
           window.onAuthed(d.username, d.avatar || null);
+          if(freshAcct && window.friendsAlert) window.friendsAlert();
         } else {
           otpError.textContent = (d.code === 'email_unverified' && window.curT && window.curT().authEmailUnverified) || d.error || msg('axBootBadCode', 'Invalid code', 'رمز غير صحيح'); // v-unverified-email
         }

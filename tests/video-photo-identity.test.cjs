@@ -281,7 +281,7 @@ test('٩. المحادثة: كلام المستخدم يبقى أمر الفيد
 });
 
 test('١٠. الحزمة مبنيّة من الأجزاء', () => {
-  const b = read('js/app.bundle.js');
+  const b = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(b.includes('function heroRatioFor(w, h){'), 'app-11-video');
   assert.ok(b.includes('const __VID_FILLER = '), 'app-09-attach');
   assert.ok(b.includes('if (!trendMeta && !vr && ref && ref.dataUrl) {'), 'app-17-agent-tools');

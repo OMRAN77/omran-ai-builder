@@ -215,9 +215,9 @@
      v-audit-chatcli (cli-chat-rest-2): new Function يفهم السكربت العاديّ وحده — ES Module (‎.mjs، أو import/export، أو import.meta)
      وJSX وTS ترمي فيه دائمًا، فكانت كلّ رقعة عليها «لم يُحفظ». هذه لا تُفحص هنا (cfxNoCheck)، وسطر #! يُحذف قبل الفحص، وملفّ لا يجتاز
      الفحص قبل الرقع (JSX داخل ‎.js مثلًا) لا يُحكم عليه بعدها. رقعة تكسر سكربتًا سليمًا تُرفض كما كانت. */
+  /* v-no-eval-check: المحلّل المشترك في app-06 (acorn بلا eval) — null سليم، SyntaxError خطأ، undefined تعذّر الفحص */
   function jsErr(code) {
-    try { new Function(String(code).replace(/^#![^\n]*/, '')); return null; } // eslint-disable-line no-new-func
-    catch (e) { return e; }
+    return window.omranJsSyntaxErr(String(code).replace(/^#![^\n]*/, ''));
   }
   function syntaxCheck(name, code, before) {
     var n = String(name || '').toLowerCase();
@@ -226,6 +226,7 @@
       if (/\.c?js$/.test(n)) {
         if (/^[ \t]*(?:import\b[ \t]*[\w{*'"$]|export\b)|\bimport\.meta\b/m.test(code)) return { ok: true, msg: tx('cfxNoCheck') };
         var err = jsErr(code);
+        if (err === undefined) return { ok: true, msg: tx('cfxNoCheck') };
         if (!err) return { ok: true, msg: tx('cfxSyntaxOk') };
         if (before != null && jsErr(before)) return { ok: true, msg: tx('cfxNoCheck') };
         throw err;
@@ -258,6 +259,7 @@
 
   function open() {
     close();
+    if (typeof window.omranLoadAcorn === 'function') window.omranLoadAcorn(); /* v-no-eval-check: المحلّل جاهز قبل أوّل حفظ */
     var ov = document.createElement('div');
     ov.id = 'cfxOverlay';
     ov.dir = ar() ? 'rtl' : 'ltr';

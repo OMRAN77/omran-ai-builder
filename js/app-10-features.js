@@ -394,10 +394,13 @@ window.addEventListener('appinstalled', () => {
    والخطوتان زرّان أساسيّان — .btn العاديّ في الوضع الأسود نصّ بلا صندوق. */
 (function(){
   // المالك ٦ نوفمبر: المجموعة om-ai-testers (أيّ أحد ينضمّ) مضافة لمسار Alpha المغلق، والتطبيق في بلي com.omran.aibuilder
-  const PLAY_TEST = { group: 'https://groups.google.com/g/om-ai-testers', optIn: 'https://play.google.com/apps/testing/com.omran.aibuilder' };
+  /* v-groups-ban (المالك ١٢ ديسمبر بلقطة: «Banned content warning — om ai testers has been identified as containing spam, malware…»):
+     جوجل حظرت المجموعة، فالبطاقة كانت تودّي الناس لتحذير «برمجيّات خبيثة» باسم التطبيق. متوقّفة لين ترجع المجموعة بعد طلب المراجعة —
+     للإرجاع احذف «paused: true» (ومثله صنف paused في android.html). */
+  const PLAY_TEST = { paused: true, group: 'https://groups.google.com/g/om-ai-testers', optIn: 'https://play.google.com/apps/testing/com.omran.aibuilder' };
   const SEEN = 'aiapp_play_invite_x', SESSION = 'aiapp_play_invite_s';
   try {
-    if(!PLAY_TEST.group || !PLAY_TEST.optIn) return;
+    if(PLAY_TEST.paused || !PLAY_TEST.group || !PLAY_TEST.optIn) return;
     const ua = navigator.userAgent || '';
     if(!/Android/i.test(ua) || /HUAWEI|HarmonyOS|HONOR|HuaweiBrowser|HMSCore/i.test(ua) || /;\s*wv\)/.test(ua)) return;
     if(localStorage.getItem(SEEN) === '1' || sessionStorage.getItem(SESSION) === '1') return;
@@ -572,6 +575,9 @@ window.addEventListener('appinstalled', () => {
     let started = false;
     const click = () => {
       try {
+        /* v-open-late (٩ ديسمبر): v-fast-boot نقل أدوات الفيديو والاستوديوهات إلى app.late.js — b.click() قبل جاهزيّتها يقع على زرّ
+           بلا معالج (app-98-late لا يمسك إلّا نقرات المستخدم)، فكانت صفحات /tools/video تفتح الرئيسيّة بلا الأداة */
+        if(window.__omLateReady === false){ window.addEventListener('om:late-ready', click, { once: true }); return; }
         const b = document.getElementById(id);
         const paused = (typeof OMRAN_PAUSED_TOOLS !== 'undefined' && Array.isArray(OMRAN_PAUSED_TOOLS)) ? OMRAN_PAUSED_TOOLS : [];
         if(!b || paused.indexOf(id) >= 0 || getComputedStyle(b).display === 'none') return;
@@ -592,6 +598,9 @@ window.addEventListener('appinstalled', () => {
 })();
 
 /* ---------- Share App button ---------- */
+/* v-talk-room (المالك ٢٣ نوفمبر: «اتصال نفس الي في اللعبه»): «غرفة الربع» صفحة مستقلّة ‎/room‎ — صوت وكتابة بين الناس مباشرة (WebRTC) */
+const btnTalkRoom = $('#btnTalkRoom');
+if(btnTalkRoom){ btnTalkRoom.onclick = () => { window.location.href = '/room'; }; }      // v-rab3-calls: straight to the calls (ربعك وزرّا الصوت والفيديو) — no in-between page
 const btnShareApp = $('#btnShareApp');
 if(btnShareApp){
   btnShareApp.onclick = async () => {
@@ -836,7 +845,7 @@ btnToggleHistory.onclick = () => {
     /* v-tools-groups3 (المالك ٥ سبتمبر): تجميع منطقي بثلاثة عناوين — إنشاء / أعمال / حياة يومية — بدل شبكة مكدّسة */
     { title: 'grpCreate', ids: ['btnPortraitStyle','btnQuickTemplates','btnVideoMaker','btnDesignAI','btnFashionAI','btnStudioAI'] },
     { title: 'grpBusiness', ids: ['btnAdStudio','btnStocks','btnExpense','btnCV','btnDocs','btnEmailAssist','btnConstruction'] },
-    { title: 'grpLife', ids: ['btnQibla','btnOmranTV','btnOmranEdu','btnReligion','btnGov','btnFeedback'] }
+    { title: 'grpLife', ids: ['btnQibla','btnOmranTV','btnOmranEdu','btnReligion','btnGov','btnTalkRoom','btnFeedback'] }
   ];
   // v433: مجموعات الإبداع/الأقسام/الأدوات في مربع الأدوات المنفصل (تبويب الأدوات)
   const ptPopup = document.getElementById('sectionsToolsPopup');
@@ -887,7 +896,8 @@ btnToggleHistory.onclick = () => {
     btnAgentMode:   'Robot/3D/robot_3d.png',
     btnInstall:     'Mobile%20phone/3D/mobile_phone_3d.png',
     btnShareApp:    'Outbox%20tray/3D/outbox_tray_3d.png',
-    btnFeedback:    'Speech%20balloon/3D/speech_balloon_3d.png'
+    btnFeedback:    'Speech%20balloon/3D/speech_balloon_3d.png',
+    btnTalkRoom:    'Speaking%20head/3D/speaking_head_3d.png' // v-talk-room
   };
   function stpApply3d(b, id){
     const path = STP_ICONS[id];
@@ -1672,7 +1682,7 @@ $('#history').addEventListener('click', () => {
       /* v-edu-selfhost: مستودع omran-edu غير موصول بالنشر التلقائي — الصفحة
          المحدثة تُستضاف هنا (edu-old/) فتنشر مع التطبيق، والخلفية تبقى على
          النشر القديم الشغال (CORS مفتوح). */
-      frame.src = '/edu-old/index.html?v=15k'; /* الدفعة ٥: بلا أسماء الأصوات وEsc يغلقه */ /* v-gold-unify */ /* v-edu-14: كسر الكاش بعد إضافة اللغات */
+      frame.src = '/edu-old/index.html?v=15l'; /* الدفعة ٥: بلا أسماء الأصوات وEsc يغلقه */ /* v-gold-unify */ /* v-edu-14: كسر الكاش بعد إضافة اللغات */
     }
     /* v-edu-hub-polish (تدقيق ١٨–١٩ أكتوبر): العنوان «التعليم» كان يتكرّر فوق رأس الإطار — نأخذ اسم صفّه المترجم في المركز،
        ونرفع data-i18n كي لا تعيده الترجمة. الفتح المباشر بلا مركز يبقى كما هو. */

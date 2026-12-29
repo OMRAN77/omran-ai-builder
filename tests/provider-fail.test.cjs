@@ -244,7 +244,7 @@ test('٦. «نفس المكتوب بس مرتب»: unavailable ← نصّ الو
   const m = /i18n\/' \+ lg \+ '\.js\?v=(\d+)'/.exec(read('js/app-04-i18n-state.js'));
   assert.ok(m && Number(m[1]) > 760, 'وسم ملفّات اللغات مرفوع عن ٧٦٠ (النسخة المخبّأة بلا svcPaused)');
   // الحزمة مبنيّة من الأجزاء
-  const bundle = read('js/app.bundle.js');
+  const bundle = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(bundle.includes("__ceSpec.error === 'unavailable' ? t('svcPaused')"), 'app-09 داخل الحزمة');
   assert.ok(bundle.includes("suggestStatusEl.id = 'designAiSuggestStatus';"), 'app-12 داخل الحزمة');
   assert.ok(bundle.includes("if(data.error === 'unavailable'){ setStatus(t2('svcPaused')); return; }"), 'app-13 داخل الحزمة');
