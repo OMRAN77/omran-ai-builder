@@ -60,7 +60,9 @@ test('١ كلّ ستايل × (صوت رجل، بلا غناء) × (كلمات �
       tags.forEach((t) => assert.match(t, /^\[(?:Intro|Verse \d+|Chorus|Bridge|Outro)\]$/, k));
       assert.deepEqual(tags, ['[Verse 1]', '[Chorus]', '[Verse 2]', '[Chorus]', '[Bridge]', '[Chorus]'], k);
       assert.deepEqual(r.map((x) => x.name).filter((x) => !/^(?:Intro|Outro|Build|Silence|Drop|Break)$/.test(x)), tags.map((t) => t.slice(1, -1)), k);
-      assert.equal(body, sections.map((s, i) => tags[i] + '\n' + s.lines.join('\n')).join('\n\n'), k);
+      /* v-song-sheet: ما تقول الخريطة إنّه يُؤدّى مرّتين يُكتب في الورقة مرّتين، ولا شيء غيره يتكرّر */
+      const tw = r.filter((x) => !/^(?:Intro|Outro|Build|Silence|Drop|Break)$/.test(x.name)).map((x) => /performed twice/.test(x.text));
+      assert.equal(body, sections.map((s, i) => tags[i] + '\n' + (tw[i] ? s.lines.concat(s.lines) : s.lines).join('\n')).join('\n\n'), k);
     }
   }
   assert.equal(n, ALL.length * 2 * 2 * Object.keys(S.MOODS).length); assert.ok(ALL.length >= 31);
@@ -116,7 +118,8 @@ test('٥ «باس أثقل» جملة مكان جملة، و«أسرع/أبطأ�
   for (const [type, style] of ALL) {
     const st = B.STYLES[type][style], k = type + '/' + style, a = make({ type, style }), b = make({ type, style, bass: 1 });
     assert.ok(a.indexOf(st.bass + '.') !== -1, k); assert.ok(b.indexOf(st.bass + '.') === -1, k + ' جملة الباس الأصليّة باقية');
-    assert.match(b, /The bass is far heavier than usual for this style: .+ that shakes a car, and the sub-bass dominates the whole mix\./, k); assert.doesNotMatch(a, /far heavier/, k);
+    assert.match(b, /The bass is far heavier than usual for this style: .+ that shakes a car(?:, and the sub-bass dominates the whole mix)?\./, k); assert.doesNotMatch(a, /far heavier/, k);
+    assert.equal(head(b).split('dominates').length - 1, 1, k + ' «يطغى الباس» مرّة واحدة: في جملة الباس أو في المكس، لا فيهما'); // v-song-sheet
     const fast = make({ type, style, tempo: 1 }), slow = make({ type, style, tempo: -1 });
     assert.ok(bpmOf(fast) >= st.bpm * 1.1 && bpmOf(fast) <= st.bpm * 1.15, k + ' ' + bpmOf(fast)); assert.ok(bpmOf(slow) <= st.bpm * 0.9 && bpmOf(slow) >= st.bpm * 0.85, k + ' ' + bpmOf(slow)); assert.equal(bpmOf(a), st.bpm, k);
     assert.match(line1(fast), / BPM, faster than usual for this style/, k); assert.match(line1(slow), / BPM, slower than usual for this style/, k); assert.doesNotMatch(line1(a), /than usual/, k);
@@ -190,19 +193,20 @@ test('٨ الخريطة من الكلمات: مقطع ١٦ سطرًا × ٨ كل
   }
 });
 
-test('٩ لازمة الراب القصيرة تؤدّى مرّتين: تُقال في الخريطة ويتضاعف وقتها ولا تتكرّر كلماتها؛ والطويل يُضغط تحت السقف', () => {
+test('٩ لازمة الراب القصيرة تؤدّى مرّتين: تُقال في الخريطة ويتضاعف وقتها وتُكتب في الورقة مرّتين (v-song-sheet)؛ والطويل يُضغط تحت السقف', () => {
   const p = make({ type: 'trap' }), r = rows(p), ch = r.filter((x) => x.name === 'Chorus'); assert.equal(ch.length, 3);
   ch.forEach((x) => assert.match(x.text, /; performed twice through, back to back$/));
   const pl = B.plan({ type: 'trap', sections: GULF, gulf: true }, 155), once = B.plan({ type: 'trap', sections: GULF.map((s) => (s.tag === 'Chorus' ? { tag: 'Chorus', lines: s.lines.concat(s.lines.slice(0, 1)) } : s)), gulf: true }, 155);
   const one = once.parts.find((x) => x.name === 'Chorus').bars - 2; // السطر الخامس المضاف (٧ كلمات) مازورتان
   assert.ok(pl.parts.filter((x) => x.name === 'Chorus').every((x) => x.twice && x.bars === 2 * one), 'وقت اللازمة مضاعف'); assert.ok(once.parts.filter((x) => x.name === 'Chorus').every((x) => !x.twice), 'خمسة أسطر لا تُضاعف');
-  assert.equal(p.split(GH[0]).length - 1, 3, 'كلمات اللازمة مرّة لكلّ لازمة');
+  assert.equal(p.split(GH[0]).length - 1, 6, 'كلمات اللازمة مرّتان لكلّ لازمة تُؤدّى مرّتين');
   assert.doesNotMatch(make({ type: 'dj', style: 'club' }), /performed twice/);
   /* كلمات كثيرة (شكل الأغنيات المرجعيّة): يسقط التكرار ثمّ تُضغط الأوقات، ولا يتجاوز السقف، وتبقى الخريطة متّصلة */
   const big = [{ tag: 'Verse', lines: GV1.concat(GV2) }, { tag: 'Chorus', lines: GH }, { tag: 'Verse', lines: GV2.concat(GV1) }, { tag: 'Chorus', lines: GH }, { tag: 'Bridge', lines: GV1.slice(0, 4) }, { tag: 'Chorus', lines: GH }];
   for (const [type, style] of ALL) {
     const k = type + '/' + style, q = make({ type, style, sections: big }), rr = rows(q); assert.ok(secsOf(q) <= CAP, k); assert.equal(rr[rr.length - 1].end, secsOf(q), k); rr.forEach((x, i) => { if (i) assert.equal(x.at, rr[i - 1].end, k); });
     assert.equal(/The lyrics are dense: keep the flow continuous/.test(q), B.plan({ type, style, sections: big, gulf: true }, CAP).tight, k);
+    assert.equal(q.split(GH[0]).length - 1, 3 + rr.filter((x) => /performed twice/.test(x.text)).length, k + ' الورقة تتبع الخريطة: تكرار سقط من الخريطة لا يبقى في الورقة');
   }
   /* كلمات قليلة: لا تقصر عن ٤٠ث ولا تُحشى عزفًا */
   for (const [type, style] of ALL) for (const tempo of [-1, 0, 1]) { const q = B.plan({ type, style, tempo, sections: [{ tag: 'Verse', lines: GH }] }, 155); assert.ok(q.secs >= 40 && q.secs <= 75, [type, style, tempo, q.secs].join()); }
