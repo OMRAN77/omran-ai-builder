@@ -92,7 +92,10 @@ const SPEC = {
   // v-song: «لحّن كلماتي» — بمفتاح GEMINI_API_KEY نفسه؛ الخمسة لها بديل آمن في song.js وsong-share.js
   SONG:                   ['tunable', 'بديل: شغّال للجميع — off يوقف توليد الأغاني (الروابط المنشورة تبقى)'],
   SONG_MODEL:             ['tunable', 'بديل: lyria-4 — محرّك الأغاني'],
-  SONG_TEXT_MODEL:        ['tunable', 'بديل: gemini-flash-latest — كتابة الكلمات وفحصها'],
+  SONG_TEXT_MODEL:        ['tunable', 'بديل: gemini-flash-latest — فحص الكلمات، وكتابتها احتياطًا'],
+  SONG_WRITER_MODELS:     ['tunable', 'بديل: gpt-6.2-sol,gpt-6-sol,gpt-6-luna — كاتب كلمات الأغاني بمفتاح OPENAI_API_KEY (قائمة بفواصل، أو off)'],
+  SONG_WRITER_DAILY:      ['tunable', 'بديل: 300 — سقف يوميّ عامّ لنداءات كاتب الكلمات الأقوى (٠ يطفئه؛ بعده يكتب الاحتياط)'],
+  SONG_THINK:             ['tunable', 'بديل: medium — تفكير الكاتب الاحتياطيّ (off · low · medium · high)'],
   SONG_CAP_CENTS:         ['tunable', 'بديل: ١٠٠٠ — سقف صرف الأغاني اليوميّ بالسنت (يوم UTC، ١٠ للأغنية)؛ ٠ يغلق'],
   SONG_STORE_MB:          ['tunable', 'بديل: ٦٠ — سقف ما تشغله الأغاني المشارَكة ونسخ الاسترجاع في قاعدة البيانات (م.ب)'],
   // v-allah-tafkhim: الكلام العربيّ بصوتَي مها وعبدالله من Gemini (يفخّم لفظ الجلالة)، وصوت Azure احتياط تلقائيّ

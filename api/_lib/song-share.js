@@ -163,6 +163,7 @@ function cleanLines(lines) {
   return (Array.isArray(lines) ? lines : []).slice(0, 300).map((l) => {
     const o = { t: clip(l && l.t, 160) }, s = Number(l && l.s);
     if (l && l.s != null && Number.isFinite(s) && s >= prev && s < 900) { o.s = Math.round(s * 100) / 100; prev = s; }
+    if (l && l.u) o.u = 1; // v-song-sung: لم يُغنَّ ← لا يُضاء في صفحة الإهداء
     return o;
   }).filter((l) => l.t);
 }
@@ -246,7 +247,7 @@ async function page(req, res) {
     + '<meta property="og:image" content="' + esc(image) + '"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0d0b14">'
     + '<link rel="icon" href="/icons/icon-192.png"><link rel="stylesheet" href="/css/song-page.css?v=1"></head><body>'
     + '<main id="app"></main><script type="application/json" id="song">' + JSON.stringify(pub).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ') + '</script>'
-    + '<script src="/js/song-page.js?v=1"></script></body></html>');
+    + '<script src="/js/song-page.js?v=2"></script></body></html>');
 }
 
 /* ───── توقيت الأسطر: التفريغ للأزمنة وحدها، والمعروض كلمات صاحب الأغنية دائمًا ───── */
@@ -272,27 +273,51 @@ function alignLines(lines, words, dur) {
     const q = same(L[i].w, W[j].w);
     D[i][j] = Math.max(D[i + 1][j], D[i][j + 1], q ? q + D[i + 1][j + 1] : 0);
   }
-  const at = new Array(lines.length).fill(null);
+  const at = new Array(lines.length).fill(null), used = new Set();
   for (let i = 0, j = 0; i < n && j < m;) {
     const q = same(L[i].w, W[j].w);
-    if (q && Math.abs(D[i][j] - (q + D[i + 1][j + 1])) < 1e-4) { if (at[L[i].li] == null) at[L[i].li] = Math.max(0, W[j].s - L[i].wi * 0.4); i++; j++; }
+    if (q && Math.abs(D[i][j] - (q + D[i + 1][j + 1])) < 1e-4) { if (at[L[i].li] == null) at[L[i].li] = Math.max(0, W[j].s - L[i].wi * 0.4); used.add(j); i++; j++; }
     else if (D[i + 1][j] >= D[i][j + 1]) i++;
     else j++;
   }
   if (at.filter((x) => x != null).length < Math.max(1, Math.ceil(lines.length * 0.4))) return null;
-  const len = lines.map((t) => norm(t).length + 4), out = at.slice();
+  const len = lines.map((t) => norm(t).length + 4), out = at.slice(), unsung = new Array(lines.length).fill(false);
   for (let i = 0, prev = 0; i < out.length; i++) { if (out[i] != null) { if (out[i] < prev) out[i] = null; else prev = out[i]; } }
+  /* v-song-sung (فيديو المالك ٢٩ ديسمبر: «شوف الفرق الصوت والكتابة» — أوّل ٦٥ ثانية عزف والكتابة تعرض مقطعًا لم يُغنَّ).
+     التفريغ وحده لا يفرّق «لم يُغنَّ» عن «غُنّي وأخطأه»، فالحكم حذِر على مرحلتين:
+     (١) سطر بلا مطابقة لكن سُمع كلام في مكانه الملاصق لجاره المطابق (بعده مباشرة أو قبل الذي يليه) = غُنّي وأخطأه التفريغ: يأخذ زمن ما سُمع ويبقى؛
+     (٢) ما بقي: سطران فأكثر، في نافذة عزف حقيقيّة (١٢ث فأكثر)، ولم يُسمع فيها إلّا خُمس كلماتهما أو أقلّ = لم يُغنَّيا. يبقى لهما زمن (العميل القديم يحتاجه) وعلامة تمنع عرضهما */
+  const wc = lines.map((t) => Math.max(1, norm(t).split(' ').filter(Boolean).length));
+  const gaps = []; for (let k = 0; k + 1 < at.length; k++) if (out[k] != null && out[k + 1] != null && out[k + 1] > out[k]) gaps.push((out[k + 1] - out[k]) / wc[k]);
+  gaps.sort((a, b) => a - b);
+  const pace = Math.max(0.25, Math.min(1.2, gaps.length ? gaps[Math.floor((gaps.length - 1) / 2)] : 0.5)); // ثوانٍ للكلمة بوسيط الأسطر المطابقة
+  const free = []; for (let j = 0; j < m; j++) if (!used.has(j)) free.push(W[j].s);
+  const inside = (a, b) => free.filter((s) => s > a && s <= b), enough = (n, k) => n >= Math.max(1, Math.ceil(wc[k] * 0.3));
+  for (let i = 0; i < out.length; i++) {
+    if (out[i] != null) continue;
+    let b = i; while (b < out.length && out[b] == null) b++;
+    let a = i, c = b;
+    if (i) for (let t = out[i - 1] + wc[i - 1] * pace * 0.6; a < c; a++) { const h = inside(t, t + wc[a] * pace * 1.6 + 1.5); if (!enough(h.length, a)) break; out[a] = h[0]; t = h[0] + wc[a] * pace * 0.6; }
+    if (b < out.length) for (let t = out[b]; c > a; c--) { const k = c - 1, h = inside(Math.max(a ? out[a - 1] : 0, t - wc[k] * pace * 1.6 - 1), t - 0.01); if (!enough(h.length, k)) break; out[k] = h[0]; t = h[0]; }
+    i = b - 1;
+  }
   for (let i = 0; i < out.length; i++) {
     if (out[i] != null) continue;
     let b = i; while (b < out.length && out[b] == null) b++;
     const from = i ? out[i - 1] : 0, to = b < out.length ? out[b] : Math.max(from + (b - i) * 3, Number(dur) || 0);
+    if (b - i > 1 && to - from >= 12) {
+      let need = 0; for (let k = i; k < b; k++) need += wc[k];
+      if (inside(from + (i ? wc[i - 1] * pace * 0.6 : 0), to - 0.01).length <= need * 0.2) for (let k = i; k < b; k++) unsung[k] = true;
+    }
     const startLen = i ? len[i - 1] : 0;
     let total = startLen; for (let k = i; k < b; k++) total += len[k];
     let acc = startLen;
     for (let k = i; k < b; k++) { out[k] = from + (to - from) * (acc / (total || 1)); acc += len[k]; }
     i = b - 1;
   }
-  return out.map((x) => Math.round(x * 100) / 100);
+  const res = out.map((x) => Math.round(x * 100) / 100);
+  Object.defineProperty(res, 'unsung', { value: unsung }); // خارج العدّ: المصفوفة تبقى أزمنة كما كانت
+  return res;
 }
 async function timeLines(buf, mime, lines) {
   const key = process.env.GROQ_API_KEY;
