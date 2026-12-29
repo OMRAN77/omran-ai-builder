@@ -171,7 +171,7 @@ const NOV4 = ['lonelywalk', 'chestroll', 'babysway', 'panelcut'];
 test('١٠. ترندات نوفمبر الأربعة: آخر القائمة، ١٤ لغة، صورة واحدة، تصنيفها، على وصف مصادرها، وبلا أسماء حقيقيّة', () => {
   const keys = D.trends.map((t) => t.key);
   assert.ok(keys.length >= 75, 'عدد الترندات: ' + keys.length);
-  assert.deepEqual(keys.slice(-4), NOV4, 'آخر القائمة بالترتيب');
+  assert.deepEqual(keys.slice(keys.indexOf(NOV4[0]), keys.indexOf(NOV4[0]) + 4), NOV4, 'متتالية بالترتيب'); // v-trend-shark: ترند بعدها
   const TP = require('../api/_lib/trend-people.js');
   /* أسماء تحرّكت عليها هذه الموجات (أغانٍ، فنّانون، علامات، أدوات) — لا تُكتب في قالب ولا بطاقة */
   const BANNED = /\b(Mi Chico|Michico|Goja|Derulo|Melody|Prada|Kai Angel|KANA|Kunwaro|Last Call|Yordan|Viggle|Kling|Seedance|CapCut|TikTok|devil)\b/i;
@@ -194,17 +194,54 @@ test('١٠. ترندات نوفمبر الأربعة: آخر القائمة، ١
     assert.doesNotMatch(c.title.ml + c.sub.ml, /(^|\s)നീ(\s|$)|നിന്റെ|നിന്നെ/);
   }
   /* الماشي والراقص = إطار شخص في مشهد بعمره؛ الأزواج حول النار من المشهد فـ«الأعزب» ليس مشهد شخص وحده */
-  for (const k of ['lonelywalk', 'chestroll']) assert.ok(TP.SOLO_FRAME_TRENDS.has(k), k);
-  assert.ok(!TP.ALONE_SCENE_TRENDS.has('lonelywalk') && TP.ALONE_SCENE_TRENDS.has('chestroll') && TP.ALONE_SCENE_TRENDS.has('panelcut'));
-  /* البيبي = عمر آخر يبقى عليه (إطار مبنيّ، بلا مرجع البالغ ولا تبديل الوجه) */
-  assert.ok(TP.OMNI_FRAME_TRENDS.has('babysway') && TP.AGE_SHIFT_TRENDS.has('babysway') && !TP.SOLO_FRAME_TRENDS.has('babysway'));
+  for (const k of ['lonelywalk', 'chestroll', 'babysway']) assert.ok(TP.SOLO_FRAME_TRENDS.has(k), k);
+  assert.ok(!TP.ALONE_SCENE_TRENDS.has('lonelywalk') && TP.ALONE_SCENE_TRENDS.has('chestroll') && TP.ALONE_SCENE_TRENDS.has('panelcut') && TP.ALONE_SCENE_TRENDS.has('babysway'));
+  /* v-babysway-asis (المالك بعد أوّل تجربة: «الترندات تغير ملامح الوجه»): «رقصة البيبي» كانت تحوّل صاحب الصورة طفلًا — عمر آخر = وجه يُرسم
+     من جديد بلا مرجع ولا تبديل وجه. الأصل أنّ من في الصورة نفسه يرقص، فصار بعمره ووجهه ولبسه: قفل الإطار ومرجع الوجه يعملان له. */
+  assert.ok(!TP.AGE_SHIFT_TRENDS.has('babysway') && !TP.OMNI_FRAME_TRENDS.has('babysway'), 'babysway: ليس عمرًا آخر');
+  assert.doesNotMatch(TRENDS.babysway.prompt + ' ' + TRENDS.babysway.preview.frame, /toddler|baby|Transform|younger|sunglasses|spin/i, 'babysway: لا تحويل ولا ما يخفي الوجه أو يديره عن العدسة');
   /* الغرفة ← الشارع = اللبس والمكان يتبدّلان أثناء الفيديو بقطع مقصود (بلا قفل الإطار، ولا يُطلب «بلا قطع») */
   assert.ok(TP.OMNI_MORPH_TRENDS.has('panelcut') && TP.MULTI_SHOT_TRENDS.has('panelcut') && !TP.SOLO_FRAME_TRENDS.has('panelcut'));
   /* كلّ قالب على وصف مصادره */
   for (const re of [/cold village lane/, /couples sit close together around small fires/, /worn, torn grey coat/, /shivering/, /dry, resigned expression/, /keep walking/]) assert.match(TRENDS.lonelywalk.prompt, re);
-  for (const re of [/rolls both hands over each other in front of the chest/, /rolls the arms out to each side/, /raises both hands up beside the head/, /sways the hips lightly/]) assert.match(TRENDS.chestroll.prompt, re);
-  for (const re of [/toddler version of themselves with the same facial features/, /bright-yellow puffer jacket/, /gold chain necklace/, /wobbling sway dance/, /sunglasses pushed up on the forehead/]) assert.match(TRENDS.babysway.prompt, re);
+  for (const re of [/rolls both hands over each other in front of the chest/, /rolls the arms out to each side/, /raises both hands up beside the head/, /sways the hips lightly/, /framed from the knees up, faces the camera the whole time/]) assert.match(TRENDS.chestroll.prompt, re); // v-babysway-asis: الوجه كبير في الإطار
+  for (const re of [/exactly as they are, same face, same age and in their own clothes/, /framed from the knees up/, /faces the camera the whole time/, /wobbling sway dance/, /Face, hair and any headwear exactly as in the reference/]) assert.match(TRENDS.babysway.prompt, re);
+  const bs = D.trends.find((t) => t.key === 'babysway');
+  assert.equal(bs.title.ar, 'رقصة البيبي'); assert.doesNotMatch(bs.sub.ar + bs.sub.en, /نسختك وأنت بيبي|toddler/);
   for (const re of [/selfie in a bedroom at home/, /lip-syncs/, /both index fingers beside the top of the head/, /two plain white panels shut/, /cuts to part two and their outfit changes/, /windy city street at night/, /oversized black leather jacket over modest clothes/]) assert.match(TRENDS.panelcut.prompt, re);
   /* عيد الاتحاد قائم ولم يُكرَّر */
   assert.ok(TRENDS.nationalday && keys.filter((k) => /national/i.test(k)).length === 1);
+});
+
+/* v-trend-shark (المالك ١٥ ديسمبر بعد صورة سيلفي مع قرش ولوحة «أنواع القرش»: «قرش الحوت سوّه… نوعين او ثلاث يسبح مع القرش وتخليهم
+   بدون ملابس، واذا طلب الشخص لبس حجاب او غيره بيكتب في الترند»): سيلفي تحت الماء مع ثلاثة أسماك قرش. «بدون ملابس» = لبس سباحة لا عري،
+   والخانة الاختياريّة «اكتب اللي تبيه» (USER DIRECTION) تغلب اللبس؛ وما على الرأس (حجاب، غترة) يبقى من الصورة بقفل الإطار. */
+test('١١. سباحة مع القرش: آخر القائمة، ١٤ لغة رسميّة، صورة واحدة، إطار الشخص وحده، ثلاثة أنواع بسلام، ولبس السباحة يغلبه توجيه المستخدم', () => {
+  const keys = D.trends.map((t) => t.key);
+  assert.equal(keys[keys.length - 1], 'sharkswim');
+  assert.equal(new Set(keys).size, keys.length, 'بلا مفتاح مكرّر');
+  const c = D.trends.find((t) => t.key === 'sharkswim'), T = TRENDS.sharkswim;
+  const TP = require('../api/_lib/trend-people.js');
+  assert.equal(c.engine, T.engine); assert.equal(c.ratio, '720:1280'); assert.equal(c.photo, 'req'); assert.equal(c.kind, 'none'); assert.equal(c.maxPeople, 1);
+  assert.ok(TP.SOLO_FRAME_TRENDS.has('sharkswim') && TP.SINGLE_SUBJECT_TRENDS.has('sharkswim') && TP.ALONE_SCENE_TRENDS.has('sharkswim'));
+  assert.ok(!TP.OMNI_MORPH_TRENDS.has('sharkswim') && !TP.AGE_SHIFT_TRENDS.has('sharkswim') && !TP.MULTI_SHOT_TRENDS.has('sharkswim'));
+  assert.equal(c.title.ar, 'سباحة مع القرش');
+  for (const l of LANGS) {
+    assert.ok(c.title[l] && c.sub[l], 'sharkswim/' + l);
+    assert.doesNotMatch(c.title[l] + c.sub[l], /[\u200c\u200d]/, 'sharkswim/' + l + ': حرف رابط خفيّ');
+    assert.doesNotMatch(c.title[l] + ' ' + c.sub[l], /مجّان|مجان|ببلاش|\bfree\b|\$/i);
+  }
+  assert.doesNotMatch(c.title.hi + c.sub.hi, /तुम/); assert.doesNotMatch(c.title.bn + c.sub.bn, /তুমি|তোমা/);
+  assert.doesNotMatch(c.title.ne + c.sub.ne, /तिमी|तिम्रो/); assert.doesNotMatch(c.title.ml + c.sub.ml, /(^|\s)നീ(\s|$)|നിന്റെ|നിന്നെ/);
+  assert.ok(T.prompt.length <= 700);
+  for (const re of [/whale shark/, /hammerhead shark/, /tiger shark/, /pass peacefully/, /one continuous shot/, /selfie/, /face large and clearly lit/, /No diving mask over the face/,
+    /simple swimwear \(swim shorts or a swimsuit\) unless the user direction names other clothing, such as a hijab or a wetsuit, then exactly that/]) assert.match(T.prompt, re);
+  assert.doesNotMatch(T.prompt + ' ' + T.preview.frame, /naked|nude|topless|blood|bite|attack/i, 'لبس سباحة لا عري، وبلا عنف');
+  assert.match(T.preview.frame, /whale shark/);
+  /* توجيه المستخدم يصل الأمر كاملًا على مسار الترندات الحقيقيّ (veo-create: سقف ٢٦٠٠ ناقص قفل الإطار) — حتّى أطول توجيه (٤٠٠ حرف) */
+  const cap = 2600 - TP.FRAME_LOCK.length;
+  const ask = 'لابسة حجاب وبدلة سباحة كاملة ' + 'x'.repeat(360);
+  const built = require('../api/_lib/video-trends.js').buildTrendPrompt('sharkswim', { extra: ask, hasImage: true, people: 1 }, { cap });
+  assert.ok(built.prompt.includes('USER DIRECTION') && built.prompt.includes(ask), 'التوجيه كاملًا');
+  assert.ok(built.prompt.length + TP.FRAME_LOCK.length <= 2600);
 });

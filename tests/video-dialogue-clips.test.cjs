@@ -328,7 +328,7 @@ test('٧. الربط: «سريع» و«سينمائي» يبنيان الخطّ�
   assert.ok(CLIENT.includes("durationSeconds: (creationMode === 'veo' && (dlg.script ? dlg.need : Math.max(durSecs, dlg.need))) || undefined };"));
   assert.match(block(CLIENT, 'function clipFrameB64(blob, where, ms){'), /for\(let i = 3; i < a\.length; i \+= 4\) if\(a\[i\]\)/, 'ينتظر أوّل بكسل معتم (PITFALLS)');
   assert.ok(block(CLIENT, 'function clipFrameB64(blob, where, ms){').includes("v.currentTime = where === 'first' ? Math.min(0.05, d / 2) : Math.max(0, d - 0.02);"), 'أوّل لقطة أو آخرها');
-  const B = read('js/app.bundle.js');
+  const B = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(B.includes("await runDialogueClips(dlg, 'veo')") && B.includes('function planDialogue(desc, maxClips, caps, one) {'), 'الحزمة مبنيّة');
 });
 
@@ -528,7 +528,7 @@ test('١٤. نصوص الإعادة والمقطع بلا مرجع وتسليم 
   }
   const st = read('js/app-04-i18n-state.js');
   assert.ok(Number((/\.js\?v=(\d+)'/.exec(st) || [])[1]) >= 802 && st.includes('v-video-dialogue-reject (801)') && st.includes('v-video-dialogue-merge (802)'), 'وسم اللغات مرفوع وسبباه في التعليق');
-  assert.ok(read('js/app.bundle.js').includes('function dialogPartText(k, n){'), 'الحزمة مبنيّة');
+  assert.ok((read('js/app.bundle.js') + read('js/app.late.js')).includes('function dialogPartText(k, n){'), 'الحزمة مبنيّة');
 });
 
 /* ── v-video-dialogue-merge (المالك ١٧ نوفمبر بعد #1345: «الي اريده فيديو مدموج وليس مقاطع» — أمامه مشهدان متفرّقان من تشغيلة دُفع
@@ -658,7 +658,7 @@ test('١٩. «واقعي» يُقال في كلّ مقطع بلا صورة بط�
   f.ctx.style = 'anime';
   await f.ctx.run(p, 'minimax');
   assert.ok(f.creates().every((x) => !x.promptText.includes('Photorealistic')), 'الأنمي له سطره على الخادم');
-  assert.ok(read('js/app.bundle.js').includes('async function joinDialogClips(list, blobs){') && read('js/app.bundle.js').includes('function dlgChainLoad(sig, more){'), 'الحزمة مبنيّة');
+  assert.ok((read('js/app.bundle.js') + read('js/app.late.js')).includes('async function joinDialogClips(list, blobs){') && (read('js/app.bundle.js') + read('js/app.late.js')).includes('function dlgChainLoad(sig, more){'), 'الحزمة مبنيّة');
 });
 
 /* ── v-video-one-shot (المالك ١٧ نوفمبر بعد #1348: «الي اريده فيديو كامل مره وحده مااريد فيديو مقاطع… الفيديو مش على حسابك»). التوليدة
@@ -1072,7 +1072,7 @@ test('٢٧. نصّا «فيديو واحد متّصل» بالـ١٤ لغة بع
   const run = block(CLIENT, 'async function runDialogueClips(plan, mode){');
   assert.ok(run.indexOf('refs.push({ ext: ops[i - 1] })') > 0 && run.indexOf('refs.push({ ext: ops[i - 1] })') < run.indexOf('refs.push({ img: last, cont: true })'), 'التمديد قبل أيّ لقطة مرجعيّة');
   assert.match(block(CLIENT, 'function clipDims(blob, ms){'), /d: isFinite\(v\.duration\) \? v\.duration : 0/);
-  const B = read('js/app.bundle.js');
+  const B = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(B.includes('function planDialogueOne(desc) {') && B.includes('payload.extendOp = r.ext') && B.includes('function dialogOneText(i, n, secs){'), 'الحزمة مبنيّة');
   const srv = read('api/_lib/minimax-create.js');
   assert.ok(srv.includes('const durMax = (durSec > 10 && (await checkOwnerBypass(token)).allowed) ? 15 : 10;'));
@@ -1233,6 +1233,6 @@ test('٣١. نصّا «المحرّك لا يقبل أسماء الأشخاص ا
   assert.equal(ctx.I18N.ar.vidRealPerson, require(rp('api/_lib/_videoFail.js')).startFail(400, REAL_MSG).body.message_ar, 'نصّ الخادم العربيّ هو نصّ الواجهة');
   const st = read('js/app-04-i18n-state.js');
   assert.ok(Number((/\.js\?v=(\d+)'/.exec(st) || [])[1]) >= 805 && st.includes('v-video-real-person (805)'), 'وسم اللغات مرفوع وسببه في التعليق');
-  const B = read('js/app.bundle.js');
+  const B = (read('js/app.bundle.js') + read('js/app.late.js'));
   assert.ok(B.includes('function dialogRefusedText(say){') && B.includes('function dlgChainSave(sig, urls, ops, base, more){') && B.includes("err.reason === 'real_person'") && B.includes('"vidRealPerson"'), 'الحزمة مبنيّة');
 });

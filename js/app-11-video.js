@@ -393,6 +393,59 @@
       if(box) box.textContent = lines.join('\n');
     }catch(e){ if(box) box.textContent = '❌ ' + oT('ownerCostsFail') + ': ' + oErr(e); }
   };
+  /* v-mail-why (المالك ١٠ ديسمبر: «المحادثات ماوصلت على الايميل ولا اي شي»): إيميل تجربة وإشعار تجربة الآن، وردّ مزوّد البريد نفسه
+     (الرمز والسبب) مع ما يعنيه، ونتيجة آخر جرد يوميّ — بدل أن يسكت البريد ولا يُعرف أين انقطع. الخادم: mail-check.js. */
+  window.mailPushCheck = async function(){
+    /* كلّ ضغطة إيميل حقيقيّ وإشعار حقيقيّ وواحدة من ستّ في الساعة، والردّ قد يتأخّر ٢٠ ث: لا ضغطة ثانية حتّى يعود الأوّل */
+    if(window.__omMailBusy) return;
+    window.__omMailBusy = true;
+    const box = document.getElementById('adminHealthBox'), btn = document.getElementById('adminMailCheckBtn');
+    if(btn) btn.disabled = true;
+    if(box) box.textContent = oT('ownerMailRunning');
+    oShow(box);
+    try{
+      const r = await fetch('/api/system?action=health&mailtest=1&token=' + (typeof ownerToken === 'function' ? ownerToken() : ''), { cache: 'no-store' });
+      const d = await r.json().catch(() => ({}));
+      if(d && d.error === 'too_many'){ if(box) box.textContent = '⏳ ' + oT('ownerMailTooMany'); return; }
+      if(!r.ok || !d || !d.ok){ if(box) box.textContent = '❌ ' + oT('ownerMailFail') + ' (' + r.status + ')' + (d && d.message ? ': ' + oLtr(d.message) : ''); return; }
+      const k = d.keys || {}, m = d.mail || {}, p = d.push || {}, lines = [];
+      const why = String(m.why || '');
+      if(m.reason === 'no-key') lines.push('❌ ' + oT('ownerMailMissing', { name: oLtr('RESEND_API_KEY') }));
+      else if(m.reason === 'no-owner-email') lines.push('❌ ' + oT('ownerMailMissing', { name: oLtr('OWNER_NOTIFY_EMAIL') }));
+      else if(m.ok) lines.push('✅ ' + oT('ownerMailSent', { to: oLtr(m.to || '') }));
+      else if(!m.status) lines.push('⚠️ ' + oT('ownerMailNoAnswer') + (m.error ? ' ' + oLtr('(' + m.error + ')') : ''));
+      else {
+        /* ٤٢٩ بلا «quota» (حدّ الطلبات في الثانية) و٥xx: عابر عند المزوّد — لا «لا يصل أيّ إيميل» ولا نصيحة ترقية باقة */
+        const temp = !/quota/i.test(why) && (m.status === 429 || m.status >= 500);
+        lines.push(temp ? '⚠️ ' + oT('ownerMailTemp', { status: m.status }) : '❌ ' + oT('ownerMailRefused', { status: m.status }));
+        if(why) lines.push('   ' + oLtr(why));
+        /* المعنى من الرمز والنصّ: مرسل الاختبار يصل صاحب الحساب وحده · مفتاح غلط · حصّة · نطاق غير موثّق */
+        if(temp){ /* السطر أعلاه يكفي */ }
+        else if(m.status === 403 && (/testing emails|own email|verify a domain/i.test(why) || (d.sender === 'resend.dev' && !/api key/i.test(why)))) lines.push('↳ ' + oT('ownerMailHintSender', { to: oLtr('OWNER_NOTIFY_EMAIL'), from: oLtr('MAIL_FROM') }));
+        else if(m.status === 401 || /api.?key/i.test(why)) lines.push('↳ ' + oT('ownerMailHintKey', { name: oLtr('RESEND_API_KEY') }));
+        else if(/quota/i.test(why)) lines.push('↳ ' + oT('ownerMailHintQuota', { name: oLtr('USER_MSG_MAIL_DAY_CAP') }));
+        else if(/domain/i.test(why)) lines.push('↳ ' + oT('ownerMailHintDomain', { name: oLtr('MAIL_FROM') }));
+      }
+      if(k.chatMail === false) lines.push('↳ ' + oT('ownerMailOff', { name: oLtr('CHAT_MAIL=off') }));
+      if(p.sent) lines.push('✅ ' + oT('ownerPushSent'));
+      else if(p.reason === 'gone') lines.push('❌ ' + oT('ownerPushGone'));
+      else if(p.reason === 'no-subscription') lines.push('❌ ' + oT('ownerPushNone'));
+      else lines.push('❌ ' + oT('ownerPushFailed', { why: oLtr(p.reason === 'no-vapid' ? 'VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY' : (p.reason + (p.status ? ' ' + p.status : ''))) }));
+      if(k.ownerLive === false) lines.push('↳ ' + oT('ownerMailOff', { name: oLtr('OWNER_LIVE=off') }));
+      const L = d.last, c = L && L.chats, at = L && L.at ? (function(){ try{ return new Date(L.at).toLocaleString('en-GB', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }); }catch(_){ return String(L.at); } })() : '';
+      lines.push('');
+      if(!L || !c) lines.push('🗓️ ' + oT('ownerDigestNever'));
+      else if(c.error) lines.push('🗓️ ' + oT('ownerDigestLast', { at: oLtr(at), n: 0 }) + '\n   ❌ ' + oLtr(c.error));
+      else if(c.reason === 'off') lines.push('🗓️ ' + oT('ownerDigestOff', { at: oLtr(at) }));
+      else if(c.reason === 'empty') lines.push('🗓️ ' + oT('ownerDigestEmpty', { at: oLtr(at) }));
+      else {
+        lines.push('🗓️ ' + oT('ownerDigestLast', { at: oLtr(at), n: c.sent || 0 }));
+        (c.days || []).forEach(function(x){ const r = [x.reason, x.status, x.why].filter(Boolean).join(' '); lines.push('   · ' + oLtr(x.day + ': ' + x.count + ' ' + (x.ok ? '✓' : '✗' + (r ? ' (' + r + ')' : '')))); });
+      }
+      if(box) box.textContent = lines.join('\n');
+    }catch(e){ if(box) box.textContent = '❌ ' + oT('ownerMailFail') + ': ' + oErr(e); }
+    finally{ window.__omMailBusy = false; if(btn) btn.disabled = false; }
+  };
   /* v-media-purge: «تنظيف التطبيق» عند المالك — يحذف روابط المشاركة الأقدم من ٧ أيّام (الخادم يتحقّق من المالك). */
   window.purgeOldMedia = async function(){
     const btn = document.getElementById('acctCleanupBtnEl');
@@ -872,7 +925,12 @@
     return ratio === '720:1280' ? { w: 720, h: 1280 } : { w: 1280, h: 720 };
   }
 
-  function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight){
+  /* v-sig-rtl (٩ ديسمبر): لوحة الرسم المنفصلة اتّجاهها ltr، فالنصّ المختلط يُرتَّب معكوسًا — «صُنع بواسطة om ai» كانت تُقرأ
+     «om ai صُنع بواسطة» وتوقيع «اسمي AI» «AI اسمي». الاتّجاه من أوّل حرف في النصّ (قاعدة dir=auto) — لا من أيّ حرف عربيّ فيه،
+     وإلّا انقلبت «Made by: <اسم عربيّ>» في الواجهات غير العربيّة (المراجعة المستقلّة) */
+  function canvasDir(t){ const m = String(t || '').match(/\p{L}/u); return m && /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(m[0]) ? 'rtl' : 'ltr'; }
+  /* maxLines (v-sig-rtl): عنوان المقدّمة هو وصف المستخدم كاملًا — وصف ٢٨٠ حرفًا كان يخرج من إطار 16:9؛ يُقصّ بـ«…» */
+  function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines){
     const words = String(text).split(/\s+/);
     let line = '';
     const lines = [];
@@ -886,6 +944,12 @@
       }
     }
     if(line) lines.push(line);
+    if(maxLines && lines.length > maxLines){
+      lines.length = maxLines;
+      let last = lines[maxLines - 1];
+      while(last && ctx.measureText(last + '…').width > maxWidth) last = last.replace(/\s*\S+$/, '');
+      lines[maxLines - 1] = (last || lines[maxLines - 1].slice(0, 12)) + '…';
+    }
     const startY = y - ((lines.length - 1) * lineHeight) / 2;
     lines.forEach((l, i) => ctx.fillText(l, x, startY + i * lineHeight));
   }
@@ -945,12 +1009,14 @@
           ctx.fillStyle = '#fff';
           ctx.textAlign = 'center';
           ctx.font = 'bold ' + Math.round(w * 0.045) + 'px ' + CANVAS_FONT;
-          wrapCanvasText(ctx, title, w / 2, h / 2, w * 0.8, Math.round(w * 0.06));
+          ctx.direction = canvasDir(title);
+          wrapCanvasText(ctx, title, w / 2, h / 2, w * 0.8, Math.round(w * 0.06), 3);
         }
         if(signature){
           ctx.fillStyle = 'rgba(255,255,255,0.85)';
           ctx.textAlign = 'center';
           ctx.font = Math.round(w * 0.028) + 'px ' + CANVAS_FONT;
+          ctx.direction = canvasDir(signature);
           ctx.fillText(signature, w / 2, h - h * 0.08);
         }
         raf = requestAnimationFrame(draw);
@@ -975,6 +1041,7 @@
       ctx.font = Math.round(barH * 0.5) + 'px ' + CANVAS_FONT;
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'right';
+      ctx.direction = canvasDir(signature); /* v-sig-rtl */
       const textW = ctx.measureText(signature).width + 24;
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.fillRect(canvas.width - textW - 10, barH * 0.15, textW, barH * 0.7);
@@ -1052,7 +1119,22 @@
   /* v-video-modes-by-result: «مقدّمة وخاتمة بتوقيعك» — ما كان وضع «الدمج» يفعله بعد لقطة المحرّك الأساسيّ صار يعمل على لقطة
      أيّ محرّك ذكاء (رابط أو Blob): مقدّمة كانفا بالعنوان + اللقطة (+ علامة التوقيع) + خاتمة كانفا + تعليق صوتيّ اختياريّ.
      صوت اللقطة نفسها (سريع بصوت / سينمائيّ) يبقى: يُؤخّر ثانيتَي المقدّمة ويُدمج؛ لقطة بلا مسار صوت تخرج صامتة كما كانت. */
+  /* v-wrap-safe (٩ ديسمبر): فشل القوالب (ffmpeg، الذاكرة، جلب اللقطة) كان يرمي «❌ خطأ» فيضيع فيديو مدفوع جاهز —
+     الآن تظهر اللقطة نفسها بلا مقدّمة وخاتمة. */
   async function wrapWithCanvas(mainSrc, text, ratio, signature, wantNarration, narrationVal){
+    try{ return await wrapWithCanvasRun(mainSrc, text, ratio, signature, wantNarration, narrationVal); }
+    catch(e){
+      __swallow(e, 'video:wrap');
+      const u = (typeof Blob !== 'undefined' && mainSrc instanceof Blob) ? URL.createObjectURL(mainSrc) : mainSrc;
+      setStatus(bT('✅ تم الانتهاء!','✅ Done!'));
+      resultEl.src = u;
+      resultEl.style.display = 'block';
+      downloadEl.href = u;
+      downloadEl.style.display = 'block';
+      autoSaveVideo(u);
+    }
+  }
+  async function wrapWithCanvasRun(mainSrc, text, ratio, signature, wantNarration, narrationVal){
     setStatus(bT('🎨 جاري إنشاء المقدمة...','🎨 Building intro...'));
     const introBlob = await recordCanvasClip({ title: text, signature: '', seconds: 2, ratio });
     setStatus(bT('🎨 جاري إنشاء الخاتمة...','🎨 Building outro...'));
@@ -1069,16 +1151,16 @@
     await ffmpeg.writeFile('outro.webm', await fetchFile(outroBlob));
     await ffmpeg.writeFile('main.mp4', await fetchFile(mainSrc));
 
-    let mainForConcat = 'main.mp4';
+    /* v-sig-place (٩ ديسمبر): العلامة كانت تُلصق على اللقطة بمقاسها الأصليّ قبل تحجيمها، وعرضها من النسبة المختارة — مخرج
+       ١٩٢٠×١٠٨٠ يضعها وسط الأسفل، و٩٦٠×١٢٨٠ بنسبة 16:9 يُخفيها كلّها. الآن تُلصق بعد التحجيم داخل رسم الدمج نفسه، فعرضها = عرض
+       الإطار دائمًا وزاويتها أسفل اليمين، وبلا ترميز إضافيّ للّقطة كلّها.
+       v-video-first-frame باقٍ: بلا shortest — صورة wm.png إطار واحد يتكرّر (eof_action=repeat) وطول اللقطة طولها. */
+    let wm = false;
     if(signature){
       setStatus(bT('✍️ جاري إضافة توقيعك على الفيديو...','✍️ Adding your signature watermark...'));
       const wmBlob = await makeWatermarkPng(signature, ratio);
       await ffmpeg.writeFile('wm.png', await fetchFile(wmBlob));
-      /* v-video-first-frame (فيديو المالك ٣٫٩ث: مقدّمة + إطار واحد من الفيديو + خاتمة): «shortest=1» مع صورة ثابتة
-         (wm.png إطار واحد) يُنهي الناتج عند أقصر الدخلين — فيُقصّ فيديو الذكاء كلّه إلى إطار واحد (قيس: ١٢٠ ← ١).
-         بلا shortest يتكرّر آخر إطار للتوقيع (eof_action=repeat) طوال الفيديو، والطول طول الفيديو نفسه. */
-      await ffmpeg.exec(['-i', 'main.mp4', '-i', 'wm.png', '-filter_complex', 'overlay=0:H-h', '-c:a', 'copy', 'main_wm.mp4']);
-      mainForConcat = 'main_wm.mp4';
+      wm = true;
     }
 
     setStatus(bT('🔗 جاري دمج القوالب مع فيديو الذكاء الاصطناعي...','🔗 Merging template + AI video...'));
@@ -1086,15 +1168,16 @@
     /* v-video-identity-pose (فحص الهويّة ٣ نوفمبر): scale=W:H كان يمطّ مقطع الذكاء إلى ١٢٨٠×٧٢٠ أو ٧٢٠×١٢٨٠ بالضبط — ومخرج «فيديو سريع»
        بصورة بنسبة الصورة نفسها (3:4، مربّعة…) فيطول الوجه أو يعرض. الآن بنسبته داخل الإطار وحواشٍ سوداء، والقالبان كما كانا. */
     const fit = (i, o) => '[' + i + ':v]scale=' + w + ':' + h + ':force_original_aspect_ratio=decrease:force_divisible_by=2,pad=' + w + ':' + h + ':(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[' + o + '];';
-    await ffmpeg.exec([
-      '-i', 'intro.webm', '-i', mainForConcat, '-i', 'outro.webm',
+    const rcCat = await ffmpeg.exec([
+      '-i', 'intro.webm', '-i', 'main.mp4', '-i', 'outro.webm'].concat(wm ? ['-i', 'wm.png'] : []).concat([
       '-filter_complex',
       fit(0, 'v0') +
-      fit(1, 'v1') +
+      (wm ? fit(1, 'v1s') + '[v1s][3:v]overlay=0:H-h,format=yuv420p[v1];' : fit(1, 'v1')) +
       fit(2, 'v2') +
       '[v0][v1][v2]concat=n=3:v=1:a=0[outv]',
       '-map', '[outv]', 'final.mp4',
-    ]);
+    ]));
+    if(rcCat !== 0) throw new Error('wrap concat ' + rcCat); /* v-wrap-safe: يظهر الفيديو بلا قوالب لا ملفّ تالف */
     let finalName = 'final.mp4';
     try{
       const rc = await ffmpeg.exec(['-i', 'final.mp4', '-i', 'main.mp4', '-filter_complex', '[1:a]adelay=2000|2000[a]', '-map', '0:v:0', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', 'final_a.mp4']);
@@ -2167,7 +2250,25 @@
         throwIfDeclined(cr);
         const d = await cr.json();
         if(!cr.ok || d.error) throw Object.assign(new Error(d.error || 'omni failed'), { code: d.error });
-        const videoUrl = d.url || d.dataUrl;
+        /* v-lock-vid (srv-video-5): الخادم يحفظ الناتج بمعرّف omni/… وتذكرة — الاستلام استطلاع veo-status يسوّيها (من أغلق التطبيق قبل الاستلام
+           يردّ الكنس نقاطه). الرابط المباشر (d.url) يبقى لردّ خادم أقدم أو تعذّر الحفظ. */
+        const videoUrl = d.op ? await new Promise((resolve, reject) => {
+          const guard = makePollGuard(reject, 3000);
+          const iv = setInterval(async () => {
+            if(!guard.tick(iv)) return;
+            try{
+              const st = await fetch('/api/video?action=veo-status&op=' + encodeURIComponent(d.op));
+              const s = await st.json();
+              guard.ok();
+              if(s.error){
+                if(s.error !== 'unavailable' && (st.status >= 500 || st.status === 429)){ guard.fail(iv, s.error); return; } /* عابر: الفيديو جاهز ومدفوع — يُعاد */
+                clearInterval(iv); reject(Object.assign(new Error(s.error), { code: s.error })); return;
+              }
+              if(s.status === 'SUCCEEDED' && s.output && s.output[0]){ clearInterval(iv); resolve(s.output[0]); }
+              else if(s.status === 'FAILED'){ clearInterval(iv); reject(new Error(vmkT('axAttachVidFailed', 'فشل إنشاء الفيديو', 'Video generation failed'))); }
+            } catch(e){ guard.fail(iv); }
+          }, 3000);
+        }) : (d.url || d.dataUrl);
         if(!videoUrl) throw new Error('no video');
         setStatus(bT('⬇️ جاري تحميل الفيديو...','⬇️ Downloading the video...'));
         let vurl;
@@ -2180,7 +2281,7 @@
         setStatus(bT('✅ تم الانتهاء!','✅ Done!'));
         resultEl.src = vurl;
         resultEl.style.display = 'block';
-        downloadEl.href = d.url || vurl;
+        downloadEl.href = d.dataUrl ? vurl : videoUrl; /* v-lock-vid: الرابط الموقّع المسلَّم (من الاستطلاع أو الردّ المباشر) */
         downloadEl.style.display = 'block';
         autoSaveVideo(vurl);
       } catch(e){
@@ -2341,11 +2442,13 @@
         let vres = null;
         for(let k = 0; k < 3 && !(vres && vres.ok); k++){
           if(k) await new Promise((r) => setTimeout(r, 2000 * k));
-          try{ vres = await fetch(proxyVideoUrl(videoUrl)); }catch(de){ vres = null; __swallow(de, 'video:veo-dl'); }
+          /* v-cinema-backup-play (٩ ديسمبر): رابط الاحتياط مطلق (veo-status) فيمرّ بالبروكسي — fetch بلا ترويسة كان ٤٠١ ثلاث مرّات،
+             ثمّ المشغّل على رابط البروكسي نفسه بلا جلسة: «تم الانتهاء!» فوق مشغّل فارغ بعد خصم ١٧٥. الجلب بالجلسة كبقيّة الأوضاع */
+          try{ vres = await proxyFetch(videoUrl); }catch(de){ vres = null; __swallow(de, 'video:veo-dl'); }
         }
         if(!vres || !vres.ok){
           setStatus(bT('✅ تم الانتهاء!','✅ Done!'));
-          resultEl.src = proxyVideoUrl(videoUrl);
+          resultEl.src = videoUrl; /* v-cinema-backup-play: الرابط الخامّ كـ«سريع» وRunway — رابط خادمنا (/) يحمل الكوكي بنفسه */
           resultEl.style.display = 'block';
           downloadEl.href = proxyVideoUrl(videoUrl);
           downloadEl.style.display = 'block';

@@ -386,8 +386,8 @@ function injectNote(action, body, country) {
   // v--- حارس أسئلة التطبيق: لا بحث، جاوب من المعلومات المحلية
   const ABOUT_APP_RE = /(عمران|omran|التطبيق هذا|هذا التطبيق|موقعك|تطبيقك|مين سواك|من صنعك|من سوى|من سوّى|من بنى|صاحب التطبيق|صاحب تطبيق|صاحب الموقع|صاحب موقع|مؤسس|المطور|المبرمج|من طور|من برمج|وش تسوي|ايش تقدر|إيش تقدر|قدراتك|النقاط|الاشتراك|كيف استخدم|how to use|what is this|who made|who built|who created|developer|founder|owner)/i;
   const aboutApp = userText && ABOUT_APP_RE.test(userText);
-  const APP_FACTS_NOTE = aboutApp ? '\n# معلومات التطبيق (أجب منها مباشرة — لا تبحث)\nأنت مساعد داخل تطبيق "om ai" من فريق om ai.\nالتطبيق يقدم: محادثة ذكية بالعربية، إنشاء تطبيقات ومواقع وألعاب من وصف نصي مع معاينة وتعديل، توليد صور وفيديو وصوت، قسم القرآن، نظام نقاط.\nقواعد: أجب من هذه المعلومات. لا تستخدم أدوات ولا تبحث لتعرف عن نفسك. إذا سُئلت عن شيء غير مذكور، قل إنك غير متأكد ووجّه لصفحة الإعدادات.\n⚠️ خصوصية: ممنوع منعًا باتًا ذكر اسم صاحب التطبيق الكامل أو اسم عائلته أو مدينته أو أي معلومات شخصية عنه. إذا سُئلت "من صاحب التطبيق" أو "من سوّاه" فقل فقط: "فريق om ai" — بدون اسم شخصي أو موقع جغرافي.\n' : '';
-
+  const APP_FACTS_NOTE = aboutApp ? '\n# معلومات التطبيق (أجب منها مباشرة — لا تبحث)\nأنت مساعد داخل تطبيق "om ai" من فريق om ai.\nالتطبيق يقدم: محادثة ذكية بالعربية، إنشاء تطبيقات ومواقع وألعاب من وصف نصي مع معاينة وتعديل، توليد صور وفيديو وصوت، تلحين الكلمات أغنيةً أو شيلةً أو نشيدًا من المحادثة (يكتب «سوّ أغنية لأمي» أو «لحّن هذي الكلمات:») مع رابط إهداء، قسم القرآن، نظام نقاط.\nقواعد: أجب من هذه المعلومات. لا تستخدم أدوات ولا تبحث لتعرف عن نفسك. إذا سُئلت عن شيء غير مذكور، قل إنك غير متأكد ووجّه لصفحة الإعدادات.\n⚠️ خصوصية: ممنوع منعًا باتًا ذكر اسم صاحب التطبيق الكامل أو اسم عائلته أو مدينته أو أي معلومات شخصية عنه. إذا سُئلت "من صاحب التطبيق" أو "من سوّاه" فقل فقط: "فريق om ai" — بدون اسم شخصي أو موقع جغرافي.\n' : '';
+  const SONG_NOTE = require('./_lib/song-note.js').turnNote(userText, body && (body.messages || body.contents)); /* v-song-ask (محادثة المالك: «سوها اغنيه» ← «ما عندي هنا أداة»): ما فات بطاقة الأغنية يصل المزوّد، وهو لا يعلم أنّ التطبيق يغنّي */
   // v--- مطابقة الأسلوب: نستخرج كل رسائل المستخدم + التفضيل الصريح
   const userMsgs = extractUserMessages(action, body);
   const tonePref = (body && typeof body.tone === 'string') ? body.tone : 'auto';
@@ -400,7 +400,7 @@ function injectNote(action, body, country) {
     // «الرفض هو الفشل الوحيد الممنوع» تدفع النموذج لاختراع أداة بدل قول «غير موجودة».
     if (withImages) n += IMAGE_ANALYSIS_NOTE;
     if (isGuide) n += SCREEN_GUIDE_NOTE;
-    applyNote(action, body, n + toneNote + intentNote + APP_FACTS_NOTE + HIVE + (withImages ? require('./_lib/shot-reply.js').SHOT_REPLY_NOTE : '')); // v-shot-reply: شكل الردّ على اللقطة آخر الملاحظة — نفس ملاحظة chat.js
+    applyNote(action, body, n + toneNote + intentNote + APP_FACTS_NOTE + SONG_NOTE + HIVE + (withImages ? require('./_lib/shot-reply.js').SHOT_REPLY_NOTE : '')); // v-shot-reply: شكل الردّ على اللقطة آخر الملاحظة — نفس ملاحظة chat.js
     return;
   }
 
@@ -430,7 +430,7 @@ function injectNote(action, body, country) {
   }
   note += toneNote;   // v--- مطابقة الأسلوب
   note += intentNote; // v--- ملاحظة النيّة
-  note += APP_FACTS_NOTE; // v--- حارس أسئلة التطبيق
+  note += SONG_NOTE + APP_FACTS_NOTE; // v--- حارس أسئلة التطبيق
   note += HIVE + (withImages ? require('./_lib/shot-reply.js').SHOT_REPLY_NOTE : ''); // v545 · v-shot-reply: شكل الردّ على اللقطة آخر الملاحظة (يسري في الاحترافيّ كالإرشاد)
   // v-guide: لا نلصق «وفصل السياق» داخل رسالة المستخدم عند وجود لقطة — النماذج
   // توزن هذا السطر أعلى من نص السيستم، فيمحو سياق الإرشاد كله.

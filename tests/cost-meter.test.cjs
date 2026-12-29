@@ -124,5 +124,5 @@ test('٦. الأسلاك: chat.js يقيس نهاية الدور العاديّ�
   assert.ok(h.indexOf("req.query.costs === '1'") > h.indexOf('if (!isOwner(req))'), 'بعد بوّابة المالك');
   const ps = read('js/partials-settings.js');
   assert.ok(ps.includes('onclick="subscriberCostsCheck()"'));
-  assert.ok(read('js/app.bundle.js').includes('window.subscriberCostsCheck = async function(){'));
+  assert.ok((read('js/app.bundle.js') + read('js/app.late.js')).includes('window.subscriberCostsCheck = async function(){'));
 });

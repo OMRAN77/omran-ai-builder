@@ -245,56 +245,18 @@
     }
   };
 
-  /* شريط السؤال — يظهر عند أوّل توليد فقط إن لم يُحسم الإذن، ومرّة واحدة في العمر إن رفض. */
-  var barShown = false;
-  function dismissBar() {
-    barShown = false;
-    var el = document.getElementById('mediaNotifAskBar');
-    if (el) { try { el.remove(); } catch (e) { typeof __swallow === 'function' && __swallow(e, 'media-notify:253'); /* guard-ok */ } }
-  }
+  /* v-notif-no-bar (المالك ٢٨ نوفمبر: «يوصل التنبيه بدون هذا الكلام»): لا شريط سؤال داخل التطبيق — أوّل توليد والإذن غير محسوم
+     يطلبه من المتصفّح مباشرة (نافذته الصغيرة، مرّة في الصفحة)، ثمّ لا شيء. «لا شكرًا» القديمة (LS_NEVER) ومفتاح الإعدادات المُطفأ يُحترمان. */
+  var asked = false;
   window.mediaNotifyMaybeAsk = function () {
     try {
-      if (!supported() || barShown) return;
-      if (permission() !== 'default') return;                    // ممنوح أو مرفوض — لا شريط
+      if (!supported() || asked) return;
+      if (permission() !== 'default') return;                    // ممنوح أو مرفوض — لا سؤال
       if (!enabled()) return;
       try { if (localStorage.getItem(LS_NEVER) === '1') return; } catch (e) { typeof __swallow === 'function' && __swallow(e, 'media-notify:260'); /* guard-ok */ }
-      if (!document.body) return;
-      barShown = true;
-      var bar = document.createElement('div');
-      bar.id = 'mediaNotifAskBar';
-      /* v-notif-bar-place (تدقيق ١٨–١٩ أكتوبر): bottom:76px وinset-inline:12px كانا يضعان الشريط فوق صندوق الكتابة والإرسال
-         (الجوّال) وبعرض الشاشة كلّها فوق القوائم (الحاسوب). الآن فوق الصندوق المقيس (window.__omranAboveComposer من الحزمة)،
-         متوسّطًا عليه وبعرضه حتّى 640px؛ وبلا صندوق ظاهر احتياط متوسّط على 76px. */
-      var pos = null;
-      try { pos = (typeof window.__omranAboveComposer === 'function') ? window.__omranAboveComposer(10) : null; } catch (e) { typeof __swallow === 'function' && __swallow(e, 'media-notify:269'); /* guard-ok — الاحتياط أدناه */ }
-      var vw = window.innerWidth || 0;
-      var bw = pos ? Math.min(640, pos.width) : (vw ? Math.min(640, vw - 24) : 0);
-      bar.style.cssText = 'position:fixed; bottom:' + (pos ? pos.bottom : 76) + 'px; left:' + (pos ? pos.cx + 'px' : '50%') + '; transform:translateX(-50%);'
-        + (bw ? ' width:' + bw + 'px;' : ' width:calc(100% - 24px); max-width:640px;') + ' box-sizing:border-box;'
-        + ' z-index:9999; display:flex; flex-wrap:wrap; align-items:center; gap:8px;'
-        + ' background:var(--panel2, #1c2230); color:var(--text, #fff); border:1px solid var(--border, rgba(127,127,127,.25));'
-        + ' border-radius:14px; padding:10px 14px; box-shadow:0 8px 28px rgba(0,0,0,.35); font-size:13.5px; line-height:1.7;';
-      var txt = document.createElement('span');
-      txt.style.cssText = 'flex:1; min-width:180px;';
-      txt.textContent = tr('mediaNotifAsk');
-      var yes = document.createElement('button');
-      yes.type = 'button';
-      yes.textContent = tr('mediaNotifAskYes');
-      yes.style.cssText = 'flex:none; padding:7px 16px; border-radius:10px; border:1px solid var(--accent, #4a7dff); background:var(--accent, #4a7dff); color:#fff; cursor:pointer; font-size:13px;';
-      var no = document.createElement('button');
-      no.type = 'button';
-      no.textContent = tr('mediaNotifAskNo');
-      no.style.cssText = 'flex:none; padding:7px 14px; border-radius:10px; border:1px solid var(--border, rgba(127,127,127,.25)); background:transparent; color:inherit; cursor:pointer; font-size:13px;';
-      yes.onclick = function () {
-        dismissBar();
-        try { Notification.requestPermission().then(syncToggle).catch(function () { /* guard-ok — الرفض يظهر في حالة المفتاح */ }); } catch (e) { typeof __swallow === 'function' && __swallow(e, 'media-notify:290'); /* guard-ok */ }
-      };
-      no.onclick = function () {
-        try { localStorage.setItem(LS_NEVER, '1'); } catch (e) { typeof __swallow === 'function' && __swallow(e, 'media-notify:293'); /* guard-ok */ }
-        dismissBar();
-      };
-      bar.appendChild(txt); bar.appendChild(yes); bar.appendChild(no);
-      document.body.appendChild(bar);
+      asked = true;
+      var r = Notification.requestPermission(syncToggle);       // الصيغة القديمة (نداء راجع) لسفاري القديم، والوعد للباقي
+      if (r && typeof r.then === 'function') r.then(syncToggle).catch(function () { /* guard-ok — الرفض يظهر في حالة المفتاح */ });
     } catch (e) {
       try { __swallow(e, 'misc:media-notify-ask'); } catch (e2) { typeof __swallow === 'function' && __swallow(e2, 'media-notify:299'); /* guard-ok */ }
     }

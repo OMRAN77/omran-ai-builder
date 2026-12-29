@@ -73,7 +73,7 @@ test('٢. مشترك Max: الدردشة بجدول باقته (GPT-6 Sol — v-
   assert.ok(b.length >= 1);
   // دردشة Max: ‏Sol أوّلًا؛ بلا مفتاح OpenAI المباشر (هذا الاختبار) يمرّ الموديل نفسه عبر الوسيط.
   assert.match(b[0].url, /openrouter\.ai/);
-  assert.equal(b[0].body.model, 'openai/gpt-6-sol', 'Sol لا DeepSeek: ' + b[0].body.model);
+  assert.equal(b[0].body.model, 'openai/gpt-6.2-sol', 'Sol لا DeepSeek: ' + b[0].body.model);
   assert.ok(b.every((x) => !/deepseek/i.test(String(x.body && x.body.model))), 'الاختيار المحفوظ لا يصل أيّ نداء: ' + b.map((x) => x.body && x.body.model).join(', '));
 });
 
