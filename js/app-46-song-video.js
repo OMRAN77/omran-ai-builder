@@ -18,7 +18,7 @@
 
   function cost(){ return Number(window.__omranCosts && window.__omranCosts.minimax_video) || 0; }
   function priced(k){ return K.isOwner() || !cost() ? tt(k) : tt(k) + ' — ' + fill(tt('songPts'), { n: cost() }); }
-  function dims(shape){ return shape === 'wide' ? { w: 1280, h: 720 } : { w: 720, h: 1280 }; }
+  function dims(shape){ return shape === 'square' ? { w: 1080, h: 1080 } : shape === 'wide' ? { w: 1280, h: 720 } : { w: 720, h: 1280 }; }
   function r2(n){ return Math.round(n * 100) / 100; }
 
   /* ───── أوامر التركيب (دوالّ خالصة) ───── */
@@ -40,6 +40,10 @@
       cur = 'a' + i; if(!last) len = len - F + durs[i];
     }
     return { len: len / FPS, args: a.concat(['-filter_complex', fc.join(';'), '-map', '[' + cur + ']', '-frames:v', String(len), '-an', '-c:v', 'libx264', '-preset', words ? 'ultrafast' : 'veryfast', '-crf', words ? '18' : '21', '-bf', '0', '-g', String(FPS * 2), '-pix_fmt', 'yuv420p', 'loop.mp4']) };
+  }
+  /* v-song-cover: غلاف ثابت — ١٢ إطارًا في الثانية تكفي لحركة الكلمات، ونصف وقت التركيب على الهاتف */
+  function stillArgs(d, words){
+    return ['-hide_banner', '-y', '-loop', '1', '-framerate', '12', '-i', 'cover.jpg', '-vf', 'scale=' + d.w + ':' + d.h + ',setsar=1,format=yuv420p', '-frames:v', '48', '-an', '-c:v', 'libx264', '-preset', words ? 'ultrafast' : 'veryfast', '-crf', words ? '16' : '19', '-bf', '0', '-g', '24', '-pix_fmt', 'yuv420p', 'loop.mp4'];
   }
   function finalArgs(dur, words, y){
     var a = ['-hide_banner', '-y', '-stream_loop', '-1', '-i', 'loop.mp4'];
@@ -118,18 +122,20 @@
     var probe = async function(name){ log.length = 0; await f.exec(['-hide_banner', '-i', name]); return durOf(log.join('\n')); }; // يرجع خطأ دائمًا (بلا مخرج): المدّة في السجلّ
     try{
       var d = dims(c.shape), durs = [], i, words = c.words !== false && (c.lines || []).length > 0;
-      for(i = 0; i < parts.length; i++){
+      if(c.still) await f.writeFile('cover.jpg', await u8(parts[0]));
+      else for(i = 0; i < parts.length; i++){
         await f.writeFile('c' + (i + 1) + '.mp4', await u8(parts[i]));
         var t = await probe('c' + (i + 1) + '.mp4'); if(!(t > FADE * 3)) throw new Error('clip ' + (i + 1) + ' duration ' + t);
         durs.push(t);
       }
       await f.writeFile('song.bin', await u8(song));
       var dur = await probe('song.bin'); if(!(dur > 3)) throw new Error('song duration ' + dur);
-      var lp = loopArgs(durs, d, words), y = 0;
+      var lp = c.still ? { len: 4, args: stillArgs(d, words) } : loopArgs(durs, d, words), y = 0;
+      var of = c.still && find(c.still), low = !!(of && of.look && of.look.place === 'bottom'); // الاسم أسفل الغلاف ← الكلمات فوق
       span = lp.len; share = words ? 0.15 : 0.85; await run(lp.args);
       if(words){
-        var h = Math.round(d.h * (c.shape === 'wide' ? 0.34 : 0.24) / 2) * 2, list = cues(c, dur), txt = 'ffconcat version 1.0\n', seen = {}, n = 0;
-        y = Math.round(d.h * (c.shape === 'wide' ? 0.63 : 0.62));
+        var h = Math.round(d.h * (c.shape === 'wide' ? 0.34 : c.still ? 0.28 : 0.24) / 2) * 2, list = cues(c.still ? Object.assign({}, c, { title: '' }) : c, dur), txt = 'ffconcat version 1.0\n', seen = {}, n = 0;
+        y = Math.round(d.h * (c.shape === 'wide' ? 0.63 : c.still ? (low ? 0.02 : 0.7) : 0.62));
         for(i = 0; i < list.length; i++){
           var q = list[i]; if(!seen['_' + q.t]){ seen['_' + q.t] = 'w' + (n++) + '.png'; await f.writeFile(seen['_' + q.t], await u8(await S.video.draw(q.t, d.w, h))); }
           txt += 'file ' + seen['_' + q.t] + '\nduration ' + q.d + '\n';
@@ -224,6 +230,7 @@
   }
   /** المشاهد المحفوظة بترتيبها، أو null إن نقص واحد (جهاز آخر) */
   async function clipsOf(c){
+    if(c.still){ var pic = S.cover && find(c.still) ? await S.cover.image(find(c.still)) : null; return pic ? [pic] : null; }
     var out = [];
     for(var i = 1; i <= (c.clips || 0); i++){
       var k = c.id + '-' + i, b = clips[k] || null;
@@ -286,7 +293,7 @@
   }
   function done(box, c, w){
     var v = el('video', 'omSgVideo'); v.controls = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'metadata';
-    v.style.aspectRatio = c.shape === 'wide' ? '16/9' : '9/16'; if(c.shape !== 'wide') v.style.maxWidth = '300px';
+    v.style.aspectRatio = c.still ? '1/1' : c.shape === 'wide' ? '16/9' : '9/16'; if(c.shape !== 'wide') v.style.maxWidth = c.still ? '360px' : '300px';
     v.setAttribute('aria-label', c.title || tt('svidReady'));
     v.addEventListener('play', function(){ if(playing === v) playing = null; try{ if(typeof stopAllSpeaking === 'function') stopAllSpeaking(); }catch(e){ __swallow(e, 'svid:hush'); } playing = v; });
     var note = el('div', 'omSgS', ''); note.setAttribute('role', 'status');
@@ -294,7 +301,7 @@
     /* الملفّ ليس هنا (لم يُحفظ، أو جهاز آخر): المشهد يُستعاد من مهمّته ويُركَّب بلا دفع */
     var gone = function(){
       note.textContent = why[c.id] || tt('svidGone'); v.style.display = 'none';
-      if(!c.task && (c.tasks || []).length && !r.__re){ r.__re = 1; r.appendChild(btn('omSgMain', '🔁 ' + tt('svidRemix'), function(){ mix(c.id); })); }
+      if(!c.task && (c.still || (c.tasks || []).length) && !r.__re){ r.__re = 1; r.appendChild(btn('omSgMain', '🔁 ' + tt('svidRemix'), function(){ mix(c.id); })); }
     };
     K.blobOf({ id: c.id }).then(function(b){ if(!b){ gone(); return; } v.src = urls[c.id] || (urls[c.id] = URL.createObjectURL(b)); }, function(e){ __swallow(e, 'svid:load'); gone(); });
     box.appendChild(v);
@@ -304,7 +311,7 @@
     r.appendChild(btn('', '⬇️ ' + tt('officeDownload'), withBlob(function(b){ msgSaveExport(b, fileName(c)); })));
     if(c.task) r.appendChild(btn('', tt('songCheck'), function(){ recheck(c.id); })); // مشهد جديد لم يصل بعد
     else if((c.mixed || 0) < (c.clips || 0)) r.appendChild(btn('', '🔁 ' + tt('svidRemix'), function(){ mix(c.id); }));
-    else if((c.clips || 0) < MAX_CLIPS) r.appendChild(btn('', '➕ ' + tt('svidMore'), function(){ set(c.id, { state: 'vform', err: '' }); }));
+    else if(!c.still && (c.clips || 0) < MAX_CLIPS) r.appendChild(btn('', '➕ ' + tt('svidMore'), function(){ set(c.id, { state: 'vform', err: '' }); }));
     if(c.unsaved) note.textContent = tt('svidUnsaved');
     box.appendChild(note);
   }
@@ -314,7 +321,7 @@
       err(box, c); var r = row(box);
       if(mixing){
         r.appendChild(btn('omSgMain', '🔁 ' + tt('svidRemix'), function(){ mix(c.id); }));
-        r.appendChild(btn('', '⬇️ ' + tt('svidClip'), function(){ clipsOf(c).then(function(p){ if(p && p.length) msgSaveExport(p[p.length - 1], fileName(c)); }).catch(function(e){ __swallow(e, 'svid:clip'); }); }));
+        if(!c.still) r.appendChild(btn('', '⬇️ ' + tt('svidClip'), function(){ clipsOf(c).then(function(p){ if(p && p.length) msgSaveExport(p[p.length - 1], fileName(c)); }).catch(function(e){ __swallow(e, 'svid:clip'); }); }));
       }
       else r.appendChild(btn('omSgMain', tt('songCheck'), function(){ recheck(c.id); }));
       if(c.bytes) r.appendChild(btn('', tt('svidBack'), function(){ set(c.id, { state: 'vdone', err: '' }); })); // الفيديو السابق لا يُحجب بتعثّر الجديد
@@ -361,6 +368,18 @@
     }
     show(c.id);
     return c;
+  }
+  /** v-song-cover: فيديو بالغلاف نفسه — بلا خصم، يتركّب على الجهاز. pc بطاقة الغلاف؛ بطاقة واحدة لكلّ غلاف */
+  function still(pc){
+    var p = K.projOf(pc.id), c = null; if(!p) return;
+    p.messages.forEach(function(m){ var x = m && m.cards && m.cards.kind === 'song' && m.cards.song; if(x && x.still === pc.id) c = x; });
+    if(c) patch(c.id, { title: pc.title });
+    else{
+      c = { v: 1, still: pc.id, id: 'sv' + K.newJob(), state: 'vmix', from: pc.from, sid: pc.sid || '', gift: pc.gift || '', title: pc.title || '', type: pc.type, lines: pc.lines || [], shape: 'square', words: true, clips: 0 };
+      p.messages.push({ role: 'assistant', _sys: 'song', content: tt('svidMixing'), cards: { kind: 'song', song: c } });
+      live[c.id] = 'new'; p.updatedAt = Date.now(); K.touch(p); K.persist(); redraw(); delete live[c.id];
+    }
+    show(c.id); return mix(c.id);
   }
   function show(id){ setTimeout(function(){ var m = K.mounted[id]; if(m && m.isConnected && m.scrollIntoView) m.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); }
 
@@ -470,5 +489,5 @@
     return { song: before + (scene && !both ? '' : after) + (nl < 0 ? '' : raw.slice(nl)), desc: scene ? K.rawFrom(head, scene.length).trim().slice(0, MAX_DESC) : '' };
   }
 
-  S.video = { draw: drawLine, engine: engine, fill: draw, resume: resume, open: open, send: send, split: split, ask: askVideo, askClip: askClip, redraw: redraw, loopArgs: loopArgs, finalArgs: finalArgs, cues: cues, durOf: durOf, assemble: assemble };
+  S.video = { draw: drawLine, engine: engine, fill: draw, resume: resume, open: open, still: still, stillArgs: stillArgs, show: show, send: send, split: split, ask: askVideo, askClip: askClip, redraw: redraw, loopArgs: loopArgs, finalArgs: finalArgs, cues: cues, durOf: durOf, assemble: assemble };
 })();

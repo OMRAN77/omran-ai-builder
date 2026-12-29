@@ -19,7 +19,7 @@ export const MAX_CHARS = 7000;
 
 // وظيفة الملفّات المركزيّة في api/_lib — مكتوبة يدًا ممّا قُرئ فعلًا؛ غير المذكور يُسرد باسمه (الاسم نفسه خريطة).
 const LIB_PURPOSE = {
-  'chat': 'المحادثة الرئيسيّة: النظام، الأدوات، حلقة المالك، المسارات',
+  'chat': 'المحادثة الرئيسيّة: النظام، الأدوات، حلقة المالك',
   'agent': 'وكيل التطبيق (مهامّ طويلة)',
   'agent-delegate': 'التفويض إلى Actions',
   'owner-loop': 'حلقة المالك: الخطوات والمهل والإعادة واستئناف «كمل»',
@@ -32,14 +32,14 @@ const LIB_PURPOSE = {
   'oa-direct': 'المسارات المباشرة للمزوّدين',
   'free-chain': 'سلاسل الاحتياط لغير المالك',
   'tier': 'الباقات وتوجيهها والدور الصعب (isStrongTurn)',
-  'github-read': 'read_github: شجرة، ملفّ بأسطر، بحث، التزامات وفروق',
-  'github-edit': 'edit_github برقع حرفيّة، merge_github، WORK_NOTE',
+  'github-read': 'read_github: شجرة، ملفّ، بحث، فروق',
+  'github-edit': 'edit_github برقع، merge_github، WORK_NOTE',
   'github-write': 'write_github للملفّات والصور الجديدة وطلب السحب',
-  'github-manage': 'manage_github: status · deploy · ci · test…',
+  'github-manage': 'manage_github: deploy · ci…',
   'branch-shots': 'فاحصا اللقطات',
   'branch-test': 'فاحص الاختبار',
   'bundle-core': 'بناء الحزمتين',
-  'app-errors': 'read_app_errors: سجلّ أخطاء الإنتاج',
+  'app-errors': 'read_app_errors: أخطاء الإنتاج',
   'secrets': 'خزنة الأسرار',
   'kv': 'التخزين KV',
   'auth': 'الجلسات والرموز',

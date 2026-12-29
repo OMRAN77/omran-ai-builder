@@ -242,7 +242,7 @@ test('١٢ وصف الأسلوب من قوائم ثابتة: لا نصّ حرّ 
   const S = require('../api/_lib/song.js');
   assert.match(S.buildPrompt({ sections: [{ tag: 'Verse', lines: ['ا ب'] }], type: 'nasheed', voice: 'male', mood: 'calm' }), /no musical instruments/);
   assert.equal(S.cleanLyrics('[Verse]\nسطر\u0000 أوّل\n\n\n\nثاني'), 'سطر أوّل\n\nثاني');
-  assert.ok(S.seconds([{ lines: ['كلمة '.repeat(400)] }], 'gulf') <= 150 && S.seconds([{ lines: ['كلمة'] }], 'gulf') >= 45);
+  assert.ok(S.seconds([{ lines: ['كلمة '.repeat(400)] }], 'gulf') <= 155 && S.seconds([{ lines: ['كلمة'] }], 'gulf') >= 45);
 });
 
 test('١٣ كتابة الكلمات: مجّانيّة بحصّة يوميّة، تُردّ عند الفشل، والرفض برمز', async () => {
@@ -330,7 +330,7 @@ test('٢١ راب ودي جي: وصف المحرّك لكلّ نوع، و«عو�
   const rap = p({ type: 'rap' }), dj = p({ type: 'dj', voice: 'female', dial: 'sa' });
   assert.match(rap, /هيب هوب خليجي[\s\S]*رابر إماراتي/); assert.match(rap, /\nأدِّ الكلمات/); assert.doesNotMatch(rap, /عُرَب/);
   assert.match(dj, /دي جي[\s\S]*مغنية سعودية/); assert.match(dj, /\nغنِّ الكلمات/); assert.doesNotMatch(dj, /عُرَب/);
-  assert.match(p({ type: 'dj', oud: 2 }), /دي جي.*والعود بارز/); assert.doesNotMatch(p({ type: 'dj', oud: 2 }), /وحدهما/); assert.match(p({ type: 'rap', oud: 2 }), /وحدهما.*كالراب/);
+  assert.match(p({ type: 'dj', oud: 2 }), /دي جي.*العود بارز/); assert.doesNotMatch(p({ type: 'dj', oud: 2 }), /وحدهما/); assert.match(p({ type: 'rap', oud: 2 }), /وحدهما.*كالراب/);
   const en = (o) => S.buildPrompt(Object.assign({ sections: S.splitSections('my sunny day\nin the city'), voice: 'male', mood: 'happy' }, o));
   assert.match(en({ type: 'rap' }), /hip-hop.*\n?Rap the lyrics/s); assert.doesNotMatch(en({ type: 'dj' }), /Arabic|Khaleeji/); assert.match(p({ type: 'gulf' }), /\nغنِّ/);
 });
@@ -388,10 +388,54 @@ test('٢٦ بطاقة المالك تحمل رمز العطل (وحالته ال
   await inWorld(eng, async (w) => { assert.deepEqual((await w.call('create', good)).json, { error: 'song_copy' }); assert.deepEqual((await w.call('status', { job: JOB })).json, { state: 'failed', error: 'song_copy' }); });
 });
 
+test('٢٧ «بدون غناء»: عزف وحده، ولا كلمة من القصيدة تصل أحدًا، بالسعر نفسه، وبلا كلمات أصلًا', async () => {
+  const oud = Object.assign({}, good, { voice: 'none', oud: 2 });
+  await inWorld({}, async (w) => {
+    const r = await w.call('create', oud); assert.equal(r.code, 200);
+    assert.deepEqual([r.meta.voice, r.meta.lines, r.meta.title], ['none', [], 'يا أمي يا نور البيت']); assert.equal(w.balance, 80); assert.equal(w.log.spends, 1);
+    assert.equal(w.log.text || 0, 0, 'لا فاحص: لا شيء يُغنّى'); const p = JSON.stringify(w.log.engine);
+    assert.equal(w.log.engine.length, 1); assert.ok(!/[\u0600-\u06ff]/.test(p), 'لا حرف من كلماته'); assert.match(p, /Instrumental only, no vocals/); assert.match(p, /oud alone/); assert.ok(!/percussion|drum|tabl|Lyrics/i.test(p));
+  });
+  await inWorld({}, async (w) => { const r = await w.call('create', Object.assign({}, oud, { lyrics: '' })); assert.equal(r.code, 200); assert.match(w.log.engine[0].body.input, /120-second/); });
+  await inWorld({}, async (w) => { const r = await w.call('create', Object.assign({}, oud, { type: 'nasheed' })); assert.match(w.log.engine[0].body.input, /يا أمي/, 'النشيد أصوات بلا آلات: يُغنّى'); assert.equal(r.meta.voice, 'male'); });
+  await inWorld({}, async (w) => { await w.call('create', Object.assign({}, oud, { type: ['nasheed'] })); assert.ok(!/undefined/.test(JSON.stringify(w.log.engine))); });
+  await inWorld({}, async (w) => { const r = await w.call('create', Object.assign({}, oud, { voice: 'male', lyrics: '' })); assert.equal(r.json.error, 'song_no_lyrics'); });
+  await inWorld({ engine: async () => ({ status: 400, body: { error: { code: 'recitation', message: 'copyright' } } }) }, async (w) => { const r = await w.call('create', oud); assert.deepEqual(r.json, { error: 'unavailable' }, 'لا يُقال إنّ كلماته أوقفته'); assert.equal(w.balance, 100); });
+  const S = require('../api/_lib/song.js');
+  for (const type of Object.keys(S.TYPES).filter((k) => k !== 'nasheed')) for (const o of [0, 1, 2]) for (const sections of [[], [{ tag: 'Verse', lines: ['سر القصيدة'] }]]) { const p = S.buildPrompt({ type, voice: 'none', mood: 'love', dial: 'ae', oud: o, sections }); assert.ok(!/undefined|سر القصيدة/.test(p), type + o); assert.match(p, /no vocals/); }
+});
+
 test('١٤ السعر من جدول النقاط، وليس في رصيد «صور وفيديو»، والمتغيّرات موصوفة', () => {
   const fs = require('fs'), read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
   assert.equal(require('../api/_lib/points.js').COSTS.song, 20);
   const unit = /const UNIT_COST = \{[\s\S]*?\};/.exec(read('api/_lib/_mediaPlans.js')); assert.ok(unit && !/song/.test(unit[0]));
   for (const k of ['SONG', 'SONG_MODEL', 'SONG_TEXT_MODEL', 'SONG_CAP_CENTS', 'SONG_STORE_MB']) assert.match(read('api/_lib/env.js'), new RegExp('\\b' + k + ':\\s+\\[\'tunable\''));
   assert.match(read('api/media.js'), /case 'song': return require\('\.\/_lib\/song\.js'\)/);
+});
+
+test('٢٨ v-song-full: أغنية كاملة بلازماتها — تراب ودريل، سقف كلّ نوع، والطول من سرعة أدائه وضمن رابط الإهداء', async () => {
+  const S = require('../api/_lib/song.js'), V = (n) => Array.from({ length: 12 }, (_, i) => 'سطر ' + n + ' رقم ' + i + ' من كلام الراب السريع').join('\n'), H = 'علياء ومريم في الصدارة\nنمشي بكل الذوق\nاسمنا يهز المكان\nودايم فوق', full = [V('أ'), H, V('ب'), H, 'جسر قصير\nوختام', H].join('\n\n');
+  const sec = S.splitSections(full); assert.deepEqual(sec.map((s) => s.tag), ['Verse', 'Chorus', 'Verse', 'Chorus', 'Verse', 'Chorus']);
+  assert.deepEqual(S.splitSections(H + '\n\n' + V('أ') + '\n\n' + H).map((s) => s.tag), ['Chorus', 'Verse', 'Chorus'], 'المتكرّر هو اللازمة ولو بدأت بها'); assert.deepEqual(S.arrange(sec, 'trap'), sec, 'لا تُزاد لازمة على أغنية كاملة');
+  const secs = S.seconds(sec, 'drill'); assert.ok(secs > 110 && secs <= 155, String(secs)); assert.ok(Math.abs(S.seconds(sec, 'trap') - secs) <= 10); assert.equal(S.seconds(sec, 'gulf'), 155);
+  for (const [type, word] of [['trap', /تراب خليجي[\s\S]*رابر إماراتية/], ['drill', /دريل خليجي[\s\S]*رابر إماراتية/]]) {
+    const p = S.buildPrompt({ sections: sec, type, voice: 'female', mood: 'strong', oud: 0 }); assert.match(p, word); assert.match(p, /\nأدِّ الكلمات/); assert.doesNotMatch(p, /عُرَب/);
+    assert.match(S.buildPrompt({ sections: sec, type, voice: 'male', mood: 'strong', oud: 2 }), /وحدهما.*كالراب/); assert.match(S.buildPrompt({ sections: [], type, voice: 'none', mood: 'strong', oud: 0 }), new RegExp(type + '[^]*Instrumental only'));
+    const en = S.buildPrompt({ sections: S.splitSections('my sunny day\nin the city'), type, voice: 'male', mood: 'strong' }); assert.match(en, /Rap the lyrics/); assert.doesNotMatch(en, /Arabic|Middle Eastern/);
+  }
+  await inWorld({}, async (w) => {
+    const long = Array.from({ length: 40 }, (_, i) => 'سطر طويل من كلام الأغنية رقم ' + i).join('\n'); assert.ok(long.length > 1200 && long.length < 1800);
+    const no = await w.call('create', Object.assign({}, good, { lyrics: long, type: 'gulf' })); assert.equal(no.code, 400); assert.equal(no.json.max, 1200); assert.equal(w.log.engine.length, 0);
+    const ok = await w.call('create', Object.assign({}, good, { lyrics: long, type: 'drill' })); assert.equal(ok.code, 200); assert.equal(w.log.engine.length, 1);
+  });
+  /* كاتب أطال: يُقصّ عند آخر سطر كامل */
+  await inWorld({ text: { refuse: '', title: 'x', to: '', lyrics: Array.from({ length: 90 }, (_, i) => 'سطر من كلام الأغنية ' + i).join('\n') } }, async (w) => {
+    const r = await w.call('write', { topic: 'راب عن علياء ومريم', type: 'trap', mood: 'strong' }); assert.ok(r.json.lyrics.length <= 1800 && r.json.lyrics.length > 1500); assert.match(r.json.lyrics, /سطر من كلام الأغنية \d+$/);
+  });
+});
+
+test('٢٩ v-song-cover-ai: مشهد الغلاف قرار مدير فنّيّ مستقلّ وقت الغلاف، لا وصفًا جانبيًّا من فاحص الكلمات', async () => {
+  await inWorld({ text: { refuse: '', title: 'سلامتك', art: 'A palm grove', sections: [] } }, async (w) => {
+    const r = await w.call('create', good); assert.equal(r.code, 200); assert.equal(r.meta.art, undefined); assert.equal(w.log.text, 1, 'بلا نداء زائد مع الأغنية');
+  });
 });

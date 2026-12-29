@@ -165,3 +165,15 @@ test('٨ الصفحة: ١٤ لغة كاملة بلا اسم مزوّد، بلا 
   const v = JSON.parse(read('vercel.json')).rewrites.find((r) => r.source === '/song'); assert.equal(v.destination, '/api/media?action=song&op=page');
   assert.ok(!/song/.test(read('sitemap.xml')));
 });
+
+test('١٠ v-song-full: أغانٍ طويلة متتابعة — نسخة استُلمت أغنيتها تتنحّى لمن لم تصله، وما لم يُستلم لا يُمسّ؛ وصفحة الإهداء تعرض كلمات الراب كلّها', async () => {
+  await inside({}, async (w) => {
+    const base = w.store, long = Buffer.alloc(3.7e6, 5), kv = require(abs('kv.js')), pipe = kv.kvPipeline; long.write('ID3', 0);
+    kv.kvPipeline = async (cmds) => (await pipe(cmds)).map((r, i) => (cmds[i][0] === 'MGET' ? cmds[i].slice(1).map((k) => (base.has(k) ? base.get(k) : null)) : r));
+    const ids = []; for (let i = 0; i < 4; i++) ids.push(await w.share.putDraft('u' + i, { title: 'x' }, long));
+    assert.equal(ids.slice(0, 4).filter(Boolean).length, 4 - ids.filter((x) => !x).length); const full = ids.findIndex((x) => !x); assert.ok(full >= 3 || full === -1, 'الثلث يسع ثلاثًا على الأقلّ');
+    while (await w.share.putDraft('more', { title: 'x' }, long)); // حتّى الامتلاء
+    base.set(w.share.COPY(ids[1]), '1'); const late = await w.share.putDraft('late', { title: 'x' }, long); assert.ok(late, 'المستلَمة أفسحت'); assert.equal(await w.share.load(ids[1]), null); assert.ok(await w.share.load(ids[0]), 'غير المستلَمة تبقى');
+    const lines = Array.from({ length: 95 }, (_, i) => ({ t: 'بار سريع رقم ' + i })), r = await w.run('POST', 'publish', {}, frame({ title: 'راب', type: 'rap', lines })); assert.equal(r.code, 200); assert.match((await w.run('GET', 'page', { id: r.json.id })).html, /بار سريع رقم 94/);
+  });
+});

@@ -44,6 +44,10 @@ async function takeRoom(id, kind, bytes, ttl, owner, auto) {
     while (mine > cap / 2 && old.length) await out(old[0]);
     if (auto) { while (all > cap && old.length) await out(old[0]); }
   }
+  if (kind === 'd' && mine > cap / 3) { // نسخ استُلمت أغانيها (song.js got) تتنحّى من الأقدم
+    const ds = r[2].map(String).filter((m) => m.split('|')[1] === 'd' && m !== member), t = await marks(ds);
+    for (let i = 0; i < ds.length && mine > cap / 3; i++) if (t[i] === '1') { const b = size(ds[i]); mine -= b; all -= b; await drop(ds[i].split('|')[0], Math.ceil(b / RAW), ds[i]); }
+  }
   const no = async () => { await KV.kvPipeline([['ZREM', IDX, member]]); return null; };
   if (mine > (kind === 'd' ? cap / 3 : kind === 'c' ? cap / 2 : cap * 2 / 3) || ((kind === 's' || auto) && his > cap / 4 && !(auto && require('./_owner.js').isOwnerName(owner)))) return no(); // مرفوض أصلًا: لا تُمحى نسخة أحد لأجله
   while (all > cap && old.length) await out(old[0]); // رابط أو نسخة استرجاع يحتاج المكان
@@ -156,7 +160,7 @@ function isMp3(b) { return b.length > 2000 && ((b[0] === 0x49 && b[1] === 0x44 &
 function cleanLines(lines) {
   const { clip } = require('./song.js');
   let prev = 0;
-  return (Array.isArray(lines) ? lines : []).slice(0, 80).map((l) => {
+  return (Array.isArray(lines) ? lines : []).slice(0, 300).map((l) => {
     const o = { t: clip(l && l.t, 160) }, s = Number(l && l.s);
     if (l && l.s != null && Number.isFinite(s) && s >= prev && s < 900) { o.s = Math.round(s * 100) / 100; prev = s; }
     return o;

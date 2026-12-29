@@ -155,6 +155,7 @@
   /** حُذفت المحادثة: ملفّات مقاطعه المرفوعة تُحذف من الجهاز معها، إلّا ما بقي في محادثة أخرى */
   function forget(pid){
     try{
+      if(window.__omranSong.cover) window.__omranSong.cover.forget(pid);
       var ids = {};
       state.projects.forEach(function(p){ if(p.id === pid) (p.messages || []).forEach(function(m){ var c = clipOf(m); if(c && c.own) ids[c.id] = 1; }); });
       state.projects.forEach(function(p){ if(p.id !== pid) (p.messages || []).forEach(function(m){ var c = m && m.cards && m.cards.kind === 'song' && m.cards.song; if(c) delete ids[c.id]; }); });
