@@ -147,12 +147,16 @@ function arrange(sections, type) {
    للراب وأخويه: سطر واحد كلّه بين قوسين في الأوّل = Intro، وسطران فأقلّ بعد آخر لازمة = Outro، وأسطر قليلة بين لازمتين بعد مقطعين = Bridge. الكلمات لا تُمسّ */
 /** خارج وصف الإيقاع (عود وحده مثلًا) لا مقدّمة ولا خاتمة مغنّاة: وسماهما يعودان مقطعًا كما كانا */
 const plainTag = (t) => (t === 'Intro' || t === 'Outro' ? 'Verse' : t);
+const SHOUT = /^\s*[(（][^)）]+[)）]\s*$/; // سطر كلّه بين قوسين: صيحة
 function frame(sections) {
-  const out = sections.map((s) => ({ tag: s.tag, lines: s.lines })), n = out.length, last = out[n - 1];
+  let out = sections.map((s) => ({ tag: s.tag, lines: s.lines }));
   /* لشكل الأغنية الكاملة وحده: لازمة حقيقيّة مكتوبة أكثر من مرّة بحروفها. قصيدة صاحبها بلا لازمة مكرّرة لا يُعاد وسم بيت منها (كان بيتها الأخير يصير «ختام هتاف») */
   const hooks = out.filter((s) => s.tag === 'Chorus').map((s) => norm(s.lines.join(' '))), short = (s, k) => s.lines.every((l) => l.trim().split(/\s+/).length <= k);
-  if (n < 4 || !hooks.some((h, i) => hooks.indexOf(h) !== i)) return out;
-  if (out[0].lines.length === 1 && /^\s*[(（][^)）]+[)）]\s*$/.test(out[0].lines[0]) && out[0].tag !== 'Chorus') out[0].tag = 'Intro';
+  if (out.length < 4 || !hooks.some((h, i) => hooks.indexOf(h) !== i)) return out;
+  /* v-song-sheet: الفاحص ضمّ صيحة الاستهلال إلى المقطع الأوّل، فقيل للمحرّك «مقدّمة بلا صوت» وخرجت الصيحة مكتومة وتأخّر أوّل الكلام ثانيتين. السطر نفسه، في قسمه */
+  if (out[0].tag !== 'Chorus' && out[0].lines.length > 1 && SHOUT.test(out[0].lines[0])) out = [{ tag: 'Intro', lines: out[0].lines.slice(0, 1) }, { tag: out[0].tag, lines: out[0].lines.slice(1) }].concat(out.slice(1));
+  const n = out.length, last = out[n - 1];
+  if (out[0].lines.length === 1 && SHOUT.test(out[0].lines[0]) && out[0].tag !== 'Chorus') out[0].tag = 'Intro';
   if (last.tag !== 'Chorus' && last.lines.length <= 2 && short(last, 5) && out[n - 2].tag === 'Chorus') last.tag = 'Outro';
   for (let i = 0, big = 0; i < n - 1; i++) { // المقاطع الكبيرة قبله لا بعده: مقطع ثانٍ قصير ليس جسرًا
     if (out[i].tag === 'Verse' && out[i].lines.length > 4) big++;
@@ -232,7 +236,7 @@ function beatPrompt(o, lyrics) {
       + (o.plain ? '' : (d === 'om' ? '' : '، والجيم معطشة خليجية، والقاف في الكلام الدارج مثل حرف گ') + '، والثاء والذال والظاء من طرف اللسان') + '.\n' : '')
     + map + (rap ? 'Rap' : 'Sing') + ' the lyrics below exactly as written: every word, in this order. ' + (echo ? 'Text in parentheses is backing ad-libs. ' : '')
     + (rap ? 'Short wordless ad-lib' + (st.fam === 'smooth' ? 's' : ' shouts') + ' between lines are welcome, but no new lyric lines.' : 'No new lyric lines.') + (p.tight ? ' The lyrics are dense: keep the flow continuous with no long gaps.' : '') + '\n\n'
-    + 'Lyrics:\n' + o.sections.map((s, i) => '[' + tags[i] + ']\n' + s.lines.join('\n')).join('\n\n');
+    + 'Lyrics:\n' + o.sections.map((s, i) => '[' + tags[i] + ']\n' + (p.twice.indexOf(i) !== -1 ? s.lines.concat(s.lines) : s.lines).join('\n')).join('\n\n');
 }
 function buildPrompt(o) {
   if (o.voice === 'none') return tunePrompt(o);
@@ -352,7 +356,7 @@ const SUNG = {
   ad: 'The business name is in line 1 and again in line 4. One picture of what it offers and a slogan a customer repeats on the way out. Lines of 3 to 6 words, one rhyme, each line sung in one breath.',
 };
 /* المراجعة الذاتيّة: أكثر ما يجعل الكلام «غبيًّا» سطر يصلح لأيّ أغنية، وكلمة جيء بها للقافية، وفصحى مترجمة */
-const EDIT = 'Before you answer, edit like the hardest judge in a poets\' majlis: re-read every line, one by one, and rewrite any line that could sit in any other song, any line that is there only for its rhyme, any stock phrase, any word that is not this dialect, and any line that breaks the length rule. Only the edited version goes in the JSON.';
+const EDIT = 'Before you answer, edit like the hardest judge in a poets\' majlis: re-read every line, one by one, and rewrite any line that could sit in any other song, any line that is there only for its rhyme, any stock phrase, any word that is not this dialect, any word invented for the rhyme, and any line that breaks the length rule. Then read the title and every chorus line as a stranger would, word for word: it must say what the song means and never its opposite (a boast that the summit is ours must not read as "we cannot reach it"), and every verb has a clear subject. Only the edited version goes in the JSON.';
 /* v-song-world: كلمات الراب والدي جي. اللازمة تُكتب مرّة ويكرّرها الخادم: لا تتبدّل كلمة منها ولا يسقط آخرها إن طال النصّ. وما قبل اللازمة يبقى في ذيل المقطع */
 const FLOW = {
   rap: 'Flow: conversational storytelling, each line one complete thought.',
@@ -386,7 +390,7 @@ const CRAFT = {
     + 'Ad-libs: besides the intro, one answering word in parentheses at the end of at most one line in 4; it counts as one of that line\'s words. Attitude fits the request and the mood: a rap for a mother or a child is warm and proud, not aggressive, and a sad or loving one is honest, not a boast.',
   dj: (d) => 'Write the words for a dance track. The beat is the star and the voice is one more instrument, so the words are few, and every one of them is a chant a real crowd shouts: calls and answers, welcomes, pride and joy, the people and the place of the request. For a Gulf request it is a Gulf crowd at a wedding, a national day or a party' + (CROWD_WORDS[d] ? ' (the register, for example: ' + CROWD_WORDS[d] + '; only where they fit)' : '') + '. Plan first inside "plan" (max 40 words): the hook phrase and one real moment on a dance floor. '
     + 'hook: 4 lines, 10 to 15 words in total. Line 1 is 2 to 4 short words a crowd can shout after hearing it once, with open vowels and a natural stamp on the beat; lines 1 to 3 repeat it or alternate it with a second short phrase; line 4 is the twist. Put the crowd\'s answer in parentheses, one word, always the same word, in 2 or 3 of the lines. '
-    + 'verse1 and verse2: exactly 4 lines each, 2 to 5 words per line, in pairs of call and answer: who is here, what moves, what we hear. Every line can be shouted on its own. Simple pictures, no advice. verse2 has new words. build1 and build2: exactly 3 lines each, every line shorter than the one before (about 3 words, then 2, then 1); the last is one short word that ends hard, without parentheses. '
+    + 'verse1 and verse2: exactly 4 lines each, 2 to 5 words per line, in pairs of call and answer: who is here, what moves, what we hear. Every line can be shouted on its own. Simple pictures, no advice. verse2 has new words. build1 and build2: exactly 3 lines each, every line shorter than the one before (about 3 words, then 2, then 1); the last is one short word that ends hard, without parentheses, and the three lines of a build rhyme with each other. Every command to the crowd is in the plural. '
     + 'Never filler: not the words drop, DJ, music, dance or party standing in for a line, no empty syllables (لا لا لا، أوه أوه) and no syllables standing in for instruments.',
 };
 /** المقاطع المكتوبة ← نصّ كامل بلازمته المكرّرة. الراب: استهلال (سطر هتاف بين قوسين)، مقطع، لازمة، مقطع، لازمة، جسر، لازمة، خاتمة (سطران).

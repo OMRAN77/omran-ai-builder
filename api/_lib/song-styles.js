@@ -253,7 +253,7 @@ function brief(x, type) {
 }
 /** سطر الاختيار في طلب الذكاء، وشكله في الجواب */
 const ASK = (type) => 'Producer: read what the person wants and also return "brief". ' + (HINTS[type] ? '"style" is one id from this list, the closest to their words, occasion and feeling: ' + HINTS[type] + '. ' : '"style" is "". ')
-  + '"tempo" is 1 only if they want it faster, -1 only if slower, else 0. "bass" is 1 only if they ask for heavier bass, 808 or something that shakes the car. "drop" is 1 only if they ask for a big drop or an explosion of energy. "with" lists only instruments they name, from: ' + Object.keys(WITH).join(', ') + '. If they name a singer, a group or a song as an example, use only its genre and energy.';
+  + '"tempo" is 1 only if they want it faster, -1 only if slower, else 0. "bass" is 1 only if they ask for heavier bass, 808 or something that shakes the car. "drop" is 1 only if they ask for a big drop or an explosion of energy. These three stay 0 unless the request has words that literally ask for that very thing: a mood or a strength (strong, hard, powerful, قوي, حماسي), an occasion or a genre (a wedding, a party, a DJ track) never sets them. "with" lists only instruments they name, from: ' + Object.keys(WITH).join(', ') + '; people, dances and occasions (guests, yowla, a wedding) are not instruments. If they name a singer, a group or a song as an example, use only its genre and energy.';
 const SHAPE = '"brief":{"style":"","tempo":0,"bass":0,"drop":0,"with":[]}';
 
 /* ───── الآلات ───── */
@@ -268,7 +268,7 @@ function extra(o, mute) {
 /** فقرة العزف: طبول الستايل، ثمّ باسه (أو أثقل بكثير إن طلبه: جملة مكان جملة لا كلمة تُلحق)، ثمّ لحنه أو آلات المستخدم مكانه */
 function band(p, o) {
   const st = p.st, mute = o.voice === 'none', own = extra(o, mute);
-  const bass = o.bass ? 'The bass is far heavier than usual for this style: ' + (st.low || (p.type === 'dj' ? 'a massive sub-bass locked to the kick' : 'a huge, long, saturated 808')) + ' that shakes a car, and the sub-bass dominates the whole mix' : st.bass;
+  const bass = o.bass ? 'The bass is far heavier than usual for this style: ' + (st.low || (p.type === 'dj' ? 'a massive sub-bass locked to the kick' : 'a huge, long, saturated 808')) + ' that shakes a car' + (/dominates/.test(st.mix) ? '' : ', and the sub-bass dominates the whole mix') : st.bass;
   return [st.drums, bass, own.lead || (mute && st.mlead) || st.lead, own.side].filter(Boolean).join('. ') + '.';
 }
 
@@ -308,9 +308,12 @@ function plan(o, max) {
   /* «كلوب» زرّ عامّ في ١٤ لغة وصار وصفه خليجيًّا: لكلام غير خليجيّ يأخذ أخاه العالميّ (house). بلا كلام أو بكلام خليجيّ يبقى كما اختير */
   const asked = styleOf(type, o.style), id = (dj && asked === 'club' && words && !o.gulf ? 'house' : asked) || auto(type, o.mood, !!o.gulf), st = STYLES[type][id];
   const bpm = pace(st.bpm, Number(o.tempo)), bar = 240 / bpm, rate = dj ? RATE.dj : RATE.rap;
-  const all = (o.sections || []).filter((s) => s && Array.isArray(s.lines) && s.lines.length), label = names(all);
+  const src = o.sections || [], full = (s) => s && Array.isArray(s.lines) && s.lines.length, all = src.filter(full), label = names(all);
+  const where = src.map((s, i) => (full(s) ? i : -1)).filter((i) => i >= 0); // موضع كلّ مقطع في o.sections: ورقة الكلمات تعرف منه أيّ لازمة تُكتب مرّتين
   const text = all.map((s) => s.lines.join(' ').replace(/\s+/g, ' ').trim());
-  const sung = all.map((s, i) => ({ name: label[i], tag: label[i].replace(/ \d+$/, ''), n: s.lines.length, real: text.filter((x) => x === text[i]).length > 1, bars: s.lines.reduce((k, l) => k + Math.max(1, Math.ceil(wordsIn(l) * rate * st.bpm / 240 - SQUEEZE)), 0) }));
+  /* v-song-sheet: سطر لازمة الدي جي نداء وجوابه — قيس في أغنية عرس حقيقيّة أنّ المحرّك يؤدّيه في مازورتين دائمًا، فكانت اللازمة تأكل التصعيد الذي بعدها */
+  const min = (i) => (dj && label[i] === 'Chorus' ? 2 : 1);
+  const sung = all.map((s, i) => ({ name: label[i], sec: where[i], tag: label[i].replace(/ \d+$/, ''), n: s.lines.length, real: text.filter((x) => x === text[i]).length > 1, bars: s.lines.reduce((k, l) => k + Math.max(min(i), Math.ceil(wordsIn(l) * rate * st.bpm / 240 - SQUEEZE)), 0) }));
   const head = sung.length > 1 && sung[0].tag === 'Intro' ? sung.shift() : null, tail = sung.length > 1 && sung[sung.length - 1].tag === 'Outro' ? sung.pop() : null;
   const isC = (i) => (sung[i] || {}).tag === 'Chorus', ends = sung.map((s, i) => (isC(i) && !isC(i + 1) ? i : -1)).filter((i) => i >= 0), lastHook = ends[ends.length - 1];
   /* الانطلاقة بعد أوّل لازمة وآخرها (دي جي)، وقبلهما في الراب إن طلبها */
@@ -326,7 +329,7 @@ function plan(o, max) {
       const hit = at.indexOf(i) !== -1, fin = hit && i === at[at.length - 1], two = s.twice && (v.twice > 1 || (v.twice === 1 && i === lastHook));
       if (v.gap && sung.length > 1 && i === sung.length - 1) add('Break', v.gap);
       if (pre.indexOf(i) !== -1) { add('Build', v.build); add('Silence', 1); }
-      add(s.name, Math.ceil(s.bars * (two ? 2 : 1) * (1 + (v.slow || 0))), { sung: true, twice: two, drop: pre.indexOf(i) !== -1, lead: dj && hit, last: isC(i) && i === lastHook && ends.length > 1 });
+      add(s.name, Math.ceil(s.bars * (two ? 2 : 1) * (1 + (v.slow || 0))), { sung: true, sec: s.sec, twice: two, drop: pre.indexOf(i) !== -1, lead: dj && hit, last: isC(i) && i === lastHook && ends.length > 1 });
       if (dj && hit) { add('Build', v.build); add('Silence', 1); add('Drop', fin ? v.drop2 : v.drop1, { last: fin && at.length > 1, big }); }
     });
     if (v.gap && sung.length < 2) add('Break', v.gap);
@@ -335,7 +338,7 @@ function plan(o, max) {
   };
   const bar0 = 240 / st.bpm, i0 = dj ? (8 * bar0 <= 16 ? 8 : 4) : 4 * bar0 <= 8.5 ? 4 : 2; // بسرعة الستايل الأصليّة: «أسرع» لا تبدّل طول المقدّمة بالموازير
   const tries = dj
-    ? [{ intro: i0, outro: 4, build: big ? 7 : 3, drop1: 8, drop2: big ? 16 : 8 }, { intro: i0, outro: 4, build: 3, drop1: 8, drop2: 8 }, { intro: 4, outro: 2, build: 3, drop1: 4, drop2: 8 }, { intro: 2, outro: 2, build: 1, drop1: 4, drop2: 4 }]
+    ? [{ intro: i0, outro: 4, build: big ? 7 : 3, drop1: 8, drop2: big ? 16 : 8 }, { intro: i0, outro: 4, build: big ? 5 : 3, drop1: 8, drop2: big ? 12 : 8 }, { intro: i0, outro: 4, build: 3, drop1: 8, drop2: 8 }, { intro: 4, outro: 2, build: 3, drop1: 4, drop2: 8 }, { intro: 2, outro: 2, build: 1, drop1: 4, drop2: 4 }]
     : [{ intro: i0, outro: i0, build: 2, twice: 2 }, { intro: 2, outro: 2, build: 1, twice: 2 }, { intro: 2, outro: 2, build: 1, twice: 1 }, { intro: 2, outro: 2, build: 1, twice: 0 }];
   let m = null;
   if (sung.length) {
@@ -351,7 +354,7 @@ function plan(o, max) {
   if (!m || (mute && (m.bars * bar < 120 || m.bars * bar > 150))) m = beatOnly(dj, Math.round(135 / bar), big); // عزف يُغنّى عليه: ترتيب كامل ١٢٠–١٥٠ث
   const total = m.bars * bar, f = total > max ? max / total : 1, parts = []; let t = 0;
   for (const x of m.parts) { const a = Math.round(t * bar * f); t += x.bars; const b = Math.round(t * bar * f); if (b > a) parts.push(Object.assign({}, x, { at: a, end: b })); }
-  return { id, type, st, bpm, key: KEYS[st.key], secs: Math.round(total * f), tight: f < 1, parts };
+  return { id, type, st, bpm, key: KEYS[st.key], secs: Math.round(total * f), tight: f < 1, parts, twice: parts.filter((x) => x.twice).map((x) => x.sec) };
 }
 /* ما يحدث في كلّ قسم، بألفاظ عائلته (الشعبيّ والأصوات بلا «كيك» ولا «سنث»، والهادئ بلا طبول). x.v(نصّ) = يُقال حين يوجد غناء */
 const QUIET = 'one bar of near silence, only a reverb tail';
@@ -429,12 +432,13 @@ const ARR = {
     Outro: () => 'the full ensemble drives to a hard stop',
   },
 };
-/** الخريطة بصيغة المحرّك الموثّقة: سطر لكلّ قسم «[m:ss - m:ss] الاسم: ما يحدث». اسم لا تعرفه العائلة يأخذ وصفًا عامًّا، لا undefined */
+/** الخريطة بصيغة المحرّك الموثّقة: سطر لكلّ قسم «[m:ss - m:ss] الاسم: ما يحدث». اسم لا تعرفه العائلة يأخذ وصفًا عامًّا، لا undefined.
+   اللازمة المكرّرة مكتوبة مرّتين في ورقة الكلمات (v-song-sheet)، فالخريطة تشير إلى الورقة ولا تأمر بتكرار ثانٍ فوقها؛ والعزف بلا غناء لا ورقة له فيبقى أمره. */
 function mapText(p, o) {
   const mute = (o || {}).voice === 'none', A = ARR[p.st.arr || (p.type === 'dj' ? 'edm' : 'rap')];
   return p.parts.map((x) => {
     const tag = x.name.replace(/ \d+$/, ''), f = A[tag], y = Object.assign({}, x, { mute, sung: !!x.sung && !mute, n: Number((/\d+$/.exec(x.name) || [0])[0]), v: (s) => (mute ? '' : s) });
-    return '[' + mm(x.at) + ' - ' + mm(x.end) + '] ' + x.name + ': ' + (tag === 'Silence' ? QUIET : f ? f(y) : 'the full arrangement') + (x.twice ? '; performed twice through, back to back' : '') + '.';
+    return '[' + mm(x.at) + ' - ' + mm(x.end) + '] ' + x.name + ': ' + (tag === 'Silence' ? QUIET : f ? f(y) : 'the full arrangement') + (x.twice ? (mute ? '; performed twice through, back to back' : '; both passes of the hook are written out below') : '') + '.';
   }).join('\n');
 }
 
