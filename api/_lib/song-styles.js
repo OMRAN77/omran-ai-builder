@@ -432,12 +432,13 @@ const ARR = {
     Outro: () => 'the full ensemble drives to a hard stop',
   },
 };
-/** الخريطة بصيغة المحرّك الموثّقة: سطر لكلّ قسم «[m:ss - m:ss] الاسم: ما يحدث». اسم لا تعرفه العائلة يأخذ وصفًا عامًّا، لا undefined */
+/** الخريطة بصيغة المحرّك الموثّقة: سطر لكلّ قسم «[m:ss - m:ss] الاسم: ما يحدث». اسم لا تعرفه العائلة يأخذ وصفًا عامًّا، لا undefined.
+   اللازمة المكرّرة مكتوبة مرّتين في ورقة الكلمات (v-song-sheet)، فالخريطة تشير إلى الورقة ولا تأمر بتكرار ثانٍ فوقها؛ والعزف بلا غناء لا ورقة له فيبقى أمره. */
 function mapText(p, o) {
   const mute = (o || {}).voice === 'none', A = ARR[p.st.arr || (p.type === 'dj' ? 'edm' : 'rap')];
   return p.parts.map((x) => {
     const tag = x.name.replace(/ \d+$/, ''), f = A[tag], y = Object.assign({}, x, { mute, sung: !!x.sung && !mute, n: Number((/\d+$/.exec(x.name) || [0])[0]), v: (s) => (mute ? '' : s) });
-    return '[' + mm(x.at) + ' - ' + mm(x.end) + '] ' + x.name + ': ' + (tag === 'Silence' ? QUIET : f ? f(y) : 'the full arrangement') + (x.twice ? '; performed twice through, back to back' : '') + '.';
+    return '[' + mm(x.at) + ' - ' + mm(x.end) + '] ' + x.name + ': ' + (tag === 'Silence' ? QUIET : f ? f(y) : 'the full arrangement') + (x.twice ? (mute ? '; performed twice through, back to back' : '; both passes of the hook are written out below') : '') + '.';
   }).join('\n');
 }
 

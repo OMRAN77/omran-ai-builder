@@ -35,15 +35,19 @@ test('١ صيحة الاستهلال التي ضُمّت إلى المقطع ا�
 test('٢ اللازمة التي تقول الخريطة إنّها تُؤدّى مرّتين تُكتب في ورقة الكلمات مرّتين، وما سقط تكراره يُكتب مرّة', () => {
   for (const type of ['rap', 'trap', 'drill']) {
     const sections = S.arrange(RAP(), type), p = make({ sections, type }), sh = sheet(p), ch = rows(p).filter((x) => x.name === 'Chorus');
-    assert.equal(ch.length, 3, type); ch.forEach((x) => assert.match(x.text, /performed twice through, back to back$/, type));
+    assert.equal(ch.length, 3, type); ch.forEach((x) => assert.match(x.text, /; both passes of the hook are written out below$/, type));
     sh.forEach((b, i) => assert.deepEqual(b.lines, sections[i].tag === 'Chorus' ? HOOK.concat(HOOK) : sections[i].lines, type + ' ' + b.tag));
     const pl = B.plan({ sections, type, gulf: true }, 155); assert.deepEqual(pl.twice, [2, 4, 6], type + ' أرقام المقاطع في sections');
+    /* الخريطة تشير إلى ما كُتب ولا تأمر بتكرار ثانٍ فوقه (وإلّا قُرئت أربع مرّات)؛ والعزف بلا غناء لا ورقة له فيبقى أمره */
+    assert.doesNotMatch(p, /performed twice/, type);
+    const mute = B.mapText(pl, { voice: 'none' }).split('\n').filter((l) => /\] Chorus: /.test(l));
+    assert.equal(mute.length, 3, type); mute.forEach((l) => { assert.match(l, /; performed twice through, back to back\.$/, type); assert.doesNotMatch(l, /written out below/, type); });
   }
   /* كلمات كثيرة: الخريطة تُسقط التكرار إلّا آخر لازمة أو كلّه — والورقة تتبعها حرفيًّا */
   const long = [{ tag: 'Verse', lines: V(14, 9) }, { tag: 'Chorus', lines: HOOK }, { tag: 'Verse', lines: V(14, 9) }, { tag: 'Chorus', lines: HOOK }, { tag: 'Verse', lines: V(4, 5) }, { tag: 'Chorus', lines: HOOK }];
   let seen = 0;
   for (const n of [14, 18, 22, 26]) for (const type of ['rap', 'trap', 'drill']) {
-    const sec = long.map((s, i) => (i === 0 ? { tag: 'Verse', lines: V(n, 9) } : s)), p = make({ sections: S.arrange(sec, type), type }), said = rows(p).filter((x) => /performed twice/.test(x.text)).length;
+    const sec = long.map((s, i) => (i === 0 ? { tag: 'Verse', lines: V(n, 9) } : s)), p = make({ sections: S.arrange(sec, type), type }), said = rows(p).filter((x) => /performed twice|both passes/.test(x.text)).length;
     assert.equal(p.split(HOOK[1]).length - 1, 3 + said, type + ' ' + n); if (said < 3) seen++;
   }
   assert.ok(seen > 0, 'حالة سقط فيها التكرار مجرّبة فعلًا');
@@ -75,9 +79,12 @@ test('٣ سطر لازمة الدي جي مازورتان (نداء وجوابه
 
 test('٤ الباس الأثقل: «يطغى على المكس» لا تُقال مرّتين، وقراءة الطلب لا تأخذ المزاج والمناسبة أمرًا', () => {
   for (const type of Object.keys(B.STYLES)) for (const style of Object.keys(B.STYLES[type])) {
-    const st = B.STYLES[type][style], p = make({ sections: type === 'dj' ? DJ : S.arrange(RAP(), type), type, style, bass: 1 }), head = p.split('\nLyrics:\n')[0];
-    assert.equal(head.split('dominates').length - 1, 1, type + '/' + style);
-    assert.equal(/that shakes a car\. /.test(head), /dominates/.test(st.mix), type + '/' + style);
+    const st = B.STYLES[type][style];
+    for (const voice of ['male', 'none']) {
+      const p = make({ sections: type === 'dj' ? DJ : S.arrange(RAP(), type), type, style, bass: 1, voice }), head = p.split('\nLyrics:\n')[0], k = type + '/' + style + '/' + voice;
+      assert.equal(head.split('dominates').length - 1, 1, k);
+      assert.equal(/that shakes a car\. /.test(head), /dominates/.test(st.mix), k);
+    }
   }
   for (const type of ['rap', 'trap', 'drill', 'dj']) {
     const a = B.ASK(type);
@@ -99,6 +106,9 @@ test('٥ الكاتب يُسأل أن يقرأ اللازمة بمعناها ا�
   try {
     await S.writeLyrics({ topic: 'دريل عن الهيبة', type: 'drill', mood: 'strong', voice: 'male', dial: 'ae' }).catch(() => null);
     await S.writeLyrics({ topic: 'دي جي لعرس', type: 'dj', mood: 'happy', voice: 'male', dial: 'ae' }).catch(() => null);
+    await S.writeLyrics({ topic: 'أغنية عن البحر', type: 'gulf', mood: 'happy', voice: 'male', dial: 'ae' }).catch(() => null);
+    await S.review(DJH.join('\n'), { type: 'dj', dial: 'ae', wish: 'دي جي قوي لعرس' }).catch(() => null);
+    await S.review(DJH.join('\n'), { type: 'dj', dial: 'ae', wish: '' }).catch(() => null);
   } finally {
     global.fetch = real; AbortSignal.timeout = realT;
     for (const k of Object.keys(env)) { if (env[k] === undefined) delete process.env[k]; else process.env[k] = env[k]; }
@@ -108,4 +118,13 @@ test('٥ الكاتب يُسأل أن يقرأ اللازمة بمعناها ا�
   assert.ok(drill && dj, 'وصل الطلبان إلى الكاتب');
   assert.match(drill, /any word invented for the rhyme/); assert.match(drill, /read the title and every chorus line as a stranger would, word for word: it must say what the song means and never its opposite/);
   assert.match(dj, /the three lines of a build rhyme with each other\. Every command to the crowd is in the plural\./); assert.match(dj, /never its opposite/);
+  /* قراءة الطلب المشدّدة تصل فعلًا إلى من يقرأه: كاتب الراب والدي جي، والفاحص حين يكون للمستخدم طلب — لا حين لا طلب */
+  const ASKED = /These three stay 0 unless the request has words that literally ask for that very thing[\s\S]*are not instruments/;
+  assert.match(drill, ASKED); assert.match(dj, ASKED);
+  const rv = text(/دي جي قوي لعرس/).filter((t) => !/Kind: /.test(t)), bare = text(/./).filter((t) => !/Kind: /.test(t) && !/دي جي قوي لعرس/.test(t));
+  assert.ok(rv.length && bare.length, 'وصل طلبا الفاحص'); rv.forEach((t) => assert.match(t, ASKED)); bare.forEach((t) => assert.doesNotMatch(t, /These three stay 0/));
+  /* مراجعة المعنى والكلمة المخترعة قاعدة كتابة لكلّ الأنواع (EDIT واحدة)، لا للراب وحده؛ وجملة الدي جي للدي جي وحده */
+  const gulf = text(/Kind: gulf /)[0]; assert.ok(gulf, 'وصل طلب الأغنية الخليجيّة');
+  for (const t of [gulf, drill, dj]) { assert.match(t, /any word invented for the rhyme/); assert.match(t, /never its opposite \(a boast that the summit is ours must not read as "we cannot reach it"\), and every verb has a clear subject\./); }
+  assert.doesNotMatch(gulf, /Every command to the crowd/); assert.doesNotMatch(drill, /Every command to the crowd/); assert.doesNotMatch(gulf, /These three stay 0/);
 });

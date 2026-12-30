@@ -21,7 +21,7 @@ test('١ راب كتبه الكاتب: [Intro] و[Bridge] و[Outro] بأسمائ
     assert.doesNotMatch(p, /\[Verse [3-9]\]/, type + ': لا مقطع ثالث مزعوم');
     const map = p.split('\n').filter((l) => /^\[\d+:\d\d - \d+:\d\d\] /.test(l));
     assert.deepEqual(map.map((l) => /\] ([A-Za-z]+(?: \d)?):/.exec(l)[1]), ['Intro', 'Verse 1', 'Chorus', 'Verse 2', 'Chorus', 'Bridge', 'Chorus', 'Outro'], type);
-    assert.equal(map.filter((l) => /performed twice/.test(l)).length, 3, type + ': اللازمات الثلاث مرّتين');
+    assert.equal(map.filter((l) => /performed twice|both passes/.test(l)).length, 3, type + ': اللازمات الثلاث مرّتين');
     const secs = Number(/^Create a (\d+)-second/.exec(p)[1]); assert.ok(secs >= 135 && secs <= 155, type + ' ' + secs);
     const m = /^\[0:00 - 0:(\d\d)\] Intro/.exec(map[0]); assert.ok(m && Number(m[1]) <= 10, type + ': الغناء يبدأ خلال عشر ثوانٍ');
   }
