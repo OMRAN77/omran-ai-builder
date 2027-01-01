@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "mcp__Canva__create-video"
+      "mcp__Canva__create-video",
+      "mcp__ElevenLabs__creative_generate_in_flow"
     ]
   }
 }
