@@ -592,7 +592,7 @@ function imageTurnConfig(env, viaOR, fallbackModel) {
 /* v-owner-claude-all (أمر عمران ١٠ أكتوبر، لقطة منتقي تطبيق Claude: «كل الانثروبك خلها لي المالك اختار»): النماذج النشطة كلّها
    بمعرّفاتها الرسميّة (مهارة claude-api: shared/models.md) وصيغ OpenRouter من كتالوجه الحيّ — للمالك وحده؛ البوّابة نفسها (v-models-owner)
    تبقي غير المالك على الافتراضيّ. الترتيب كمنتقي التطبيق الرسميّ: الأربعة الرئيسيّة ثمّ «نماذج أخرى» (modes.js). Opus 5 صار اختيارًا مستقلًّا. */
-const CLAUDE_MODELS = {
+const CLAUDE_MODELS = { 'claude-opus-5-6': { label: 'Opus 5.6', or: 'anthropic/claude-opus-5.6' }, 'claude-sonnet-5-6': { label: 'Sonnet 5.6', or: 'anthropic/claude-sonnet-5.6' }, // v-claude-56: صدرا ٢١ ديسمبر بسعر 5.5 — اختيار للمالك، والافتراضيّات كما هي
   'claude-opus-5-5': { label: 'Opus 5.5', or: 'anthropic/claude-opus-5.5' }, 'claude-fable-5-1': { label: 'Fable 5.1', or: 'anthropic/claude-fable-5.1' }, 'claude-sonnet-5-5': { label: 'Sonnet 5.5', or: 'anthropic/claude-sonnet-5.5' },
   'claude-haiku-5-5': { label: 'Haiku 5.5', or: 'anthropic/claude-haiku-5.5' }, 'claude-haiku-4-5': { label: 'Haiku 4.5', or: 'anthropic/claude-haiku-4.5' }, 'claude-sonnet-5': { label: 'Sonnet 5', or: 'anthropic/claude-sonnet-5' },
   'claude-opus-5': { label: 'Opus 5', or: 'anthropic/claude-opus-5' }, 'claude-fable-5': { label: 'Fable 5', or: 'anthropic/claude-fable-5' }, 'claude-opus-4-8': { label: 'Opus 4.8', or: 'anthropic/claude-opus-4.8' },

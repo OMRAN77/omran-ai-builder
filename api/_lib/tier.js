@@ -131,7 +131,7 @@ const FREE_PROVIDER_SPECS = {
     modelsUrl: 'https://openrouter.ai/api/v1/models',
     keyVar: 'OPENROUTER_API_KEY',
     modelVar: 'FREE_OPENROUTER_MODEL',
-    models: ['google/gemma-4-31b-it:free', 'nvidia/nemotron-3-ultra-550b-a55b:free', 'nvidia/nemotron-3-super-120b-a12b:free', 'nvidia/nemotron-3.5-lightning:free'], // v-plan-models: Llama 4 وLlama 3.3 وQwen3-235B (أُوقف ٩ أكتوبر) وGemma 3 خرجت من قائمة الوسيط المجّانيّة، وGLM 5.2 وMistral Small 3.2 المجّانيّان ميّتان في فحص ١٦ أكتوبر الحيّ (v-models-live)
+    models: ['google/gemma-4-31b-it:free', 'nvidia/nemotron-3-ultra-550b-a55b:free', 'nvidia/nemotron-3.5-lightning:free'], // v-plan-models: Llama 4 وLlama 3.3 وQwen3-235B (أُوقف ٩ أكتوبر) وGemma 3 خرجت من قائمة الوسيط المجّانيّة، وGLM 5.2 وMistral Small 3.2 المجّانيّان ميّتان في فحص ١٦ أكتوبر الحيّ (v-models-live)
     pick: /^(?:google\/gemma-[34]|nvidia\/nemotron|z-ai\/glm|meta-llama\/llama-4|meta-llama\/llama-3\.3|qwen\/qwen3|deepseek\/deepseek-chat|mistralai\/mistral-small)[\w.-]*:free$/i,
     vision: false,
     /* v-img-why (لقطة المالك ٣ أكتوبر: «ما قدرت أقرأ الصورة الحين» مرّتين): Gemini كان وحده من يرى في الاحتياط المجّانيّ،

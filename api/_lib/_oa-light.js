@@ -8,7 +8,7 @@
        القديم (gpt-4*) بجسمه كما هو؛
    (٣) حقل يرفضه الموديل بالاسم (400) يُحذف ويُعاد النداء على الموديل نفسه مرّة.
    الناتج Response عاديّة كما من fetch، فلا يتغيّر ما بعد النداء في أيّ ملفّ. */
-const OA_LIGHT_MODELS = ['gpt-6-luna', 'gpt-5-mini', 'gpt-4.1-mini'];
+const OA_LIGHT_MODELS = ['gpt-6-luna', 'gpt-4.1-mini'];
 const OA_CHAT_URL = 'https://api.openai.com/v1/chat/completions';
 const REASONING_HEADROOM = 2000;
 

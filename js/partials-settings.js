@@ -184,9 +184,9 @@
       <optgroup label="🆓 Free" data-i18n="[label]orFreeGroup">
         <!-- v-or-models: الأسماء متحقَّق منها حيًّا ضد openrouter.ai/api/v1/models
              (ورشة model-probe) — أربعة خيارات قديمة كانت ميتة فتفشل رسائل من اختارها. -->
-        <option value="nvidia/nemotron-3-super-120b-a12b:free">Nemotron 3 Super 120B (free)</option>
         <option value="google/gemma-4-31b-it:free">Google Gemma 4 31B (free)</option>
         <option value="nvidia/nemotron-3-ultra-550b-a55b:free">Nemotron 3 Ultra 550B (free)</option>
+        <option value="nvidia/nemotron-3.5-lightning:free">Nemotron 3.5 Lightning (free)</option>
       </optgroup>
       <optgroup label="💰 Paid" data-i18n="[label]orPaidGroup">
         <!-- v-models-family: رُفعت للجيل الحاليّ (معرّفات تطابق OR_MODELS في الخادم). -->

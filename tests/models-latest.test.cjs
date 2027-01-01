@@ -43,12 +43,12 @@ const ok = (t) => new Response(JSON.stringify({ choices: [{ message: { content: 
 test('٢. oaLightFetch: موديل لا يملكه المفتاح = التالي؛ حقل مرفوض = يُحذف ويُعاد؛ الرصيد/المفتاح يظهران كما هما', async () => {
   let { f, calls } = fakeFetch([
     () => new Response('{"error":{"message":"The model `gpt-6-luna` does not exist or you do not have access to it."}}', { status: 404 }),
-    () => ok('من gpt-5-mini'),
+    () => ok('من gpt-4.1-mini'),
   ]);
   let r = await L.oaLightFetch('k', { messages: [], max_tokens: 50, temperature: 0.3 }, { fetchImpl: f });
   assert.equal(r.status, 200);
-  assert.deepEqual(calls.map((c) => c.model), ['gpt-6-luna', 'gpt-5-mini']);
-  assert.equal((await r.json()).choices[0].message.content, 'من gpt-5-mini');
+  assert.deepEqual(calls.map((c) => c.model), ['gpt-6-luna', 'gpt-4.1-mini']); // v-claude-56: gpt-5-mini ميّت في فحص ٢٧ ديسمبر فخرج من السلسلة
+  assert.equal((await r.json()).choices[0].message.content, 'من gpt-4.1-mini');
 
   ({ f, calls } = fakeFetch([
     () => new Response('{"error":{"message":"Unsupported value: \'reasoning_effort\' does not support \'low\' with this model."}}', { status: 400 }),
@@ -136,7 +136,7 @@ test('٧. كلود: Opus 5.5 في الوكيل وتحليل الكود والم�
   assert.ok(m.includes("var UPGRADES = { 'claude-opus-5': 'claude-opus-5-5' };"));
   assert.ok(read('js/app.bundle.js').includes("var UPGRADES = { 'claude-opus-5': 'claude-opus-5-5' };"), 'الحزمة أُعيد بناؤها');
   assert.ok(read('js/modes.js').includes("['claude-opus-5-5','Opus 5.5']"));
-  assert.ok(read('index.html').includes('js/modes.js?v=m211026') && read('index.html').includes('js/partials-settings.js?v=717'), 'وسوم الكاش رُفعت');
+  assert.ok(read('index.html').includes('js/modes.js?v=m010127') && read('index.html').includes('js/partials-settings.js?v=718'), 'وسوم الكاش رُفعت');
   assert.ok(read('js/app-10-features.js').includes("'anthropic/claude-opus-5': 'anthropic/claude-opus-5.5',"), 'اختيار الوسيط المحفوظ يهاجر');
 });
 
