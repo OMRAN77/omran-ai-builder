@@ -29,9 +29,12 @@ permissions:
 jobs:
   smoke:
     # نشرات المعاينة لا تعنينا: الإنتاج وحده، وبعد نجاحه وحده.
+    # وجسر Railway ينشر من المستودع نفسه ببيئة اسمها «… / production» وعنوانها صفحة لوحة
+    # railway.com لا التطبيق: فحصها أحمر دائمًا. يُستثنى هو بالاسم، وكلّ ناشر آخر يُفحص.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.deployment_status.state == 'success' &&
+       github.event.deployment.creator.login != 'railway-app[bot]' &&
        contains(github.event.deployment_status.environment, 'roduction'))
     runs-on: ubuntu-latest
     steps:
