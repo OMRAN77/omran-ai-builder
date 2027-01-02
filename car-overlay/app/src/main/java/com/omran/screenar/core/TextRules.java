@@ -14,7 +14,8 @@ public final class TextRules {
 
     private static final Pattern LINK = Pattern.compile("(?i)(https?://|www\\.)\\S+|\\S+@\\S+\\.\\S+");
     private static final Set<String> KEEP = new HashSet<>(Arrays.asList(
-            "byd", "dilink", "android", "google", "youtube", "spotify", "carplay", "apple", "wi-fi", "wifi", "usb", "gps",
+            "byd", "dilink", "android", "google", "youtube", "spotify", "carplay", "telegram", "whatsapp", "waze", "soundcloud", "netflix", "tiktok", "instagram", "snapchat", "facebook", "gboard",
+            "carlife", "huawei", "anghami", "shahid", "apple", "wi-fi", "wifi", "usb", "gps",
             "km", "km/h", "kmh", "mph", "mi", "m", "cm", "mm", "ft", "kw", "kwh", "wh", "w", "v", "a", "ah", "hz", "khz", "mhz", "ghz",
             "psi", "bar", "kpa", "nm", "rpm", "l", "ml", "kg", "g", "gb", "mb", "kb", "tb", "gb/s", "mb/s", "kb/s", "°c", "°f", "c", "f",
             "hp", "gal", "gb", "us", "wep", "wpa", "wpa2", "wpa3", "psk", "eap", "ssid", "s", "sec", "min", "h", "hr", "am", "pm", "kwh/100km", "l/100km", "kwh/100", "x", "db"));

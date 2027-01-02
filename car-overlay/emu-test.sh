@@ -63,6 +63,13 @@ adb shell screenrecord --time-limit 7 /sdcard/scroll.mp4 & R=$!
 sleep 1; for _ in 1 2 3; do adb shell input swipe $((W*7/10)) $((H*8/10)) $((W*7/10)) $((H*3/10)) 500; sleep 1; done
 wait $R; adb pull /sdcard/scroll.mp4 "$OUT/scroll.mp4" >/dev/null
 sleep 2; settled 8; shot 2-scrolled
+# إصبع يسحب ببطء: ترجمة القائمة تختفي وهي تتحرّك، والقائمة الجانبيّة الثابتة تبقى، ثمّ يرجع كلّ شيء
+all=$(field visible); adb shell input swipe $((W*7/10)) $((H*3/10)) $((W*7/10)) $((H*6/10)) 3500 & R=$!
+sleep 1.5; adb exec-out screencap -p > "$OUT/2b-moving.png"; during=$(field visible); wait $R
+echo "visible translations: still $all, while dragging $during, touches noticed $(field touches)"
+[ "$during" -ge 7 ] && [ "$during" -le 12 ] || fail "translations drawn over a moving list (or the still side menu lost its own)"
+[ "$(field touches)" -ge 1 ] || fail "finger-down was not noticed"
+sleep 2; [ "$(field visible)" -ge 15 ] || fail "translations did not come back after the drag"
 echo "after scroll: flickers $(field flickers), maxScanMs $(field maxScanMs)"
 
 echo "== dialog"
@@ -79,6 +86,11 @@ a, b = [subprocess.run(["ffmpeg", "-v", "error", "-i", p, "-vf", "crop=iw:ih*8/1
 bad = sum(abs(x - y) > 6 for x, y in zip(a, b)) / max(1, len(a))
 print(f"pixels changed after the dialog: {bad:.4%}"); sys.exit(not a or len(a) != len(b) or bad > 0.002)
 PY
+
+echo "== app icons"
+adb shell am start -n $DEMO --es do icons; sleep 1; settled 5 20 "Smart Charging"; sleep 3; shot 3c-icons
+dump | grep -qE "^  \+ (Photos|Maps|Drive Mode) " && fail "drawn over an icon whose name is hidden"
+dump | grep -qE "^  [+-] (Demo car|Telegram) " && fail "an app name was treated as words"
 
 echo "== Arabic page: nothing may stay behind"
 adb shell am start -n $DEMO --es do arabic; sleep 2

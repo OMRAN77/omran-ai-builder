@@ -17,6 +17,7 @@ public class CoreTest {
 
     public static void main(String[] a) throws Exception {
         rules();
+        motion();
         glossary(a[0]);
         flicker();
         colors();
@@ -34,6 +35,25 @@ public class CoreTest {
         eq(TextRules.forMachine("Lane Assist"), "Lane Assist", "mixed case untouched");
     }
 
+    static Label at(String t, int y) { return new Label(1, t, "ع", new Box(600, y, 800, y + 36), new Box(600, y, 1200, y + 36), Label.LEFT, 1, 24, 0xFF000000, 0xFFFFFFFF); }
+
+    static void motion() {
+        Motion m = new Motion();
+        m.moved(1, new Box(576, 100, 1920, 990), 1000);
+        eq(m.covers(at("Row", 300), 1050), true, "inside the scrolling list");
+        eq(m.covers(at("Title", 20), 1050), false, "the title above it stays");
+        eq(m.covers(at("Row", 300), 1000 + Motion.SETTLE_MS), false, "back once it stops");
+        eq(m.until(1000 + Motion.SETTLE_MS), 0L, "nothing left to wait for");
+        List<Label> was = Arrays.asList(at("Lane", 300), at("Blind", 400), at("On", 340), at("On", 440));
+        eq(m.observe(was, Arrays.asList(at("Lane", 301), at("Blind", 400), at("On", 340), at("On", 440)), 5000), false, "a pixel of jitter is not motion");
+        eq(m.observe(was, Arrays.asList(at("Lane", 300), at("Blind", 400), at("On", 340), at("On", 440), at("On", 540)), 5000), false, "one more identical row is not motion");
+        eq(m.covers(at("Lane", 300), 5010), false, "so nothing is hidden");
+        eq(m.observe(was, Arrays.asList(at("Lane", 270), at("Blind", 370), at("On", 310), at("On", 410)), 5000), true, "the list moved before Android said so");
+        eq(m.covers(at("Lane", 270), 5010), true, "hidden while moving");
+        m.moved(7, null, 9000);
+        eq(m.covers(at("Lane", 270), 9010), false, "another window");
+    }
+
     static void glossary(String file) throws Exception {
         Glossary g = new Glossary();
         g.put("Level #", "المستوى #");
@@ -47,6 +67,7 @@ public class CoreTest {
         eq(g.find("3 of 12"), "3 من 12", "two numbers keep order");
         eq(g.find("Bluetooth: Banana"), null, "half a translation is refused");
         eq(g.find("Banana"), null, "unknown");
+        eq(g.exact("Bluetooth"), "بلوتوث", "exact"); eq(g.exact("Bluetooth: Off"), null, "a product name is never assembled from parts");
         eq(Glossary.key("Wi\u2011Fi"), Glossary.key("Wi-Fi"), "non-breaking hyphen is a hyphen");
         eq(Glossary.template("Range 420 km", "المدى 420 كم"), "المدى # كم", "mt template");
         eq(Glossary.template("Range 420 km", "المدى"), null, "lost number refused");

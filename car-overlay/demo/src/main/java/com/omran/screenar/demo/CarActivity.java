@@ -98,6 +98,32 @@ public final class CarActivity extends Activity {
             new AlertDialog.Builder(this).setTitle("Restore factory settings")
                     .setMessage("All personal data on this device will be erased. This action cannot be undone.")
                     .setPositiveButton("Confirm", null).setNegativeButton("Cancel", null).show();
+        } else if ("icons".equals(what)) {
+            // قائمة تطبيقات السيارة: الاسم والأيقونة عنصر واحد، والصفّ الأخير ظهرت أيقونته واختفى اسمه
+            LinearLayout all = new LinearLayout(this);
+            all.setOrientation(LinearLayout.VERTICAL);
+            all.setBackgroundColor(0xFF12161D);
+            android.widget.ScrollView box = new android.widget.ScrollView(this);
+            LinearLayout grid = new LinearLayout(this);
+            grid.setOrientation(LinearLayout.VERTICAL);
+            box.addView(grid);
+            String[][] rows = {{"Camera", "Demo car", "Telegram"}, {"Music", "File manager", "Smart Charging"}, {"Photos", "Maps", "Drive Mode"}};
+            for (String[] names : rows) {
+                LinearLayout row = new LinearLayout(this);
+                for (String name : names) {
+                    TextView t = text(name, 16, 0xFFFFFFFF);
+                    t.setGravity(Gravity.CENTER_HORIZONTAL);
+                    android.graphics.drawable.GradientDrawable icon = new android.graphics.drawable.GradientDrawable();
+                    icon.setColor(0xFF3D6FE0);
+                    icon.setCornerRadius(24);
+                    icon.setSize(120, 120);
+                    t.setCompoundDrawablesWithIntrinsicBounds(null, icon, null, null);
+                    row.addView(t, new LinearLayout.LayoutParams(0, 200, 1));
+                }
+                grid.addView(row);
+            }
+            all.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 515));
+            setContentView(all);
         } else if ("arabic".equals(what)) {
             LinearLayout all = new LinearLayout(this);
             all.setBackgroundColor(0xFF12161D);

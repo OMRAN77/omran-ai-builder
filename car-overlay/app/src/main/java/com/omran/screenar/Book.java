@@ -77,14 +77,38 @@ final class Book {
     /** العربيّة إن عُرفت، وإلّا null ويُطلب من المترجم الآليّ. keep=false: نصّ خاصّ (إشعار) لا يُكتب على القرص. */
     synchronized String translate(String en, boolean keep) {
         String ar = user.find(en);
-        if (ar == null) ar = builtin.find(en);
+        if (ar != null) return ar;
+        // اسم تطبيق ركّبه المالك اسم علم: «Telegram» لا «برقيّة». العامّ منه («Maps») من القاموس.
+        if (names.contains(Glossary.key(en))) return builtin.exact(en);
+        ar = builtin.find(en);
         if (ar != null) return ar;
         if (TextRules.keepAsIs(en)) return null;
+        if (readNames() && names.contains(Glossary.key(en))) return null;
         ar = machine.find(en);
         if (ar != null) return ar;
         String k = Glossary.key(en) + (Glossary.hasNumber(en) ? en : "");
         if (!refused.contains(k) && asked.add(k)) { waiting.put(en, keep); pump(); }
         return null;
+    }
+
+    synchronized boolean keeps(String en) { return TextRules.keepAsIs(en) || names.contains(Glossary.key(en)); }
+
+    private final java.util.Set<String> names = new java.util.HashSet<>();
+    private long namesRead;
+
+    /** أسماء التطبيقات المركّبة فوق النظام. تُقرأ عند أوّل نصّ مجهول، ثمّ كلّ نصف دقيقة على الأكثر (تطبيق جديد). */
+    private boolean readNames() {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (namesRead != 0 && now - namesRead < 30_000) return false;
+        namesRead = now;
+        android.content.pm.PackageManager pm = app.getPackageManager();
+        android.content.Intent home = new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+        for (android.content.pm.ResolveInfo r : pm.queryIntentActivities(home, 0)) {
+            int f = r.activityInfo.applicationInfo.flags;
+            if ((f & (android.content.pm.ApplicationInfo.FLAG_SYSTEM | android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) == 0)
+                names.add(Glossary.key(String.valueOf(r.loadLabel(pm))));
+        }
+        return true;
     }
 
     /** يُستدعى عند الاتّصال بالخدمة ومن الشاشة: يبدأ تنزيل ملفّ اللغة أو يعيد محاولته كلّ دقيقة. */

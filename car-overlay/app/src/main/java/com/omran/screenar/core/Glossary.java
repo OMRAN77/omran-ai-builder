@@ -57,6 +57,9 @@ public final class Glossary {
         return k.replaceAll("\\s*(?:\\.{1,3}|…|:|!)$", "");
     }
 
+    /** الجملة كما هي وحدها، بلا تركيب. */
+    public String exact(String s) { return lookup(s); }
+
     /** الجملة كاملة، ثمّ أجزاؤها إن عُرفت كلّها («Bluetooth: Off»). نصف ترجمة أسوأ من لا شيء فلا تُعاد. */
     public String find(String s) {
         String whole = lookup(s);

@@ -34,6 +34,21 @@ final class OverlayView extends View {
 
     void show(List<Label> l) { labels = l; invalidate(); }
 
+    /** أوّل خبر عن تمرير: تختفي ترجمته في الإطار التالي دون انتظار قراءة. */
+    void hide(int window, Box area) {
+        List<Label> rest = new java.util.ArrayList<>();
+        for (Label l : labels) if (l.windowId != window || (area != null && !area.hits(l.ink))) rest.add(l);
+        if (rest.size() < labels.size()) show(rest);
+    }
+
+    /** النافذة لا تُلمس، لكنّها تُخبَر أنّ إصبعًا نزل (بلا مكانه): قد يبدأ تمرير. */
+    Runnable onTouch = () -> {};
+
+    @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_OUTSIDE) onTouch.run();
+        return false;
+    }
+
     @Override protected void onDraw(Canvas canvas) {
         getLocationOnScreen(origin);
         canvas.translate(-origin[0], -origin[1]);

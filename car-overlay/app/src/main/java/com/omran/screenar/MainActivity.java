@@ -31,7 +31,7 @@ public final class MainActivity extends Activity {
     private final Handler tick = new Handler(Looper.getMainLooper());
     private final Runnable refresh = this::refresh;
     private Book book;
-    private TextView status, model;
+    private TextView status, model, about;
     private Button enable, restricted, download;
     private LinearLayout rows;
     private int rowsHash;
@@ -57,6 +57,7 @@ public final class MainActivity extends Activity {
         toggle(page, "ترجم كلّ التطبيقات، لا تطبيقات السيارة وحدها", "allApps", false);
         model = text(page, "", 16, 0xFFB8C0CC);
         download = button(page, "نزّل ملفّ اللغة", v -> { book.download(true); refresh(); });
+        about = text(page, "", 14, 0xFF7C8796);
         text(page, "ترجمات آليّة — اضغط سطرًا لتصحيحه", 20, 0xFFFFFFFF);
         rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
@@ -72,6 +73,7 @@ public final class MainActivity extends Activity {
         enable.setVisibility(on ? View.GONE : View.VISIBLE);
         restricted.setVisibility(on ? View.GONE : View.VISIBLE);
         model.setText(book.modelState());
+        about.setText("الإصدار " + BuildConfig.VERSION_NAME + (on && !ScreenService.speed.isEmpty() ? " · زمن القراءة " + ScreenService.speed : ""));
         download.setVisibility(book.modelReady() ? View.GONE : View.VISIBLE);
         List<String[]> list = book.rows();
         int hash = 1;
