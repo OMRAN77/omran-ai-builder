@@ -185,7 +185,8 @@
       }
       /* v-cc-remove (طلب المالك «شيله عشان ما يلخبط»): أُزيل زرّ «Claude Code» المربوط
          بجسر Railway المكسور — الوكيل يملك صلاحيات Claude Code الكاملة عبر GitHub Actions. */
-      function renderPop(){ pop.innerHTML = optRow('agent', agentLabel(), 'premiumToggleLabel') + divider + provsHTML(); }
+      /* v-mini-entry: رجع البند بعد أن صار الجسر «كلاود المصغّر» (متصفّح وصوت) — بلا البند لا باب إليه من التطبيق. */
+      function renderPop(){ pop.innerHTML = optRow('cc', 'Claude Code') + divider + optRow('agent', agentLabel(), 'premiumToggleLabel') + divider + provsHTML(); }
       // v-perf-idle-timers: الميزة كلّها «للمالك وحده» (bar.style.display أعلاه none لغير المالك، وpop
       // داخله فلا يُرى أبدًا) لكنّ renderPop() كانت تُستدعى فورًا للجميع — بناء DOM كامل لتسعة مزوّدين
       // وعشرات الأزرار غير مستخدَم أصلًا. الآن تُبنى فقط للمالك؛ لا فرق مرئيّ لغير المالك (كان مخفيًّا دومًا).
@@ -233,9 +234,10 @@
         var nm = wrap.querySelector('.omModelName');
         if(nm) nm.textContent = (window.__omMode === 'cc') ? 'Claude Code' : (window.__agentModeOn === true && curProv() === 'claude') /* v-prov-self: الوكيل يعمل مع Claude وحده؛ غيره يردّ بنفسه فاسمه هو */ ? agentLabel() : curProvName();
         try{
+          var ccOn = window.__omMode === 'cc', ccRow = pop.querySelector('.omModelOpt[data-act="cc"]'); if(ccRow) mark(ccRow, ccOn, '600');
           var pk = curProv(); var pv = provOf(pk); var mid = pv ? curModelId(pv) : '';
-          var heads = pop.querySelectorAll('.omProvHead'); for(var i=0;i<heads.length;i++){ mark(heads[i], heads[i].getAttribute('data-prov') === pk, '600'); }
-          var ms = pop.querySelectorAll('.omProvModel'); for(i=0;i<ms.length;i++){ mark(ms[i], ms[i].getAttribute('data-prov') === pk && ms[i].getAttribute('data-model') === mid, '500'); }
+          var heads = pop.querySelectorAll('.omProvHead'); for(var i=0;i<heads.length;i++){ mark(heads[i], !ccOn && heads[i].getAttribute('data-prov') === pk, '600'); }
+          var ms = pop.querySelectorAll('.omProvModel'); for(i=0;i<ms.length;i++){ mark(ms[i], !ccOn && ms[i].getAttribute('data-prov') === pk && ms[i].getAttribute('data-model') === mid, '500'); }
           /* v-prov-self (١): «الوكيل مع Claude وحده» — صفّه يظهر معه وحده ويُعلَّم حين يعمل؛ مع غيره كان نقره يُطلق «الوكيل شغّال» بلا وكيل */
           var ag = pop.querySelector('.omModelOpt[data-act="agent"]');
           if(ag){ var agOk = pk === 'claude'; ag.style.display = agOk ? 'block' : 'none'; mark(ag, agOk && window.__agentModeOn === true, '600');
