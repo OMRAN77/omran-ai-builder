@@ -18,7 +18,7 @@ const { imageTurnConfig } = chat.__vimg;
 // v-models-family (أمر عمران ١٥ سبتمبر): عائلة كلود ٥ كاملة في منتقي السهم للمالك.
 // v-models-latest (٢٥ سبتمبر): Opus 5 ← Opus 5.5.
 // v-owner-claude-all (أمر عمران ١٠ أكتوبر): كلّ نماذج كلود النشطة بترتيب منتقي التطبيق الرسميّ — Opus 5 مستقلّ لا يُرقّى.
-const IDS = ['claude-opus-5-5', 'claude-fable-5-1', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-haiku-4-5', 'claude-sonnet-5', 'claude-opus-5', 'claude-fable-5', 'claude-opus-4-8', 'claude-opus-4-7', 'claude-opus-4-6', 'claude-sonnet-4-6'];
+const IDS = ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-opus-5-5', 'claude-fable-5-1', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-haiku-4-5', 'claude-sonnet-5', 'claude-opus-5', 'claude-fable-5', 'claude-opus-4-8', 'claude-opus-4-7', 'claude-opus-4-6', 'claude-sonnet-4-6'];
 
 test('١. القائمة: عائلة كلود ٥ كاملة، ولكلّ منها صيغة وسيط بادئتها anthropic/', () => {
   assert.deepEqual(Object.keys(CLAUDE_MODELS), IDS);
@@ -93,7 +93,7 @@ test('٤. الواجهة: مبدّل النموذج في قائمة «+» (لل�
   assert.equal((i18n.match(/stModelFallback:/g) || []).length, 2);
   // v-custom-instructions: رُفع إلى 657 بعد إضافة حقل التعليمات المخصّصة للقسم؛ v-plan-routing: 659
   // (بطاقات الباقات)؛ v-maha-voice-speed: 660 (أزرار سرعة صوت مها في قسم الصوت).
-  assert.ok(read('index.html').includes('/js/partials-settings.js?v=717'), 'كسر كاش الجزء بعد تغييره');
+  assert.ok(read('index.html').includes('/js/partials-settings.js?v=718'), 'كسر كاش الجزء بعد تغييره');
 });
 
 test('٥. Haiku 4.5 بلا effort في دور الصورة، والجيل الحاليّ معه', () => {
@@ -127,5 +127,5 @@ test('٧. الافتراضيّ الاقتصاديّ: Haiku 4.5 في الخادم
   const picker = read('js/app-29-claude-model.js');
   assert.ok(picker.includes("'': ['الافتراضيّ: Haiku 4.5"), 'التلميح بلا اختيار');
   assert.ok(/'claude-haiku-4-5': \['[^']*هو الافتراضيّ/.test(picker) && !/'claude-sonnet-5': \['[^']*الافتراضيّ/.test(picker), 'وصف الافتراضيّ انتقل لـHaiku');
-  assert.ok(read('index.html').includes('js/modes.js?v=m211026'), 'وسم كاش modes رُفع');
+  assert.ok(read('index.html').includes('js/modes.js?v=m010127'), 'وسم كاش modes رُفع');
 });

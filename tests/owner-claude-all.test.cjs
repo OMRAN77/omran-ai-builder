@@ -37,7 +37,7 @@ const chat = require(rp('api/_lib/chat.js'));
 const ot = require(rp('api/_lib/owner-think.js'));
 const OL = require(rp('api/_lib/owner-loop.js'));
 
-const ALL = [['claude-opus-5-5', 'Opus 5.5', 'anthropic/claude-opus-5.5'], ['claude-fable-5-1', 'Fable 5.1', 'anthropic/claude-fable-5.1'], ['claude-sonnet-5-5', 'Sonnet 5.5', 'anthropic/claude-sonnet-5.5'], ['claude-haiku-5-5', 'Haiku 5.5', 'anthropic/claude-haiku-5.5'],
+const ALL = [['claude-opus-5-6', 'Opus 5.6', 'anthropic/claude-opus-5.6'], ['claude-sonnet-5-6', 'Sonnet 5.6', 'anthropic/claude-sonnet-5.6'], ['claude-opus-5-5', 'Opus 5.5', 'anthropic/claude-opus-5.5'], ['claude-fable-5-1', 'Fable 5.1', 'anthropic/claude-fable-5.1'], ['claude-sonnet-5-5', 'Sonnet 5.5', 'anthropic/claude-sonnet-5.5'], ['claude-haiku-5-5', 'Haiku 5.5', 'anthropic/claude-haiku-5.5'],
   ['claude-haiku-4-5', 'Haiku 4.5', 'anthropic/claude-haiku-4.5'], ['claude-sonnet-5', 'Sonnet 5', 'anthropic/claude-sonnet-5'], ['claude-opus-5', 'Opus 5', 'anthropic/claude-opus-5'], ['claude-fable-5', 'Fable 5', 'anthropic/claude-fable-5'],
   ['claude-opus-4-8', 'Opus 4.8', 'anthropic/claude-opus-4.8'], ['claude-opus-4-7', 'Opus 4.7', 'anthropic/claude-opus-4.7'], ['claude-opus-4-6', 'Opus 4.6', 'anthropic/claude-opus-4.6'], ['claude-sonnet-4-6', 'Sonnet 4.6', 'anthropic/claude-sonnet-4.6']];
 const IDS = ALL.map((m) => m[0]);
@@ -297,7 +297,7 @@ test('٩. modes.js: كلّ نماذج كلود بمجموعتيها، وصفّ �
   assert.equal(cl.def, 'claude-opus-5-5');
   assert.equal(cl.effort, true);
   assert.deepEqual(cl.models.map((x) => x[0]), IDS);
-  assert.deepEqual(cl.models.filter((x) => x[2] !== 1).map((x) => x[1]), ['Opus 5.5', 'Fable 5.1', 'Sonnet 5.5', 'Haiku 5.5'], 'الرئيسيّة كمنتقي Claude');
+  assert.deepEqual(cl.models.filter((x) => x[2] !== 1).map((x) => x[1]), ['Opus 5.6', 'Sonnet 5.6', 'Opus 5.5', 'Fable 5.1', 'Sonnet 5.5', 'Haiku 5.5'], 'الرئيسيّة كمنتقي Claude (v-claude-56: الأحدث أوّلًا)');
   assert.deepEqual(cl.models.filter((x) => x[2] === 1).map((x) => x[1]), ['Haiku 4.5', 'Sonnet 5', 'Opus 5', 'Fable 5', 'Opus 4.8', 'Opus 4.7', 'Opus 4.6', 'Sonnet 4.6'], '«نماذج أخرى»');
   // provsHTML الحقيقيّ
   const a = m.indexOf('      var ROW = '), b = m.indexOf('      /* v-cc-remove', a);
@@ -327,7 +327,7 @@ test('١٠. الإعدادات لا تكتب فوق اختيار المالك، 
     for (const k of K) assert.ok(f.includes('"' + k + '":'), lg + ' ' + k);
   }
   assert.ok(read('js/app-04-i18n-state.js').includes("sc.src = 'i18n/' + lg + '.js?v=832';"));
-  assert.ok(read('index.html').includes('/js/modes.js?v=m211026'));
+  assert.ok(read('index.html').includes('/js/modes.js?v=m010127'));
   const bundle = read('js/app.bundle.js');
   assert.ok(bundle.includes('window.claudeEffortGet = effortGet;') && bundle.includes("return (__p === 'claude' && window.claudeEffortGet) ? (window.claudeEffortGet() || undefined)"), 'الحزمة أُعيد بناؤها');
 });

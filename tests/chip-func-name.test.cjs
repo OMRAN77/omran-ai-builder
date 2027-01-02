@@ -17,7 +17,7 @@ test('١. الشريحة باسم المزوّد المختار لا اسم ال
   const a = nickOf(modes, /var NICK = (\{[^}]+\});/);
   const b = nickOf(app05, /const PROVIDER_NICK_KEYS = (\{[\s\S]*?\});/);
   assert.deepEqual(a, b);
-  assert.match(fs.readFileSync('index.html', 'utf8'), /js\/modes\.js\?v=m211026/);
+  assert.match(fs.readFileSync('index.html', 'utf8'), /js\/modes\.js\?v=m010127/);
 });
 
 test('٢. اللقب يُقرأ من الترجمة (١٤ لغة) مع احتياط، وبلا اسم مزوّد', () => {
@@ -53,11 +53,11 @@ test('٣. كلّ مزوّد باسمه: Claude وGPT وGemini وKimi وDeepSeek�
   store.aiapp_provider = 'claude';
   const cl = new Set();
   // v-owner-claude-all: كلّ نماذج كلود الاثني عشر باسمها في الشريحة (الرئيسيّة و«نماذج أخرى»)
-  const ALL = [['claude-opus-5-5', 'Opus 5.5'], ['claude-fable-5-1', 'Fable 5.1'], ['claude-sonnet-5-5', 'Sonnet 5.5'], ['claude-haiku-5-5', 'Haiku 5.5'], ['claude-haiku-4-5', 'Haiku 4.5'], ['claude-sonnet-5', 'Sonnet 5'], ['claude-opus-5', 'Opus 5'], ['claude-fable-5', 'Fable 5'], ['claude-opus-4-8', 'Opus 4.8'], ['claude-opus-4-7', 'Opus 4.7'], ['claude-opus-4-6', 'Opus 4.6'], ['claude-sonnet-4-6', 'Sonnet 4.6']];
+  const ALL = [['claude-opus-5-6', 'Opus 5.6'], ['claude-sonnet-5-6', 'Sonnet 5.6'], ['claude-opus-5-5', 'Opus 5.5'], ['claude-fable-5-1', 'Fable 5.1'], ['claude-sonnet-5-5', 'Sonnet 5.5'], ['claude-haiku-5-5', 'Haiku 5.5'], ['claude-haiku-4-5', 'Haiku 4.5'], ['claude-sonnet-5', 'Sonnet 5'], ['claude-opus-5', 'Opus 5'], ['claude-fable-5', 'Fable 5'], ['claude-opus-4-8', 'Opus 4.8'], ['claude-opus-4-7', 'Opus 4.7'], ['claude-opus-4-6', 'Opus 4.6'], ['claude-sonnet-4-6', 'Sonnet 4.6']];
   for (const [id, lbl] of ALL) {
     store.aiapp_claude_model = id; assert.equal(name(), 'Claude ' + lbl); cl.add(name());
   }
-  assert.equal(cl.size, 12, 'اثنا عشر موديل كلود = اثنا عشر اسمًا');
+  assert.equal(cl.size, 14, 'أربعة عشر موديل كلود = أربعة عشر اسمًا (v-claude-56: + Opus 5.6 وSonnet 5.6)');
   store.aiapp_provider = 'unknown';
   assert.equal(name(), 'العميق', 'مزوّد غير معروف → اللقب الوظيفيّ');
 });

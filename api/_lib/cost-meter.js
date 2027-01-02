@@ -16,7 +16,7 @@ const KINDS = ['chat', 'media', 'voice'];
    بسعر Sonnet 4.x ٣/١٥ (حقيقته ٢/١٠). وقراءة الكاش ليست ١٠٪ للكلّ: Opus 5.5 ‏٠٫٢٠$ (٥٪)، Fable 5.1 ‏٠٫٢٥$ (٢٫٥٪). المعرّفان
    المباشر (claude-opus-5-5) والوسيط (anthropic/claude-opus-5.5) يطابقان النمط نفسه. Haiku 5.5 بسعر ما دون ١٠٠ ألف توكن للطلب. */
 const PRICES = [
-  [/fable-5[-.]1/i, 10, 50, 0.025], [/fable/i, 10, 50] /* v-owner-claude-all: Fable 5 قراءة كاشه ١$ (١٠٪) لا ربع Fable 5.1 */, [/opus-5[-.]5/i, 4, 20, 0.05], [/opus/i, 5, 25],
+  [/fable-5[-.]1/i, 10, 50, 0.025], [/fable/i, 10, 50] /* v-owner-claude-all: Fable 5 قراءة كاشه ١$ (١٠٪) لا ربع Fable 5.1 */, [/opus-5[-.][56]/i, 4, 20, 0.05] /* v-claude-56: Opus 5.6 بسعر 5.5 */, [/opus/i, 5, 25],
   [/sonnet-5(?:[-.]5)?(?!\d)/i, 2, 10], [/sonnet/i, 3, 15],
   [/haiku-5[-.]5/i, 0.1, 0.5], [/haiku/i, 1, 5],
   [/deepseek.*(?:v4[-_.]?pro|reasoner|r1\b)/i, 0.66, 1.98, 0.033], [/deepseek/i, 0.15, 0.6, 0.02], [/gpt-oss/i, 0.15, 0.6], [/gemini|flash/i, 0.75, 3.75], /* v-deepseek-2026: أسعار DeepSeek الرسمية off-peak — flash 0.15/0.6 (قراءة كاش 2%)، pro 0.66/1.98 (3.3%) */

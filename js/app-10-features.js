@@ -242,13 +242,14 @@ const btnInstall = $('#btnInstall');
   try {
     const __orOld = localStorage.getItem('aiapp_openrouter_model');
     if (__orOld === 'meta-llama/llama-3.1-8b-instruct:free' || __orOld === 'meta-llama/llama-3.3-70b-instruct:free') {
-      localStorage.setItem('aiapp_openrouter_model', 'nvidia/nemotron-3-super-120b-a12b:free');
+      localStorage.setItem('aiapp_openrouter_model', 'nvidia/nemotron-3-ultra-550b-a55b:free'); /* v-claude-56: Super 120B ميّت في فحص ٢٧ ديسمبر */
     }
     /* v-or-models: أسماء أخرى ماتت من كتالوج OpenRouter — من حفظها قديمًا
        كانت رسائله تفشل. تهاجر لأقرب بديل حي (متحقَّق في ورشة model-probe). */
     const __orRemap = {
       'google/gemini-flash-1.5:free': 'google/gemma-4-31b-it:free',
       'mistralai/mistral-7b-instruct:free': 'nvidia/nemotron-3-ultra-550b-a55b:free',
+      'nvidia/nemotron-3-super-120b-a12b:free': 'nvidia/nemotron-3-ultra-550b-a55b:free', /* v-claude-56: خرج من الوسيط — ميّت في فحص ٢٧ ديسمبر الحيّ */
       'z-ai/glm-5.2:free': 'nvidia/nemotron-3-ultra-550b-a55b:free', /* v-dead-models-2: GLM 5.2 المجّانيّ خرج من الوسيط (٧ سبتمبر) — ميّت في فحص ١٦ أكتوبر الحيّ */
       'anthropic/claude-3.5-sonnet': 'anthropic/claude-sonnet-5',
       'google/gemini-pro-1.5': 'google/gemini-3.8-flash',
