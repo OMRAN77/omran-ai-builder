@@ -280,19 +280,19 @@ public class CoreTest {
     }
 
     static void sightings() {
-        List<Sightings.Line> w = Arrays.asList(new Sightings.Line(1, "Reference", new Box(0, 0, 90, 20)), new Sightings.Line(1, "height", new Box(97, 0, 150, 20)), new Sightings.Line(1, "Eco", new Box(300, 0, 330, 20)));
+        List<Sightings.Line> w = Arrays.asList(new Sightings.Line("Reference", new Box(0, 0, 90, 20)), new Sightings.Line("height", new Box(97, 0, 150, 20)), new Sightings.Line("Eco", new Box(300, 0, 330, 20)));
         List<Sightings.Line> l = Sightings.join(w);
         eq(l.size(), 2, "a wide gap separates two texts");
         eq(l.get(0).text, "Reference height", "near words are one line");
         java.util.Map<String, String> known = new java.util.HashMap<>();
         known.put("Discharge capacity: 5 h, discharge limits 10%", "مدّة");
         known.put("Every Day", "كلّ يوم");
-        l = Sightings.known(Arrays.asList(new Sightings.Line(1, "Discharge capacity: 5 h, discharge", new Box(0, 0, 300, 20)), new Sightings.Line(1, "limits 10%", new Box(0, 25, 90, 45)),
-                new Sightings.Line(2, "Every Day", new Box(0, 90, 90, 110)), new Sightings.Line(3, "Sunset Boulevard", new Box(0, 200, 90, 220))), known::get);
+        l = Sightings.known(Arrays.asList(new Sightings.Line("Discharge capacity: 5 h, discharge", new Box(0, 0, 300, 20)), new Sightings.Line("limits 10%", new Box(3, 25, 90, 45)),
+                new Sightings.Line("Every Day", new Box(0, 90, 90, 110)), new Sightings.Line("Sunset Boulevard", new Box(0, 200, 90, 220))), known::get);
         eq(l.size(), 2, "a street name is left alone");
         eq(l.get(0).lines, 2, "a sentence over two lines is one");
         eq(l.get(0).box, new Box(0, 0, 300, 45), "and covers both");
-        eq(Sightings.alpha(0xFF000000, 0xFFFFFFFF), 250, "trace of the original, invisible");
+        eq(Sightings.alpha(0xFF000000, 0xFFFFFFFF), 252, "trace of the original, invisible");
         int[] a = new int[5000], b = new int[5000];
         Arrays.fill(a, 0xFF202430); Arrays.fill(b, 0xFF202430);
         b[7] = 0xFF232730;

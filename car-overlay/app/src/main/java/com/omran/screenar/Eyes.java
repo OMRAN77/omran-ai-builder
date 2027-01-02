@@ -149,12 +149,10 @@ final class Eyes {
 
     private boolean find(Bitmap shot, Text text, List<Box> taken, long at) {
         List<Sightings.Line> lines = new ArrayList<>();
-        int block = 0;
         for (Text.TextBlock b : text.getTextBlocks()) {
-            block++;
             for (Text.Line l : b.getLines()) {
                 List<Sightings.Line> parts = new ArrayList<>();
-                for (Text.Element e : l.getElements()) parts.add(new Sightings.Line(block, e.getText(), box(e.getBoundingBox())));
+                for (Text.Element e : l.getElements()) parts.add(new Sightings.Line(e.getText(), box(e.getBoundingBox())));
                 lines.addAll(Sightings.join(parts));
             }
         }

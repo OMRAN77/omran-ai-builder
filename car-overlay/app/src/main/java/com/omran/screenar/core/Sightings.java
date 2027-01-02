@@ -1,6 +1,7 @@
 package com.omran.screenar.core;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
@@ -9,16 +10,15 @@ import java.util.function.Function;
 public final class Sightings {
     private Sightings() {}
 
-    /** أثر النصّ الأصليّ تحت ترجمته: خمس درجات من 255 لا تراها العين، وتكفي لنعرف أنّه تبدّل. */
-    private static final int TRACE = 5, SEEN = 2;
+    /** أثر النصّ الأصليّ تحت ترجمته: ثلاث درجات من 255 لا تراها العين، وتكفي لنعرف أنّه تبدّل. */
+    private static final int TRACE = 3, SEEN = 2;
 
     public static final class Line {
-        public final int block;
         public final String text;
         public final Box box;
         public String arabic;
         public int lines = 1;
-        public Line(int block, String text, Box box) { this.block = block; this.text = text; this.box = box; }
+        public Line(String text, Box box) { this.text = text; this.box = box; }
     }
 
     /** كلمات سطر واحد؛ فراغ أوسع من حرفين يفصل نصّين متجاورين. */
@@ -28,36 +28,43 @@ public final class Sightings {
             if (w.box.empty()) continue;
             Line last = out.isEmpty() ? null : out.get(out.size() - 1);
             if (last != null && w.box.l - last.box.r < Math.max(last.box.h(), w.box.h()) * 12 / 10)
-                out.set(out.size() - 1, new Line(w.block, last.text + " " + w.text, union(last.box, w.box)));
+                out.set(out.size() - 1, new Line(last.text + " " + w.text, union(last.box, w.box)));
             else out.add(w);
         }
         return out;
     }
 
-    /** أطول جملة معروفة أوّلًا: ثلاثة أسطر من كتلة واحدة، ثمّ سطران، ثمّ سطر. */
+    /** أطول جملة معروفة أوّلًا: ثلاثة أسطر متتالية، ثمّ سطران، ثمّ سطر. */
     public static List<Line> known(List<Line> lines, Function<String, String> book) {
         List<Line> out = new ArrayList<>();
-        for (int i = 0; i < lines.size();) {
-            int used = 1;
-            for (int n = Math.min(3, lines.size() - i); n > 0; n--) {
-                Line all = lines.get(i);
-                boolean one = true;
-                for (int k = 1; k < n; k++) {
-                    Line next = lines.get(i + k);
-                    one &= next.block == all.block && next.box.t > all.box.t;
-                    all = new Line(all.block, all.text + " " + next.text, union(all.box, next.box));
-                }
-                String ar = one ? book.apply(all.text) : null;
+        Set<Line> used = new HashSet<>();
+        for (Line first : lines) {
+            if (used.contains(first)) continue;
+            List<Line> run = new ArrayList<>();
+            for (Line l = first; l != null && run.size() < 3; l = below(l, lines)) if (used.contains(l)) break; else run.add(l);
+            for (int n = run.size(); n > 0; n--) {
+                Line all = first;
+                for (int k = 1; k < n; k++) all = new Line(all.text + " " + run.get(k).text, union(all.box, run.get(k).box));
+                String ar = book.apply(all.text);
                 if (ar == null || !TextRules.hasArabic(ar)) continue;
                 all.arabic = ar;
                 all.lines = n;
                 out.add(all);
-                used = n;
+                used.addAll(run.subList(0, n));
                 break;
             }
-            i += used;
         }
         return out;
+    }
+
+    /** السطر الذي تحته مباشرة وبمقاسه ومن البداية نفسها. القارئ يفرّق جملة واحدة على كتلتين أحيانًا، فلا يُعتمد على كتله. */
+    private static Line below(Line a, List<Line> lines) {
+        int h = a.box.h();
+        for (Line b : lines) {
+            int gap = b.box.t - a.box.b;
+            if (gap > -h / 3 && gap < h && b.box.t > a.box.t + h / 2 && Math.abs(b.box.l - a.box.l) < h && Math.abs(b.box.h() - h) < h / 2) return b;
+        }
+        return null;
     }
 
     /** مقاس الخطّ من ارتفاع الحروف كما رُسمت: سطر بلا «g» و«y» أقصر من سطر فيه منها. */
