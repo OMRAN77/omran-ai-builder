@@ -34,6 +34,7 @@ final class OverlayView extends View {
 
     /** ما هو مرسوم الآن فعلًا. */
     int count() { return labels.size(); }
+    boolean draws(Label l) { return labels.contains(l); }
 
     void show(List<Label> l) { labels = l; invalidate(); }
 

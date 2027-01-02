@@ -65,9 +65,11 @@ wait $R; adb pull /sdcard/scroll.mp4 "$OUT/scroll.mp4" >/dev/null
 sleep 2; settled 8; shot 2-scrolled
 # إصبع يسحب ببطء: ترجمة القائمة تختفي وهي تتحرّك، والقائمة الجانبيّة الثابتة تبقى، ثمّ يرجع كلّ شيء
 all=$(field visible); adb shell input swipe $((W*7/10)) $((H*3/10)) $((W*7/10)) $((H*6/10)) 3500 & R=$!
-sleep 1.5; adb exec-out screencap -p > "$OUT/2b-moving.png"; during=$(field visible); wait $R
+sleep 1.5; adb exec-out screencap -p > "$OUT/2b-moving.png"; during=$(field visible); dump > "$OUT/2b-moving.txt"; wait $R
 echo "visible translations: still $all, while dragging $during, touches noticed $(field touches)"
-[ "$during" -ge 7 ] && [ "$during" -le 12 ] || fail "translations drawn over a moving list (or the still side menu lost its own)"
+grep -qE "^  [+] (Lane|Warning|Blind|Window lock|Trailer|Sentry|Traffic|Software|Seat|Remember|Applies|Off|On) " "$OUT/2b-moving.txt" && { cat "$OUT/2b-moving.txt"; fail "translations drawn over a moving list"; }
+[ "$(grep -cE "^  [+] (Vehicle|Lights|Display|Sound|System) " "$OUT/2b-moving.txt")" = 5 ] || fail "the still side menu lost its translations"
+[ "$during" -lt "$all" ] || fail "nothing was hidden: the drag did not happen"
 [ "$(field touches)" -ge 1 ] || fail "finger-down was not noticed"
 sleep 2; [ "$(field visible)" -ge 15 ] || fail "translations did not come back after the drag"
 settled 8; shot 2c-before-dialog
