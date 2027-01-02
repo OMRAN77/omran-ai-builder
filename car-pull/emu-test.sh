@@ -65,8 +65,7 @@ shot 3-sent; tap "إيقاف" || fail "no stop button"; sleep 1
 get "$U" >/dev/null 2>&1 && fail "page still open after stop"
 
 echo "== USB"
-adb shell sm set-virtual-disk true; sleep 4
-DISK=$(adb shell sm list-disks | tr -d '\r' | head -1); adb shell sm partition "$DISK" public; sleep 6; adb shell sm list-volumes all
+adb shell sm list-volumes all   # بطاقة المحاكي (sdcard في ملفّ العمل) تقوم مقام الفلاشة
 open; log | grep scan
 tap "انسخ إلى فلاشة" || fail "no USB button"; sleep 4; shot 4-usb
 if log | grep -q "needs the picker"; then
@@ -75,8 +74,11 @@ if log | grep -q "needs the picker"; then
 else echo "written directly"; fi
 await "end copied=" 400; sleep 1; shot 5-usb-end; log | tail -5
 V=$(adb shell sm list-volumes public | tr -d '\r' | awk 'END{print $NF}')
-adb shell ls -lR "/storage/$V" | grep zip
-F=$(adb shell find "/mnt/media_rw/$V" "/storage/$V" -name apps.zip 2>/dev/null | tr -d '\r' | head -1)
-adb exec-out cat "$F" > usb-apps.zip; unzip -tq usb-apps.zip || fail "apps.zip on the USB is damaged"
+log | grep -qE "end copied=[1-9]" || { log | grep -E "Exception|end" ; fail "copy to USB did not finish"; }
+adb shell ls -l "/storage/$V/car-files"
+for s in apps system storage; do
+  adb exec-out cat "/storage/$V/car-files/$s.zip" > usb.zip; unzip -tq usb.zip || fail "$s.zip on the USB is damaged"
+  [ "$(unzip -Z1 usb.zip | sort | sha256sum)" = "$(unzip -Z1 $s.zip | sort | sha256sum)" ] || { diff <(unzip -Z1 usb.zip | sort) <(unzip -Z1 $s.zip | sort) | head; echo "note: $s differs between USB and Wi-Fi"; }
+done
 log | grep -q "FATAL" && fail "crash"
 echo "ALL OK"
