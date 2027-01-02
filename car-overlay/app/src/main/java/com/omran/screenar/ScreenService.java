@@ -243,6 +243,12 @@ public final class ScreenService extends AccessibilityService {
         });
     }
 
+    /** آخر القراءات (نوعها، وما وُجد فيها، وزمنها) — للتشخيص. */
+    private final java.util.ArrayDeque<String> trace = new java.util.ArrayDeque<>();
+    private void trace(String s) {
+        synchronized (trace) { if (trace.size() > 11) trace.removeFirst(); trace.addLast(now() % 100_000 + " " + s); }
+    }
+
     private void deepScan() {
         deepPending = false;
         noText.clear();
@@ -289,6 +295,7 @@ public final class ScreenService extends AccessibilityService {
             Log.w(Book.TAG, "read: " + e);
             readable = false;
         }
+        trace((page ? "page" : partial != null ? "list" : "full") + (dropped ? " dropped" : readable ? " " + found.size() + "/" + solid.size() : " unread") + (watcher.active() != null ? " moving" : "") + " " + (now() - start) + "ms");
         if (dropped) { request(0); return; }   // بدأ السحب وسط القراءة: القائمة وحدها أوّلًا
         if (partial == null) lastFull = now();
         if (!readable) {
@@ -308,13 +315,15 @@ public final class ScreenService extends AccessibilityService {
             boolean range = false;
             for (Found f : found) range |= f.text.equalsIgnoreCase("Closer") || f.text.equalsIgnoreCase("Farther");
             for (Found f : found) {
+                List<Box> around = new ArrayList<>(leaves);
+                for (Found o : found) if (o != f && o.window == f.window && button(o) && !o.node.hits(f.node)) around.add(o.node);
                 String ar = book.translate(range && f.text.equalsIgnoreCase("Close") ? "Close (distance)" : f.text, !SYSTEM_UI.equals(f.pkg));
                 if (ar == null || ar.equals(f.text)) { if (!book.keeps(f.text)) left.add(f.text); continue; }
                 boxes.put(f.window + "|" + f.style + "|" + f.ink.t / 8, f.ink);
                 int[] style = style(f);
                 if (style == null) { if (noText.getOrDefault(f.style, 0) < 6) noStyle.add(f); else hidden++; continue; }
                 int anchor = Placement.anchor(f.ink, f.node, f.parent, rtl);
-                Box room = Placement.room(f.ink, f.node, f.parent, anchor, leaves);
+                Box room = Placement.room(f.ink, f.node, f.parent, anchor, around);
                 Label l = new Label(f.window, f.text, ar, f.ink, room, anchor, f.lines, f.size, style[0], style[1]);
                 l.style = f.style;
                 l.node = f.at; l.spot = f.node; l.flow = f.list;
@@ -698,6 +707,9 @@ public final class ScreenService extends AccessibilityService {
         if (me.w() <= w * me.h() * 16 / 100) solid.add(me);
     }
 
+    /** نصّ حوله هامش ضيّق: زرّ له خلفيّة غالبًا، فلا يُكتب فوق حافّته. */
+    private static boolean button(Found f) { int pad = f.node.w() - f.ink.w(); return pad > 8 && pad < 100; }
+
     private static String mark(Label l) { return l.style + l.background + l.ink; }
 
     /** لقطة واحدة لعملين: لون سطر جديد من حروفه قبل تغطيتها، ومراجعة ما رُسم بلون ما حوله. */
@@ -796,6 +808,7 @@ public final class ScreenService extends AccessibilityService {
     /** + مرسوم، ~ مخفيّ لأنّه يتحرّك، - بلا ترجمة. adb shell dumpsys activity service com.omran.screenar — أرقام القياس، بها يُعرف الناقص والوميض لا بالظنّ. */
     @Override protected void dump(FileDescriptor fd, PrintWriter out, String[] args) {
         if (BuildConfig.DEBUG && args != null && java.util.Arrays.asList(args).contains("lose")) watcher.lose();
+        synchronized (trace) { for (String t : trace) out.println("  scan " + t); }
         out.println("shown=" + store.shown().size() + " visible=" + (view == null ? 0 : view.count()) + " touches=" + touches + " announced=" + announced + " watched=" + (watcher == null ? 0 : watcher.seen) + " lost=" + (watcher == null ? 0 : watcher.lostTimes) + " crowded=" + crowded() + " missing=" + missing.size() + " pending=" + (unmeasured + colorless + opening.held) + " hidden=" + hidden + " misfit=" + misfit + " flickers=" + store.flickers
                 + " redraws=" + store.redraws + " scans=" + store.scans + " unreadable=" + unread
                 + " lastScanMs=" + scanMillis + " maxScanMs=" + maxScanMillis);

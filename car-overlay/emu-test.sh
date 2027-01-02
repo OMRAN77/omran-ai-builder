@@ -58,71 +58,6 @@ for _ in $(seq 10); do adb shell input tap $(((A+C)/2)) $(((B+D)/2)); done
 for _ in $(seq 10); do dump | grep -q "Taps 10 " && break; sleep 1; done
 dump | grep -q "Taps 10 " && echo "10 of 10 touches reached the app below" || fail "a touch was lost"
 
-echo "== scrolling"
-read -r W H < <(adb exec-out screencap -p | python3 -c "import sys,struct;d=sys.stdin.buffer.read(32);print(*struct.unpack('>II',d[16:24]))")
-adb shell screenrecord --time-limit 7 /sdcard/scroll.mp4 & R=$!
-sleep 1; for _ in 1 2 3; do adb shell input swipe $((W*7/10)) $((H*8/10)) $((W*7/10)) $((H*3/10)) 500; sleep 1; done
-wait $R; adb pull /sdcard/scroll.mp4 "$OUT/scroll.mp4" >/dev/null
-sleep 2; settled 20; shot 2-scrolled
-# إصبع يسحب ببطء: العربيّة تبقى وتمشي مع القائمة (طلب المالك: لا يرجع الإنجليزيّ أثناء الحركة)
-all=$(field visible); adb shell input swipe $((W*7/10)) $((H*3/10)) $((W*7/10)) $((H*6/10)) 3500 & R=$!
-adb logcat -c; sleep 1.5; adb exec-out screencap -p > "$OUT/2b-moving.png"; during=$(field visible); dump > "$OUT/2b-moving.txt"; wait $R; adb logcat -d -v raw -s DemoMove ScreenArFlow > "$OUT/2b-flow.txt"
-python3 follow.py "slow drag" 999 0 "$OUT/2b-flow.txt" || true
-echo "visible translations: still $all, while dragging $during, touches noticed $(field touches)"
-[ "$(grep -cE "^  [+] (Vehicle|Lights|Display|Sound|System) " "$OUT/2b-moving.txt")" = 5 ] || fail "the still side menu lost its translations"
-[ "$during" -ge $((all*6/10)) ] || fail "the list went back to English while it moved"
-[ "$(field touches)" -ge 1 ] || fail "finger-down was not noticed"
-settled 20
-echo "after scroll: flickers $(field flickers) ($(dump | grep -m1 "^  flicker ")), maxScanMs $(field maxScanMs)"
-
-# كم بكسلًا تبعد الترجمة عن سطرها في كلّ إطار وهي تتحرّك؟
-follow() {
-  sleep 2; adb logcat -c
-  for y in 3 6 3 6; do adb shell input swipe $((W*7/10)) $((H*(10-y)/10)) $((W*7/10)) $((H*y/10)) 900; sleep 2; done
-  adb logcat -d -v raw -s DemoMove ScreenArFlow > "$OUT/follow-$1.txt"
-  python3 follow.py "$1" "$2" "$3" "$OUT/follow-$1.txt" || fail "translations do not move with the list ($1)"
-}
-echo "== a list whose track was lost is translated again"
-adb shell dumpsys activity service $APP/.ScreenService lose > /dev/null; sleep 2; settled 20; echo "track lost $(field lost), shown $(field shown)"
-
-echo "== fast flings: everything known leaves the screen at once"
-for y in 9 9 9 2 9; do adb shell input swipe $((W*7/10)) $((H*y/10)) $((W*7/10)) $((H*(11-y)/10)) 60; sleep 0.3; done
-sleep 2; settled 20; echo "after flings: lost $(field lost), shown $(field shown), flickers $(field flickers)"; shot 2d-flung
-
-echo "== translations follow the list"
-# شاشة أصغر: رسّام المحاكي البرمجيّ لا يبلغ عشرة إطارات في الثانية على الكاملة، فيقيس الاختبار بطأه لا دقّتنا
-adb shell wm size 960x540; adb shell wm density 120; W0=$W; H0=$H; W=960; H=540; sleep 3
-adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settled 8
-follow list 20 75
-adb shell am start -n $DEMO --es do silent; sleep 1; settled 5 20 "Language and Time"
-follow silent 20 75
-adb shell wm size 1920x1080; adb shell wm density 240; W=$W0; H=$H0; sleep 3
-adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settled 20; shot 2c-before-dialog
-
-echo "== dialog"
-adb shell am start -n $DEMO --es do dialog; settled 4 30 "Restore factory settings"; sleep 2
-settled 4; shot 3-dialog
-# فتح وإغلاق متكرّر: لا يبقى لون التعتيم على الصفحة بعد إغلاقه
-for _ in 1 2 3; do adb shell input keyevent BACK; sleep 1; adb shell am start -n $DEMO --es do dialog >/dev/null; sleep 2; done
-adb shell input keyevent BACK; sleep 2; settled 20 10
-shot 3b-after-dialog
-python3 - "$OUT/2c-before-dialog.png" "$OUT/3b-after-dialog.png" <<'PY' || fail "colours did not come back after the dialog"
-import subprocess, sys
-# الشاشة بعد الحوار كما كانت قبله (عدا سطر الحرارة المتغيّر أعلاها)
-a, b = [subprocess.run(["ffmpeg", "-v", "error", "-i", p, "-vf", "crop=iw:ih*8/10:0:ih/10,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout for p in sys.argv[1:]]
-bad = sum(abs(x - y) > 6 for x, y in zip(a, b)) / max(1, len(a))
-print(f"pixels changed after the dialog: {bad:.4%}"); sys.exit(not a or len(a) != len(b) or bad > 0.002)
-PY
-
-echo "== app icons"
-adb shell am start -n $DEMO --es do icons; sleep 1; settled 4 20 "Smart Charging"; sleep 3; shot 3c-icons
-dump | grep -qE "^  \+ (Photos|Maps|Drive Mode) " && fail "drawn over an icon whose name is hidden"
-dump | grep -qE "^  [+-] (Demo car|Telegram) " && fail "an app name was treated as words"
-
-echo "== a page opened over another in the same window"
-adb shell am start -n $DEMO --es do over; sleep 1; settled 1 20 "Driver assistance"; sleep 2; shot 3d-over
-dump | grep -qE "^  [+] Feedback " && fail "a covered button was translated over the page that covers it"
-
 echo "== a Chinese page over a map that stayed underneath"
 for _ in $(seq 90); do dump | grep -q "chinese=true" && break; sleep 2; done
 dump | grep -q "chinese=true" || fail "Chinese model not downloaded"
@@ -135,37 +70,10 @@ dump | grep -qE "^  [+] Feedback " && fail "a button of the map below was transl
 echo "== text that floats and never rests"
 adb shell am start -n $DEMO --es do float; sleep 1
 for t in "About" "Enable Music" "Enable Karaoke" "Tell stories"; do
-  for _ in $(seq 12); do dump | grep -q "^  [+] $t =>" && break; sleep 1; done
+  for _ in $(seq 12); do dump | grep -E "  scan|shown="; dump | grep -q "^  [+] $t =>" && break; sleep 1; done
   dump | grep -q "^  [+] $t =>" || fail "floating text stayed English: $t"
 done
 f0=$(field flickers); sleep 4; echo "floating 4s: flickers $f0 -> $(field flickers), maxScanMs $(field maxScanMs)"; [ "$(field flickers)" = "$f0" ] || fail "floating text blinks"
 shot 3f-float
 
-echo "== Arabic page: nothing may stay behind"
-adb shell am start -n $DEMO --es do arabic; sleep 2
-dump | grep -qE "^  [+-] (Lane|Driving)" && fail "label stuck on an Arabic page"
-shot 4-arabic
-
-echo "== real Android settings, system apps only"
-scope true false
-adb shell am start -a android.settings.SETTINGS; sleep 3; settled 5 40 "Connected devices"; sleep 2; settled 5; shot 5-settings
-f0=$(field flickers); sleep 5; [ "$(field flickers)" = "$f0" ] || fail "flicker in settings"
-adb shell am start -a android.settings.DISPLAY_SETTINGS; sleep 3; settled 3 40 "Brightness level"; sleep 2; settled 3; shot 6-display
-adb shell am start -n $DEMO; sleep 3
-dump | grep -q "Lane Keeping" && fail "translated an app outside the chosen scope"
-
-echo "== the app itself, then off"
-adb shell am start -n $APP/.MainActivity; sleep 3; shot 7-app
-scope false true; adb shell am start -n $DEMO; sleep 3
-[ "$(field shown)" = 0 ] || fail "switched off but still drawing"
-echo "== the button opens the BYD accessibility page where there is one (the demo answers its name)"
-adb shell settings put secure enabled_accessibility_services '""'; adb shell am force-stop $APP; adb shell am start -n $APP/.MainActivity; sleep 3
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null
-read -r X Y < <(python3 -c "
-import re,sys
-m=re.search(r'text=\"افتح إعدادات[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',open('$OUT/ui.xml',encoding='utf8').read())
-a,b,c,d=map(int,m.groups()); print((a+c)//2,(b+d)//2)")
-adb shell input tap "$X" "$Y"; sleep 2
-adb shell dumpsys activity activities | grep -m1 -i "ResumedActivity" | grep -q "screenar.demo" || fail "the button did not open the BYD page"
-adb logcat -d | grep -A20 "FATAL EXCEPTION" | grep -B2 -A18 "$APP" && fail "crash"
-echo "ALL OK"
+dump; fail "مؤقّت: مقطع واحد"
