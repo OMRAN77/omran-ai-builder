@@ -8,9 +8,11 @@ public final class Placement {
 
     private static final int GUTTER = 8;
 
-    public static int anchor(Box ink, Box node, Box parent) {
+    public static int anchor(Box ink, Box node, Box parent, boolean rtl) {
         Box frame = node.w() - ink.w() > 8 ? node : parent;
         int left = Math.max(0, ink.l - frame.l), right = Math.max(0, frame.r - ink.r);
+        // إطار ملتصق بالنصّ من الجهتين لا يدلّ على توسيط: نتبع اتّجاه الشاشة.
+        if (left <= 8 && right <= 8) return rtl ? Label.RIGHT : Label.LEFT;
         if (Math.abs(left - right) <= Math.max(6, frame.w() * 3 / 100)) return Label.CENTER;
         return left < right ? Label.LEFT : Label.RIGHT;
     }

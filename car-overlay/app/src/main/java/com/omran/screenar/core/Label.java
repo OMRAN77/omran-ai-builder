@@ -12,6 +12,9 @@ public final class Label {
     public final float textSize;
     /** الجزء الظاهر حين يقصّ طرف القائمة السطر، وإلّا null. */
     public Box clip;
+    /** مفتاح لونه، والمستطيل المرسوم فعلًا — لمراجعة اللون بعد الرسم. */
+    public String style;
+    public Box painted;
     /** تخطيط النصّ الجاهز (StaticLayout) — يُبنى مرّة ولا يدخل في المقارنة. */
     public Object drawn;
     long lastSeen;

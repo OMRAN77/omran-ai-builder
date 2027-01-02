@@ -54,17 +54,17 @@ public class CoreTest {
         g.put("Open *", "فتح *");
         g.put("* used of *", "استُخدم * من *");
         g.put("# processes and # services", "# عمليات و# خدمات");
-        eq(g.find("Connected via Omran Phone"), "متصل عبر Omran Phone", "a device name stays");
+        eq(g.find("Connected via Omran Phone"), "متصل عبر \u2066Omran Phone\u2069", "a device name stays");
         eq(g.find("Connected via Bluetooth"), "متصل عبر بلوتوث", "a known word inside is translated");
         eq(g.find("Open Bluetooth"), "فتح بلوتوث", "short form, known word");
         eq(g.find("Open the door slowly"), null, "short form never half-translates");
-        eq(g.find("1.2 GB used of 32 GB"), "استُخدم 1.2 GB من 32 GB", "sizes");
+        eq(g.find("1.2 GB used of 32 GB"), "استُخدم \u20661.2 GB\u2069 من \u206632 GB\u2069", "sizes");
         eq(g.find("12 processes and 3 services"), "12 عمليات و3 خدمات", "numbers without a name");
         ok(TextRules.keepAsIs("Français (Canada)") && TextRules.keepAsIs("Android Auto"), "language names stay");
 
         g.put("Speed", "السرعة");
-        eq(g.find("Speed 80 km/h"), "السرعة 80 km/h", "value keeps its unit");
-        eq(g.find("Speed: 80 km/h"), "السرعة: 80 km/h", "value after a colon");
+        eq(g.find("Speed 80 km/h"), "السرعة \u206680 km/h\u2069", "value keeps its unit");
+        eq(g.find("Speed: 80 km/h"), "السرعة: \u206680 km/h\u2069", "value after a colon");
         eq(g.find("Speed 80 bananas"), null, "a word is not a unit");
         eq(Glossary.template("Sends an alert", "يرسل تنبيه تنبيه الآن"), "يرسل تنبيه الآن", "stutter removed");
 
@@ -128,13 +128,21 @@ public class CoreTest {
         eq(c[1], 0xFFF0F0F0, "text, not its antialiased edge");
         Arrays.fill(px, 0xFF101010);
         eq(ColorSampler.sample(px), null, "flat area is not text");
+        Arrays.fill(px, 0, 700, 0xFFC2C5DF);
+        eq(ColorSampler.surface(px), 0xFFC2C5DF, "what surrounds the label");
+        for (int i = 0; i < px.length; i++) px[i] = 0xFF000000 | i * 9 % 256 << 16 | i * 31 % 256 << 8 | i * 57 % 256;
+        eq(ColorSampler.surface(px), 0, "a picture has no single colour");
+        eq(ColorSampler.readable(0xFFF2F3F5, 0xFFF0F0F0), 0xFF16181C, "white on white is replaced");
+        eq(ColorSampler.readable(0xFF4FD1C5, 0xFF1C2430), 0xFF4FD1C5, "a readable colour is kept");
     }
 
     static void placement() {
         Box parent = new Box(0, 0, 600, 60), ink = new Box(20, 10, 200, 50);
-        eq(Placement.anchor(ink, ink, parent), Label.LEFT, "left");
-        eq(Placement.anchor(new Box(400, 10, 580, 50), new Box(400, 10, 580, 50), parent), Label.RIGHT, "right");
-        eq(Placement.anchor(new Box(210, 10, 390, 50), parent, parent), Label.CENTER, "center");
+        eq(Placement.anchor(ink, ink, parent, false), Label.LEFT, "left");
+        eq(Placement.anchor(new Box(400, 10, 580, 50), new Box(400, 10, 580, 50), parent, false), Label.RIGHT, "right");
+        eq(Placement.anchor(new Box(210, 10, 390, 50), parent, parent, false), Label.CENTER, "center");
+        eq(Placement.anchor(ink, ink, new Box(18, 0, 202, 60), false), Label.LEFT, "a box that hugs its text says nothing about centring");
+        eq(Placement.anchor(ink, ink, new Box(18, 0, 202, 60), true), Label.RIGHT, "same, right-to-left screen");
         Box sw = new Box(500, 0, 590, 60);
         eq(Placement.room(ink, ink, parent, Label.LEFT, Arrays.asList(ink, sw)), new Box(20, 10, 492, 50), "stops before the switch");
         Box c = Placement.room(new Box(210, 10, 390, 50), new Box(210, 10, 390, 50), parent, Label.CENTER, Arrays.asList(sw));

@@ -53,7 +53,7 @@ public final class MainActivity extends Activity {
         status = text(page, "", 18, 0xFFF2C14E);
         enable = button(page, "افتح إعدادات إمكانيّة الوصول", v -> openSettings());
         restricted = button(page, "الزرّ رماديّ وما يتفعّل؟ اسمح بالإعدادات المقيّدة", v -> openAppInfo());
-        toggle(page, "الترجمة شغّالة", "on", true);
+        toggle(page, "الترجمة", "on", true);
         toggle(page, "ترجم كلّ التطبيقات، لا تطبيقات السيارة وحدها", "allApps", false);
         model = text(page, "", 16, 0xFFB8C0CC);
         download = button(page, "نزّل ملفّ اللغة", v -> { book.download(true); refresh(); });

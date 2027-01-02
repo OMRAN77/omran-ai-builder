@@ -67,7 +67,7 @@ public final class Glossary {
         Matcher v = VALUE.matcher(s.trim());
         if (v.matches() && TextRules.keepAsIs(v.group(2))) {
             String head = lookup(v.group(1));
-            if (head != null) return head + " " + v.group(2);
+            if (head != null) return head + " " + ltr(v.group(2));
         }
         Matcher m = SPLIT.matcher(s.trim());
         List<String> out = new ArrayList<>();
@@ -104,12 +104,15 @@ public final class Glossary {
                 String t = c == '#' ? v : part(v);
                 // اسم جهاز أو شبكة يبقى كما هو، بشرط جملة واضحة حوله؛ «Open the door slowly» ليست «Open *».
                 if (t == null && f.words >= 2 && v.split(" ").length <= 4) t = v;
-                sb = t == null ? null : sb.append(t);
+                sb = t == null ? null : sb.append(c == '*' && !TextRules.hasArabic(t) ? ltr(t) : t);
             }
             if (sb != null) return sb.toString();
         }
         return null;
     }
+
+    /** «28 °C» وسط سطر عربيّ تنقلب «C° 28» إن لم تُعزل. */
+    private static String ltr(String s) { return '\u2066' + s + '\u2069'; }
 
     private String part(String p) {
         if (p.isEmpty()) return p;

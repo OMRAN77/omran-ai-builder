@@ -40,21 +40,31 @@ final class OverlayView extends View {
         for (Label l : labels) {
             StaticLayout s = (StaticLayout) l.drawn;
             if (s == null) continue;
-            float w = s.getWidth(), h = s.getHeight();
-            float x = l.anchor == Label.LEFT ? l.ink.l : l.anchor == Label.RIGHT ? l.ink.r - w : (l.ink.l + l.ink.r - w) / 2f;
-            float y = (l.ink.t + l.ink.b - h) / 2f;
             fill.setColor(l.background);
             canvas.save();
             if (l.clip != null) canvas.clipRect(0, l.clip.t, getWidth(), l.clip.b);
-            canvas.drawRect(Math.min(x, l.ink.l) - 3, Math.min(y, l.ink.t) - 1, Math.max(x + w, l.ink.r) + 3, Math.max(y + h, l.ink.b) + 1, fill);
-            canvas.translate(x, y);
+            canvas.drawRect(l.painted.l, l.painted.t, l.painted.r, l.painted.b, fill);
+            canvas.translate(x(l, s), y(l, s));
             s.draw(canvas);
             canvas.restore();
         }
     }
 
     /** يُبنى على خيط القراءة: مقاس الأصل، ثمّ أصغر حتّى يسع المكان، ثمّ «…» في آخر الحلول. */
-    static StaticLayout fit(Label l) {
+    static void prepare(Label l) {
+        StaticLayout s = fit(l);
+        int x = x(l, s), y = y(l, s);
+        l.painted = new Box(Math.min(x, l.ink.l) - 3, Math.min(y, l.ink.t) - 1, Math.max(x + s.getWidth(), l.ink.r) + 3, Math.max(y + s.getHeight(), l.ink.b) + 1);
+        l.drawn = s;
+    }
+
+    private static int x(Label l, StaticLayout s) {
+        return l.anchor == Label.LEFT ? l.ink.l : l.anchor == Label.RIGHT ? l.ink.r - s.getWidth() : (l.ink.l + l.ink.r - s.getWidth()) / 2;
+    }
+
+    private static int y(Label l, StaticLayout s) { return (l.ink.t + l.ink.b - s.getHeight()) / 2; }
+
+    private static StaticLayout fit(Label l) {
         int maxW = Math.max(l.ink.w(), l.room.w());
         float lineH = l.ink.h() / (float) Math.max(1, l.lines);
         int lines = Math.max(l.lines, (int) (l.room.h() / Math.max(1f, lineH)));

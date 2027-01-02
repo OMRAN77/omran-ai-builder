@@ -24,7 +24,7 @@ scope() { # on allApps
   adb shell settings put secure accessibility_enabled 1; sleep 4
 }
 # ينتظر حتّى لا يبقى نصّ بلا ترجمة
-settled() { for _ in $(seq "${2:-20}"); do [ "$(field missing)" = 0 ] && [ "$(field pending)" = 0 ] && [ "$(field shown)" -ge "$1" ] && return 0; sleep 1; done; fail "missing=$(field missing) pending=$(field pending) shown=$(field shown) (need >= $1)"; }
+settled() { for _ in $(seq "${2:-20}"); do [ "$(field missing)" = 0 ] && [ "$(field pending)" = 0 ] && [ "$(field misfit)" = 0 ] && { [ -z "${3:-}" ] || dump | grep -qF "+ $3 =>"; } && [ "$(field shown)" -ge "$1" ] && return 0; sleep 1; done; fail "missing=$(field missing) pending=$(field pending) misfit=$(field misfit) want=${3:-} shown=$(field shown) (need >= $1)"; }
 
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r demo/build/outputs/apk/debug/demo-debug.apk
@@ -40,7 +40,7 @@ dump | grep -q "model=true" || fail "model not downloaded"
 
 echo "== list that rebuilds itself every second"
 adb shell am start -n $DEMO; sleep 3
-settled 10 40
+settled 10 40 "Lane Keeping Assist"; sleep 2
 shot 1-list
 f0=$(field flickers); s0=$(field scans)
 adb shell screenrecord --time-limit 8 /sdcard/idle.mp4; adb pull /sdcard/idle.mp4 "$OUT/idle.mp4" >/dev/null
@@ -62,11 +62,13 @@ read -r W H < <(adb exec-out screencap -p | python3 -c "import sys,struct;d=sys.
 adb shell screenrecord --time-limit 7 /sdcard/scroll.mp4 & R=$!
 sleep 1; for _ in 1 2 3; do adb shell input swipe $((W*7/10)) $((H*8/10)) $((W*7/10)) $((H*3/10)) 500; sleep 1; done
 wait $R; adb pull /sdcard/scroll.mp4 "$OUT/scroll.mp4" >/dev/null
-settled 8; shot 2-scrolled
+sleep 2; settled 8; shot 2-scrolled
 echo "after scroll: flickers $(field flickers), maxScanMs $(field maxScanMs)"
 
 echo "== dialog"
-adb shell am start -n $DEMO --es do dialog; sleep 1; settled 4; shot 3-dialog
+adb shell am start -n $DEMO --es do dialog; settled 4 30 "Restore factory settings"; sleep 2
+dump | grep -qF "+ Lane" && fail "the page behind the dialog is still translated"
+shot 3-dialog
 adb shell input keyevent BACK; sleep 1
 
 echo "== Arabic page: nothing may stay behind"
@@ -76,9 +78,9 @@ shot 4-arabic
 
 echo "== real Android settings, system apps only"
 scope true false
-adb shell am start -a android.settings.SETTINGS; sleep 3; settled 5 40; shot 5-settings
+adb shell am start -a android.settings.SETTINGS; sleep 3; settled 5 40 "Connected devices"; sleep 2; settled 5; shot 5-settings
 f0=$(field flickers); sleep 5; [ "$(field flickers)" = "$f0" ] || fail "flicker in settings"
-adb shell am start -a android.settings.DISPLAY_SETTINGS; sleep 3; settled 3 40; shot 6-display
+adb shell am start -a android.settings.DISPLAY_SETTINGS; sleep 3; settled 3 40 "Brightness level"; sleep 2; settled 3; shot 6-display
 adb shell am start -n $DEMO; sleep 3
 dump | grep -q "Lane Keeping" && fail "translated an app outside the chosen scope"
 
