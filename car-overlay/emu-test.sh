@@ -99,7 +99,7 @@ adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settl
 
 echo "== the page stays Arabic around a list dragged again and again from its first moment"
 adb shell am force-stop ${DEMO%%/*}; sleep 2; adb shell am start -n $DEMO >/dev/null
-adb shell 'for i in $(seq 30); do input swipe 1300 800 1300 500 250; input swipe 1300 500 1300 800 250; done' & R=$!
+adb shell 'for i in $(seq 16); do input swipe 1300 800 1300 500 250; sleep 0.5; input swipe 1300 500 1300 800 250; sleep 0.5; done' & R=$!
 # قراءة شجرة تطبيق يفتح من الصفر تأخذ ثواني في المحاكي: ننتظرها، والشرط أن تظهر والإصبع ما زال يسحب، وتبقى.
 T0=$SECONDS; AT=; GONE=0
 while kill -0 $R 2>/dev/null; do

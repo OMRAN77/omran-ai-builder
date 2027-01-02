@@ -39,7 +39,12 @@ final class Eyes {
 
     private static final class Sight { Label label; int[] edges, proof; long since; boolean lively; }
 
-    private final TextRecognizer reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+    /** قراءة الصورة ثقيلة، وقراءة النصوص ورسمها لا ينتظرانها: خيوطها آخر من يأخذ المعالج. (10 فأكثر تحبسها في أبطأ الأنوية.) */
+    private final java.util.concurrent.ExecutorService slow = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(() -> {
+        android.os.Process.setThreadPriority(9);
+        r.run();
+    }, "screen-eyes"));
+    private final TextRecognizer reader = TextRecognition.getClient(new TextRecognizerOptions.Builder().setExecutor(slow).build());
     private final Book book;
     private final Handler work;
     private final Runnable changed;
@@ -59,7 +64,7 @@ final class Eyes {
 
     Eyes(Book book, Handler work, Runnable changed) { this.book = book; this.work = work; this.changed = changed; }
 
-    void stop() { reader.close(); }
+    void stop() { reader.close(); slow.shutdown(); }
 
     void reset() { sights.clear(); ticket++; window = -1; keys = new HashSet<>(); }
 
