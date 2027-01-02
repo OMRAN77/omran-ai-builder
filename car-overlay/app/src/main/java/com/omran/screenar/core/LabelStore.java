@@ -168,6 +168,14 @@ public final class LabelStore {
         return changed;
     }
 
+    /**
+     * الراحة بين قراءتين على قدر كلفة السابقة، ولها سقف: القراءة الطويلة جدًّا انتظار لتطبيق مشغول لا عمل منّا، وثلاثة أضعافها
+     * كانت تُعمينا عشر ثوانٍ بعد تعثّر واحد.
+     */
+    public static long gap(boolean moving, boolean waiting, long cost) {
+        return moving ? Math.max(90, Math.min(cost, 400)) : Math.max(80, Math.min(waiting ? cost / 2 : cost * 3, 900));
+    }
+
     /** كم بكسلًا كانت أبعد ترجمة عن سطرها لحظة وقفت القائمة. */
     public int slip;
 

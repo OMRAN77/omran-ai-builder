@@ -53,7 +53,7 @@ import java.util.Set;
  * طبقة TYPE_APPLICATION_OVERLAY معتمة — أزرار السيارة تحتها تموت. TYPE_ACCESSIBILITY_OVERLAY مستثناة من ذلك.
  */
 public final class ScreenService extends AccessibilityService {
-    private static final int SCAN_GAP = 80, MOVE_GAP = 90, SHOT_GAP = 360, INK_BUDGET = 150, DRAG_MAX = 5000, FULL_GAP = 1000, PAGE_INK = 450, MEMORY = 150, FAMILY_VOTES = 3, LOOK_MS = 4000, DRIFT_MS = 900, DRIFT = 30;
+    private static final int MOVE_GAP = 90, SHOT_GAP = 360, INK_BUDGET = 150, DRAG_MAX = 5000, FULL_GAP = 1000, PAGE_INK = 450, MEMORY = 150, FAMILY_VOTES = 3, LOOK_MS = 4000, DRIFT_MS = 900, DRIFT = 30;
     private static final int MAX_NODES = 4000;
     private static final String SYSTEM_UI = "com.android.systemui";
 
@@ -262,7 +262,7 @@ public final class ScreenService extends AccessibilityService {
         w.post(() -> {
             // شاشة يتغيّر فيها رقم كلّ لحظة لا تأكل المعالج: القراءة ربع الوقت على الأكثر.
             // إلّا سطرًا ينتظر قياسه أو لونه: يبقى إنجليزيًّا حتّى يأتي دوره، فلا نؤخّره.
-            long gap = watcher.active() != null ? Math.max(MOVE_GAP, scanMillis) : Math.max(SCAN_GAP, unmeasured + colorless + opening.held > 0 ? scanMillis / 2 : scanMillis * 3);
+            long gap = LabelStore.gap(watcher.active() != null, unmeasured + colorless + opening.held > 0, scanMillis);
             long due = Math.max(now() + delay, lastScan + gap);
             if (due >= scanDue) return;
             w.removeCallbacks(scanTask);

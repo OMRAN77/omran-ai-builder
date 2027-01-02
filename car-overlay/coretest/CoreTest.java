@@ -332,6 +332,9 @@ public class CoreTest {
         for (Label l : s.shown()) if (l != still) l.flow = f;
         ok(s.settle(Arrays.asList(a2, c2), f, boxes(a2, c2), 10), "the list stopped");
         eq(s.slip, 40, "how far a line was from its text");
+        eq(LabelStore.gap(false, false, 100), 300L, "a quarter of the time");
+        eq(LabelStore.gap(false, false, 5000), 900L, "one slow read does not blind us for fifteen seconds");
+        eq(LabelStore.gap(true, false, 5000), 400L, "nor while the list moves");
         LabelStore off = new LabelStore();
         Label o1 = at("Off", 100), o2 = at("Off", 292), o3 = at("Off", 292);
         o1.flow = o2.flow = o3.flow = f;
