@@ -139,19 +139,7 @@ public final class ScreenService extends AccessibilityService {
         if (work == null || !book.on()) return;
         int type = e.getEventType();
         if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-            scrollUntil = SystemClock.uptimeMillis() + SCROLL_TAIL;
-            Box area = null;
-            int window = e.getWindowId();
-            AccessibilityNodeInfo from = e.getSource();
-            if (from != null) {
-                Rect r = new Rect();
-                from.getBoundsInScreen(r);
-                if (!r.isEmpty()) area = box(r);
-            }
-            Box moving = area;
-            motion.moved(window, moving, now());
-            view.hide(window, moving);
-            hides++;
+            scrolled(e);
             request(0);
         } else {
             boolean page = type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || type == AccessibilityEvent.TYPE_WINDOWS_CHANGED;
@@ -173,6 +161,36 @@ public final class ScreenService extends AccessibilityService {
         work.postDelayed(settleSoon, 300);
         // شاشة لا تهدأ أبدًا تُراجَع أيضًا: الموعد لا يتأجّل مع كلّ حدث.
         if (!deepPending) { deepPending = true; work.postDelayed(settleLate, 1500); }
+    }
+
+    private final Map<String, String> places = lru(60);
+
+    /** خبر التمرير لا يعني حركة: قائمة جدّدت بياناتها وهي واقفة ترسله أيضًا. نقارن موضع أوّل صفّ وآخر صفّ بما كانا عليه. */
+    private void scrolled(AccessibilityEvent e) {
+        int window = e.getWindowId();
+        Box area = null;
+        boolean moved = now() < touchUntil;
+        AccessibilityNodeInfo from = e.getSource();
+        if (from != null) {
+            Rect r = new Rect();
+            from.getBoundsInScreen(r);
+            if (!r.isEmpty()) area = box(r);
+            StringBuilder at = new StringBuilder().append(e.getFromIndex()).append(' ').append(e.getScrollX()).append(' ').append(e.getScrollY());
+            int kids = from.getChildCount();
+            for (int i = 0; i < kids; i += Math.max(1, kids - 1)) {
+                AccessibilityNodeInfo c = from.getChild(i);
+                if (c == null) continue;
+                c.getBoundsInScreen(r);
+                at.append(' ').append(r.toShortString());
+            }
+            String was = places.put(window + "|" + from.getViewIdResourceName() + "|" + area, at.toString());
+            if (was != null) moved = !was.equals(at.toString());
+        }
+        if (!moved) return;
+        scrollUntil = now() + SCROLL_TAIL;
+        motion.moved(window, area, now());
+        view.hide(window, area);
+        hides++;
     }
 
     @Override public void onInterrupt() { /* لا صوت ولا اهتزاز نوقفه */ }
