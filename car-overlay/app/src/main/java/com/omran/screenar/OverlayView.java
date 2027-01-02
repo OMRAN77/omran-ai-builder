@@ -32,6 +32,9 @@ final class OverlayView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
     }
 
+    /** ما هو مرسوم الآن فعلًا. */
+    int count() { return labels.size(); }
+
     void show(List<Label> l) { labels = l; invalidate(); }
 
     /** أوّل خبر عن تمرير: تختفي ترجمته في الإطار التالي دون انتظار قراءة. */
