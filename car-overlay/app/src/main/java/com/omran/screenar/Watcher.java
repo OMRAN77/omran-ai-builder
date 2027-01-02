@@ -58,10 +58,13 @@ final class Watcher {
 
     void stop() { handler.removeCallbacksAndMessages(null); thread.quitSafely(); }
 
-    /** القائمة التي هذا مكانها. تبقى هي نفسها بين القراءات فيبقى حسابها متّصلًا. */
+    /**
+     * القائمة التي هذا مكانها. تبقى هي نفسها بين القراءات فيبقى حسابها متّصلًا. إلّا إن ضاع أثرها: حساب جديد للمقروء الآن،
+     * والقديم يسقط بما عليه — ولو بقي الضائع نفسه لسقط كلّ ما يُقرأ بعده وبقيت القائمة إنجليزيّة.
+     */
     Flow flow(int window, Box area) {
         if (flows.size() > 60) flows.values().removeIf(f -> !f.active(now()));
-        return flows.computeIfAbsent(window + "|" + area, k -> new Flow(window, area));
+        return flows.compute(window + "|" + area, (k, f) -> f == null || f.lost ? new Flow(window, area) : f);
     }
 
     /** قائمة لا تقول إنّها تُمرَّر، عرفناها حين تحرّكت. */
@@ -93,7 +96,7 @@ final class Watcher {
             }
             g.labels.add(l);
         }
-        for (Group g : next.values()) { if (!g.labels.contains(g.anchor)) g.anchor = null; g.flow.lost = false; }
+        for (Group g : next.values()) { if (!g.labels.contains(g.anchor)) g.anchor = null; }
         groups = next;
         loose = free;
     }

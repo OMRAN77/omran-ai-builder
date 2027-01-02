@@ -308,7 +308,9 @@ public final class ScreenService extends AccessibilityService {
             // كلّ سطر إلى حيث هو الآن، المعروض والمقروء معًا، ثمّ تُقارن.
             Map<Flow, float[]> where = new HashMap<>();
             store.replace(place(store.shown(), where));
+            int read = fresh.size();
             fresh = place(fresh, where);
+            unmeasured += read - fresh.size();   // ضاع أثر قائمتها وسط القراءة: تُقرأ من جديد حالًا
             if (partial != null) {
                 List<Label> back = memory.remove(partial);
                 if (back != null) { List<Label> all = new ArrayList<>(store.shown()); all.addAll(place(back, where)); store.replace(all); }
@@ -731,7 +733,7 @@ public final class ScreenService extends AccessibilityService {
 
     /** + مرسوم، ~ مخفيّ لأنّه يتحرّك، - بلا ترجمة. adb shell dumpsys activity service com.omran.screenar — أرقام القياس، بها يُعرف الناقص والوميض لا بالظنّ. */
     @Override protected void dump(FileDescriptor fd, PrintWriter out, String[] args) {
-        out.println("shown=" + store.shown().size() + " visible=" + (view == null ? 0 : view.count()) + " touches=" + touches + " announced=" + announced + " watched=" + (watcher == null ? 0 : watcher.seen) + " missing=" + missing.size() + " pending=" + (unmeasured + colorless) + " hidden=" + hidden + " misfit=" + misfit + " flickers=" + store.flickers
+        out.println("shown=" + store.shown().size() + " visible=" + (view == null ? 0 : view.count()) + " touches=" + touches + " announced=" + announced + " watched=" + (watcher == null ? 0 : watcher.seen) + " lost=" + (watcher == null ? 0 : watcher.lostTimes) + " missing=" + missing.size() + " pending=" + (unmeasured + colorless) + " hidden=" + hidden + " misfit=" + misfit + " flickers=" + store.flickers
                 + " redraws=" + store.redraws + " scans=" + store.scans + " unreadable=" + unread
                 + " lastScanMs=" + scanMillis + " maxScanMs=" + maxScanMillis);
         if (store.lastFlicker != null) out.println("  flicker " + store.lastFlicker);

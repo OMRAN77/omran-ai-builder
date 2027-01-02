@@ -62,7 +62,7 @@ read -r W H < <(adb exec-out screencap -p | python3 -c "import sys,struct;d=sys.
 adb shell screenrecord --time-limit 7 /sdcard/scroll.mp4 & R=$!
 sleep 1; for _ in 1 2 3; do adb shell input swipe $((W*7/10)) $((H*8/10)) $((W*7/10)) $((H*3/10)) 500; sleep 1; done
 wait $R; adb pull /sdcard/scroll.mp4 "$OUT/scroll.mp4" >/dev/null
-sleep 2; settled 8; shot 2-scrolled
+sleep 2; settled 20; shot 2-scrolled
 # إصبع يسحب ببطء: العربيّة تبقى وتمشي مع القائمة (طلب المالك: لا يرجع الإنجليزيّ أثناء الحركة)
 all=$(field visible); adb shell input swipe $((W*7/10)) $((H*3/10)) $((W*7/10)) $((H*6/10)) 3500 & R=$!
 sleep 1.5; adb exec-out screencap -p > "$OUT/2b-moving.png"; during=$(field visible); dump > "$OUT/2b-moving.txt"; wait $R
@@ -70,7 +70,7 @@ echo "visible translations: still $all, while dragging $during, touches noticed 
 [ "$(grep -cE "^  [+] (Vehicle|Lights|Display|Sound|System) " "$OUT/2b-moving.txt")" = 5 ] || fail "the still side menu lost its translations"
 [ "$during" -ge $((all*6/10)) ] || fail "the list went back to English while it moved"
 [ "$(field touches)" -ge 1 ] || fail "finger-down was not noticed"
-settled 8
+settled 20
 echo "after scroll: flickers $(field flickers) ($(dump | grep -m1 "^  flicker ")), maxScanMs $(field maxScanMs)"
 
 # كم بكسلًا تبعد الترجمة عن سطرها في كلّ إطار وهي تتحرّك؟
@@ -109,14 +109,14 @@ follow list 20
 adb shell am start -n $DEMO --es do silent; sleep 1; settled 5 20 "Language and Time"
 follow silent 20
 adb shell wm size 1920x1080; adb shell wm density 240; W=$W0; H=$H0; sleep 3
-adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settled 8; shot 2c-before-dialog
+adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settled 20; shot 2c-before-dialog
 
 echo "== dialog"
 adb shell am start -n $DEMO --es do dialog; settled 4 30 "Restore factory settings"; sleep 2
 settled 4; shot 3-dialog
 # فتح وإغلاق متكرّر: لا يبقى لون التعتيم على الصفحة بعد إغلاقه
 for _ in 1 2 3; do adb shell input keyevent BACK; sleep 1; adb shell am start -n $DEMO --es do dialog >/dev/null; sleep 2; done
-adb shell input keyevent BACK; sleep 2; settled 10 10
+adb shell input keyevent BACK; sleep 2; settled 20 10
 shot 3b-after-dialog
 python3 - "$OUT/2c-before-dialog.png" "$OUT/3b-after-dialog.png" <<'PY' || fail "colours did not come back after the dialog"
 import subprocess, sys
@@ -127,7 +127,7 @@ print(f"pixels changed after the dialog: {bad:.4%}"); sys.exit(not a or len(a) !
 PY
 
 echo "== app icons"
-adb shell am start -n $DEMO --es do icons; sleep 1; settled 5 20 "Smart Charging"; sleep 3; shot 3c-icons
+adb shell am start -n $DEMO --es do icons; sleep 1; settled 4 20 "Smart Charging"; sleep 3; shot 3c-icons
 dump | grep -qE "^  \+ (Photos|Maps|Drive Mode) " && fail "drawn over an icon whose name is hidden"
 dump | grep -qE "^  [+-] (Demo car|Telegram) " && fail "an app name was treated as words"
 
