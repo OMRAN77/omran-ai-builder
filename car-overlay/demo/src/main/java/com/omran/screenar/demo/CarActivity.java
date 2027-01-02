@@ -73,6 +73,7 @@ public final class CarActivity extends Activity {
             @Override public View getView(int i, View v, ViewGroup g) { return row(i, v); }
         };
         list.setAdapter(adapter);
+        logMoves(list, () -> list.getChildCount() == 0 ? 0 : list.getFirstVisiblePosition() * 100000 + list.getChildAt(0).getTop());
         body.addView(list);
         h.post(new Runnable() {
             @Override public void run() {
@@ -124,12 +125,56 @@ public final class CarActivity extends Activity {
             }
             all.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 515));
             setContentView(all);
+        } else if ("silent".equals(what)) {
+            // قائمة مرسومة بيد صاحبها: تتحرّك مع الإصبع ولا تُبلّغ أندرويد بشيء
+            LinearLayout all = new LinearLayout(this);
+            all.setOrientation(LinearLayout.VERTICAL);
+            all.setBackgroundColor(0xFF12161D);
+            TextView title = text("Language and Time", 24, 0xFFFFFFFF);
+            title.setId(R.id.nav);
+            all.addView(title);
+            LinearLayout in = new LinearLayout(this);
+            in.setOrientation(LinearLayout.VERTICAL);
+            android.widget.FrameLayout box = new android.widget.FrameLayout(this) {
+                float from, was;
+                @Override public void notifySubtreeAccessibilityStateChanged(View c, View s, int t) { /* صامتة عمدًا */ }
+                @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) { return true; }
+                @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+                    if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) { from = e.getY(); was = in.getTranslationY(); }
+                    else in.setTranslationY(Math.max(-900, Math.min(0, was + e.getY() - from)));
+                    return true;
+                }
+            };
+            for (String[] d : ROWS) {
+                TextView t = text(d[0], 20, 0xFFF2F4F7);
+                t.setId(R.id.title);
+                t.setPadding(24, 20, 24, 20);
+                in.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 90));
+            }
+            box.addView(in, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROWS.length * 90));
+            all.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+            setContentView(all);
+            logMoves(box, () -> (int) in.getTranslationY());
         } else if ("arabic".equals(what)) {
             LinearLayout all = new LinearLayout(this);
             all.setBackgroundColor(0xFF12161D);
             all.addView(text("الإعدادات", 30, 0xFFFFFFFF));
             setContentView(all);
         }
+    }
+
+    /** يكتب لحظة أوّل إطار تحرّكت فيه القائمة بعد سكون، ليقيس الاختبار كم بقيت الترجمة القديمة فوقها. */
+    private void logMoves(View v, java.util.function.IntSupplier at) {
+        int[] last = {0};
+        long[] when = {0};
+        v.getViewTreeObserver().addOnPreDrawListener(() -> {
+            long now = android.os.SystemClock.uptimeMillis();
+            if (at.getAsInt() == last[0]) return true;
+            last[0] = at.getAsInt();
+            if (now - when[0] > 400) android.util.Log.i("DemoMove", "moved " + now);
+            when[0] = now;
+            return true;
+        });
     }
 
     private View row(int i, View old) {

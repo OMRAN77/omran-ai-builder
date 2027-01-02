@@ -74,8 +74,29 @@ grep -qE "^  [+] (Lane|Warning|Blind|Window lock|Trailer|Sentry|Traffic|Software
 end=$(date +%s%3N); for _ in $(seq 20); do [ "$(field visible)" -ge 15 ] && break; sleep 0.2; done
 took=$(( $(date +%s%3N) - end )); echo "translations back ${took}ms after the finger lifted"
 [ "$(field visible)" -ge 15 ] && [ "$took" -lt 5000 ] || fail "translations did not come back after the drag"
-settled 8; shot 2c-before-dialog
+settled 8
 echo "after scroll: flickers $(field flickers), maxScanMs $(field maxScanMs)"
+
+# كم تبقى الترجمة القديمة فوق القائمة بعد أوّل إطار تتحرّك فيه؟ (هذا ما يراه المالك، واللقطة في وسط السحب لا تكشفه)
+lag() {
+  sleep 2; adb logcat -c
+  for y in 3 6 3 6; do adb shell input swipe $((W*7/10)) $((H*(10-y)/10)) $((W*7/10)) $((H*y/10)) 700; sleep 2.5; done
+  adb logcat -d -v raw -s DemoMove ScreenArDraw > "$OUT/lag-$1.log"
+  python3 - "$1" "$2" "$OUT/lag-$1.log" <<'PY' || fail "old translations stayed over the moving list ($1)"
+import sys
+name, limit, rows = sys.argv[1], int(sys.argv[2]), [l.split() for l in open(sys.argv[3]) if l[:5] in ("moved", "drawn")]
+draws = [(int(r[2]), int(r[1])) for r in rows if r[0] == "drawn"]; lags = []
+for m in [int(r[1]) for r in rows if r[0] == "moved"]:
+    full = [n for t, n in draws if t < m][-1:] or [99]
+    lags.append(next((t - m for t, n in draws if t >= m - 60 and n <= full[0] - 4), 9999))
+print(f"{name}: old translations left over a moving list for {lags} ms"); sys.exit(len(lags) < 3 or sorted(lags)[len(lags) // 2] > limit)
+PY
+}
+echo "== how long old translations stay when a list starts moving"
+lag list 9999
+adb shell am start -n $DEMO --es do silent; sleep 1; settled 8 20 "Language and Time"
+lag silent 9999
+adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settled 8; shot 2c-before-dialog
 
 echo "== dialog"
 adb shell am start -n $DEMO --es do dialog; settled 4 30 "Restore factory settings"; sleep 2

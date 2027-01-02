@@ -36,7 +36,11 @@ final class OverlayView extends View {
     int count() { return labels.size(); }
     boolean draws(Label l) { return labels.contains(l); }
 
-    void show(List<Label> l) { labels = l; invalidate(); }
+    void show(List<Label> l) {
+        labels = l;
+        invalidate();
+        if (BuildConfig.DEBUG) android.util.Log.d("ScreenArDraw", "drawn " + l.size() + " " + android.os.SystemClock.uptimeMillis());
+    }
 
     /** أوّل خبر عن تمرير: تختفي ترجمته في الإطار التالي دون انتظار قراءة. */
     void hide(int window, Box area) {
