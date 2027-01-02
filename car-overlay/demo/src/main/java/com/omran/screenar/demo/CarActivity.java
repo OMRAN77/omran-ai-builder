@@ -73,7 +73,6 @@ public final class CarActivity extends Activity {
             @Override public View getView(int i, View v, ViewGroup g) { return row(i, v); }
         };
         list.setAdapter(adapter);
-        list.setOnItemClickListener((a, v, i, id) -> taps.setText("Taps " + ++clicks));
         body.addView(list);
         h.post(new Runnable() {
             @Override public void run() {
@@ -83,6 +82,12 @@ public final class CarActivity extends Activity {
             }
         });
         act(getIntent());
+    }
+
+    /** كلّ لمسة وصلت إلى التطبيق، لا نقرات القائمة: ListView يتجاهل نقرة تجدّدت بياناته بين نزولها ورفعها. */
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP && taps != null) taps.setText("Taps " + ++clicks);
+        return super.dispatchTouchEvent(e);
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); act(i); }

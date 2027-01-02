@@ -53,9 +53,9 @@ echo "recorded frames $FR, frames where the translated line changed: $BAD $WHERE
 settled 10 5
 
 echo "== touch goes through the translation"
-adb shell input tap $(((A+C)/2)) $(((B+D)/2))
-for _ in $(seq 10); do sleep 1; dump | grep -q "Taps 1" && break; done
-dump | grep -q "Taps 1" || fail "tap was lost"
+for _ in $(seq 10); do adb shell input tap $(((A+C)/2)) $(((B+D)/2)); done
+for _ in $(seq 10); do dump | grep -q "Taps 10 " && break; sleep 1; done
+dump | grep -q "Taps 10 " && echo "10 of 10 touches reached the app below" || fail "a touch was lost"
 
 echo "== scrolling"
 read -r W H < <(adb exec-out screencap -p | python3 -c "import sys,struct;d=sys.stdin.buffer.read(32);print(*struct.unpack('>II',d[16:24]))")
