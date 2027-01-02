@@ -732,9 +732,9 @@ public final class ScreenService extends AccessibilityService {
     /** + مرسوم، ~ مخفيّ لأنّه يتحرّك، - بلا ترجمة. adb shell dumpsys activity service com.omran.screenar — أرقام القياس، بها يُعرف الناقص والوميض لا بالظنّ. */
     @Override protected void dump(FileDescriptor fd, PrintWriter out, String[] args) {
         out.println("shown=" + store.shown().size() + " visible=" + (view == null ? 0 : view.count()) + " touches=" + touches + " announced=" + announced + " watched=" + (watcher == null ? 0 : watcher.seen) + " missing=" + missing.size() + " pending=" + (unmeasured + colorless) + " hidden=" + hidden + " misfit=" + misfit + " flickers=" + store.flickers
-        if (store.lastFlicker != null) out.println("  flicker " + store.lastFlicker);
                 + " redraws=" + store.redraws + " scans=" + store.scans + " unreadable=" + unread
                 + " lastScanMs=" + scanMillis + " maxScanMs=" + maxScanMillis);
+        if (store.lastFlicker != null) out.println("  flicker " + store.lastFlicker);
         out.println(book == null ? "not connected" : book.stats());
         for (Label l : new ArrayList<>(store.shown())) out.println((view != null && view.draws(l) ? "  + " : "  ~ ") + l.original.replace('\n', ' ') + " => " + l.arabic + " " + l.ink);
         for (String m : missing) out.println("  - " + m.replace('\n', ' '));
