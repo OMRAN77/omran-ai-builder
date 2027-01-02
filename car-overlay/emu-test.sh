@@ -65,7 +65,7 @@ wait $R; adb pull /sdcard/scroll.mp4 "$OUT/scroll.mp4" >/dev/null
 sleep 2; settled 20; shot 2-scrolled
 # إصبع يسحب ببطء: العربيّة تبقى وتمشي مع القائمة (طلب المالك: لا يرجع الإنجليزيّ أثناء الحركة)
 all=$(field visible); adb shell input swipe $((W*7/10)) $((H*3/10)) $((W*7/10)) $((H*6/10)) 3500 & R=$!
-sleep 1.5; adb exec-out screencap -p > "$OUT/2b-moving.png"; during=$(field visible); dump > "$OUT/2b-moving.txt"; wait $R
+adb logcat -c; sleep 1.5; adb exec-out screencap -p > "$OUT/2b-moving.png"; during=$(field visible); dump > "$OUT/2b-moving.txt"; wait $R; adb logcat -d -v raw -s DemoMove ScreenArFlow > "$OUT/2b-flow.txt"
 echo "visible translations: still $all, while dragging $during, touches noticed $(field touches)"
 [ "$(grep -cE "^  [+] (Vehicle|Lights|Display|Sound|System) " "$OUT/2b-moving.txt")" = 5 ] || fail "the still side menu lost its translations"
 [ "$during" -ge $((all*6/10)) ] || fail "the list went back to English while it moved"
@@ -98,9 +98,13 @@ for g in groups:
         if v > 2: err.append(abs(y - c - where(t))); speed.append(v * 25)
 err.sort(); speed.sort()
 print(f"{name}: list drew {len(pos)} frames; {len(groups)} drags, {len(err)} moving frames, speed {speed[len(speed)//2]:.0f} px/s, off by median {err[len(err)//2]:.0f}px, 90% under {err[len(err)*9//10]:.0f}px")
-sys.exit(err[len(err)//2] > limit)
+sys.exit(err[len(err)//2] > limit or err[len(err)*9//10] > limit * 4)
 PY
 }
+echo "== fast flings: everything known leaves the screen at once"
+for y in 9 9 9 2 9; do adb shell input swipe $((W*7/10)) $((H*y/10)) $((W*7/10)) $((H*(11-y)/10)) 60; sleep 0.3; done
+sleep 2; settled 20; echo "after flings: lost $(field lost), shown $(field shown), flickers $(field flickers)"; shot 2d-flung
+
 echo "== translations follow the list"
 # شاشة أصغر: رسّام المحاكي البرمجيّ لا يبلغ عشرة إطارات في الثانية على الكاملة، فيقيس الاختبار بطأه لا دقّتنا
 adb shell wm size 960x540; adb shell wm density 120; W0=$W; H0=$H; W=960; H=540; sleep 3

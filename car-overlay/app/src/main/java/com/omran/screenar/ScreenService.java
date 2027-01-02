@@ -71,6 +71,7 @@ public final class ScreenService extends AccessibilityService {
     private Flow partial;
     private long stamp;
     private boolean dropped, lastMoving;
+    private int seenThen;
     private volatile int touches, announced;
     private Watcher watcher;
     /** للشاشة: زمن القراءة على هذا الجهاز. */
@@ -259,7 +260,10 @@ public final class ScreenService extends AccessibilityService {
         partial = alone();
         boolean page = pageAsked;
         if (partial == null) pageAsked = false;
-        if ((watcher.active() != null || lastMoving) && Build.VERSION.SDK_INT >= 33) clearCache();
+        // قائمة لا تبلّغ عن حركتها يبقى موضعها القديم في ذاكرة أندرويد: نمسحها ما دام المراقب رأى حركة منذ آخر قراءة.
+        int seen = watcher.seen;
+        if ((watcher.active() != null || lastMoving || seen != seenThen) && Build.VERSION.SDK_INT >= 33) clearCache();
+        seenThen = seen;
         lastMoving = partial != null;
         unmeasured = 0;
         solid.clear();
