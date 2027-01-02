@@ -71,6 +71,12 @@ final class Book {
     boolean allApps() { return prefs.getBoolean("allApps", false); }
     boolean modelReady() { return english.ready && chinese.ready; }
 
+    /** شاشة أسماء ناس (هاتف، جهات اتّصال): القاموس وحده. المترجم يجعل «AB Sweets» حلوياتٍ عربيّة فلا يُعرف صاحب الرقم. */
+    synchronized String plain(String en) {
+        String ar = user.find(en);
+        return ar != null ? ar : builtin.exact(en);
+    }
+
     /** العربيّة إن عُرفت، وإلّا null ويُطلب من المترجم الآليّ. keep=false: نصّ خاصّ (إشعار) لا يُكتب على القرص. */
     synchronized String translate(String en, boolean keep) {
         String ar = user.find(en);

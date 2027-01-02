@@ -73,7 +73,7 @@ public final class MainActivity extends Activity {
         enable.setVisibility(on ? View.GONE : View.VISIBLE);
         restricted.setVisibility(on ? View.GONE : View.VISIBLE);
         model.setText(book.modelState());
-        about.setText("الإصدار " + BuildConfig.VERSION_NAME + (on && !ScreenService.speed.isEmpty() ? " · زمن القراءة " + ScreenService.speed : ""));
+        about.setText("الإصدار " + BuildConfig.VERSION_NAME + (on && !ScreenService.speed.isEmpty() ? " · زمن القراءة " + ScreenService.speed + "\nالقراءة البصريّة " + Eyes.report + ScreenService.coverLog : ""));
         download.setVisibility(book.modelReady() ? View.GONE : View.VISIBLE);
         List<String[]> list = book.rows();
         int hash = 1;

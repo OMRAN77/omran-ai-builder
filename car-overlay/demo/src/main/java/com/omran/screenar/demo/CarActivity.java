@@ -95,6 +95,8 @@ public final class CarActivity extends Activity {
 
     private void act(Intent i) {
         String what = i.getStringExtra("do");
+        if (camera != null) { getWindowManager().removeViewImmediate(camera); camera = null; }
+        if ("camera".equals(what) || "glass".equals(what)) { camera("camera".equals(what)); return; }
         if ("dialog".equals(what)) {
             new AlertDialog.Builder(this).setTitle("Restore factory settings")
                     .setMessage("All personal data on this device will be erased. This action cannot be undone.")
@@ -225,6 +227,11 @@ public final class CarActivity extends Activity {
             android.widget.FrameLayout all = new android.widget.FrameLayout(this);
             all.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{0xFF0B3F8F, 0xFF7FB2E6, 0xFF0A1C3C}));
             all.addView(text("Suspension Adjustment", 22, 0xFFFFFFFF), place(300, 120));
+            // الخيار المختار في صفحة قيادة السيارة: رماديّ باهت على أبيض
+            TextView chosen = text("Standard", 18, 0xFFB9BEC6);
+            chosen.setBackgroundColor(0xFFE6ECF0);
+            chosen.setPadding(40, 14, 40, 14);
+            all.addView(chosen, place(1500, 120));
             String[] lines = {"Reference height", "Play children's stories", "Discharge capacity: 5 h, discharge", "limits 10%", "Every Day", "Sunset Boulevard"};
             View drawn = new View(this) {
                 final android.graphics.Paint ink = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -303,6 +310,42 @@ public final class CarActivity extends Activity {
         ((TextView) r.findViewById(R.id.title)).setText(d[0]);
         ((TextView) r.findViewById(R.id.summary)).setText(d[1]);
         return r;
+    }
+
+    private View camera;
+
+    /** كاميرا السيارة: نافذة تملأ الشاشة ولا يُلمس منها إلّا زرّها، فيقول أندرويد إنّ الصفحة التي تحتها ظاهرة. glass: مثلها لكنّها شفّافة. */
+    private void camera(boolean picture) {
+        long from = android.os.SystemClock.uptimeMillis();
+        android.widget.FrameLayout all = new android.widget.FrameLayout(this) {
+            final android.graphics.Paint p = new android.graphics.Paint();
+            @Override protected void dispatchDraw(android.graphics.Canvas c) {
+                if (picture) {
+                    boolean lit = android.os.SystemClock.uptimeMillis() - from > 500;   // تفتح رماديّة ثمّ تضيء
+                    c.drawColor(0xFF7A7F84);
+                    java.util.Random r = new java.util.Random(3);
+                    for (int y = 0; lit && y < getHeight(); y += 30) for (int x = 0; x < getWidth(); x += 40) {
+                        int v = 50 + r.nextInt(190);
+                        p.setColor(0xFF000000 | v << 16 | v << 8 | v);
+                        c.drawRect(x, y, x + 40, y + 30, p);
+                    }
+                    if (!lit) postInvalidateDelayed(520);
+                }
+                super.dispatchDraw(c);
+            }
+        };
+        TextView t = text(picture ? "Front view" : "Free drive", 20, 0xFFFFFFFF);
+        t.setBackgroundColor(0xFF101418);
+        all.addView(t, place(900, 500));
+        android.view.WindowManager.LayoutParams p = new android.view.WindowManager.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.WindowManager.LayoutParams.TYPE_APPLICATION_PANEL, android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, android.graphics.PixelFormat.TRANSLUCENT);
+        p.token = getWindow().getDecorView().getWindowToken();
+        all.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { v.post(() -> { if (v.getRootSurfaceControl() != null) v.getRootSurfaceControl().setTouchableRegion(new android.graphics.Region(900, 500, 1200, 560)); }); }
+            @Override public void onViewDetachedFromWindow(View v) { }
+        });
+        camera = all;
+        h.post(() -> getWindowManager().addView(all, p));
     }
 
     private static android.widget.FrameLayout.LayoutParams place(int x, int y) {

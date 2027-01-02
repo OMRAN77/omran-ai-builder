@@ -35,6 +35,7 @@ import com.omran.screenar.core.LabelStore;
 import com.omran.screenar.core.Opening;
 import com.omran.screenar.core.Placement;
 import com.omran.screenar.core.TextRules;
+import com.omran.screenar.core.Veil;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
@@ -53,9 +54,10 @@ import java.util.Set;
  * طبقة TYPE_APPLICATION_OVERLAY معتمة — أزرار السيارة تحتها تموت. TYPE_ACCESSIBILITY_OVERLAY مستثناة من ذلك.
  */
 public final class ScreenService extends AccessibilityService {
-    private static final int MOVE_GAP = 90, SHOT_GAP = 360, INK_BUDGET = 150, DRAG_MAX = 5000, FULL_GAP = 1000, PAGE_INK = 450, MEMORY = 150, FAMILY_VOTES = 3, LOOK_MS = 4000, DRIFT_MS = 900, DRIFT = 30;
+    private static final int MOVE_GAP = 90, SHOT_GAP = 360, INK_BUDGET = 150, DRAG_MAX = 5000, FULL_GAP = 1000, PAGE_INK = 450, MEMORY = 150, FAMILY_VOTES = 3, LOOK_MS = 4000, FULL_MOST = 3000, CLOSING_MS = 700, DRIFT_MS = 900, DRIFT = 30;
     private static final int MAX_NODES = 4000;
     private static final String SYSTEM_UI = "com.android.systemui";
+    private static final java.util.regex.Pattern PEOPLE = java.util.regex.Pattern.compile("(?i)(phone(?!link)|dialer|contact|telecom|incall|btcall|sms|messag)");
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private HandlerThread thread;
@@ -73,7 +75,8 @@ public final class ScreenService extends AccessibilityService {
     private volatile boolean pageAsked;
     private Flow partial;
     private long stamp;
-    private boolean dropped, lastMoving;
+    /** whole: قراءة صفحة جديدة، لا يقطعها سحب: لو قُطعت ضاع خبرها وبقي ما حول القائمة إنجليزيًّا. */
+    private boolean dropped, lastMoving, whole;
     private int seenThen;
     private volatile int touches, announced;
     private Watcher watcher;
@@ -106,6 +109,25 @@ public final class ScreenService extends AccessibilityService {
     /** لقطة أُخذت قبل رسم سطورها: منها تُؤخذ خلفيّة المستطيل كلّه فيظهر بلا صندوق من أوّل رسم. */
     private Bitmap clean;
     private final Set<String> cleanFor = new HashSet<>();
+    /** متى أُخذ لون كلّ سطر من حروفه، وما كذّبت الصورة لونه المحفوظ فلا يُرسم حتّى تُرى حروفه. */
+    private final Map<String, Long> sampledAt = lru(1500);
+    private final Set<String> doubt = new HashSet<>();
+
+    // ── نوافذ تغطّي أكثر ممّا يقول أندرويد
+    /** نافذة ظهرت فوق ترجمات: ما كان تحتها، وما حوله قبل ظهورها. gap: أندرويد يقول إنّ بعضه ظاهر منها. hides: null = لم تحكم الصورة بعد. */
+    private static final class Cover { boolean gap; Box box; final List<Label> below = new ArrayList<>(); final List<int[]> before = new ArrayList<>(); Boolean hides; long born, next; String name; }
+    private final Map<Integer, Cover> covers = new HashMap<>();
+    private Set<Integer> openWindows = new HashSet<>();
+    /** ما كان معروضًا لحظة وصل خبر النوافذ: الإسقاط يسبق القراءة، فلا يُسأل عنه بعدها. */
+    private List<Label> beforePage = new ArrayList<>();
+    private long beforePageAt;
+    /** أكبر صورة حيّة (كاميرا، فيديو) في النافذة التي نقرؤها. */
+    private Box picture;
+    /** نافذة التطبيق العاملة، والسابقة التي فوقها وهي تنغلق: لا تُقرأ حتّى تزول. */
+    private int activeApp = -1, closing = -1;
+    private long closingUntil;
+    /** للشاشة: آخر نوافذ حُكم عليها. */
+    static volatile String coverLog = "";
     private Shapes shapes;
     private Eyes eyes;
     private Flow last;
@@ -194,7 +216,11 @@ public final class ScreenService extends AccessibilityService {
             request(30);
         } else {
             boolean page = type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || type == AccessibilityEvent.TYPE_WINDOWS_CHANGED;
-            if (page) pageAsked = true;
+            if (page) {
+                pageAsked = true;
+                // ما أُغلقت نافذته يزول الآن، لا بعد أن يأتي دور القراءة.
+                work.postAtFrontOfQueue(() -> { if (book.on()) { leaving(); prune(); } });
+            }
             request(page ? 0 : 30);
             if (page) {
                 // جهاز مزدحم والقراءة تأخّرت: تُخفى ترجمة الصفحة السابقة ولا تبقى فوق الجديدة.
@@ -204,7 +230,7 @@ public final class ScreenService extends AccessibilityService {
                     if (view == null || w == null || scannedAt >= at) return;
                     view.show(new ArrayList<>());
                     hides++;
-                    w.post(() -> { if (scannedAt < at && store.clear(now())) { memory.clear(); publish(); } });
+                    w.post(() -> { if (scannedAt < at && store.clear(now())) { memory.clear(); pageAsked = true; publish(); request(0); } });
                 }, LabelStore.LOST_MS);
             }
         }
@@ -265,6 +291,7 @@ public final class ScreenService extends AccessibilityService {
             // شاشة يتغيّر فيها رقم كلّ لحظة لا تأكل المعالج: القراءة ربع الوقت على الأكثر.
             // إلّا سطرًا ينتظر قياسه أو لونه: يبقى إنجليزيًّا حتّى يأتي دوره، فلا نؤخّره.
             long gap = LabelStore.gap(watcher.active() != null, unmeasured + colorless + opening.held > 0, scanMillis);
+            if (pageAsked) gap = Math.min(gap, 60);   // صفحة جديدة لا تنتظر راحة القراءة السابقة
             long due = Math.max(now() + delay, lastScan + gap);
             if (due >= scanDue) return;
             w.removeCallbacks(scanTask);
@@ -294,7 +321,8 @@ public final class ScreenService extends AccessibilityService {
     private Flow alone() {
         Flow f = watcher.active();
         if (f == null || f.lost || pageAsked || f.node == null) return null;
-        return now() < handUntil || now() - lastFull < FULL_GAP ? f : null;
+        // سحب بعد سحب لا يحجب ما حول القائمة (عنوان الصفحة) إلى الأبد.
+        return now() - lastFull < (now() < handUntil ? FULL_MOST : FULL_GAP) ? f : null;
     }
 
     private void scan() {
@@ -304,12 +332,14 @@ public final class ScreenService extends AccessibilityService {
         dropped = false;
         partial = alone();
         boolean page = pageAsked;
+        whole = page;
+        if (page) checked.clear();
         // وقفت للتوّ: تُقرأ وحدها أوّلًا لأنّها أسرع، فيُصحَّح مكان ما دخل أثناء الحركة حالًا ثمّ تُقرأ الشاشة كلّها.
         resting = partial == null && !page && last != null && !last.lost && !last.active(now()) && last.node != null;
         if (resting) partial = last;
         last = partial != null && !resting ? partial : null;
         if (partial == null) pageAsked = false;
-        if (page) prune();
+        if (page) { leaving(); prune(); }
         // قائمة لا تبلّغ عن حركتها يبقى موضعها القديم في ذاكرة أندرويد: نمسحها ما دام المراقب رأى حركة منذ آخر قراءة.
         int seen = watcher.seen;
         if ((watcher.active() != null || lastMoving || opening.held > 0 || seen != seenThen) && Build.VERSION.SDK_INT >= 33) clearCache();
@@ -356,12 +386,13 @@ public final class ScreenService extends AccessibilityService {
             for (Found f : found) {
                 List<Box> around = new ArrayList<>(leaves);
                 for (Found o : found) if (o != f && o.window == f.window && button(o) && !o.node.hits(f.node)) around.add(o.node);
-                String ar = book.translate(range && f.text.equalsIgnoreCase("Close") ? "Close (distance)" : f.text, !SYSTEM_UI.equals(f.pkg));
-                if (ar == null || ar.equals(f.text)) { if (!book.keeps(f.text)) left.add(f.text); continue; }
+                boolean people = PEOPLE.matcher(f.pkg).find();
+                String ar = people ? book.plain(f.text) : book.translate(meaning(f, range), !SYSTEM_UI.equals(f.pkg));
+                if (ar == null || ar.equals(f.text)) { if (!people && !book.keeps(f.text)) left.add(f.text); continue; }
                 boxes.put(f.window + "|" + f.style + "|" + f.ink.t / 8, f.ink);
                 String spot = where(f.style, f.ink);
-                Ground g = grounds.get(spot);
-                if (g == null && (g = shapes.ground(spot)) != null) grounds.put(spot, g);
+                Ground g = doubt.contains(f.style) ? null : grounds.get(spot);
+                if (g == null && !doubt.contains(f.style) && (g = shapes.ground(spot)) != null) grounds.put(spot, g);
                 int[] style = g != null ? new int[]{g.background, g.color} : style(f);
                 if (style == null) { if (noText.getOrDefault(f.style, 0) < 6) noStyle.add(f); else hidden++; continue; }
                 int anchor = Placement.anchor(f.ink, f.node, f.parent, rtl);
@@ -407,10 +438,12 @@ public final class ScreenService extends AccessibilityService {
                 waits.keySet().retainAll(open);
                 scannedAt = start;
                 // ما يراه المالك ولا يقوله أندرويد يُقرأ من الصورة، بعد أن يُرسم كلّ ما نعرفه.
-                boolean calm = on == null && noStyle.isEmpty() && unmeasured == 0 && opening.held == 0;
+                boolean calm = on == null && opening.held == 0 && (noStyle.isEmpty() && unmeasured == 0 || eyes.waited(now()));
                 long look = eyes.wants(calm, now());
-                if (still && (!noStyle.isEmpty() || !unchecked.isEmpty() || look == 0)) shoot(noStyle, unchecked, kept(found));
+                long judge = covers.isEmpty() ? Long.MAX_VALUE : nextJudge();
+                if (still && (!noStyle.isEmpty() || !unchecked.isEmpty() || look == 0 || judge <= now())) shoot(noStyle, unchecked, kept(found), calm);
                 else if (look > 0 && look < Long.MAX_VALUE) request(look);
+                if (judge > now() && judge < Long.MAX_VALUE) request(judge - now());
                 lastBoxes = boxes;
                 colorless = noStyle.size();
                 if (unmeasured > 0) request(0);
@@ -509,6 +542,12 @@ public final class ScreenService extends AccessibilityService {
         return Ground.edges(px, all.w(), all.h(), p.move(-all.l, -all.t));
     }
 
+    /** الكلمة نفسها بمعنيين: «Close» بين «Closer» و«Farther» مسافة، و«Manual» في قائمة التطبيقات كتاب لا وضع. */
+    private static String meaning(Found f, boolean range) {
+        if (range && f.text.equalsIgnoreCase("Close")) return "Close (distance)";
+        return f.text.equalsIgnoreCase("Manual") && f.pkg.contains("launcher") ? "Manual (app)" : f.text;
+    }
+
     private static String where(String style, Box ink) { return style + "@" + ink; }
 
     private static Set<String> keys(List<Found> found) {
@@ -520,21 +559,25 @@ public final class ScreenService extends AccessibilityService {
     /** ما قُرئ ولن يُترجم (اسم تطبيق، أو ينتظر المترجم)، ونوافذ تطبيقات خارج اختيار المالك: القراءة البصريّة تتركها. */
     private List<Box> kept(List<Found> found) {
         List<Box> out = new ArrayList<>(foreign);
-        for (Found f : found) if (book.known(f.text) == null) out.add(f.seen);
+        for (Found f : found) if (book.known(f.text) == null || PEOPLE.matcher(f.pkg).find()) out.add(f.seen);
         return out;
     }
 
     /** خبر صفحة: أوّل ما يُفعل إسقاط ما أُغلقت نافذته أو غُطّيت. قائمة النوافذ جاهزة، أمّا قراءة النصوص فتأخذ وقتًا. */
     private void prune() {
         if (store.shown().isEmpty()) return;
+        if (now() - beforePageAt > 1500) { beforePage = new ArrayList<>(store.shown()); beforePageAt = now(); }
         Map<Integer, Region> free = new HashMap<>();
         Region covered = new Region();
         try {
             for (AccessibilityWindowInfo w : getWindows()) {
                 if (w.getType() == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue;
+                if (w.getId() == closing && now() < closingUntil) continue;
                 Region region = region(w);
                 free.put(w.getId(), new Region(covered));
-                covered.op(region, Region.Op.UNION);
+                if (!bar(w, region)) covered.op(region, Region.Op.UNION);
+                Cover c = covers.get(w.getId());
+                if (c != null && c.gap && Boolean.TRUE.equals(c.hides)) covered.op(rect(c.box), Region.Op.UNION);
             }
         } catch (RuntimeException e) {
             return;   // النوافذ تتبدّل الآن: القراءة التالية تحكم
@@ -550,6 +593,88 @@ public final class ScreenService extends AccessibilityService {
         memory.clear();
         eyes.reset();
         publish();
+    }
+
+    private static Rect rect(Box b) { return new Rect(b.l, b.t, b.r, b.b); }
+
+    /** شريط الحالة فوق الصفحة شفّاف: تبويباتها تظهر بين أيقوناته، فلا يغطّي إلّا ما تحت الأيقونات نفسها. */
+    private boolean bar(AccessibilityWindowInfo w, Region region) {
+        Rect r = region.getBounds();
+        return w.getType() == AccessibilityWindowInfo.TYPE_SYSTEM && !r.isEmpty() && r.top <= 0 && r.height() * 8 < getResources().getDisplayMetrics().heightPixels;
+    }
+
+    /** صفحة رجع المالك منها تبقى فوق الجديدة حتّى تنتهي حركة إغلاقها، وترجمتها معها: من خبر انتقال العمل إلى التي تحتها تُعدّ مغلقة. */
+    private void leaving() {
+        try {
+            int active = -1;
+            for (AccessibilityWindowInfo w : getWindows()) if (w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION && w.isActive()) active = w.getId();
+            if (active < 0 || active == activeApp) return;
+            int was = activeApp;
+            activeApp = active;
+            android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+            for (AccessibilityWindowInfo w : getWindows()) {
+                if (w.getId() == active) return;
+                if (w.getId() != was) continue;
+                Rect r = region(w).getBounds();
+                if (r.width() * 10 < m.widthPixels * 9 || r.height() * 10 < m.heightPixels * 7) return;   // بطاقة الخريطة بجانب الرئيسيّة تبقى والعمل لجارتها
+                closing = was;
+                closingUntil = now() + CLOSING_MS;
+                work.postDelayed(() -> { pageAsked = true; request(0); }, CLOSING_MS);
+                return;
+            }
+        } catch (RuntimeException e) {
+            Log.w(Book.TAG, "leaving: " + e);   // النوافذ تتبدّل الآن: القراءة التالية تحكم
+        }
+    }
+
+    /** نافذة جديدة إطارها أوسع من مكان لمسها وتحتها ترجمات: تُسجَّل لتحكم الصورة. كاميرا فيها صورة حيّة تُعدّ مغطّية من الآن. */
+    private Cover cover(AccessibilityWindowInfo w, String pkg, Box root, Region region) {
+        Cover c = covers.get(w.getId());
+        if (c != null) {
+            // أوّل ما تظهر يقول أندرويد إنّها تغطّي كلّ شيء، ثمّ يصل خبر ما يُلمس منها.
+            if (!c.gap && gap(c, region)) { c.gap = true; c.next = now() + 300; if (c.hides != null) c.next += 500; }
+            return c;
+        }
+        if (openWindows.isEmpty() || openWindows.contains(w.getId()) || w.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) return null;
+        c = new Cover();
+        c.box = root; c.born = now(); c.next = c.born + 300; c.name = pkg;
+        for (Label l : now() - beforePageAt < 1500 ? beforePage : store.shown()) {
+            int x = (l.ink.l + l.ink.r) / 2, y = (l.ink.t + l.ink.b) / 2;
+            if (l.windowId == w.getId() || l.around == null || x < root.l || x >= root.r || y < root.t || y >= root.b) continue;
+            c.below.add(l);
+            c.before.add(l.around);
+        }
+        if (c.below.isEmpty()) return null;
+        if (picture != null && picture.w() * (long) picture.h() * 10 > root.w() * (long) root.h() * 6) { c.hides = true; c.next = c.born + 800; }
+        c.gap = gap(c, region);
+        covers.put(w.getId(), c);
+        return c;
+    }
+
+    private static boolean gap(Cover c, Region region) {
+        for (Label l : c.below) if (!region.contains((l.ink.l + l.ink.r) / 2, (l.ink.t + l.ink.b) / 2)) return true;
+        return false;
+    }
+
+    private long nextJudge() {
+        long next = Long.MAX_VALUE;
+        for (Cover c : covers.values()) if (c.gap) next = Math.min(next, c.next);
+        return next;
+    }
+
+    /** الصورة تحكم على النوافذ المسجّلة. يُعاد السؤال: نافذة تظهر بالتدريج، وكاميرا تفتح سوداء ثمّ تضيء، وشفّافة ظُلمت. */
+    private void judge(Bitmap soft) {
+        for (Cover c : covers.values()) {
+            if (!c.gap || now() < c.next) continue;
+            List<int[]> then = new ArrayList<>();
+            for (Label l : c.below) then.add(edges(soft, l.painted, visible));
+            boolean was = Boolean.TRUE.equals(c.hides), hides = Veil.hides(c.before, then);
+            if (c.hides == null || was != hides) coverLog = "\n" + c.name + " " + c.box + (hides ? " تغطّي " : " شفّافة فوق ") + c.below.size() + " بعد " + (now() - c.born) + coverLog.substring(0, Math.min(coverLog.length(), 400));
+            c.hides = hides;
+            c.next = hides ? now() + LOOK_MS : now() - c.born < 4000 ? now() + 600 : Long.MAX_VALUE;
+            if (was != hides) pageAsked = true;
+        }
+        prune();
     }
 
     private static Region region(AccessibilityWindowInfo w) {
@@ -579,9 +704,14 @@ public final class ScreenService extends AccessibilityService {
         under = false;
         front = -1;
         foreign.clear();
+        Set<Integer> open = new HashSet<>();
         for (AccessibilityWindowInfo w : windows) {
             if (w.getType() == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue;
+            open.add(w.getId());
+            if (w.getId() == closing && now() < closingUntil) continue;
             Region region = region(w);
+            Cover cover = null;
+            boolean bar = false;
             if (w.getType() != AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
                 AccessibilityNodeInfo root = Build.VERSION.SDK_INT >= 33
                         ? w.getRoot(AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID) : w.getRoot();
@@ -594,18 +724,25 @@ public final class ScreenService extends AccessibilityService {
                     boolean ours = inScope(pkg);
                     if (w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION && front < 0) { front = w.getId(); frontOurs = ours; }
                     if (!ours && !region.isEmpty()) foreign.add(box(region.getBounds()));
+                    Rect r = new Rect();
+                    root.getBoundsInScreen(r);
+                    picture = null;
                     if (ours) {
-                        Rect r = new Rect();
-                        root.getBoundsInScreen(r);
+                        int from = leaves.size();
                         walk(root, null, new Box[]{box(r)}, w.getId(), pkg, covered, found, texts, leaves, budget, 0);
                         ends.put(w.getId(), solid.size());
+                        bar = bar(w, region) && leaves.size() > from;
+                        if (bar) for (Box b : leaves.subList(from, leaves.size())) if (b.w() * 4 < r.width()) covered.op(rect(b), Region.Op.UNION);
                     }
+                    cover = cover(w, pkg, box(r), region);
                 }
             }
-            covered.op(region, Region.Op.UNION);
+            if (!bar) covered.op(region, Region.Op.UNION);
+            if (cover != null && cover.gap && Boolean.TRUE.equals(cover.hides)) { covered.op(rect(cover.box), Region.Op.UNION); above.add(cover.box); }
             if (!region.isEmpty()) above.add(box(region.getBounds()));
             under |= w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION;
         }
+        if (any) { openWindows = open; covers.keySet().retainAll(open); }
         return any;
     }
 
@@ -629,13 +766,15 @@ public final class ScreenService extends AccessibilityService {
     /** @return هل في هذا الفرع نصّ؟ الأب الذي يكرّر نصّ أبنائه يُترك لهم. */
     private boolean walk(AccessibilityNodeInfo n, Flow list, Box[] up, int window, String pkg, Region covered,
                          List<Found> found, List<Box> texts, List<Box> leaves, int[] budget, int depth) {
-        if (partial == null && !dropped && alone() != null) dropped = true;
+        if (partial == null && !whole && !dropped && alone() != null) dropped = true;
         if (dropped || budget[0]-- <= 0 || depth > 80 || !n.isVisibleToUser()) return false;
         Rect r = new Rect();
         n.getBoundsInScreen(r);
         Box me = box(r);
         if (me.empty()) return false;
         long read = stamp;
+        CharSequence kind = n.getClassName();
+        if (kind != null && (kind.toString().endsWith("SurfaceView") || kind.toString().endsWith("TextureView")) && (picture == null || me.w() * (long) me.h() > picture.w() * (long) picture.h())) picture = me;
         if (n.isScrollable() || watcher.isList(window, me)) {
             list = watcher.flow(window, me);
             list.node = n; list.pkg = pkg; list.under = under;
@@ -779,21 +918,24 @@ public final class ScreenService extends AccessibilityService {
 
     // ── الألوان
     private int[] style(Found f) {
-        int[] s = styles.get(f.style);
-        if (s == null && (s = shapes.style(f.style)) != null) styles.put(f.style, s);
+        boolean trust = !doubt.contains(f.style);
+        int[] s = trust ? styles.get(f.style) : null;
+        if (trust && s == null && (s = shapes.style(f.style)) != null) styles.put(f.style, s);
         // أوّل مرّة خلف حوار: يبقى العربيّ بلونه السابق حتّى تصحّحه المراجعة، ولا يرجع إنجليزيًّا.
-        if (s == null && f.open != null && (s = styles.get(f.open)) != null) styles.put(f.style, s);
+        if (trust && s == null && f.open != null && (s = styles.get(f.open)) != null) styles.put(f.style, s);
         if (s != null) return s;
         Sample m = samples.remove(f.style);
         // العيّنة تُعتمد إن بقي السطر في مكانه بعد اللقطة، أي أنّها أُخذت من شاشة ساكنة.
         if (m != null && m.box.near(f.ink, drifts(f) ? DRIFT : 2)) {
             styles.put(f.style, m.style);
+            sampledAt.put(f.style, now());
+            doubt.remove(f.style);
             shapes.changed();
             if (f.family != null) vote(f.family, m.style);
             return m.style;
         }
         // ثلاثة إخوة اتّفقوا على اللون: الرابع يأخذه فورًا، والمراجعة تصحّحه إن اختلف.
-        if (f.family != null && (partial != null || votes.getOrDefault(f.family, 0) >= FAMILY_VOTES) && (s = styles.get(f.family)) != null) { styles.put(f.style, s); return s; }
+        if (trust && f.family != null && (partial != null || votes.getOrDefault(f.family, 0) >= FAMILY_VOTES) && (s = styles.get(f.family)) != null) { styles.put(f.style, s); return s; }
         // شاشة محميّة من التصوير: ألوان محايدة خير من بقاء الإنجليزيّ.
         if (blind >= 3) return night == Configuration.UI_MODE_NIGHT_NO ? new int[]{0xFFF3F4F6, 0xFF16181C} : new int[]{0xFF1A1D23, 0xFFF2F3F5};
         return null;
@@ -857,12 +999,12 @@ public final class ScreenService extends AccessibilityService {
     private static String mark(Label l) { return where(l.style, l.ink); }
 
     /** لقطة واحدة لعملين: لون سطر جديد من حروفه قبل تغطيتها، ومراجعة ما رُسم بلون ما حوله. */
-    private void shoot(List<Found> list, List<Label> shown, List<Box> kept) {
+    private void shoot(List<Found> list, List<Label> shown, List<Box> kept, boolean calm) {
         long fresh = publishedAt + 130 - now();
         if (list.isEmpty() && fresh > 0) {
             // رسمنا الآن: تُنتظر وصلته إلى الشاشة لا القراءة التالية، فصفحة فيها رقم يتبدّل كلّ ثانية ترسم في كلّ قراءة ولا يأتي دورها أبدًا.
             long of = scannedAt;
-            work.postDelayed(() -> { if (scannedAt == of && publishedAt + 120 < now()) shoot(list, shown, kept); }, fresh);
+            work.postDelayed(() -> { if (scannedAt == of && publishedAt + 120 < now()) shoot(list, shown, kept, calm); }, fresh);
             return;
         }
         List<Found> still = new ArrayList<>();
@@ -875,8 +1017,9 @@ public final class ScreenService extends AccessibilityService {
         long wait = lastShot + SHOT_GAP - now();
         boolean later = still.size() < list.size() || check.size() < shown.size();
         if (later || wait > 0 || shooting) request(Math.max(60, shooting ? 60 : wait));
-        if ((still.isEmpty() && check.isEmpty() && eyes.wants(list.isEmpty(), now()) != 0) || wait > 0 || shooting) return;
-        boolean settled = list.isEmpty() && now() - publishedAt > 120;
+        if ((still.isEmpty() && check.isEmpty() && eyes.wants(calm, now()) != 0 && nextJudge() > now()) || wait > 0 || shooting) return;
+        boolean settled = calm && now() - publishedAt > 120;
+        if (!list.isEmpty()) for (Found f : list) kept.add(f.seen);
         shooting = true;
         lastShot = now();
         takeScreenshot(Display.DEFAULT_DISPLAY, r -> { Handler w = work; if (w != null) w.post(r); }, new TakeScreenshotCallback() {
@@ -887,10 +1030,11 @@ public final class ScreenService extends AccessibilityService {
                 shot.getHardwareBuffer().close();
                 if (soft != null && (watcher.active() == null || now() - stillAt > DRIFT_MS)) {
                     learn(soft, still);
+                    if (!covers.isEmpty()) judge(soft);
                     review(soft, check);
                     if (settled && watcher.active() == null) eyes.look(soft, visible, kept, now());
                     if (clean != null) clean.recycle();
-                    clean = still.isEmpty() ? null : soft;
+                    clean = still.isEmpty() || eyes.holds(soft) ? null : soft;
                     if (clean == null && !eyes.holds(soft)) soft.recycle();
                 }
                 request(0);
@@ -925,13 +1069,24 @@ public final class ScreenService extends AccessibilityService {
         if (check.isEmpty()) return;
         misfit = 0;
         boolean repaint = false;
+        Set<Label> waiting = new HashSet<>(), wrong = new HashSet<>();
+        for (Cover c : covers.values()) if (c.gap && (c.hides == null || c.hides || c.next < Long.MAX_VALUE)) waiting.addAll(c.below);
         for (Label l : check) {
             Box p = l.painted;
-            if (p == null || !visible.contains(l)) continue;
+            // تحت نافذة لم يُحكم عليها: ما حوله الآن قد يكون صورتها لا صفحته.
+            if (p == null || !visible.contains(l) || waiting.contains(l)) continue;
             checked.add(mark(l));
-            Ground g = Ground.of(edges(soft, p, visible), l.color, l.ground != null ? l.ground.background : l.background, p.w(), p.h()), was = l.ground != null ? l.ground : new Ground(l.background, l.color, null);
+            int[] e = edges(soft, p, visible);
+            boolean seen = l.around != null;
+            l.around = e;
+            Ground g = Ground.of(e, l.color, l.ground != null ? l.ground.background : l.background, p.w(), p.h()), was = l.ground != null ? l.ground : new Ground(l.background, l.color, null);
             if (g == null) continue;
             String key = mark(l);
+            // رُسم بلون محفوظ ولم تره لقطة قطّ، وحوله لون آخر تمامًا: قد لا يكون نصّه ظاهرًا أصلًا، فيزول حتّى تُرى حروفه.
+            if (!seen && l.ground != null && !was.like(g) && ColorSampler.far(was.background, g.background) && now() - sampledAt.getOrDefault(l.style, 0L) > 5000) {
+                doubt.add(l.style); styles.remove(l.style); grounds.remove(key); shapes.drop(l.style, key); wrong.add(l);
+                continue;
+            }
             // لون الحروف لا يتبدّل إلّا إن صار غير مقروء.
             if (was.like(g)) { if (l.ground == null) { l.ground = was; grounds.put(key, was); } continue; }
             int[] fix = fixes.computeIfAbsent(key, k -> new int[2]);
@@ -944,6 +1099,13 @@ public final class ScreenService extends AccessibilityService {
             if (g.patch == null) styles.put(l.style, new int[]{g.background, g.color});
             shapes.changed();
             if (g.color == l.color) { l.ground = g; repaint = true; }
+        }
+        if (!wrong.isEmpty()) {
+            List<Label> stay = new ArrayList<>(store.shown());
+            stay.removeAll(wrong);
+            store.replace(stay);
+            publish();
+            request(0);
         }
         if (repaint) main.post(() -> { if (view != null) view.invalidate(); });
     }
@@ -966,9 +1128,10 @@ public final class ScreenService extends AccessibilityService {
     @Override protected void dump(FileDescriptor fd, PrintWriter out, String[] args) {
         if (BuildConfig.DEBUG && args != null && java.util.Arrays.asList(args).contains("lose")) watcher.lose();
         synchronized (trace) { for (String t : trace) out.println("  scan " + t); }
-        out.println("shown=" + store.shown().size() + " visible=" + (view == null ? 0 : view.count()) + " touches=" + touches + " announced=" + announced + " watched=" + (watcher == null ? 0 : watcher.seen) + " lost=" + (watcher == null ? 0 : watcher.lostTimes) + " crowded=" + crowded() + " missing=" + missing.size() + " pending=" + (unmeasured + colorless + opening.held) + " hidden=" + hidden + " misfit=" + misfit + " seen=" + (eyes == null ? 0 : eyes.count()) + " slip=" + slip + " late=" + late + " flickers=" + store.flickers
+        out.println("shown=" + store.shown().size() + " visible=" + (view == null ? 0 : view.count()) + " touches=" + touches + " announced=" + announced + " watched=" + (watcher == null ? 0 : watcher.seen) + " lost=" + (watcher == null ? 0 : watcher.lostTimes) + " crowded=" + crowded() + " missing=" + missing.size() + " pending=" + (unmeasured + colorless + opening.held) + " hidden=" + hidden + " misfit=" + misfit + " covers=" + covers.size() + " seen=" + (eyes == null ? 0 : eyes.count()) + " slip=" + slip + " late=" + late + " flickers=" + store.flickers
                 + " redraws=" + store.redraws + " scans=" + store.scans + " unreadable=" + unread
                 + " lastScanMs=" + scanMillis + " maxScanMs=" + maxScanMillis);
+        if (!coverLog.isEmpty()) out.println("covers:" + coverLog);
         if (store.lastFlicker != null) out.println("  flicker " + store.lastFlicker);
         out.println(book == null ? "not connected" : book.stats());
         for (Label l : new ArrayList<>(store.shown())) out.println((view != null && view.draws(l) ? "  + " : "  ~ ") + l.original.replace('\n', ' ') + " => " + l.arabic + " " + l.ink);

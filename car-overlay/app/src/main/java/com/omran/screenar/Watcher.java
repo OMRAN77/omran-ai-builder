@@ -29,7 +29,7 @@ final class Watcher {
         void changed();
     }
 
-    private static final int TICK = 25, MOVING_TICK = 12, LOOSE = 6, TOUCH_MS = 4000, EVENT_MS = 600, LOST_MS = 250;
+    private static final int TICK = 25, MOVING_TICK = 12, LOOSE = 6, TOUCH_MS = 4000, EVENT_MS = 600, LOST_MS = 250, BEAT = 120;
     /** الجواب موضع آخر إطار رُسم، وعمره نصف إطار وسطيًّا. */
     static final int AGE = 8;
 
@@ -45,7 +45,6 @@ final class Watcher {
     private volatile Flow active;
     private long until, lastTick, ticks;
     private boolean running;
-    private volatile boolean touch;
     volatile int seen, lostTimes;
     volatile long cost;
 
@@ -105,7 +104,7 @@ final class Watcher {
     }
 
     /** نزل إصبع: راقب حتّى يبدأ السحب، ولو تأخّر. */
-    void touched() { touch = true; handler.postAtFrontOfQueue(() -> start(TOUCH_MS)); }
+    void touched() { handler.postAtFrontOfQueue(() -> start(TOUCH_MS)); }
 
     /** خبر تمرير (عجلة المقود، أو سحب طال). */
     void announced() { handler.post(() -> start(EVENT_MS)); }
@@ -113,11 +112,13 @@ final class Watcher {
     /** تغيّر شيء على الشاشة: نظرة واحدة، لا أكثر من عشر في الثانية. */
     void glance() { handler.post(() -> { if (!running && now() - lastTick > 100) start(0); }); }
 
-    /** شاشة لا تخبرنا بنزول الإصبع أبدًا: نظرة ثماني مرّات في الثانية بدلًا منه، حتّى تصل أوّل لمسة. */
+    /**
+     * نظرة ثماني مرّات في الثانية ولو لم يُخبرنا أحد بشيء: شاشة لا تقول إنّ إصبعًا نزل، وإصبع بقي على القائمة بعد مهلة اللمسة
+     * ثمّ حرّكها ببطء. النظرة سؤال واحد لكلّ قائمة.
+     */
     private void beat() {
-        if (touch) return;
         if (!running) start(0);
-        handler.postDelayed(this::beat, 120);
+        handler.postDelayed(this::beat, BEAT);
     }
 
     private static long now() { return SystemClock.uptimeMillis(); }

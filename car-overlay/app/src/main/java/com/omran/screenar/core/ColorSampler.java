@@ -24,7 +24,7 @@ public final class ColorSampler {
         long r = 0, g = 0, b = 0;
         int n = 0;
         for (int p : px) if (distance(p, bg) >= cut) { r += p >> 16 & 255; g += p >> 8 & 255; b += p & 255; n++; }
-        return new int[]{bg, 0xFF000000 | (int) (r / n) << 16 | (int) (g / n) << 8 | (int) (b / n)};
+        return new int[]{bg, readable(0xFF000000 | (int) (r / n) << 16 | (int) (g / n) << 8 | (int) (b / n), bg)};
     }
 
     /** لون السطح الواحد حول الترجمة، أو 0 إن كان صورة أو تدرّجًا بلا لون غالب. */
@@ -39,11 +39,38 @@ public final class ColorSampler {
         return same * 100 >= px.length * 55 ? bg : 0;
     }
 
-    /** لون الحروف كما هو ما دام مقروءًا على هذه الخلفيّة. */
+    private static final float CLEAR = 3.2f, WANTED = 4.5f, LEAST = 2.1f;
+    private static final int DARK = 0xFF101216, LIGHT = 0xFFFFFFFF;
+
+    /**
+     * لون الحروف كما هو ما دام مقروءًا على هذه الخلفيّة. الباهت (رماديّ على زرّ أبيض) يُقوّى باللون نفسه حتّى يُقرأ،
+     * والأبيض على سماء بيضاء لا يقوّيه شيء فيصير داكنًا.
+     */
     public static int readable(int fg, int bg) {
-        if (distance(fg, bg) >= MIN_CONTRAST * 2) return fg;
-        return (bg >> 16 & 255) + (bg >> 8 & 255) + (bg & 255) > 382 ? 0xFF16181C : 0xFFF2F3F5;
+        if (contrast(fg, bg) >= CLEAR) return fg;
+        int end = light(fg) >= light(bg) ? LIGHT : DARK;
+        if (contrast(end, bg) < LEAST) return end == LIGHT ? DARK : LIGHT;
+        for (int k = 1; k < 8; k++) { int c = mix(fg, end, k / 8f); if (contrast(c, bg) >= WANTED) return c; }
+        return end;
     }
+
+    /** نسبة التباين كما تراها العين: 1 لا يُقرأ، و21 أسود على أبيض. */
+    static float contrast(int a, int b) {
+        double x = light(a) + 0.05, y = light(b) + 0.05;
+        return (float) (Math.max(x, y) / Math.min(x, y));
+    }
+
+    private static double light(int c) { return 0.2126 * linear(c >> 16 & 255) + 0.7152 * linear(c >> 8 & 255) + 0.0722 * linear(c & 255); }
+    private static double linear(int v) { double x = v / 255.0; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }
+
+    private static int mix(int a, int b, float k) {
+        int out = 0xFF;
+        for (int s = 16; s >= 0; s -= 8) out = out << 8 | Math.round((a >> s & 255) * (1 - k) + (b >> s & 255) * k);
+        return out;
+    }
+
+    /** سطحان مختلفان، لا درجة من لون واحد. */
+    public static boolean far(int a, int b) { return distance(a, b) > 90; }
 
     public static boolean differ(int a, int b) { return distance(a, b) > 9; }
 

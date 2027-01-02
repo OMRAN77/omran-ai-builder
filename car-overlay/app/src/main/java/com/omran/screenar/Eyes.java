@@ -50,6 +50,11 @@ final class Eyes {
     private boolean ours, busy;
     private long due = Long.MAX_VALUE, lastWatch, lastLook;
     private Bitmap held;
+    /** منذ متى والصفحة هي هي. */
+    private long since;
+    private int reads;
+    /** للشاشة: هل تعمل القراءة البصريّة على هذا الجهاز، وما وجدت. */
+    static volatile String report = "";
 
     Eyes(Book book, Handler work, Runnable changed) { this.book = book; this.work = work; this.changed = changed; }
 
@@ -64,6 +69,7 @@ final class Eyes {
             sights.clear();
             ticket++;
             step = 0;
+            since = at;
             due = at + 300;
         } else if (!now.equals(keys)) {
             soon(at, 500);
@@ -71,6 +77,9 @@ final class Eyes {
         window = front;
         keys = now;
     }
+
+    /** صفحة فيها سطر لا يُقاس أبدًا (أيقونة اسمها مخفيّ) أو رقم لا يكفّ: ننتظر الباقي ثانيتين لا إلى الأبد. */
+    boolean waited(long at) { return at - since > 2000; }
 
     void touched(long at) { step = Math.min(step, 1); soon(at, 700); }
 
@@ -119,9 +128,11 @@ final class Eyes {
             held = null;
             long end = android.os.SystemClock.uptimeMillis();
             due = end + GAPS[Math.min(step++, GAPS.length - 1)];
+            reads++;
             if (!t.isSuccessful()) Log.w(Book.TAG, "eyes: " + t.getException());
             else if (mine != ticket) due = end + 200;
             else if (find(shot, t.getResult(), drawn, taken, end)) step = Math.min(step, 2);
+            report = reads + " مرّة، الأخيرة " + (end - at) + " م.ث، " + (t.isSuccessful() ? t.getResult().getTextBlocks().size() + " كتلة، " + sights.size() + " معروف" : "تعذّرت: " + t.getException());
             if (BuildConfig.DEBUG) Log.d(Book.TAG, "eyes " + (end - at) + "ms, " + sights.size() + " seen");
             shot.recycle();
             changed.run();
@@ -134,7 +145,7 @@ final class Eyes {
             if (at - s.since < 400) return false;   // لم يصل رسمه إلى اللقطة بعد
             if (Ground.apart(s.edges, ScreenService.edges(shot, s.label.painted)) <= MOVED) {
                 if (s.lively) return false;
-                Box p = s.label.painted;
+                Box p = s.label.ink;
                 int[] px = ScreenService.pixels(shot, p.l, p.t, p.r, p.b);
                 if (s.proof == null) { s.proof = px; return false; }
                 if (!Sightings.changed(s.proof, px)) return false;

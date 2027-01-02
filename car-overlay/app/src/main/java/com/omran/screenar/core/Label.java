@@ -23,6 +23,8 @@ public final class Label {
     public Box painted;
     /** تخطيط النصّ الجاهز (StaticLayout) — يُبنى مرّة ولا يدخل في المقارنة. */
     public Object drawn;
+    /** ما حوله في آخر لقطة راجعته: بها يُعرف أنّ شيئًا غطّاه. null: لم تره لقطة بعد. */
+    public volatile int[] around;
     /** العنصر الأصليّ وحدوده حين قُرئ — ليُسأل عن مكانه. */
     public Object node;
     public Box spot;
@@ -45,7 +47,7 @@ public final class Label {
         int x = Math.round(off[0] - baseX), y = Math.round(off[1] - baseY);
         if (flow == null || (x == 0 && y == 0)) return this;
         Label l = new Label(windowId, original, arabic, ink.move(x, y), room.move(x, y), anchor, lines, textSize, background, color);
-        l.ground = ground; l.alpha = alpha;
+        l.ground = ground; l.alpha = alpha; l.around = around;
         l.style = style; l.drawn = drawn; l.node = node; l.flow = flow; l.missedAt = missedAt;
         if (painted != null) l.painted = painted.move(x, y);
         l.spot = spot; l.spotX = spotX; l.spotY = spotY;

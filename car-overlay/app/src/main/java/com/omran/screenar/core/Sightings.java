@@ -25,7 +25,8 @@ public final class Sightings {
     public static List<Line> join(List<Line> words) {
         List<Line> out = new ArrayList<>();
         for (Line w : words) {
-            if (w.box.empty()) continue;
+            // سهم أو فاصل بجانب الكلمة («‹ 20 › FAN») ليس منها.
+            if (w.box.empty() || w.text.matches("[^\\p{L}\\p{N}&+\\-]+")) continue;
             Line last = out.isEmpty() ? null : out.get(out.size() - 1);
             if (last != null && w.box.l - last.box.r < Math.max(last.box.h(), w.box.h()) * 12 / 10)
                 out.set(out.size() - 1, new Line(last.text + " " + w.text, union(last.box, w.box)));

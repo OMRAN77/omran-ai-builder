@@ -51,6 +51,9 @@ final class Shapes {
     int[] style(String key) { return oldStyles.isEmpty() ? null : oldStyles.get(print(key)); }
     Ground ground(String key) { return oldGrounds.isEmpty() ? null : oldGrounds.get(print(key)); }
 
+    /** لون محفوظ كذّبته الصورة. */
+    void drop(String style, String spot) { oldStyles.remove(print(style)); oldGrounds.remove(print(spot)); }
+
     /** شاشة بمقاس أو كثافة أخرى: المحفوظ لا يصلح لها. */
     void forget() { oldInks.clear(); oldStyles.clear(); oldGrounds.clear(); }
 

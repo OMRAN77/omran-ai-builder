@@ -97,6 +97,20 @@ PY
 
 adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settled 20
 
+echo "== the page stays Arabic around a list dragged again and again from its first moment"
+adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO >/dev/null
+adb shell 'for i in 1 2 3 4 5 6 7 8 9 10; do input swipe 1300 800 1300 500 250; input swipe 1300 500 1300 800 250; done' & R=$!
+sleep 6; dump > "$OUT/2a-dragging.txt"; adb exec-out screencap -p > "$OUT/2a-dragging.png"; grep -qE "^  [+] Vehicle " "$OUT/2a-dragging.txt" || fail "what is around the list waits in English for the finger to rest"
+wait $R; sleep 2; settled 20
+
+echo "== a camera that Android says covers nothing"
+covers() { for _ in $(seq 8); do dump | grep -q "^  [+] Vehicle " && [ "$1" = no ] && return 0; dump | grep -q "^  [+] Vehicle " || [ "$1" = no ] || return 0; sleep 1; done; return 1; }
+adb shell am start -n $DEMO --es do camera; covers yes || fail "translations of the page hang over the camera"
+settled 1 20 "Front view"; shot 2e-camera; dump | grep -A3 "^covers"; dump | grep -qE "^  [+] (Vehicle|Lights|Blind Spot Detection) " && fail "translations of the page came back over the camera"
+adb shell am start -n $DEMO --es do close; covers no || fail "the page stayed English after the camera closed"; settled 20
+adb shell am start -n $DEMO --es do glass; sleep 1; settled 20 20 "Free drive"; sleep 5; dump | grep -A3 "^covers"; shot 2f-glass; dump | grep -q "^  [+] Vehicle " || fail "a clear window took the translations away"
+adb shell am start -n $DEMO --es do close; sleep 1; settled 20
+
 echo "== scrolling"
 read -r W H < <(adb exec-out screencap -p | python3 -c "import sys,struct;d=sys.stdin.buffer.read(32);print(*struct.unpack('>II',d[16:24]))")
 adb shell screenrecord --time-limit 7 /sdcard/scroll.mp4 & R=$!

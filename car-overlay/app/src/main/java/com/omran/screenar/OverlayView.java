@@ -110,11 +110,15 @@ final class OverlayView extends View {
         Ground g = l.ground;
         c.save();
         clip(c, l, x, y);
-        rect.set(l.painted.l + x, l.painted.t + y - more, l.painted.r + x, l.painted.b + y + more);
+        // يُغطّى مكان الأصل وحده: ما زاد من العربيّة عنه يقع على فراغ، والصندوق تحته يُرى فوق صورة أو حافّة بطاقة.
+        Box ink = l.ink;
+        rect.set(ink.l - 3 + x, ink.t - 1 + y - more, ink.r + 3 + x, ink.b + 1 + y + more);
         if (g != null && g.patch != null) {
             Bitmap b = patches.get(g);
             if (b == null) patches.put(g, b = Bitmap.createBitmap(g.patch, Ground.COLS, Ground.ROWS, Bitmap.Config.ARGB_8888));
             picture.setAlpha(l.alpha);
+            c.clipRect(rect);
+            rect.set(l.painted.l + x, l.painted.t + y - more, l.painted.r + x, l.painted.b + y + more);
             c.drawBitmap(b, null, rect, picture);
         } else {
             fill.setColor(g != null ? g.background : l.background);

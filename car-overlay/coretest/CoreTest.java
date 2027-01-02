@@ -24,6 +24,7 @@ public class CoreTest {
         colors();
         placement();
         ground();
+        veil();
         sightings();
         rows();
         System.out.println("core ok: " + n);
@@ -223,7 +224,11 @@ public class CoreTest {
         eq(ColorSampler.surface(px), 0xFFC2C5DF, "what surrounds the label");
         for (int i = 0; i < px.length; i++) px[i] = 0xFF000000 | i * 9 % 256 << 16 | i * 31 % 256 << 8 | i * 57 % 256;
         eq(ColorSampler.surface(px), 0, "a picture has no single colour");
-        eq(ColorSampler.readable(0xFFF2F3F5, 0xFFF0F0F0), 0xFF16181C, "white on white is replaced");
+        eq(ColorSampler.readable(0xFFF2F3F5, 0xFFF0F0F0), 0xFF101216, "white on white is replaced");
+        int dim = ColorSampler.readable(0xFFB9BEC6, 0xFFE6ECF0);
+        ok((dim & 255) < 0x80 && (dim & 255) > 0x30, "a pale grey on a white button is strengthened, not turned black: " + Integer.toHexString(dim));
+        eq(ColorSampler.readable(dim, 0xFFE6ECF0), dim, "once is enough");
+        eq(ColorSampler.readable(0xFFFFFFFF, 0xFF00A8F0), 0xFFFFFFFF, "white on a blue card stays white");
         eq(ColorSampler.readable(0xFF4FD1C5, 0xFF1C2430), 0xFF4FD1C5, "a readable colour is kept");
     }
 
@@ -292,10 +297,40 @@ public class CoreTest {
         ok(Ground.apart(a, b) > 100, "another page is");
     }
 
+    /** ترجمات صفحة ألوانها متفرّقة، ثمّ ظهرت فوقها نافذة. */
+    static void veil() {
+        List<int[]> page = new ArrayList<>(), dim = new ArrayList<>(), photo = new ArrayList<>(), gray = new ArrayList<>(), flat = new ArrayList<>(), flatDim = new ArrayList<>();
+        int[] colors = {0xFFB4B4C0, 0xFF1EA0F0, 0xFFB4B4C0, 0xFF303846, 0xFFE0E4EA};
+        java.util.Random r = new java.util.Random(7);
+        for (int c : colors) {
+            int[] a = new int[Ground.EDGES], b = a.clone(), p = a.clone(), g = a.clone(), f = a.clone(), d = a.clone();
+            for (int i = 0; i < a.length; i++) {
+                int k = r.nextInt(5);
+                a[i] = c - k * 0x10101;
+                b[i] = 0xFF000000 | (a[i] >> 17 & 127) << 16 | (a[i] >> 9 & 127) << 8 | a[i] >> 1 & 127;
+                int v = 40 + r.nextInt(200);
+                p[i] = 0xFF000000 | v << 16 | v << 8 | v;
+                g[i] = 0xFF7A7F84; f[i] = 0xFF14181F; d[i] = 0xFF2A2E35;
+            }
+            page.add(a); dim.add(b); photo.add(p); gray.add(g); flat.add(f); flatDim.add(d);
+        }
+        ok(!Veil.hides(page, page), "a clear window hides nothing");
+        ok(!Veil.hides(page, dim), "a page dimmed behind a dialog is still there");
+        ok(Veil.hides(page, photo), "a camera over it");
+        ok(Veil.hides(page, gray), "a camera that has not lit up yet");
+        ok(Veil.hides(flat, photo), "a picture over a plain page");
+        ok(!Veil.hides(flat, flatDim), "a plain page dimmed");
+        List<int[]> one = new ArrayList<>(page);
+        one.set(0, photo.get(0));
+        ok(!Veil.hides(page, one), "one line changed: the page is there");
+    }
+
     static void sightings() {
         List<Sightings.Line> w = Arrays.asList(new Sightings.Line("Reference", new Box(0, 0, 90, 20)), new Sightings.Line("height", new Box(97, 0, 150, 20)), new Sightings.Line("Eco", new Box(300, 0, 330, 20)));
         List<Sightings.Line> l = Sightings.join(w);
         eq(l.size(), 2, "a wide gap separates two texts");
+        List<Sightings.Line> bar = Sightings.join(Arrays.asList(new Sightings.Line("20", new Box(0, 0, 30, 20)), new Sightings.Line(">", new Box(50, 0, 60, 20)), new Sightings.Line("FAN", new Box(78, 0, 120, 20))));
+        eq(bar.get(bar.size() - 1).text, "FAN", "an arrow beside a word is not part of it");
         eq(l.get(0).text, "Reference height", "near words are one line");
         java.util.Map<String, String> known = new java.util.HashMap<>();
         known.put("Discharge capacity: 5 h, discharge limits 10%", "مدّة");
@@ -317,6 +352,7 @@ public class CoreTest {
         ok(!Sightings.samePage(true, p, new java.util.HashSet<>(Arrays.asList("a", "x", "y"))), "another page in the same window");
         ok(!Sightings.samePage(false, p, p), "another window");
         eq(TextRules.keepNames("ADS usage report", "تقرير استخدام الإعلانات"), "تقرير استخدام ADS", "ADS is the driving system");
+        eq(TextRules.keepNames("ADS Service Packages", "حزم ADSSERVICE"), "حزم ADS", "two words glued by the machine");
         eq(TextRules.keepNames("ADS quiz", "اختبار"), null, "a lost name is refused");
         eq(TextRules.keepNames("Loads of ads", "كثير"), null, "token only");
         eq(TextRules.keepNames("Heads up", "انتبه"), "انتبه", "not inside a word");
