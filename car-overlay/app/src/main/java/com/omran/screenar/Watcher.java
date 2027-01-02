@@ -160,12 +160,16 @@ final class Watcher {
         for (int tries = 0; tries < 3; tries++) {
             Label a = pick(g);
             if (a == null) break;
+            long asked = now();
             Box at = ask(a);
             long when = now() - AGE;
             if (at == null || at.h() < 6 || at.w() < 6 || filled(at, f.area) || filled(a.spot, f.area)) { g.labels.remove(a); g.anchor = null; continue; }
             g.anchor = a;
             Box was = a.spot, e = f.area;
-            return f.sample(when, Flow.shift(was.l, was.r, at.l, at.r, e.l, e.r) + a.spotX, Flow.shift(was.t, was.b, at.t, at.b, e.t, e.b) + a.spotY);
+            float x = Flow.shift(was.l, was.r, at.l, at.r, e.l, e.r) + a.spotX, y = Flow.shift(was.t, was.b, at.t, at.b, e.t, e.b) + a.spotY;
+            boolean moved = f.sample(when, x, y);
+            if (BuildConfig.DEBUG && moved) android.util.Log.d("ScreenArFlow", "ask " + (when + AGE) + " " + y + " " + (when + AGE - asked) + " " + a.original);
+            return moved;
         }
         if (f.active(now()) || g.running) {
             if (now() - f.lastSample() > LOST_MS) { f.lost = true; lostTimes++; g.running = false; listener.moved(); listener.changed(); }

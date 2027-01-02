@@ -77,8 +77,8 @@ echo "after scroll: flickers $(field flickers), maxScanMs $(field maxScanMs)"
 follow() {
   sleep 2; adb logcat -c
   for y in 3 6 3 6; do adb shell input swipe $((W*7/10)) $((H*(10-y)/10)) $((W*7/10)) $((H*y/10)) 900; sleep 2; done
-  adb logcat -d -v raw -s DemoMove ScreenArFlow > "$OUT/follow-$1.log"
-  python3 - "$1" "$2" "$OUT/follow-$1.log" <<'PY' || fail "translations do not move with the list ($1)"
+  adb logcat -d -v raw -s DemoMove ScreenArFlow > "$OUT/follow-$1.txt"
+  python3 - "$1" "$2" "$OUT/follow-$1.txt" <<'PY' || fail "translations do not move with the list ($1)"
 import bisect, sys
 name, limit = sys.argv[1], float(sys.argv[2])
 rows = [l.split() for l in open(sys.argv[3]) if l[:4] in ("pos ", "flow")]
@@ -97,14 +97,18 @@ for g in groups:
         v = abs(where(t + 20) - where(t - 20))
         if v > 2: err.append(abs(y - c - where(t))); speed.append(v * 25)
 err.sort(); speed.sort()
-print(f"{name}: {len(groups)} drags, {len(err)} moving frames, speed {speed[len(speed)//2]:.0f} px/s, off by median {err[len(err)//2]:.0f}px, 90% under {err[len(err)*9//10]:.0f}px")
+print(f"{name}: list drew {len(pos)} frames; {len(groups)} drags, {len(err)} moving frames, speed {speed[len(speed)//2]:.0f} px/s, off by median {err[len(err)//2]:.0f}px, 90% under {err[len(err)*9//10]:.0f}px")
 sys.exit(err[len(err)//2] > limit)
 PY
 }
 echo "== translations follow the list"
+# شاشة أصغر: رسّام المحاكي البرمجيّ لا يبلغ عشرة إطارات في الثانية على الكاملة، فيقيس الاختبار بطأه لا دقّتنا
+adb shell wm size 960x540; adb shell wm density 120; W0=$W; H0=$H; W=960; H=540; sleep 3
+adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settled 8
 follow list 999
 adb shell am start -n $DEMO --es do silent; sleep 1; settled 8 20 "Language and Time"
 follow silent 999
+adb shell wm size reset; adb shell wm density reset; W=$W0; H=$H0; sleep 3
 adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settled 8; shot 2c-before-dialog
 
 echo "== dialog"
