@@ -37,7 +37,7 @@ public final class Pack {
         int part = 1, seen = 0;
         long done = 0;
         Count count = new Count(new BufferedOutputStream(target.open(part), 1 << 18));
-        ZipOutputStream zip = new ZipOutputStream(count, StandardCharsets.UTF_8);
+        ZipOutputStream zip = zip(count);
         try {
             for (Item it : scan.items) {
                 if (watch.stop()) throw new IOException("stopped");
@@ -50,9 +50,8 @@ public final class Pack {
                             if (maxPart > 0 && count.n > 0 && count.n + it.size > maxPart) {
                                 zip.close();
                                 count = new Count(new BufferedOutputStream(target.open(++part), 1 << 18));
-                                zip = new ZipOutputStream(count, StandardCharsets.UTF_8);
+                                zip = zip(count);
                             }
-                            zip.setLevel(packed(it.name) ? 0 : 1);
                             ZipEntry e = new ZipEntry(unique(it.name, names));
                             e.setTime(it.file.lastModified());
                             zip.putNextEntry(e);
@@ -88,12 +87,18 @@ public final class Pack {
         }
     }
 
+    /** مستوى واحد للحزمة كلّها: تبديله بين ملفّ وآخر يُتلف الملفّ التالي على أندرويد (ظهر على المحاكي، لا على جافا الكمبيوتر). */
+    private static ZipOutputStream zip(OutputStream out) {
+        ZipOutputStream z = new ZipOutputStream(out, StandardCharsets.UTF_8);
+        z.setLevel(1);
+        return z;
+    }
+
     private static FileInputStream open(Item it) {
         try { return new FileInputStream(it.file); } catch (IOException denied) { return null; }
     }
 
     private static void text(ZipOutputStream zip, String name, String s) throws IOException {
-        zip.setLevel(1);
         zip.putNextEntry(new ZipEntry(name));
         zip.write(s.getBytes(StandardCharsets.UTF_8));
         zip.closeEntry();
@@ -110,9 +115,5 @@ public final class Pack {
             t = dot > slash + 1 ? n.substring(0, dot) + "~" + i + n.substring(dot) : n + "~" + i;
         }
         return t;
-    }
-
-    private static boolean packed(String n) {
-        return n.toLowerCase(Locale.ROOT).matches(".*\\.(apk|apex|capex|jar|zip|gz|xz|jpg|jpeg|png|webp|mp3|m4a|ogg|mp4|mkv|ts|mov|7z|rar)");
     }
 }
