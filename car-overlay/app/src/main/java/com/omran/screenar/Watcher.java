@@ -217,31 +217,37 @@ final class Watcher {
         return new Box(r.left, r.top, r.right, r.bottom);
     }
 
-    /** سطران لا نعرف لهما قائمة تحرّكا معًا: أقرب عنصر يجمعهما هو القائمة. */
+    /** سطران لا نعرف لهما قائمة تحرّكا معًا المقدار نفسه: أقرب عنصر يجمعهما هو القائمة، ما لم يكن فيه سطر واقف (فقاعات تسبح فوق صفحة). */
     private boolean discover() {
         int many = Math.min(LOOSE, loose.size());
         Label first = null;
-        Box firstAt = null;
+        Box firstAt = null, area = null;
+        List<Label> rest = new ArrayList<>();
         for (int i = 0; i < many; i++) {
             Label l = loose.get(loose.size() * i / many);
             Box at = ask(l);
-            if (at == null || !Flow.shifted(l.spot, at)) continue;
+            if (at == null) continue;
+            if (!Flow.shifted(l.spot, at)) { rest.add(l); continue; }
             if (first == null) { first = l; firstAt = at; continue; }
-            if (first.windowId != l.windowId || Math.abs((at.t - l.spot.t) - (firstAt.t - first.spot.t)) > 60 && Math.abs((at.l - l.spot.l) - (firstAt.l - first.spot.l)) > 60) continue;
-            Box area = common((AccessibilityNodeInfo) first.node, (AccessibilityNodeInfo) l.node);
+            if (area != null || first.windowId != l.windowId || !alike(at.t - l.spot.t, firstAt.t - first.spot.t) || !alike(at.l - l.spot.l, firstAt.l - first.spot.l)) continue;
+            area = common((AccessibilityNodeInfo) first.node, (AccessibilityNodeInfo) l.node);
             if (area == null || area.empty()) return false;
-            learned.add(l.windowId + "|" + area);
-            Flow f = flow(l.windowId, area);
-            float[] base = f.at(now());
-            List<Label> all = new ArrayList<>(loose);
-            for (Group g : groups.values()) all.addAll(g.labels);
-            for (Label x : loose) if (x.windowId == f.window && f.inside(x.ink)) { x.baseX = x.spotX = base[0]; x.baseY = x.spotY = base[1]; x.flow = f; }
-            f.sample(lastTick - TICK, base[0], base[1]);
-            group(all);
-            return look();
         }
-        return false;
+        if (area == null) return false;
+        for (Label l : rest) if (l.windowId == first.windowId && !l.ink.clip(area).empty()) return false;
+        learned.add(first.windowId + "|" + area);
+        Flow f = flow(first.windowId, area);
+        float[] base = f.at(now());
+        List<Label> all = new ArrayList<>(loose);
+        for (Group g : groups.values()) all.addAll(g.labels);
+        for (Label x : loose) if (x.windowId == f.window && f.inside(x.ink)) { x.baseX = x.spotX = base[0]; x.baseY = x.spotY = base[1]; x.flow = f; }
+        f.sample(lastTick - TICK, base[0], base[1]);
+        group(all);
+        return look();
     }
+
+    /** السؤالان متتابعان والقائمة تجري بينهما: الفرق بعض المسافة لا كلّها. */
+    private static boolean alike(int a, int b) { return Math.abs(a - b) <= Math.max(8, Math.max(Math.abs(a), Math.abs(b)) / 2); }
 
     private static Box common(AccessibilityNodeInfo a, AccessibilityNodeInfo b) {
         List<AccessibilityNodeInfo> up = new ArrayList<>();

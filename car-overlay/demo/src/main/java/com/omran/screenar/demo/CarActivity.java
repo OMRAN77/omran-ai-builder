@@ -217,7 +217,7 @@ public final class CarActivity extends Activity {
                     
                     double t = android.os.SystemClock.uptimeMillis() / 1000.0;
                     for (int k = 0; k < bubbles.length; k++) { bubbles[k].setTranslationX((float) (14 * Math.sin(t * 1.1 + k * 2))); bubbles[k].setTranslationY((float) (10 * Math.cos(t * 1.3 + k))); }
-                    if (bubbles[0].getRootView() == getWindow().getDecorView()) h.postDelayed(this, 16);
+                    if (bubbles[0].getRootView() == getWindow().getDecorView()) h.postDelayed(this, 50);
                 }
             });
         } else if ("arabic".equals(what)) {

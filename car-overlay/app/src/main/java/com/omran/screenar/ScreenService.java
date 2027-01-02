@@ -588,7 +588,7 @@ public final class ScreenService extends AccessibilityService {
 
     /** مكان الحروف نفسها داخل العنصر وحجمها، من أندرويد مباشرة. يُحفظ نسبيًّا فيبقى صالحًا مع التمرير. */
     private Ink ink(AccessibilityNodeInfo n, String text, Box me, int window) {
-        String key = window + "|" + n.getViewIdResourceName() + "|" + text + "|" + me.w() + "x" + me.h();
+        String name = window + "|" + n.getViewIdResourceName() + "|" + text + "|", key = name + me.w() + "x" + me.h();
         Ink k = inks.get(key);
         if (k != null) return k;
         k = new Ink();
@@ -596,6 +596,8 @@ public final class ScreenService extends AccessibilityService {
         // كلّ قياس نداء ينتظر خيط واجهة التطبيق الآخر: حصّة محدودة لكلّ قراءة، والباقي في التي تليها.
         if (now() > inkDeadline) { unmeasured++; return null; }
         int tries = inkTries.merge(key, 1, Integer::sum);
+        // من لم يُجب مرّتين يُسأل قراءة ويُترك قراءة، فلا يأكل وحده حصّة من بعده.
+        if (tries > 2 && tries % 2 == 0) { if (tries < 12) unmeasured++; return null; }
         boolean sure = false, passing = false;
         Bundle args = new Bundle();
         args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, 0);
@@ -615,7 +617,7 @@ public final class ScreenService extends AccessibilityService {
                 Rect now = new Rect();
                 n.getBoundsInScreen(now);
                 Box b = new Box((int) all.left, (int) all.top, (int) Math.ceil(all.right), (int) Math.ceil(all.bottom));
-                if (!b.clip(box(now)).empty() && now.width() == me.w() && now.height() == me.h()) {
+                if (!b.clip(box(now)).empty() && Math.abs(now.width() - me.w()) <= 1 && Math.abs(now.height() - me.h()) <= 1) {
                     k.rel = new Box(b.l - now.left, b.t - now.top, b.r - now.left, b.b - now.top);
                     k.lines = Math.max(1, lines);
                     sure = true;
@@ -631,7 +633,10 @@ public final class ScreenService extends AccessibilityService {
         float density = getResources().getDisplayMetrics().density;
         k.size = k.rel != null ? k.rel.h() / (float) k.lines / 1.17f : Math.min(me.h() * 0.72f, 28 * density);
         inkTries.remove(key);
-        if (!passing) inks.put(key, k);
+        // نصّ يسبح بين بكسلين يزيد عرضه بكسلًا وينقص: هو نفسه.
+        if (!passing) for (int w = -1; w <= 1; w++) for (int h = -1; h <= 1; h++) {
+            if (w == 0 && h == 0) inks.put(key, k); else inks.putIfAbsent(name + (me.w() + w) + "x" + (me.h() + h), k);
+        }
         return k;
     }
 
