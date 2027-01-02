@@ -79,6 +79,8 @@ public final class ScreenService extends AccessibilityService {
     private Map<String, Box> lastBoxes = new HashMap<>();
     private final Map<String, Boolean> inScope = new HashMap<>();
     private boolean shooting;
+    /** النافذة التي نقرؤها الآن تحت نافذة تطبيق أخرى (حوار يعتّم ما خلفه). */
+    private boolean under;
     private long publishedAt, lastShot, scanMillis, maxScanMillis;
     private int night, unread, unmeasured, colorless, hidden, misfit, blind;
     private long inkDeadline;
@@ -93,7 +95,7 @@ public final class ScreenService extends AccessibilityService {
 
     /** نصّ إنجليزيّ عُثر عليه في هذه القراءة. */
     private static final class Found {
-        int window; String pkg, text, style, family; Box node, parent, ink, seen; int lines; float size;
+        int window; String pkg, text, style, open, family; Box node, parent, ink, seen; int lines; float size;
     }
 
     @Override protected void onServiceConnected() {
@@ -286,6 +288,7 @@ public final class ScreenService extends AccessibilityService {
         boolean any = false;
         Region covered = new Region();
         int[] budget = {MAX_NODES};
+        under = false;
         for (AccessibilityWindowInfo w : windows) {
             if (w.getType() == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue;
             Region region = new Region();
@@ -308,6 +311,7 @@ public final class ScreenService extends AccessibilityService {
                 }
             }
             covered.op(region, Region.Op.UNION);
+            under |= w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION;
         }
         return any;
     }
@@ -370,6 +374,8 @@ public final class ScreenService extends AccessibilityService {
         // القالب لا النصّ: «Temperature 23» و«24» لونهما واحد، وإلّا بقي الرقم المتغيّر ينتظر لونه أبدًا.
         f.style = pkg + '|' + n.getViewIdResourceName() + '|' + Glossary.key(text) + '|' + n.isSelected() + n.isChecked() + n.isEnabled()
                 + "|" + night;
+        // خلف الحوار لون آخر يُحفظ وحده: فتحه وإغلاقه مرارًا لا يعيد القياس، ولا يترك لون إحداهما للأخرى.
+        if (under) { f.open = f.style; f.style += "|under"; }
         // صفوف القائمة الواحدة بشكل واحد: صفّ جديد أثناء التمرير يأخذ لون إخوته فورًا بدل أن يمرّ إنجليزيًّا.
         if (n.getViewIdResourceName() != null) {
             f.family = pkg + '|' + n.getViewIdResourceName() + '|' + (int) f.size + '|' + me.h() + '|' + n.isSelected() + n.isChecked()
@@ -438,6 +444,8 @@ public final class ScreenService extends AccessibilityService {
     // ── الألوان
     private int[] style(Found f) {
         int[] s = styles.get(f.style);
+        // أوّل مرّة خلف حوار: يبقى العربيّ بلونه السابق حتّى تصحّحه المراجعة، ولا يرجع إنجليزيًّا.
+        if (s == null && f.open != null && (s = styles.get(f.open)) != null) styles.put(f.style, s);
         if (s != null) return s;
         Sample m = samples.remove(f.style);
         // العيّنة تُعتمد إن بقي السطر في مكانه بعد اللقطة، أي أنّها أُخذت من شاشة ساكنة.

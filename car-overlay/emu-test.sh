@@ -67,9 +67,18 @@ echo "after scroll: flickers $(field flickers), maxScanMs $(field maxScanMs)"
 
 echo "== dialog"
 adb shell am start -n $DEMO --es do dialog; settled 4 30 "Restore factory settings"; sleep 2
-dump | grep -qF "+ Lane" && fail "the page behind the dialog is still translated"
-shot 3-dialog
-adb shell input keyevent BACK; sleep 1
+settled 4; shot 3-dialog
+# فتح وإغلاق متكرّر: لا يبقى لون التعتيم على الصفحة بعد إغلاقه
+for _ in 1 2 3; do adb shell input keyevent BACK; sleep 1; adb shell am start -n $DEMO --es do dialog >/dev/null; sleep 2; done
+adb shell input keyevent BACK; sleep 2; settled 10 10
+shot 3b-after-dialog
+python3 - "$OUT/2-scrolled.png" "$OUT/3b-after-dialog.png" <<'PY' || fail "colours did not come back after the dialog"
+import subprocess, sys
+# الشاشة بعد الحوار كما كانت قبله (عدا سطر الحرارة المتغيّر أعلاها)
+a, b = [subprocess.run(["ffmpeg", "-v", "error", "-i", p, "-vf", "crop=iw:ih*8/10:0:ih/10,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout for p in sys.argv[1:]]
+bad = sum(abs(x - y) > 6 for x, y in zip(a, b)) / max(1, len(a))
+print(f"pixels changed after the dialog: {bad:.4%}"); sys.exit(not a or len(a) != len(b) or bad > 0.002)
+PY
 
 echo "== Arabic page: nothing may stay behind"
 adb shell am start -n $DEMO --es do arabic; sleep 2
