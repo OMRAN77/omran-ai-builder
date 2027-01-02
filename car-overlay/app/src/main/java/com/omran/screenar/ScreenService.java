@@ -236,8 +236,8 @@ public final class ScreenService extends AccessibilityService {
         Handler w = work;
         if (w == null) return;
         w.post(() -> {
-            // شاشة يتغيّر فيها رقم كلّ لحظة لا تأكل المعالج: القراءة ربع الوقت على الأكثر.
-            long gap = now() < Math.max(scrollUntil, touchUntil) ? SCROLL_GAP : Math.max(SCAN_GAP, scanMillis * 3);
+            // شاشة يتغيّر فيها رقم كلّ لحظة لا تأكل المعالج: القراءة ربع الوقت على الأكثر، ونصفه والإصبع على الشاشة.
+            long gap = now() < Math.max(scrollUntil, touchUntil) ? Math.max(SCROLL_GAP, scanMillis) : Math.max(SCAN_GAP, scanMillis * 3);
             long due = Math.max(now() + delay, lastScan + gap);
             if (due >= scanDue) return;
             w.removeCallbacks(scanTask);

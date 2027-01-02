@@ -70,6 +70,7 @@ echo "visible translations: still $all, while dragging $during, touches noticed 
 [ "$during" -ge 7 ] && [ "$during" -le 12 ] || fail "translations drawn over a moving list (or the still side menu lost its own)"
 [ "$(field touches)" -ge 1 ] || fail "finger-down was not noticed"
 sleep 2; [ "$(field visible)" -ge 15 ] || fail "translations did not come back after the drag"
+settled 8; shot 2c-before-dialog
 echo "after scroll: flickers $(field flickers), maxScanMs $(field maxScanMs)"
 
 echo "== dialog"
@@ -79,7 +80,7 @@ settled 4; shot 3-dialog
 for _ in 1 2 3; do adb shell input keyevent BACK; sleep 1; adb shell am start -n $DEMO --es do dialog >/dev/null; sleep 2; done
 adb shell input keyevent BACK; sleep 2; settled 10 10
 shot 3b-after-dialog
-python3 - "$OUT/2-scrolled.png" "$OUT/3b-after-dialog.png" <<'PY' || fail "colours did not come back after the dialog"
+python3 - "$OUT/2c-before-dialog.png" "$OUT/3b-after-dialog.png" <<'PY' || fail "colours did not come back after the dialog"
 import subprocess, sys
 # الشاشة بعد الحوار كما كانت قبله (عدا سطر الحرارة المتغيّر أعلاها)
 a, b = [subprocess.run(["ffmpeg", "-v", "error", "-i", p, "-vf", "crop=iw:ih*8/10:0:ih/10,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout for p in sys.argv[1:]]

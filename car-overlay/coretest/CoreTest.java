@@ -38,6 +38,12 @@ public class CoreTest {
     static Label at(String t, int y) { return new Label(1, t, "ع", new Box(600, y, 800, y + 36), new Box(600, y, 1200, y + 36), Label.LEFT, 1, 24, 0xFF000000, 0xFFFFFFFF); }
 
     static void motion() {
+        LabelStore st = new LabelStore();
+        Label open = at("Lane", 300), under = at("Lane", 300);
+        open.style = "open"; under.style = "under";
+        st.update(Arrays.asList(open), Arrays.asList(open.ink), 0);
+        eq(st.update(Arrays.asList(under), Arrays.asList(under.ink), 50), false, "same look is not redrawn");
+        eq(st.shown().get(0).style, "under", "but its colour is now checked as the one behind a dialog");
         Motion m = new Motion();
         m.moved(1, new Box(576, 100, 1920, 990), 1000);
         eq(m.covers(at("Row", 300), 1050), true, "inside the scrolling list");

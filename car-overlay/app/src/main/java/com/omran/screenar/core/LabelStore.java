@@ -65,7 +65,11 @@ public final class LabelStore {
             }
             if (best == null) { next.add(f); added.add(f); changed = true; continue; }
             old.remove(best);
-            if (best.looksLike(f)) { best.lastSeen = now; next.add(best); }
+            if (best.looksLike(f)) {
+                best.lastSeen = now;
+                best.style = f.style;   // الشكل نفسه والحالة تغيّرت (فُتح فوقه حوار): مراجعة اللون تتبع الحالة الجديدة
+                next.add(best);
+            }
             else { next.add(f); changed = true; }
         }
 
