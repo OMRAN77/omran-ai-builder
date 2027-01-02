@@ -52,7 +52,7 @@ public final class Glossary {
     }
 
     public static String key(String s) {
-        String k = s.replace('\u00A0', ' ').replace('\u2019', '\'').replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
+        String k = s.replace('\u00A0', ' ').replace('\u2011', '-').replace('\u2019', '\'').replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
         k = NUM.matcher(k).replaceAll("#");
         return k.replaceAll("\\s*(?:\\.{1,3}|…|:|!)$", "");
     }
@@ -91,7 +91,7 @@ public final class Glossary {
     }
 
     private synchronized String form(String s) {
-        String flat = s.replace('\u2019', '\'').replaceAll("[\\s\u00A0]+", " ").trim();
+        String flat = s.replace('\u2011', '-').replace('\u2019', '\'').replaceAll("[\\s\u00A0]+", " ").trim();
         for (Form f : forms) {
             Matcher m = f.p.matcher(flat);
             if (!m.matches()) continue;

@@ -47,6 +47,7 @@ public class CoreTest {
         eq(g.find("3 of 12"), "3 من 12", "two numbers keep order");
         eq(g.find("Bluetooth: Banana"), null, "half a translation is refused");
         eq(g.find("Banana"), null, "unknown");
+        eq(g.find("Mobile, Wi\u2011Fi, hotspot") != null, true, "non-breaking hyphen is a hyphen");
         eq(Glossary.template("Range 420 km", "المدى 420 كم"), "المدى # كم", "mt template");
         eq(Glossary.template("Range 420 km", "المدى"), null, "lost number refused");
 

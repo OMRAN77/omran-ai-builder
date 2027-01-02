@@ -49,7 +49,7 @@ jobs:
           script: ./emu-test.sh out
       - if: always()
         name: اللقطات في السجلّ (لمن لا يصل إلى مخزن المرفقات)
-        run: for f in out/*.png; do echo "IMG-BEGIN $(basename "$f")"; base64 -w 3000 "$f"; echo "IMG-END"; done
+        run: tail -n +1 out/*.txt; for f in out/*.png; do echo "IMG-BEGIN $(basename "$f")"; base64 -w 3000 "$f"; echo "IMG-END"; done
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: car-overlay-shots, path: car-overlay/out, if-no-files-found: ignore }
