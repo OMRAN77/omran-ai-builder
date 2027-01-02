@@ -7,7 +7,7 @@ package com.omran.screenar.core;
 public final class Flow {
     /** سكون بهذا الطول = توقّفت. */
     public static final long SETTLE_MS = 150;
-    private static final int N = 24, AHEAD = 48, SPAN = 45, STEP = 3;
+    private static final int N = 24, AHEAD = 48, AHEAD_MAX = 150, SPAN = 45, STEP = 3;
 
     public final int window;
     public final Box area;
@@ -53,7 +53,9 @@ public final class Flow {
             while (s > 0 && t[e] - t[s] < SPAN) s--;
             // القياس الأخير لم يتحرّك = وقفت: لا توقّع.
             if (s == e || (x[e] == x[e - 1] && y[e] == y[e - 1])) return new float[]{x[e], y[e]};
-            float k = Math.min(when - t[e], AHEAD) / (float) (t[e] - t[s]);
+            // تطبيق بطيء الجواب: نتوقّع أبعد بقدر بطئه، وإلّا تخلّفت العربيّة بين جوابين.
+            long ahead = Math.max(AHEAD, Math.min(AHEAD_MAX, 2 * (t[e] - t[e - 1])));
+            float k = Math.min(when - t[e], ahead) / (float) (t[e] - t[s]);
             return new float[]{x[e] + (x[e] - x[s]) * k, y[e] + (y[e] - y[s]) * k};
         }
         if (when <= t[0]) return new float[]{x[0], y[0]};

@@ -105,9 +105,9 @@ echo "== translations follow the list"
 # شاشة أصغر: رسّام المحاكي البرمجيّ لا يبلغ عشرة إطارات في الثانية على الكاملة، فيقيس الاختبار بطأه لا دقّتنا
 adb shell wm size 960x540; adb shell wm density 120; W0=$W; H0=$H; W=960; H=540; sleep 3
 adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settled 8
-follow list 999
-adb shell am start -n $DEMO --es do silent; sleep 1; settled 8 20 "Language and Time"
-follow silent 999
+follow list 20
+adb shell am start -n $DEMO --es do silent; sleep 1; settled 5 20 "Language and Time"
+follow silent 20
 adb shell wm size reset; adb shell wm density reset; W=$W0; H=$H0; sleep 3
 adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settled 8; shot 2c-before-dialog
 

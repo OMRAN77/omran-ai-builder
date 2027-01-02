@@ -74,10 +74,10 @@ final class OverlayView extends View {
         }
         // المتحرّك: الخلفيّات كلّها ثمّ النصوص، وكلّ خلفيّة أطول قليلًا بقدر السرعة فلا يطلّ الأصل من تحتها.
         for (int pass = 0; pass < 2; pass++) for (Label l : moving) {
-            float[] p = l.flow.at(frame), q = l.flow.at(frame - 12);
+            float[] p = l.flow.at(frame), q = l.flow.at(frame - 30);
             int x = Math.round(p[0] - l.baseX), y = Math.round(p[1] - l.baseY);
             if (!l.painted.move(x, y).hits(l.flow.area)) continue;
-            if (pass == 0) box(canvas, l, x, y, Math.min(16, (int) Math.hypot(p[0] - q[0], p[1] - q[1])));
+            if (pass == 0) box(canvas, l, x, y, Math.min(l.ink.h() * 6 / 10, (int) Math.hypot(p[0] - q[0], p[1] - q[1])));
             else text(canvas, l, x, y);
         }
         if (BuildConfig.DEBUG && !moving.isEmpty()) android.util.Log.d("ScreenArFlow", "flow " + frame + " " + moving.get(0).flow.at(frame)[1]);

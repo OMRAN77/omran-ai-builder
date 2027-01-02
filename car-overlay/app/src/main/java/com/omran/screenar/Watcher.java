@@ -162,13 +162,13 @@ final class Watcher {
             if (a == null) break;
             long asked = now();
             Box at = ask(a);
-            long when = now() - AGE;
+            long got = now(), when = got - AGE - (got - asked) / 2;   // تطبيق مشغول يجيب متأخّرًا عن إطار سابق
             if (at == null || at.h() < 6 || at.w() < 6 || filled(at, f.area) || filled(a.spot, f.area)) { g.labels.remove(a); g.anchor = null; continue; }
             g.anchor = a;
             Box was = a.spot, e = f.area;
             float x = Flow.shift(was.l, was.r, at.l, at.r, e.l, e.r) + a.spotX, y = Flow.shift(was.t, was.b, at.t, at.b, e.t, e.b) + a.spotY;
             boolean moved = f.sample(when, x, y);
-            if (BuildConfig.DEBUG && moved) android.util.Log.d("ScreenArFlow", "ask " + (when + AGE) + " " + y + " " + (when + AGE - asked) + " " + a.original);
+            if (BuildConfig.DEBUG && moved) android.util.Log.d("ScreenArFlow", "ask " + got + " " + y + " " + (got - asked) + " " + a.original);
             return moved;
         }
         if (f.active(now()) || g.running) {

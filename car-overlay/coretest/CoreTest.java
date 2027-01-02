@@ -54,6 +54,10 @@ public class CoreTest {
         eq(Math.round(f.at(1116)[1]), -73, "drawn where the row is now, not where it was last asked");
         eq(Math.round(f.at(1087)[1]), -50, "between two answers");
         eq(Math.round(f.at(5000)[1]), -98, "never runs far ahead of the last answer");
+        Flow slow = new Flow(1, new Box(0, 0, 900, 900));
+        slow.sample(1000, 0, 0); slow.sample(1100, 0, -50); slow.sample(1200, 0, -100);
+        eq(Math.round(slow.at(1300)[1]), -150, "an app that answers slowly is predicted further ahead");
+        eq(Math.round(slow.at(9000)[1]), -175, "but not endlessly");
         f.sample(1125, 0, -60);
         eq(Math.round(f.at(1140)[1]), -60, "stopped: no overshoot");
         eq(f.active(1200), true, "still counts as moving just after"); eq(f.active(1100 + Flow.SETTLE_MS), false, "settled");
