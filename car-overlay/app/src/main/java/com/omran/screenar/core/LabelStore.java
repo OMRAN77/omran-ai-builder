@@ -61,7 +61,6 @@ public final class LabelStore {
         boolean changed = false;
 
         for (Label f : fresh) {
-            f.lastSeen = now;
             Label best = null;
             for (Label o : old) {
                 if (o.windowId != f.windowId || !o.original.equals(f.original)) continue;
@@ -70,7 +69,7 @@ public final class LabelStore {
             if (best == null) { next.add(f); added.add(f); changed = true; continue; }
             old.remove(best);
             if (best.looksLike(f)) {
-                best.lastSeen = now;
+                best.missedAt = 0;
                 best.style = f.style;   // الشكل نفسه والحالة تغيّرت (فُتح فوقه حوار): مراجعة اللون تتبع الحالة الجديدة
                 best.node = f.node; best.spot = f.spot; best.flow = f.flow; best.baseX = f.baseX; best.baseY = f.baseY; best.spotX = f.spotX; best.spotY = f.spotY;
                 next.add(best);
@@ -82,7 +81,9 @@ public final class LabelStore {
         boolean samePage = matched > 0 && matched * 2 >= before;
         for (Iterator<Label> it = old.iterator(); it.hasNext();) {
             Label o = it.next();
-            boolean keep = samePage && now - o.lastSeen < GRACE_MS;
+            // من أوّل غياب لا من آخر ظهور: أثناء السحب تُقرأ القائمة وحدها فيقدم ظهور ما حولها وهو في مكانه.
+            if (o.missedAt == 0) o.missedAt = Math.max(1, now);
+            boolean keep = samePage && now - o.missedAt < GRACE_MS;
             for (int i = 0; keep && i < texts.size(); i++) if (texts.get(i).hits(o.ink)) keep = false;
             for (int i = 0; keep && i < added.size(); i++) if (added.get(i).ink.hits(o.ink)) keep = false;
             if (keep) { next.add(o); holding = true; continue; }
@@ -117,11 +118,10 @@ public final class LabelStore {
             for (Label g : fresh) if (g.original.equals(f.original)) twins++;
             int near = twins == 1 && f.original.length() > 6 ? 250 : Math.max(50, f.ink.h() * 2);
             for (Label o : next) {
-                if (o.flow == list && o.original.equals(f.original) && o.arabic.equals(f.arabic) && o.ink.distance(f.ink) < near) { known = true; o.lastSeen = now; break; }
+                if (o.flow == list && o.original.equals(f.original) && o.arabic.equals(f.arabic) && o.ink.distance(f.ink) < near) { known = true; o.missedAt = 0; break; }
             }
             if (known) continue;
             next.removeIf(o -> o.flow == list && o.ink.hits(f.ink));
-            f.lastSeen = now;
             next.add(f);
             changed = true;
         }

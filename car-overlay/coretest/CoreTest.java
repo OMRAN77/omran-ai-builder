@@ -82,6 +82,10 @@ public class CoreTest {
         ok(mv.shown().contains(on2) && mv.shown().contains(b), "a second identical row is added");
         mv.moving(Arrays.asList(other), f, 60);
         ok(mv.shown().contains(other) && !mv.shown().contains(b), "another row took its place");
+        mv.update(Arrays.asList(a2, on2, other), boxes(a2, on2, other), 1500);
+        ok(mv.shown().contains(side), "a long drag reads the list alone: what stands beside it survives its first missing read");
+        mv.update(Arrays.asList(a2, on2, other), boxes(a2, on2, other), 1500 + LabelStore.GRACE_MS);
+        ok(!mv.shown().contains(side), "but not its second");
     }
 
     static void glossary(String file) throws Exception {
@@ -144,7 +148,7 @@ public class CoreTest {
         eq(s.flickers, 0, "no flicker");
         // غاب حقًّا: يزول بعد المهلة.
         s.update(Arrays.asList(at("A", "أ", 0, 0), at("C", "ج", 0, 200)), boxes(A, C), 400);
-        ok(s.update(Arrays.asList(at("A", "أ", 0, 0), at("C", "ج", 0, 200)), boxes(A, C), 600), "really gone");
+        ok(s.update(Arrays.asList(at("A", "أ", 0, 0), at("C", "ج", 0, 200)), boxes(A, C), 640), "really gone");
         eq(s.shown().size(), 2, "B removed");
         // نصّ آخر حلّ في مكان C: يزول حالًا ولا يتراكبان.
         Label D = at("D", "د", 0, 200);

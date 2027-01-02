@@ -25,7 +25,8 @@ public final class Label {
     public volatile float baseX, baseY;
     /** مقدار حركتها حين قُرئ spot؛ لا يتغيّر مع النقل. */
     public float spotX, spotY;
-    long lastSeen;
+    /** أوّل قراءة غاب عنها، أو صفر. */
+    long missedAt;
 
     public Label(int windowId, String original, String arabic, Box ink, Box room, int anchor, int lines,
                  float textSize, int background, int color) {
@@ -38,7 +39,7 @@ public final class Label {
         int x = Math.round(off[0] - baseX), y = Math.round(off[1] - baseY);
         if (flow == null || (x == 0 && y == 0)) return this;
         Label l = new Label(windowId, original, arabic, ink.move(x, y), room.move(x, y), anchor, lines, textSize, background, color);
-        l.style = style; l.drawn = drawn; l.node = node; l.flow = flow; l.lastSeen = lastSeen;
+        l.style = style; l.drawn = drawn; l.node = node; l.flow = flow; l.missedAt = missedAt;
         if (painted != null) l.painted = painted.move(x, y);
         l.spot = spot; l.spotX = spotX; l.spotY = spotY;
         l.baseX = baseX + x; l.baseY = baseY + y;
