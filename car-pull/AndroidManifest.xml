@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.omran.carpull" android:versionCode="1" android:versionName="1.0">
+    <!-- الهدف 29 مقصود: إذن الملفّات العاديّ يكفي، بلا صفحة «كلّ الملفّات» التي قد تخفيها شاشة السيارة، وقائمة التطبيقات كاملة. -->
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="29" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <!-- الإنترنت لفتح صفحة التنزيل على الشبكة المحلّيّة فقط؛ التطبيق لا يرسل شيئًا إلى أيّ خادم. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <application android:label="ملفات السيارة" android:icon="@drawable/ic_app" android:allowBackup="false"
+        android:supportsRtl="true" android:requestLegacyExternalStorage="true" android:largeHeap="true"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|keyboard|keyboardHidden|locale|layoutDirection|fontScale">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service android:name=".KeepAlive" android:exported="false" />
+    </application>
+</manifest>
