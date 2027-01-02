@@ -7,7 +7,9 @@ public final class Label {
     public final int windowId;
     public final String original, arabic;
     /** مكان الحروف الإنجليزيّة التي تُغطّى، وأقصى ما تمتدّ إليه العربيّة. */
-    public final Box ink, room;
+    public final Box ink;
+    /** يضيق حين يزاحمه جاره، ولا يتّسع. */
+    public Box room;
     public final int anchor, lines, background, color;
     public final float textSize;
     /** الجزء الظاهر حين يقصّ طرف القائمة السطر، وإلّا null. */

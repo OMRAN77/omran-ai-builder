@@ -406,7 +406,11 @@ public final class ScreenService extends AccessibilityService {
 
     private void publish() {
         List<Label> l = new ArrayList<>(store.shown());
-        for (Label x : l) if (x.drawn == null) OverlayView.prepare(x);
+        List<Label> news = new ArrayList<>();
+        for (Label x : l) if (x.drawn == null) { OverlayView.prepare(x); news.add(x); }
+        for (Label x : news) for (Label y : l) {
+            if (y != x && y.windowId == x.windowId && x.painted.hits(y.painted) && Placement.share(x, y)) { OverlayView.prepare(x); OverlayView.prepare(y); }
+        }
         visible = l;
         List<Label> all = new ArrayList<>(l);
         for (List<Label> m : memory.values()) all.addAll(m);
@@ -642,6 +646,17 @@ public final class ScreenService extends AccessibilityService {
         return null;
     }
 
+    /** أزواج يركب نصّ أحدها على الآخر — للتشخيص. */
+    private int crowded() {
+        int n = 0;
+        List<Label> v = visible;
+        for (int i = 0; i < v.size(); i++) for (int j = i + 1; j < v.size(); j++) {
+            Label a = v.get(i), b = v.get(j);
+            if (a.windowId == b.windowId && a.painted != null && b.painted != null && a.ink.sameRow(b.ink) && a.painted.hits(b.painted)) n++;
+        }
+        return n;
+    }
+
     private boolean drifts(Found f) { Long since = waits.get(f.style); return since != null && now() - since > DRIFT_MS; }
 
     private void vote(String family, int[] style) {
@@ -781,7 +796,7 @@ public final class ScreenService extends AccessibilityService {
     /** + مرسوم، ~ مخفيّ لأنّه يتحرّك، - بلا ترجمة. adb shell dumpsys activity service com.omran.screenar — أرقام القياس، بها يُعرف الناقص والوميض لا بالظنّ. */
     @Override protected void dump(FileDescriptor fd, PrintWriter out, String[] args) {
         if (BuildConfig.DEBUG && args != null && java.util.Arrays.asList(args).contains("lose")) watcher.lose();
-        out.println("shown=" + store.shown().size() + " visible=" + (view == null ? 0 : view.count()) + " touches=" + touches + " announced=" + announced + " watched=" + (watcher == null ? 0 : watcher.seen) + " lost=" + (watcher == null ? 0 : watcher.lostTimes) + " missing=" + missing.size() + " pending=" + (unmeasured + colorless + opening.held) + " hidden=" + hidden + " misfit=" + misfit + " flickers=" + store.flickers
+        out.println("shown=" + store.shown().size() + " visible=" + (view == null ? 0 : view.count()) + " touches=" + touches + " announced=" + announced + " watched=" + (watcher == null ? 0 : watcher.seen) + " lost=" + (watcher == null ? 0 : watcher.lostTimes) + " crowded=" + crowded() + " missing=" + missing.size() + " pending=" + (unmeasured + colorless + opening.held) + " hidden=" + hidden + " misfit=" + misfit + " flickers=" + store.flickers
                 + " redraws=" + store.redraws + " scans=" + store.scans + " unreadable=" + unread
                 + " lastScanMs=" + scanMillis + " maxScanMs=" + maxScanMillis);
         if (store.lastFlicker != null) out.println("  flicker " + store.lastFlicker);

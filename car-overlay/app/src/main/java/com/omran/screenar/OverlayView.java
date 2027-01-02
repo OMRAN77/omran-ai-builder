@@ -115,7 +115,7 @@ final class OverlayView extends View {
         c.restore();
     }
 
-    /** يُبنى على خيط القراءة: مقاس الأصل، ثمّ أصغر حتّى يسع المكان، ثمّ «…» في آخر الحلول. */
+    /** يُبنى على خيط القراءة: مقاس الأصل، ثمّ أصغر حتّى يسع المكان، ثمّ سطران إن وسعهما الزرّ، ثمّ «…» في آخر الحلول. */
     static void prepare(Label l) {
         StaticLayout s = fit(l);
         int x = x(l, s), y = y(l, s);
@@ -138,12 +138,22 @@ final class OverlayView extends View {
         p.setColor(l.color);
         p.setTypeface(Typeface.DEFAULT);
         StaticLayout s = null;
+        boolean cut = true;
         for (float k = 1f; k >= MIN_SCALE - 0.001f; k -= 0.076f) {
             p.setTextSize(l.textSize * k);
             int need = (int) Math.ceil(Layout.getDesiredWidth(l.arabic, p)) + 1;
             s = build(l.arabic, p, Math.min(need, maxW), lines, l.anchor);
-            boolean cut = s.getLineCount() > lines || s.getEllipsisCount(s.getLineCount() - 1) > 0;
-            if (!cut && s.getHeight() <= maxH) break;
+            cut = s.getLineCount() > lines || s.getEllipsisCount(s.getLineCount() - 1) > 0;
+            if (!cut && s.getHeight() <= maxH) return s;
+        }
+        if (!cut || l.arabic.indexOf(' ') < 0) return s;
+        for (float k = 1f; k >= MIN_SCALE - 0.001f; k -= 0.076f) {
+            p.setTextSize(l.textSize * k);
+            float word = 0;
+            for (String w : l.arabic.split(" ")) word = Math.max(word, Layout.getDesiredWidth(w, p));
+            if (word > maxW) continue;   // لا تُقطع كلمة في وسطها
+            StaticLayout more = build(l.arabic, p, maxW, lines + 1, l.anchor);
+            if (more.getEllipsisCount(more.getLineCount() - 1) == 0 && more.getHeight() <= maxH) return more;
         }
         return s;
     }
