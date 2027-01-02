@@ -425,8 +425,12 @@ public final class ScreenService extends AccessibilityService {
             }
             // كلّ سطر إلى حيث هو الآن، المعروض والمقروء معًا، ثمّ تُقارن.
             Map<Flow, float[]> where = new HashMap<>();
-            if (partial != null && !resting) LabelStore.steady(fresh, store.shown(), partial);
-            else if (partial == null && moving != null) {
+            // قراءة بطيئة تحرّكت قائمتها وسطها، ولو بدأت وهي واقفة: كلّ صفّ قُرئ في لحظة أخرى، فلا يُؤخذ منها إلّا ما تؤكّده صفوف نعرف مكانها.
+            boolean smeared = partial != null && readMs > SMEAR_MS && partial.still(now()) < readMs;
+            if (partial != null && (!resting || smeared)) {
+                if (!LabelStore.steady(fresh, store.shown(), partial) && smeared) fresh.clear();
+                if (smeared) { unmeasured++; request(0); }
+            } else if (partial == null && moving != null) {
                 List<Label> rows = new ArrayList<>();
                 for (Label l : fresh) if (l.flow == moving) rows.add(l);
                 fresh.removeAll(rows);
@@ -438,7 +442,10 @@ public final class ScreenService extends AccessibilityService {
             fresh = place(fresh, where);
             unmeasured += read - fresh.size();   // ضاع أثر قائمتها وسط القراءة: تُقرأ من جديد حالًا
             // صفحة كاملة قُرئت ببطء وإصبع يسحب قائمتها: كلّ صفّ قُرئ في لحظة أخرى. يبقى منها ما كان، وتُقرأ وحدها بعد هذا فورًا.
-            Flow drag = partial != null ? null : watcher.active() != null ? watcher.active() : moving;
+            Flow went = watcher.active() != null ? watcher.active() : moving;
+            // سحبة بدأت ووقفت كلّها داخل القراءة نفسها.
+            if (went == null) for (Label l : store.shown()) if (l.flow != null && l.flow.still(now()) < readMs) { went = l.flow; break; }
+            Flow drag = partial != null ? null : went;
             if (drag != null && readMs > SMEAR_MS) {
                 fresh.removeIf(l -> l.flow == drag);
                 for (Label l : store.shown()) if (l.flow == drag) fresh.add(l);
@@ -449,7 +456,7 @@ public final class ScreenService extends AccessibilityService {
             if (partial != null) {
                 List<Label> back = memory.remove(partial);
                 if (back != null) { List<Label> all = new ArrayList<>(store.shown()); all.addAll(place(back, where)); store.replace(all); }
-                if (resting) { store.settle(fresh, partial, texts, now()); slip = Math.max(slip, store.slip); if (store.slip > 15) late = Math.max(late, partial.still(now())); }
+                if (resting && !smeared) { store.settle(fresh, partial, texts, now()); slip = Math.max(slip, store.slip); if (store.slip > 15) late = Math.max(late, partial.still(now())); }
                 else store.moving(fresh, partial, now());
             } else {
                 missing = left;

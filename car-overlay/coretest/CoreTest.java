@@ -394,8 +394,12 @@ public class CoreTest {
         Label a = at("A", 340), b = at("B", 440), c = at("C", 40);
         for (Label l : new Label[]{a, b, c}) { l.flow = f; l.baseY = l.spotY = 200; }
         List<Label> fresh = new ArrayList<>(Arrays.asList(c, a, b));
-        LabelStore.steady(fresh, Arrays.asList(A, B), f);
+        ok(LabelStore.steady(fresh, Arrays.asList(A, B), f), "two known rows agree: the new one can be trusted");
         eq(c.now(new float[]{0, 200}).ink.t, 0, "a row read in motion is moved to where its neighbours say");
+        Label a3 = at("A", 340), c3 = at("C", 40), b3 = at("B", 500);
+        for (Label l : new Label[]{a3, b3, c3}) { l.flow = f; l.baseY = l.spotY = 200; }
+        ok(!LabelStore.steady(new ArrayList<>(Arrays.asList(c3)), Arrays.asList(A, B), f), "nothing known among the rows read: no proof of where they are");
+        ok(!LabelStore.steady(new ArrayList<>(Arrays.asList(c3, a3, b3)), Arrays.asList(A, B), f), "known rows that disagree: read at different moments");
         LabelStore s = new LabelStore();
         s.replace(new ArrayList<>(Arrays.asList(A, B, c)));
         Label a2 = at("A", 300), c2 = at("C", 0), still = at("Title", 700);

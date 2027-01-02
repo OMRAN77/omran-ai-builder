@@ -107,7 +107,7 @@ while kill -0 $R 2>/dev/null; do
   if grep -qE "^  [+] Vehicle " "$OUT/2a-dragging.txt"; then [ -n "$AT" ] || { AT=$((SECONDS-T0)); adb exec-out screencap -p > "$OUT/2a-dragging.png"; }; elif [ -n "$AT" ]; then GONE=$((GONE+1)); fi
   sleep 0.5
 done
-echo "Arabic around the list ${AT:-never}s after opening, drag lasted $((SECONDS-T0))s, missing afterwards in $GONE looks, noanswer $(field noanswer), maxScanMs $(field maxScanMs)"
+echo "Arabic around the list ${AT:-never}s after opening, drag lasted $((SECONDS-T0))s, missing afterwards in $GONE looks, noanswer $(field noanswer), maxScanMs $(field maxScanMs), rows off by $(field slip)px at most, put right within $(field late)ms"
 [ -n "$AT" ] && [ "$AT" -le 14 ] || fail "what is around the list waits in English for the finger to rest"
 [ "$GONE" -le 1 ] || fail "what is around the list comes and goes while dragging"
 wait $R; sleep 2; settled 20

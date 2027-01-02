@@ -176,14 +176,17 @@ public final class LabelStore {
         return moving ? Math.max(90, Math.min(cost, 400)) : Math.max(80, Math.min(waiting ? cost / 2 : cost * 3, 900));
     }
 
+    private static final int SURE = 12;
+
     /** كم بكسلًا كانت أبعد ترجمة عن سطرها لحظة وقفت القائمة. */
     public int slip;
 
     /**
      * صفوف قُرئت والقائمة تجري: لحظة القراءة تُقدَّر تقديرًا، فيقع الصفّ الجديد فوق سطره أو تحته. الصفوف التي نعرف مكانها وقُرئت
      * معه تكشف الخطأ، فيُصحَّح به: القائمة جسم واحد.
+     * @return أكيد؟ صفّان معروفان فأكثر، وكلّها وقعت في مكانها بعد التصحيح.
      */
-    public static void steady(List<Label> fresh, List<Label> shown, Flow list) {
+    public static boolean steady(List<Label> fresh, List<Label> shown, Flow list) {
         int n = fresh.size();
         int[][] off = new int[n][];
         for (int i = 0; i < n; i++) {
@@ -198,18 +201,24 @@ public final class LabelStore {
             }
             if (best != null && best.ink.distance(f.ink) < 250) off[i] = new int[]{f.ink.l - best.ink.l, f.ink.t - best.ink.t};
         }
+        int known = 0;
+        boolean sure = true;
         for (int i = 0; i < n; i++) {
             List<Integer> x = new ArrayList<>(), y = new ArrayList<>();
             for (int d = 0; d < n && x.size() < 5; d++) for (int j : d == 0 ? new int[]{i} : new int[]{i - d, i + d}) {
                 if (j >= 0 && j < n && off[j] != null) { x.add(off[j][0]); y.add(off[j][1]); }
             }
-            if (x.isEmpty()) return;
+            if (x.isEmpty()) return false;
             java.util.Collections.sort(x);
             java.util.Collections.sort(y);
             Label f = fresh.get(i);
             f.baseX += x.get(x.size() / 2); f.spotX += x.get(x.size() / 2);
             f.baseY += y.get(y.size() / 2); f.spotY += y.get(y.size() / 2);
+            if (off[i] == null) continue;
+            known++;
+            if (Math.abs(off[i][0] - x.get(x.size() / 2)) > SURE || Math.abs(off[i][1] - y.get(y.size() / 2)) > SURE) sure = false;
         }
+        return sure && known > 1;
     }
 
     private static String spot(Label l) { return l.original + '@' + l.ink.l / 16 + ',' + l.ink.t / 16; }
