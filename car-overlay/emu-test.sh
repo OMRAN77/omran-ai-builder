@@ -4,7 +4,7 @@ set -euo pipefail
 OUT=${1:-out}; mkdir -p "$OUT"
 APP=com.omran.screenar; DEMO=com.omran.screenar.demo/.CarActivity
 fail() { echo "FAIL: $*"; adb exec-out screencap -p > "$OUT/fail.png"; dump; adb logcat -d | grep -E "ScreenAr|AndroidRuntime" | tail -60; exit 1; }
-dump() { adb shell dumpsys activity service $APP/.ScreenService | tr -d '\r'; }
+dump() { adb shell dumpsys activity service $APP/.ScreenService | tr -d '\r' | sed 's/^    //'; }   # dumpsys يزيح كلّ سطر أربع خانات
 field() { dump | grep -oE "(^| )$1=[^ ]+" | head -1 | cut -d= -f2; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; dump > "$OUT/$1.txt"; }
 # جزء ثابت من الشاشة عبر إطارات التسجيل: كم إطارًا اختلف عن المعتاد؟ هذا الوميض كما تراه العين، لا كما يعدّه التطبيق.
