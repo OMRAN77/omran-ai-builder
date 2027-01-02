@@ -30,6 +30,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && chown -R agent:agent /app
 COPY policy.mjs git.mjs watch.mjs server.mjs render.mjs pub.mjs entrypoint.sh ./
+# v-mini: browser / voice / file tools and the per-session cost cap
+COPY mini.mjs budget.mjs ./
 RUN chmod +x entrypoint.sh
 
 # No USER here on purpose: entrypoint.sh starts as root only to take ownership of the mounted

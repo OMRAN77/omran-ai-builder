@@ -72,7 +72,7 @@ export const DENY_RULES = [
   { re: /\bgit\s+(reset\s+--hard|clean\s+-\S*[fx]|checkout\s+--\s+\.)/, why: 'الرجوع المدمّر عن التغييرات بأمر المالك «تراجع» وحده.' },
   { re: /\brm\s+(?:-\S+\s+)*(?:\/|~|\$HOME|\/work(?:\/repo|\/state)?|\/app|\.git|\.|\.\.|\*)\/?(?=\s|$)/, why: 'حذف المستودع أو النظام ممنوع.' },
   { re: /(^|[\s;&|])(sudo|su|doas)\b|\b(shutdown|reboot|halt|poweroff|systemctl|pkill|killall)\b/, why: 'لا صلاحيّات نظام ولا إيقاف للخدمات.' },
-  { re: /\.env(?!\.example\b)(\.[\w-]+)?\b|\.npmrc\b|\b(AUTH_SECRET|ANTHROPIC_API_KEY|GH_TOKEN|GITHUB_TOKEN|CC_AGENT_GH_TOKEN|CLAUDE_CODE_OAUTH_TOKEN|CC_BRIDGE_SECRET)\b|\/work\/state\b|\.claude\/settings|\/proc\/\S*environ\b/, why: 'ملفّات البيئة والأسرار وإعدادات السياج لا تُقرأ ولا تُكتب.' },
+  { re: /\.env(?!\.example\b)(\.[\w-]+)?\b|\.npmrc\b|\b(AUTH_SECRET|ANTHROPIC_API_KEY|GH_TOKEN|GITHUB_TOKEN|CC_AGENT_GH_TOKEN|CLAUDE_CODE_OAUTH_TOKEN|CC_BRIDGE_SECRET|ELEVENLABS_API_KEY)\b|\/work\/state\b|\.claude\/settings|\/proc\/\S*environ\b/, why: 'ملفّات البيئة والأسرار وإعدادات السياج لا تُقرأ ولا تُكتب.' },
   { re: /(^|[\s;&|])(printenv|env)\s*($|[;&|>])/, why: 'لا طباعة للبيئة كاملة (فيها الأسرار).' },
 ];
 
@@ -242,7 +242,7 @@ export function denyReason(cmd) {
 export function agentEnv(env) {
   const e = Object.assign({}, env || {});
   const ro = String(e.CC_AGENT_GH_TOKEN || '').trim();
-  for (const k of ['CC_BRIDGE_SECRET', 'GITHUB_TOKEN', 'GH_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'CC_AGENT_GH_TOKEN', 'CC_GH_TOKEN']) delete e[k];
+  for (const k of ['CC_BRIDGE_SECRET', 'GITHUB_TOKEN', 'GH_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'CC_AGENT_GH_TOKEN', 'CC_GH_TOKEN', 'ELEVENLABS_API_KEY']) delete e[k];
   if (ro) e.GH_TOKEN = ro;
   return e;
 }
@@ -313,7 +313,7 @@ export function commandWord(text) {
 export function redact(text, env) {
   let s = String(text == null ? '' : text);
   const e = env || process.env;
-  for (const k of ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'GITHUB_TOKEN', 'GH_TOKEN', 'CC_AGENT_GH_TOKEN', 'CC_BRIDGE_SECRET']) {
+  for (const k of ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'GITHUB_TOKEN', 'GH_TOKEN', 'CC_AGENT_GH_TOKEN', 'CC_BRIDGE_SECRET', 'ELEVENLABS_API_KEY']) {
     const v = e[k]; if (v && v.length >= 8) s = s.split(v).join('[' + k + ']');
   }
   return s.replace(/sk-ant-[A-Za-z0-9_\-]{10,}/g, '[key]').replace(/gh[pousr]_[A-Za-z0-9]{20,}/g, '[token]');
@@ -345,6 +345,11 @@ export function detailTool(name, input) {
 export function briefTool(name, input) {
   const i = input && typeof input === 'object' ? input : {};
   const s = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
+  const mini = /^mcp__mini__(\w+)$/.exec(String(name)); // v-mini: سطر عربيّ لا JSON، وما يُكتب في الحقول لا يُعرض
+  if (mini) {
+    const t = { browser_open: '🌐 فتح ' + s(i.url, 100), browser_read: '🌐 قراءة الصفحة', browser_click: '🌐 نقر العنصر ' + s(i.ref, 6), browser_type: '🌐 كتابة في العنصر ' + s(i.ref, 6), browser_key: '🌐 مفتاح ' + s(i.key, 12), browser_scroll: '🌐 تمرير', browser_back: '🌐 رجوع', browser_screenshot: '📸 لقطة للصفحة', voices_list: '🎙️ قائمة الأصوات', speak: '🎙️ صوت «' + s(i.text, 60) + '»', share_file: '📎 إرسال ملفّ' }[mini[1]];
+    if (t) return t;
+  }
   if (name === 'Bash') return '$ ' + s(i.command, 140);
   if (name === 'Read') return 'قراءة ' + s(i.file_path, 100);
   if (name === 'Edit' || name === 'MultiEdit') return 'تعديل ' + s(i.file_path, 100);

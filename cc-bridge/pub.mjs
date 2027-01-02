@@ -6,14 +6,16 @@
 // لا يُخمَّن) حتّى ينتهي عمره فيُمسح. لا شيء غير ملفّ رفعه المالك بتذكرة يُخدَم، ولا يُكتب خارج مجلّده.
 'use strict';
 
-import { createHmac, timingSafeEqual } from 'node:crypto';
-import { mkdir, rename, rm, readdir, stat, statfs } from 'node:fs/promises';
+import { createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
+import { mkdir, rename, rm, readdir, stat, statfs, copyFile } from 'node:fs/promises';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { join } from 'node:path';
 
 export const PUB = { maxBytes: 500 * 1024 * 1024, ttlMs: 7 * 3600 * 1000, slackBytes: 64 * 1048576, ticketMs: 2 * 3600 * 1000 };
 export const NAME_RE = /^[a-f0-9]{32}\.(mp4|webm|mov)$/;
-const MIME = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
+/* v-mini: ما يرسله الجسر نفسه للمالك (share) — يُقرأ ولا يُرفع من الخارج */
+export const READ_RE = /^[a-f0-9]{32}\.(mp4|webm|mov|mp3|png|jpg|webp)$/;
+const MIME = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
 
 /* ───────── تذكرة الرفع (نفس صيغة api/_lib/social-publish.js) — توقيعها على 'pub.' + الحمولة فلا تُستعمل تذكرة مهمّة مكانها ───────── */
 export function signUpTicket(info, secret) {
@@ -88,11 +90,25 @@ export function createPub(cfg) {
     });
   }
 
+  /** v-mini: ملفّ من قرص الجسر (أداة share_file) إلى اسم عشوائيّ بالعمر نفسه */
+  async function share(src) {
+    const ext = (/\.([a-z0-9]+)$/i.exec(String(src)) || ['', ''])[1].toLowerCase().replace('jpeg', 'jpg');
+    const name = randomBytes(16).toString('hex') + '.' + ext;
+    if (!READ_RE.test(name)) return { error: 'نوع غير مدعوم: mp4 أو webm أو mov أو mp3 أو png أو jpg أو webp.' };
+    const st = await stat(src);
+    if (!st.size || st.size > c.maxBytes) return { error: st.size ? 'الملفّ أكبر من ' + Math.round(c.maxBytes / 1048576) + ' م.ب.' : 'الملفّ فارغ.' };
+    await mkdir(c.dir, { recursive: true });
+    await sweep();
+    if ((await freeBytes()) < st.size + PUB.slackBytes) return { error: 'لا مكان على قرص الجسر.' };
+    await copyFile(src, fileOf(name));
+    return { name };
+  }
+
   async function handle(req, res, url) {
     const path = url.pathname;
     if (!path.startsWith('/pub/')) return false;
     const name = path.slice(5);
-    if (!NAME_RE.test(name)) { json(res, 404, { error: 'not found' }); return true; }
+    if (!(req.method === 'GET' || req.method === 'HEAD' ? READ_RE : NAME_RE).test(name)) { json(res, 404, { error: 'not found' }); return true; }
     cors(req, res);
     if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return true; }
     if (req.method === 'PUT') {
@@ -116,7 +132,7 @@ export function createPub(cfg) {
       let st = null;
       try { st = await stat(fileOf(name)); } catch (e) { /* لا ملفّ */ }
       if (!st || Date.now() - st.mtimeMs > c.ttlMs) { json(res, 404, { error: 'not found' }); return true; }
-      const head = { 'Content-Type': MIME[name.split('.')[1]], 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=300', 'X-Robots-Tag': 'noindex' };
+      const head = { 'Content-Type': MIME[name.split('.')[1]], 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=300', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff' };
       const rg = parseRange(req.headers.range, st.size);
       if (rg === false) { res.writeHead(416, { 'Content-Range': 'bytes */' + st.size }); res.end(); return true; }
       const start = rg ? rg.start : 0, end = rg ? rg.end : st.size - 1;
@@ -134,5 +150,5 @@ export function createPub(cfg) {
   const timer = setInterval(() => { sweep().catch(() => null); }, 3600 * 1000);
   if (timer.unref) timer.unref();
   sweep().catch(() => null);
-  return { handle, sweep, fileOf };
+  return { handle, sweep, fileOf, share };
 }
