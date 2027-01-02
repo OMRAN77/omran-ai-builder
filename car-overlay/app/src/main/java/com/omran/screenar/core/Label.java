@@ -17,6 +17,9 @@ public final class Label {
     public Box painted;
     /** تخطيط النصّ الجاهز (StaticLayout) — يُبنى مرّة ولا يدخل في المقارنة. */
     public Object drawn;
+    /** العنصر الأصليّ وحدوده حين قُرئ، والقائمة التي يتحرّك داخلها (null: لا نعرفها) — ليُسأل عن مكانه. */
+    public Object node;
+    public Box spot, area;
     long lastSeen;
 
     public Label(int windowId, String original, String arabic, Box ink, Box room, int anchor, int lines,

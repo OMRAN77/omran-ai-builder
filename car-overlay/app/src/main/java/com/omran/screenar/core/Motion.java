@@ -30,6 +30,11 @@ public final class Motion {
         areas.add(a);
     }
 
+    /** انتقل كلّه؟ طرف واحد تغيّر = النصّ طال أو قصّته الحافّة، لا حركة. */
+    public static boolean shifted(Box a, Box b) { return both(b.l - a.l, b.r - a.r) || both(b.t - a.t, b.b - a.b); }
+
+    private static boolean both(int x, int y) { return Math.abs(x) > STEP && Math.abs(y) > STEP && (x > 0) == (y > 0); }
+
     /** حركة لم يُبلَّغ عنها بعد: النصّ نفسه في مكان آخر. سطر مكرّر («تشغيل» في كلّ صفّ) بقي واحد منه مكانه لا يُعدّ حركة. */
     public synchronized boolean observe(List<Label> before, List<Label> fresh, long now) {
         boolean any = false;

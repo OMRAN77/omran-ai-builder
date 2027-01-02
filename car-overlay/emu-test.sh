@@ -93,9 +93,9 @@ print(f"{name}: old translations left over a moving list for {lags} ms"); sys.ex
 PY
 }
 echo "== how long old translations stay when a list starts moving"
-lag list 9999
+lag list 250
 adb shell am start -n $DEMO --es do silent; sleep 1; settled 8 20 "Language and Time"
-lag silent 9999
+lag silent 250
 adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settled 8; shot 2c-before-dialog
 
 echo "== dialog"

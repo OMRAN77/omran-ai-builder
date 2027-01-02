@@ -57,6 +57,9 @@ public class CoreTest {
         eq(m.covers(at("Lane", 300), 5010), false, "so nothing is hidden");
         eq(m.observe(was, Arrays.asList(at("Lane", 270), at("Blind", 370), at("On", 310), at("On", 410)), 5000), true, "the list moved before Android said so");
         eq(m.covers(at("Lane", 270), 5010), true, "hidden while moving");
+        eq(Motion.shifted(new Box(0, 100, 50, 130), new Box(0, 90, 50, 120)), true, "moved up");
+        eq(Motion.shifted(new Box(0, 100, 50, 130), new Box(0, 100, 80, 130)), false, "its text grew");
+        eq(Motion.shifted(new Box(0, 100, 50, 130), new Box(0, 100, 50, 118)), false, "the edge cut it");
         m.moved(7, null, 9000);
         eq(m.covers(at("Lane", 270), 9010), false, "another window");
     }

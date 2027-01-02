@@ -68,7 +68,8 @@ public final class ScreenService extends AccessibilityService {
     private volatile long scrollUntil, touchUntil, handUntil, movedAt;
     private long reading;
     private boolean dropped;
-    private volatile int touches;
+    private volatile int touches, announced;
+    private Watcher watcher;
     /** للشاشة: زمن القراءة على هذا الجهاز. */
     static volatile String speed = "";
     private long scanDue = Long.MAX_VALUE, lastScan, lastRead;
@@ -108,7 +109,7 @@ public final class ScreenService extends AccessibilityService {
 
     /** نصّ إنجليزيّ عُثر عليه في هذه القراءة. */
     private static final class Found {
-        int window; String pkg, text, style, open, family; Box node, parent, ink, seen; int lines; float size;
+        int window; String pkg, text, style, open, family; AccessibilityNodeInfo at; Box list, node, parent, ink, seen; int lines; float size;
     }
 
     @Override protected void onServiceConnected() {
@@ -128,8 +129,9 @@ public final class ScreenService extends AccessibilityService {
         p.setFitInsetsTypes(0);
         p.setTitle("ScreenAr");
         p.windowAnimations = 0;
+        watcher = new Watcher(this::movedNow);
         view = new OverlayView(this);
-        view.onTouch = () -> { touches++; touchUntil = now() + TOUCH_WATCH; handUntil = now() + DRAG_MAX; request(0); };
+        view.onTouch = () -> { touches++; watcher.touched(); touchUntil = now() + TOUCH_WATCH; handUntil = now() + DRAG_MAX; request(0); };
         getSystemService(WindowManager.class).addView(view, p);
         book.onNew = () -> request(40);
         book.prefs.registerOnSharedPreferenceChangeListener(prefsChanged);
@@ -139,10 +141,11 @@ public final class ScreenService extends AccessibilityService {
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (work == null || !book.on()) return;
+        watcher.glance();
         int type = e.getEventType();
         if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-            scrolled(e);
-            request(0);
+            AccessibilityEvent copy = AccessibilityEvent.obtain(e);
+            watcher.handler.post(() -> scrolled(copy));
         } else {
             boolean page = type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || type == AccessibilityEvent.TYPE_WINDOWS_CHANGED;
             request(page ? 0 : 30);
@@ -167,7 +170,10 @@ public final class ScreenService extends AccessibilityService {
 
     private final Map<String, String> places = lru(60);
 
-    /** خبر التمرير لا يعني حركة: قائمة جدّدت بياناتها وهي واقفة ترسله أيضًا. نقارن موضع أوّل صفّ وآخر صفّ بما كانا عليه. */
+    /**
+     * خبر التمرير لا يعني حركة: قائمة جدّدت بياناتها وهي واقفة ترسله أيضًا. نقارن موضع أوّل صفّ وآخر صفّ بما كانا عليه.
+     * على خيط المراقبة: الأسئلة تنتظر التطبيق الآخر، ولا يجوز أن تؤخّر إخفاء الترجمة.
+     */
     private void scrolled(AccessibilityEvent e) {
         int window = e.getWindowId();
         Box area = null;
@@ -188,12 +194,18 @@ public final class ScreenService extends AccessibilityService {
             String was = places.put(window + "|" + from.getViewIdResourceName() + "|" + area, at.toString());
             if (was != null) moved = !was.equals(at.toString());
         }
-        if (!moved) return;
+        // صفّ واحد يملأ القائمة: حدوده المقصوصة لا تتغيّر وهو يتحرّك، ومقدار الحركة مكتوب في الخبر نفسه.
+        moved |= Math.abs(e.getScrollDeltaX()) > 1 || Math.abs(e.getScrollDeltaY()) > 1;
+        if (moved) { announced++; movedNow(window, area); }
+    }
+
+    /** من خيط المراقبة: يختفي ما فوق المساحة في الإطار التالي، والقراءة تنتظر وقوفها. */
+    private void movedNow(int window, Box area) {
         movedAt = now();
         scrollUntil = movedAt + SCROLL_TAIL;
-        motion.moved(window, area, now());
-        view.hide(window, area);
-        hides++;
+        motion.moved(window, area, movedAt);
+        main.postAtFrontOfQueue(() -> { if (view != null) { view.hide(window, area); hides++; } });
+        request(0);
     }
 
     @Override public void onInterrupt() { /* لا صوت ولا اهتزاز نوقفه */ }
@@ -217,6 +229,7 @@ public final class ScreenService extends AccessibilityService {
         view = null;
         work.removeCallbacksAndMessages(null);
         thread.quitSafely();
+        watcher.stop();
         work = null;
     }
 
@@ -224,7 +237,7 @@ public final class ScreenService extends AccessibilityService {
         Handler w = work;
         if (w == null) return;
         w.post(() -> {
-            if (store.clear(now())) publish(now());
+            if (store.clear(now())) { watcher.follow(store.shown()); publish(now()); }
             samples.clear();
             if (book.on()) request(0);
         });
@@ -319,6 +332,7 @@ public final class ScreenService extends AccessibilityService {
                 Box room = Placement.room(f.ink, f.node, f.parent, anchor, leaves);
                 Label l = new Label(f.window, f.text, ar, f.ink, room, anchor, f.lines, f.size, style[0], style[1]);
                 l.style = f.style;
+                l.node = f.at; l.spot = f.node; l.area = f.list;
                 if (f.seen.h() < f.ink.h() - 2) l.clip = f.seen;
                 fresh.add(l);
             }
@@ -326,6 +340,7 @@ public final class ScreenService extends AccessibilityService {
             // بعد تمرير معلوم تغيّرت المواضع كلّها ووقفت: ليست حركة جديدة.
             if (!moved) motion.observe(store.shown(), fresh, now());
             store.update(fresh, texts, now());
+            watcher.follow(store.shown());
             publish(start);
             long still = motion.until(now());
             if (still > 0) request(still - now() + 5);
@@ -341,7 +356,7 @@ public final class ScreenService extends AccessibilityService {
         lastScan = now();
         scanMillis = lastScan - start;
         maxScanMillis = Math.max(maxScanMillis, scanMillis);
-        speed = scanMillis + " م.ث، الأطول " + maxScanMillis;
+        speed = scanMillis + " م.ث، الأطول " + maxScanMillis + " · لمس " + touches + " · تمرير " + announced + " · رصد " + watcher.seen + " (" + watcher.cost + ")";
         if (watching) request(SCROLL_GAP);
     }
 
@@ -383,7 +398,7 @@ public final class ScreenService extends AccessibilityService {
                     if (inScope(pkg)) {
                         Rect r = new Rect();
                         root.getBoundsInScreen(r);
-                        walk(root, new Box[]{box(r)}, w.getId(), pkg, covered, found, texts, leaves, budget, 0);
+                        walk(root, null, new Box[]{box(r)}, w.getId(), pkg, covered, found, texts, leaves, budget, 0);
                     }
                 }
             }
@@ -408,7 +423,7 @@ public final class ScreenService extends AccessibilityService {
     }
 
     /** @return هل في هذا الفرع نصّ؟ الأب الذي يكرّر نصّ أبنائه يُترك لهم. */
-    private boolean walk(AccessibilityNodeInfo n, Box[] up, int window, String pkg, Region covered,
+    private boolean walk(AccessibilityNodeInfo n, Box list, Box[] up, int window, String pkg, Region covered,
                          List<Found> found, List<Box> texts, List<Box> leaves, int[] budget, int depth) {
         if (movedAt > reading && !dropped && moving() > 0) dropped = true;
         if (dropped || budget[0]-- <= 0 || depth > 80 || !n.isVisibleToUser()) return false;
@@ -416,6 +431,7 @@ public final class ScreenService extends AccessibilityService {
         n.getBoundsInScreen(r);
         Box me = box(r);
         if (me.empty()) return false;
+        if (n.isScrollable()) list = me;
         int kids = n.getChildCount();
         boolean inside = false;
         if (kids > 0) {
@@ -427,7 +443,7 @@ public final class ScreenService extends AccessibilityService {
             }
             order.sort(java.util.Comparator.comparingInt(AccessibilityNodeInfo::getDrawingOrder));   // الأخير هو الأعلى
             for (AccessibilityNodeInfo c : order) {
-                inside |= walk(c, chain, window, pkg, covered, found, texts, leaves, budget, depth + 1);
+                inside |= walk(c, list, chain, window, pkg, covered, found, texts, leaves, budget, depth + 1);
             }
         }
         if (inside) return true;
@@ -441,7 +457,7 @@ public final class ScreenService extends AccessibilityService {
         Ink ink = ink(n, text, me, window);
         if (ink == null) { leaves.add(me); texts.add(me); return true; }
         Found f = new Found();
-        f.window = window; f.pkg = pkg; f.text = text; f.node = me;
+        f.window = window; f.pkg = pkg; f.text = text; f.node = me; f.at = n; f.list = list;
         f.ink = ink.rel == null ? me : new Box(me.l + ink.rel.l, me.t + ink.rel.t, me.l + ink.rel.r, me.t + ink.rel.b);
         f.seen = f.ink.clip(me);
         // سطر أكثر من ثلثه مخفيّ عند حافّة القائمة: لا يُقرأ، وترجمته شريط فوق ما يغطّيه (خانة بحث، شريط سفليّ).
@@ -657,7 +673,7 @@ public final class ScreenService extends AccessibilityService {
 
     /** + مرسوم، ~ مخفيّ لأنّه يتحرّك، - بلا ترجمة. adb shell dumpsys activity service com.omran.screenar — أرقام القياس، بها يُعرف الناقص والوميض لا بالظنّ. */
     @Override protected void dump(FileDescriptor fd, PrintWriter out, String[] args) {
-        out.println("shown=" + store.shown().size() + " visible=" + (view == null ? 0 : view.count()) + " touches=" + touches + " missing=" + missing.size() + " pending=" + (unmeasured + colorless) + " hidden=" + hidden + " misfit=" + misfit + " flickers=" + store.flickers
+        out.println("shown=" + store.shown().size() + " visible=" + (view == null ? 0 : view.count()) + " touches=" + touches + " announced=" + announced + " watched=" + (watcher == null ? 0 : watcher.seen) + " missing=" + missing.size() + " pending=" + (unmeasured + colorless) + " hidden=" + hidden + " misfit=" + misfit + " flickers=" + store.flickers
                 + " redraws=" + store.redraws + " scans=" + store.scans + " unreadable=" + unread
                 + " lastScanMs=" + scanMillis + " maxScanMs=" + maxScanMillis);
         out.println(book == null ? "not connected" : book.stats());

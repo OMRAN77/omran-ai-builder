@@ -68,6 +68,7 @@ public final class LabelStore {
             if (best.looksLike(f)) {
                 best.lastSeen = now;
                 best.style = f.style;   // الشكل نفسه والحالة تغيّرت (فُتح فوقه حوار): مراجعة اللون تتبع الحالة الجديدة
+                best.node = f.node; best.spot = f.spot; best.area = f.area;
                 next.add(best);
             }
             else { next.add(f); changed = true; }
