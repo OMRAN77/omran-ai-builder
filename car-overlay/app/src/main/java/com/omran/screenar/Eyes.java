@@ -53,6 +53,7 @@ final class Eyes {
     /** منذ متى والصفحة هي هي. */
     private long since;
     private int reads;
+    private long took;
     /** للشاشة: هل تعمل القراءة البصريّة على هذا الجهاز، وما وجدت. */
     static volatile String report = "";
 
@@ -83,7 +84,7 @@ final class Eyes {
 
     void touched(long at) { step = Math.min(step, 1); soon(at, 700); }
 
-    private void soon(long at, int wait) { due = Math.min(due, Math.max(lastLook + REST_MS, at + wait)); }
+    private void soon(long at, int wait) { due = Math.min(due, Math.max(lastLook + Math.max(REST_MS, took * 3), at + wait)); }
 
     /** قائمة تتحرّك: ما قُرئ فوقها من الصورة لا يمشي معها، فيزول ويُقرأ بعد وقوفها. */
     void moving(Flow f) {
@@ -127,7 +128,8 @@ final class Eyes {
             busy = false;
             held = null;
             long end = android.os.SystemClock.uptimeMillis();
-            due = end + GAPS[Math.min(step++, GAPS.length - 1)];
+            took = end - at;   // جهاز مشغول: الراحة بقدر التعب
+            due = end + Math.max(GAPS[Math.min(step++, GAPS.length - 1)], took * 3);
             reads++;
             if (!t.isSuccessful()) Log.w(Book.TAG, "eyes: " + t.getException());
             else if (mine != ticket) due = end + 200;

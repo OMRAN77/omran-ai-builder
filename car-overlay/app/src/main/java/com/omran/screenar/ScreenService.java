@@ -230,7 +230,13 @@ public final class ScreenService extends AccessibilityService {
                     if (view == null || w == null || scannedAt >= at) return;
                     view.show(new ArrayList<>());
                     hides++;
-                    w.post(() -> { if (scannedAt < at && store.clear(now())) { memory.clear(); pageAsked = true; publish(); request(0); } });
+                    w.post(() -> {
+                        boolean late = scannedAt < at;
+                        if (late && store.clear(now())) memory.clear();
+                        // إن انتهت القراءة بين الإخفاء وهذا السطر رجع ما قرأته الآن، لا مع القراءة التالية.
+                        publish();
+                        if (late) { pageAsked = true; request(0); }
+                    });
                 }, LabelStore.LOST_MS);
             }
         }

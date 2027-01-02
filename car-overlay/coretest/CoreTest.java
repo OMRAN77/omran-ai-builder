@@ -276,6 +276,8 @@ public class CoreTest {
         ok(top < 75 && bottom > 160 && top < (f.patch[Ground.COLS + 3] >> 16 & 255), "follows the gradient: " + top + " " + bottom);
         ok(f.like(ground(200, 40, (x, y) -> (41 + y * 3) << 16 | 0x2030)), "one step brighter is the same");
         ok(!f.like(ground(200, 40, (x, y) -> 0x202430)), "a banner over it is not");
+        ok(!f.wide, "white on a dim sky needs no box of its own");
+        ok(ground(200, 40, (x, y) -> x < 6 || x >= 206 ? 0xE0E0E0 : 0x202430).wide, "white Arabic wider than its dark pill over a bright picture keeps a box under it");
         f = ground(200, 40, (x, y) -> y < 6 ? 0xFFFFFF : 0x202430);
         ok(f.patch == null && f.background == 0xFF202430, "an icon right above the line is not a gradient");
         f = ground(200, 40, (x, y) -> x < 6 || x >= 206 ? 0x101010 : 0x283040);

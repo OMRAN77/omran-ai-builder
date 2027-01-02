@@ -16,7 +16,11 @@ public final class Ground {
     public final int background, color;
     public final int[] patch;
 
-    public Ground(int background, int color, int[] patch) { this.background = background; this.color = color; this.patch = patch; }
+    /** العربيّة أطول من أصلها وطرفها يقع على ما لا تُقرأ فوقه (صورة ساطعة، خارج زرّ داكن): الصندوق يمتدّ تحتها كلّها. */
+    public final boolean wide;
+
+    public Ground(int background, int color, int[] patch) { this(background, color, patch, false); }
+    public Ground(int background, int color, int[] patch, boolean wide) { this.background = background; this.color = color; this.patch = patch; this.wide = wide; }
 
     /**
      * @param px مستطيل مقروء مع هامشه، عرضه w وارتفاعه h، والمرسوم فيه hole.
@@ -48,16 +52,28 @@ public final class Ground {
     public static Ground of(int[] edges, int color, int base, int w, int h) {
         int flat = flat(edges);
         if (flat == 0 && !smooth(edges)) flat = nearest(edges, base);
-        if (flat != 0) return new Ground(flat, ColorSampler.readable(color, flat), null);
+        if (flat != 0) return new Ground(flat, ColorSampler.readable(color, flat), null, lost(edges, ColorSampler.readable(color, flat)));
         int[] p = patch(edges, w, h);
         if (p == null) return null;
         int mean = mean(p);
-        return new Ground(mean, ColorSampler.readable(color, mean), p);
+        return new Ground(mean, ColorSampler.readable(color, mean), p, lost(edges, ColorSampler.readable(color, mean)));
+    }
+
+    /** ما على طرفي السطر: ربعه أو أكثر لا تظهر عليه الحروف؟ */
+    private static boolean lost(int[] e, int color) {
+        int n = 0, bad = 0;
+        for (int i = 0; i < EDGES; i++) {
+            int x = i % COLS;
+            if (e[i] == 0 || i < 2 * COLS && x > 1 && x < COLS - 2) continue;
+            n++;
+            if (ColorSampler.contrast(color, e[i]) < 2.3f) bad++;
+        }
+        return bad * 4 >= n && bad > 1;
     }
 
     /** أقرب إلى ما نراه الآن من أن يُعاد رسمه؟ */
     public boolean like(Ground o) {
-        if (color != o.color || (patch == null) != (o.patch == null)) return false;
+        if (color != o.color || wide != o.wide || (patch == null) != (o.patch == null)) return false;
         if (patch == null) return !ColorSampler.differ(background, o.background);
         int far = 0;
         for (int i = 0; i < patch.length; i++) far += distance(patch[i], o.patch[i]);

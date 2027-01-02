@@ -24,7 +24,7 @@ scope() { # on allApps
   adb shell settings put secure accessibility_enabled 1; sleep 4
 }
 # ينتظر حتّى لا يبقى نصّ بلا ترجمة
-settled() { for _ in $(seq "${2:-20}"); do [ "$(field missing)" = 0 ] && [ "$(field pending)" = 0 ] && [ "$(field misfit)" = 0 ] && { [ -z "${3:-}" ] || dump | grep -qF "+ $3 =>"; } && [ "$(field shown)" -ge "$1" ] && return 0; sleep 1; done; fail "missing=$(field missing) pending=$(field pending) misfit=$(field misfit) want=${3:-} shown=$(field shown) (need >= $1)"; }
+settled() { for _ in $(seq "${2:-20}"); do [ "$(field missing)" = 0 ] && [ "$(field pending)" = 0 ] && [ "$(field misfit)" = 0 ] && { [ -z "${3:-}" ] || dump | grep -qF "+ $3 =>"; } && [ "$(field shown)" -ge "$1" ] && [ "$(field visible)" -ge $((($1+1)/2)) ] && return 0; sleep 1; done; fail "missing=$(field missing) pending=$(field pending) misfit=$(field misfit) want=${3:-} shown=$(field shown) visible=$(field visible) (need >= $1)"; }
 
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r demo/build/outputs/apk/debug/demo-debug.apk

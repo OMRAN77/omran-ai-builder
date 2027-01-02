@@ -98,7 +98,7 @@ final class Shapes {
             o.writeInt(g.size());
             for (Map.Entry<Long, Ground> e : g.entrySet()) {
                 Ground x = e.getValue();
-                o.writeLong(e.getKey()); o.writeInt(x.background); o.writeInt(x.color); o.writeBoolean(x.patch != null);
+                o.writeLong(e.getKey()); o.writeInt(x.background); o.writeInt(x.color); o.writeBoolean(x.wide); o.writeBoolean(x.patch != null);
                 if (x.patch != null) for (int c : x.patch) o.writeInt(c);
             }
         } catch (IOException e) {
@@ -125,9 +125,10 @@ final class Shapes {
             for (int n = i.readInt(); n > 0; n--) {
                 long key = i.readLong();
                 int bg = i.readInt(), fg = i.readInt();
+                boolean wide = i.readBoolean();
                 int[] p = i.readBoolean() ? new int[Ground.COLS * Ground.ROWS] : null;
                 for (int k = 0; p != null && k < p.length; k++) p[k] = i.readInt();
-                oldGrounds.put(key, new Ground(bg, fg, p));
+                oldGrounds.put(key, new Ground(bg, fg, p, wide));
             }
         } catch (IOException e) {
             Log.w(Book.TAG, "shapes: " + e);

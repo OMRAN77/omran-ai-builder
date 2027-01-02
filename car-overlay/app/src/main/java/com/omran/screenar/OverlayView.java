@@ -112,6 +112,7 @@ final class OverlayView extends View {
         clip(c, l, x, y);
         // يُغطّى مكان الأصل وحده: ما زاد من العربيّة عنه يقع على فراغ، والصندوق تحته يُرى فوق صورة أو حافّة بطاقة.
         Box ink = l.ink;
+        if (g != null && g.wide) ink = l.painted;
         rect.set(ink.l - 3 + x, ink.t - 1 + y - more, ink.r + 3 + x, ink.b + 1 + y + more);
         if (g != null && g.patch != null) {
             Bitmap b = patches.get(g);
