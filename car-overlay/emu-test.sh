@@ -4,6 +4,7 @@ set -euo pipefail
 OUT=${1:-out}; mkdir -p "$OUT"
 APP=com.omran.screenar; DEMO=com.omran.screenar.demo/.CarActivity
 fail() { echo "FAIL: $*"; adb exec-out screencap -p > "$OUT/fail.png"; dump; adb logcat -d | grep -E "ScreenAr|AndroidRuntime" | tail -60; exit 1; }
+trap 'echo "FAIL: stopped at line $LINENO"' ERR
 dump() { adb shell dumpsys activity service $APP/.ScreenService | tr -d '\r' | sed 's/^    //'; }   # dumpsys يزيح كلّ سطر أربع خانات
 field() { dump | grep -oE "(^| )$1=[^ ]+" | head -1 | cut -d= -f2; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; dump > "$OUT/$1.txt"; }
@@ -114,10 +115,15 @@ wait $R; sleep 2; settled 20
 
 echo "== a camera that Android says covers nothing"
 covers() { for _ in $(seq 8); do dump | grep -q "^  [+] Vehicle " && [ "$1" = no ] && return 0; dump | grep -q "^  [+] Vehicle " || [ "$1" = no ] || return 0; sleep 1; done; return 1; }
-adb shell am start -n $DEMO --es do camera; covers yes || fail "translations of the page hang over the camera"
-settled 1 20 "Front view"; shot 2e-camera; dump | grep -A3 "^covers"; dump | grep -qE "^  [+] (Vehicle|Lights|Blind Spot Detection) " && fail "translations of the page came back over the camera"
-adb shell am start -n $DEMO --es do close; covers no || fail "the page stayed English after the camera closed"; settled 20
-adb shell am start -n $DEMO --es do glass; sleep 1; settled 20 20 "Free drive"; sleep 5; dump | grep -A3 "^covers"; shot 2f-glass; dump | grep -q "^  [+] Vehicle " || fail "a clear window took the translations away"
+# مرّات: النافذة قد تظهر قبل أن تُجيب أندرويد، أو والصفحة تحتها لم تُرسم ترجمتها بعد.
+for wait in 0 0.4 3; do
+  adb shell am start -n $DEMO --es do camera; covers yes || fail "translations of the page hang over the camera"
+  settled 1 20 "Front view"; sleep 2; shot 2e-camera; grep -A3 "^covers" "$OUT/2e-camera.txt" || true
+  grep -qE "^  [+] (Vehicle|Lights|Blind Spot Detection) " "$OUT/2e-camera.txt" && fail "translations of the page came back over the camera"
+  adb shell am start -n $DEMO --es do close; covers no || fail "the page stayed English after the camera closed"; sleep $wait
+done
+settled 20
+adb shell am start -n $DEMO --es do glass; sleep 1; settled 20 20 "Free drive"; sleep 5; dump | grep -A3 "^covers" || true; shot 2f-glass; dump | grep -q "^  [+] Vehicle " || fail "a clear window took the translations away"
 adb shell am start -n $DEMO --es do close; sleep 1; settled 20
 
 echo "== scrolling"

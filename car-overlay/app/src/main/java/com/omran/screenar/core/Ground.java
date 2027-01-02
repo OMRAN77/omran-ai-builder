@@ -22,6 +22,9 @@ public final class Ground {
     public Ground(int background, int color, int[] patch) { this(background, color, patch, false); }
     public Ground(int background, int color, int[] patch, boolean wide) { this.background = background; this.color = color; this.patch = patch; this.wide = wide; }
 
+    /** إطار سطح بلون واحد. */
+    public static int[] flat(int color) { int[] e = new int[EDGES]; Arrays.fill(e, color | 0xFF000000); return e; }
+
     /**
      * @param px مستطيل مقروء مع هامشه، عرضه w وارتفاعه h، والمرسوم فيه hole.
      * @return ألوان الإطار: فوق ثمّ تحت (COLS لكلّ منهما)، ثمّ يسار ثمّ يمين (ROWS)؛ صفر لما وقع خارج الشاشة.

@@ -117,7 +117,7 @@ public final class ScreenService extends AccessibilityService {
 
     // ── نوافذ تغطّي أكثر ممّا يقول أندرويد
     /** نافذة ظهرت فوق ترجمات: ما كان تحتها، وما حوله قبل ظهورها. gap: أندرويد يقول إنّ بعضه ظاهر منها. hides: null = لم تحكم الصورة بعد. */
-    private static final class Cover { boolean gap; Box box; final List<Label> below = new ArrayList<>(); final List<int[]> before = new ArrayList<>(); Boolean hides; long born, next; String name; }
+    private static final class Cover { boolean gap; Box box; Region region; Set<Integer> above; final List<Label> below = new ArrayList<>(); final List<int[]> before = new ArrayList<>(); Boolean hides; long born, next; String name; }
     private final Map<Integer, Cover> covers = new HashMap<>();
     private Set<Integer> openWindows = new HashSet<>();
     /** ما كان معروضًا لحظة وصل خبر النوافذ: الإسقاط يسبق القراءة، فلا يُسأل عنه بعدها. */
@@ -423,10 +423,18 @@ public final class ScreenService extends AccessibilityService {
                 if (f.seen.h() < f.ink.h() - 2) l.clip = f.seen;
                 fresh.add(l);
             }
+            Flow went = null;
+            if (readMs > SMEAR_MS) {
+                went = watcher.active() != null ? watcher.active() : moving;
+                // سحبة بدأت ووقفت كلّها داخل القراءة نفسها، أو تحرّكت الآن والمراقب ينتظر جوابه.
+                if (went == null) for (Label l : store.shown()) if (l.flow != null && l.flow.still(now()) < readMs) { went = l.flow; break; }
+                if (went == null) went = slid(found);
+            }
+            boolean slid = went != null;
             // كلّ سطر إلى حيث هو الآن، المعروض والمقروء معًا، ثمّ تُقارن.
             Map<Flow, float[]> where = new HashMap<>();
             // قراءة بطيئة تحرّكت قائمتها وسطها، ولو بدأت وهي واقفة: كلّ صفّ قُرئ في لحظة أخرى، فلا يُؤخذ منها إلّا ما تؤكّده صفوف نعرف مكانها.
-            boolean smeared = partial != null && readMs > SMEAR_MS && partial.still(now()) < readMs;
+            boolean smeared = partial != null && slid;
             if (partial != null && (!resting || smeared)) {
                 if (!LabelStore.steady(fresh, store.shown(), partial) && smeared) fresh.clear();
                 if (smeared) { unmeasured++; request(0); }
@@ -442,11 +450,8 @@ public final class ScreenService extends AccessibilityService {
             fresh = place(fresh, where);
             unmeasured += read - fresh.size();   // ضاع أثر قائمتها وسط القراءة: تُقرأ من جديد حالًا
             // صفحة كاملة قُرئت ببطء وإصبع يسحب قائمتها: كلّ صفّ قُرئ في لحظة أخرى. يبقى منها ما كان، وتُقرأ وحدها بعد هذا فورًا.
-            Flow went = watcher.active() != null ? watcher.active() : moving;
-            // سحبة بدأت ووقفت كلّها داخل القراءة نفسها.
-            if (went == null) for (Label l : store.shown()) if (l.flow != null && l.flow.still(now()) < readMs) { went = l.flow; break; }
             Flow drag = partial != null ? null : went;
-            if (drag != null && readMs > SMEAR_MS) {
+            if (drag != null) {
                 fresh.removeIf(l -> l.flow == drag);
                 for (Label l : store.shown()) if (l.flow == drag) fresh.add(l);
                 unmeasured++;   // لا راحة قبل التالية
@@ -462,6 +467,8 @@ public final class ScreenService extends AccessibilityService {
                 missing = left;
                 remember(fresh, where);
                 store.update(fresh, texts, now());
+                // ظهرت والشاشة بلا ترجمات (أُخفيت للحظة)، ثمّ رجعت ترجمات ما تحتها: تُحسب عليها الآن قبل أن تُرى صورتها خلفيّةً لها.
+                for (Cover c : covers.values()) if (c.below.isEmpty() && now() - c.born < 5000) { long born = c.born; fill(c, store.shown()); if (c.below.isEmpty()) c.born = born; }
             }
             if (partial == null) eyes.page(front, keys(found, front), frontOurs, now());
             eyes.moving(partial != null ? partial : watcher.active());
@@ -598,6 +605,24 @@ public final class ScreenService extends AccessibilityService {
         return k;
     }
 
+    /** أوّل صفّ قُرئ وآخره: أما زالا حيث قُرئا؟ @return القائمة التي تحرّكت. */
+    private Flow slid(List<Found> found) {
+        Found first = null, last = null;
+        for (Found f : found) if (f.list != null) { if (first == null) first = f; last = f; }
+        for (Found f : new Found[]{first, last}) {
+            if (f == null) continue;
+            Rect r = new Rect();
+            try {
+                if (!asker.run(() -> Asker.ask(f.at::refresh))) return f.list;
+            } catch (RuntimeException e) {
+                return f.list;   // لا جواب الآن: لا دليل على مكانه
+            }
+            f.at.getBoundsInScreen(r);
+            if (Flow.shifted(f.node, box(r))) return f.list;
+        }
+        return null;
+    }
+
     /** ما قُرئ ولن يُترجم (اسم تطبيق، أو ينتظر المترجم)، ونوافذ تطبيقات خارج اختيار المالك: القراءة البصريّة تتركها. */
     private List<Box> kept(List<Found> found) {
         List<Box> out = new ArrayList<>(foreign);
@@ -670,27 +695,33 @@ public final class ScreenService extends AccessibilityService {
     }
 
     /** نافذة جديدة إطارها أوسع من مكان لمسها وتحتها ترجمات: تُسجَّل لتحكم الصورة. كاميرا فيها صورة حيّة تُعدّ مغطّية من الآن. */
-    private Cover cover(AccessibilityWindowInfo w, String pkg, Box root, Region region) {
+    private Cover cover(AccessibilityWindowInfo w, String pkg, Box root, Region region, Set<Integer> above) {
         Cover c = covers.get(w.getId());
         if (c != null) {
+            c.region = region;
             // أوّل ما تظهر يقول أندرويد إنّها تغطّي كلّ شيء، ثمّ يصل خبر ما يُلمس منها.
             if (!c.gap && gap(c, region)) { c.gap = true; c.next = now() + 300; if (c.hides != null) c.next += 500; }
             return c;
         }
         if (openWindows.isEmpty() || openWindows.contains(w.getId()) || w.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) return null;
         c = new Cover();
-        c.box = root; c.born = now(); c.next = c.born + 300; c.name = pkg;
-        for (Label l : now() - beforePageAt < 1500 ? beforePage : store.shown()) {
-            int x = (l.ink.l + l.ink.r) / 2, y = (l.ink.t + l.ink.b) / 2;
-            if (l.windowId == w.getId() || l.around == null || x < root.l || x >= root.r || y < root.t || y >= root.b) continue;
-            c.below.add(l);
-            c.before.add(l.around);
-        }
-        if (c.below.isEmpty()) return null;
+        c.box = root; c.name = pkg; c.region = region; c.above = new HashSet<>(above);
+        fill(c, now() - beforePageAt < 1500 ? beforePage : store.shown());
         if (picture != null && picture.w() * (long) picture.h() * 10 > root.w() * (long) root.h() * 6) { c.hides = true; c.next = c.born + 800; }
-        c.gap = gap(c, region);
         covers.put(w.getId(), c);
         return c;
+    }
+
+    /** ما تحتها من ترجمات وكيف كان حوله. سطر لم تره لقطة بعد: المتوقّع حوله لون خلفيّته. */
+    private void fill(Cover c, List<Label> shown) {
+        c.born = now(); c.next = c.born + 300;
+        for (Label l : shown) {
+            int x = (l.ink.l + l.ink.r) / 2, y = (l.ink.t + l.ink.b) / 2;
+            if (c.above.contains(l.windowId) || x < c.box.l || x >= c.box.r || y < c.box.t || y >= c.box.b) continue;
+            c.below.add(l);
+            c.before.add(l.around != null ? l.around : Ground.flat(l.background));
+        }
+        c.gap = gap(c, c.region);
     }
 
     private static boolean gap(Cover c, Region region) {
@@ -746,7 +777,7 @@ public final class ScreenService extends AccessibilityService {
         under = false;
         front = -1;
         foreign.clear();
-        Set<Integer> open = new HashSet<>();
+        Set<Integer> open = new HashSet<>(), met = new HashSet<>();
         for (AccessibilityWindowInfo w : windows) {
             if (w.getType() == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue;
             open.add(w.getId());
@@ -776,7 +807,8 @@ public final class ScreenService extends AccessibilityService {
                         bar = bar(w, region) && leaves.size() > from;
                         if (bar) for (Box b : leaves.subList(from, leaves.size())) if (b.w() * 4 < r.width()) covered.op(rect(b), Region.Op.UNION);
                     }
-                    cover = cover(w, pkg, box(r), region);
+                    cover = cover(w, pkg, box(r), region, open);
+                    met.add(w.getId());   // نافذة لم تُجب بعد تبقى جديدة، وإلّا لم يحكم عليها أحد أبدًا
                 }
             }
             if (!bar) covered.op(region, Region.Op.UNION);
@@ -784,7 +816,7 @@ public final class ScreenService extends AccessibilityService {
             if (!region.isEmpty()) above.add(box(region.getBounds()));
             under |= w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION;
         }
-        if (any) { openWindows = open; covers.keySet().retainAll(open); }
+        if (any) { openWindows = met; covers.keySet().retainAll(open); }
         return any;
     }
 

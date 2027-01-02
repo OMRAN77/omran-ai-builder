@@ -347,6 +347,10 @@ public class CoreTest {
         ok(Veil.hides(page, gray), "a camera that has not lit up yet");
         ok(Veil.hides(flat, photo), "a picture over a plain page");
         ok(!Veil.hides(flat, flatDim), "a plain page dimmed");
+        List<int[]> guess = new ArrayList<>();
+        for (int i = 0; i < page.size(); i++) guess.add(Ground.flat(0x12161D));
+        ok(Veil.hides(guess, photo), "a camera over lines no picture had seen yet");
+        ok(!Veil.hides(guess, guess), "the same page is not hidden");
         List<int[]> one = new ArrayList<>(page);
         one.set(0, photo.get(0));
         ok(!Veil.hides(page, one), "one line changed: the page is there");
