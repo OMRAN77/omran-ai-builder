@@ -66,6 +66,8 @@ public final class Flow {
     }
 
     public synchronized boolean active(long now) { return now - lastMove < SETTLE_MS; }
+    /** منذ متى وقفت. */
+    public synchronized long still(long now) { return now - lastMove; }
     public synchronized long lastSample() { return n == 0 ? 0 : t[n - 1]; }
 
     /** أغلب السطر داخل القائمة؟ */

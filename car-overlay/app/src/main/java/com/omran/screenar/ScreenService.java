@@ -128,6 +128,8 @@ public final class ScreenService extends AccessibilityService {
     private int night, unread, unmeasured, colorless, hidden, misfit, blind;
     private long inkLeft, inkAsked;
     private int slip;
+    /** أطول مدّة بقي فيها سطر بعيدًا عن نصّه بعد أن وقفت القائمة: هذا ما تراه العين، لا خطأ لحظة الوقوف. */
+    private long late;
     private final Map<String, Integer> inkTries = lru(1500);
     /** بداية آخر قراءة اكتملت — لحارس الترجمة العالقة. */
     private volatile long scannedAt;
@@ -382,7 +384,7 @@ public final class ScreenService extends AccessibilityService {
             if (partial != null) {
                 List<Label> back = memory.remove(partial);
                 if (back != null) { List<Label> all = new ArrayList<>(store.shown()); all.addAll(place(back, where)); store.replace(all); }
-                if (resting) { store.settle(fresh, partial, texts, now()); slip = Math.max(slip, store.slip); }
+                if (resting) { store.settle(fresh, partial, texts, now()); slip = Math.max(slip, store.slip); if (store.slip > 15) late = Math.max(late, partial.still(now())); }
                 else store.moving(fresh, partial, now());
             } else {
                 missing = left;
@@ -959,7 +961,7 @@ public final class ScreenService extends AccessibilityService {
     @Override protected void dump(FileDescriptor fd, PrintWriter out, String[] args) {
         if (BuildConfig.DEBUG && args != null && java.util.Arrays.asList(args).contains("lose")) watcher.lose();
         synchronized (trace) { for (String t : trace) out.println("  scan " + t); }
-        out.println("shown=" + store.shown().size() + " visible=" + (view == null ? 0 : view.count()) + " touches=" + touches + " announced=" + announced + " watched=" + (watcher == null ? 0 : watcher.seen) + " lost=" + (watcher == null ? 0 : watcher.lostTimes) + " crowded=" + crowded() + " missing=" + missing.size() + " pending=" + (unmeasured + colorless + opening.held) + " hidden=" + hidden + " misfit=" + misfit + " seen=" + (eyes == null ? 0 : eyes.count()) + " slip=" + slip + " flickers=" + store.flickers
+        out.println("shown=" + store.shown().size() + " visible=" + (view == null ? 0 : view.count()) + " touches=" + touches + " announced=" + announced + " watched=" + (watcher == null ? 0 : watcher.seen) + " lost=" + (watcher == null ? 0 : watcher.lostTimes) + " crowded=" + crowded() + " missing=" + missing.size() + " pending=" + (unmeasured + colorless + opening.held) + " hidden=" + hidden + " misfit=" + misfit + " seen=" + (eyes == null ? 0 : eyes.count()) + " slip=" + slip + " late=" + late + " flickers=" + store.flickers
                 + " redraws=" + store.redraws + " scans=" + store.scans + " unreadable=" + unread
                 + " lastScanMs=" + scanMillis + " maxScanMs=" + maxScanMillis);
         if (store.lastFlicker != null) out.println("  flicker " + store.lastFlicker);

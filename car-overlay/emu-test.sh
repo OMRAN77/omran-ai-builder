@@ -126,8 +126,8 @@ adb shell dumpsys activity service $APP/.ScreenService lose > /dev/null; sleep 2
 
 echo "== fast flings: everything known leaves the screen at once"
 for y in 9 9 9 2 9; do adb shell input swipe $((W*7/10)) $((H*y/10)) $((W*7/10)) $((H*(11-y)/10)) 60; sleep 0.3; done
-sleep 2; settled 20; echo "after flings: lost $(field lost), shown $(field shown), flickers $(field flickers), at rest a line was off by $(field slip)px at most"; shot 2d-flung
-[ "$(field slip)" -le 60 ] || fail "lines landed away from their text: $(field slip)px"
+sleep 2; settled 20; echo "after flings: lost $(field lost), shown $(field shown), flickers $(field flickers), at rest a line was off by $(field slip)px at most, put right within $(field late)ms"; shot 2d-flung
+[ "$(field late)" -le 1000 ] || fail "lines stayed away from their text for $(field late)ms"
 
 echo "== translations follow the list"
 # شاشة أصغر: رسّام المحاكي البرمجيّ لا يبلغ عشرة إطارات في الثانية على الكاملة، فيقيس الاختبار بطأه لا دقّتنا
