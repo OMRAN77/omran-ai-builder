@@ -170,6 +170,56 @@ public final class CarActivity extends Activity {
             TextView tab = text("Driver assistance", 16, 0xFF16181C);
             all.addView(tab, place(300, 100));
             setContentView(all);
+        } else if ("chinese".equals(what)) {
+            // صفحة إعدادات الملاحة في السيارة: صينيّة، وتحتها في النافذة نفسها خريطة بقي زرّها بين سطرين منها لا تحت أيّ نصّ
+            android.widget.FrameLayout all = new android.widget.FrameLayout(this);
+            TextView below = text("Feedback", 16, 0xFF16181C);
+            below.setBackgroundColor(0xFFDDE6EE);
+            all.addView(below, place(1000, 430));
+            android.widget.ScrollView page = new android.widget.ScrollView(this);
+            page.setBackgroundColor(0xFF12161D);
+            page.setFillViewport(true);
+            LinearLayout in = new LinearLayout(this);
+            in.setOrientation(LinearLayout.VERTICAL);
+            String[][] rows = {{"导航模式", "Driver assistance"}, {"路线偏好"}, {"智能推荐", "躲避拥堵", "不走高速", "高速优先"}, {"少收费", "速度最快", "大路优先"}, {"避开限行"},
+                    {"开启后避开限行道路"}, {"导航播报"}, {"详细播报", "简洁播报"}, {"前方桥上有两只大象"}, {"家", "公司", "设置", "路况", "更多"}, {"剩余12公里"}, {"绑定后，与您华为账号相关的搜索、收藏和导航记录将会被同步至高德账号"}};
+            for (String[] names : rows) {
+                LinearLayout row = new LinearLayout(this);
+                for (String name : names) {
+                    TextView t = text(name, 18, 0xFFF2F4F7);
+                    t.setPadding(18, 12, 18, 12);
+                    t.setBackgroundColor(names.length > 1 ? 0xFF3A4454 : 0);
+                    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    p.setMargins(12, 8, 12, 8);
+                    row.addView(t, p);
+                }
+                in.addView(row);
+            }
+            page.addView(in);
+            all.addView(page);
+            setContentView(all);
+        } else if ("float".equals(what)) {
+            // فقاعات المساعد الصوتيّ: تسبح ولا تقف أبدًا، وتحتها زرّ ثابت
+            android.widget.FrameLayout all = new android.widget.FrameLayout(this);
+            all.setBackgroundColor(0xFFCFE0F2);
+            String[] names = {"Enable Music", "Enable Karaoke", "Tell stories"};
+            TextView[] bubbles = new TextView[names.length];
+            for (int k = 0; k < names.length; k++) {
+                bubbles[k] = text(names[k], 18, 0xFF16181C);
+                bubbles[k].setBackgroundColor(0xFFE8F1FA);
+                bubbles[k].setPadding(40, 20, 40, 20);
+                all.addView(bubbles[k], place(300 + k * 420, 250 + k * 120));
+            }
+            all.addView(text("About", 18, 0xFF16181C), place(300, 800));
+            setContentView(all);
+            h.post(new Runnable() {
+                @Override public void run() {
+                    
+                    double t = android.os.SystemClock.uptimeMillis() / 1000.0;
+                    for (int k = 0; k < bubbles.length; k++) { bubbles[k].setTranslationX((float) (14 * Math.sin(t * 1.1 + k * 2))); bubbles[k].setTranslationY((float) (10 * Math.cos(t * 1.3 + k))); }
+                    if (bubbles[0].getRootView() == getWindow().getDecorView()) h.postDelayed(this, 16);
+                }
+            });
         } else if ("arabic".equals(what)) {
             LinearLayout all = new LinearLayout(this);
             all.setBackgroundColor(0xFF12161D);

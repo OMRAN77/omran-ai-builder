@@ -26,7 +26,27 @@ public final class TextRules {
             "Bahasa Indonesia", "Indonesia", "Italiano", "Latviešu", "Lietuviešu", "Eesti", "Bahasa Melayu", "Melayu", "Nederlands", "Norsk",
             "Polski", "Português", "Português (Brasil)", "Português (Portugal)", "Română", "Srpski (latinica)", "Slovenské", "Slovenčina",
             "Slovenščina", "Español", "Español (América)", "Svenska", "Türkçe", "O'zbek", "Tiếng Việt", "Android Auto", "Apple CarPlay",
-            "Dynaudio Stellar", "DiSound Cubix"));
+            "Dynaudio Stellar", "DiSound Cubix", "中文", "简体中文", "繁體中文", "繁体中文", "日本語", "简体", "繁體"));
+
+    /** لوحة سيّارة صينيّة: «粤B·12345». */
+    private static final Pattern PLATE = Pattern.compile("[\\u4E00-\\u9FFF][A-Z][·• ]?[A-Z0-9]{5,6}");
+
+    /** نصّ يُترجم: إنجليزيّ أو صينيّ. */
+    public static boolean isForeign(String s) { return isEnglish(s) || isChinese(s); }
+
+    /** فيه حرف صينيّ ولو واحدًا («家»)، بلا عربيّ ولا حروف يابانيّة أو كوريّة. */
+    public static boolean isChinese(String s) {
+        if (s == null || s.length() > MAX_LENGTH) return false;
+        boolean han = false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if ((c >= 0x0600 && c <= 0x06FF) || (c >= 0x3041 && c <= 0x30FA) || (c >= 0xAC00 && c <= 0xD7A3)) return false;
+            if (isHan(c)) han = true;
+        }
+        return han;
+    }
+
+    static boolean isHan(char c) { return c >= 0x3400 && c <= 0x9FFF; }
 
     /** فيه إنجليزيّ يستحقّ البحث؟ السطر الذي فيه حرف عربيّ مترجم أصلًا (ولو بقي فيه اسم علم). */
     public static boolean isEnglish(String s) {
@@ -43,6 +63,7 @@ public final class TextRules {
     /** بعد أن لا يجده القاموس: هل يُترك كما هو بدل أن تُفسده الترجمة الآليّة؟ */
     public static boolean keepAsIs(String s) {
         if (LINK.matcher(s).find() || LANGUAGES.contains(s.trim())) return true;
+        if (isChinese(s)) return PLATE.matcher(s.trim()).matches();
         String[] tokens = s.trim().split("[\\s,;:()\\[\\]|·•]+");
         int words = 0;
         for (String raw : tokens) {
@@ -75,6 +96,7 @@ public final class TextRules {
 
     /** الصياح يربك الترجمة الآليّة: «DRIVING ASSISTANCE» ← «Driving assistance». */
     public static String forMachine(String s) {
+        if (isChinese(s)) return s.trim().replaceAll("\\s+", " ");
         String t = s.trim().replaceAll("[ \\t\\u00A0]+", " ");
         boolean lower = false;
         for (int i = 0; i < t.length(); i++) if (Character.isLowerCase(t.charAt(i))) lower = true;

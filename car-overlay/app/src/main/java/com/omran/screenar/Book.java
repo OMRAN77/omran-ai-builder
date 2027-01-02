@@ -49,17 +49,14 @@ final class Book {
     private final Map<String, String> userRows = new LinkedHashMap<>(), machineRows = new LinkedHashMap<>();
     private final Set<String> asked = new HashSet<>(), refused = new HashSet<>();
     private final Map<String, Boolean> waiting = new LinkedHashMap<>();
-    private Translator engine;
-    private volatile boolean modelReady, downloading;
-    private long lastTry;
-    private String modelError;
+    private final Engine english = new Engine(TranslateLanguage.ENGLISH, "الترجمة من الإنجليزيّة"), chinese = new Engine(TranslateLanguage.CHINESE, "الترجمة من الصينيّة");
     Runnable onNew = () -> {};
 
     private Book(Context c) {
         app = c;
         prefs = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
         // إعدادات BYD أوّلًا ثمّ العامّ: إن تكرّر المصطلح فاز العامّ الذي يطابق مصطلحات السيّارات.
-        for (String name : new String[]{"byd-settings.tsv", "glossary.tsv"}) {
+        for (String name : new String[]{"byd-settings.tsv", "glossary.tsv", "chinese.tsv"}) {
             try (InputStream in = c.getAssets().open(name)) {
                 builtin.load(read(in));
             } catch (IOException e) {
@@ -72,18 +69,20 @@ final class Book {
 
     boolean on() { return prefs.getBoolean("on", true); }
     boolean allApps() { return prefs.getBoolean("allApps", false); }
-    boolean modelReady() { return modelReady; }
+    boolean modelReady() { return english.ready && chinese.ready; }
 
     /** العربيّة إن عُرفت، وإلّا null ويُطلب من المترجم الآليّ. keep=false: نصّ خاصّ (إشعار) لا يُكتب على القرص. */
     synchronized String translate(String en, boolean keep) {
         String ar = user.find(en);
         if (ar != null) return ar;
         // اسم تطبيق ركّبه المالك اسم علم: «Telegram» لا «برقيّة». العامّ منه («Maps») من القاموس.
-        if (names.contains(Glossary.key(en))) return builtin.exact(en);
+        // والمكتوب بالصينيّة يُترجم كغيره: تركه كما هو لا يُفهم.
+        boolean zh = TextRules.isChinese(en);
+        if (!zh && names.contains(Glossary.key(en))) return builtin.exact(en);
         ar = builtin.find(en);
         if (ar != null) return ar;
         if (TextRules.keepAsIs(en)) return null;
-        if (readNames() && names.contains(Glossary.key(en))) return null;
+        if (!zh && readNames() && names.contains(Glossary.key(en))) return null;
         ar = machine.find(en);
         if (ar != null) return ar;
         String k = Glossary.key(en) + (Glossary.hasNumber(en) ? en : "");
@@ -91,7 +90,7 @@ final class Book {
         return null;
     }
 
-    synchronized boolean keeps(String en) { return TextRules.keepAsIs(en) || names.contains(Glossary.key(en)); }
+    synchronized boolean keeps(String en) { return TextRules.keepAsIs(en) || (!TextRules.isChinese(en) && names.contains(Glossary.key(en))); }
 
     private final java.util.Set<String> names = new java.util.HashSet<>();
     private long namesRead;
@@ -111,45 +110,57 @@ final class Book {
         return true;
     }
 
-    /** يُستدعى عند الاتّصال بالخدمة ومن الشاشة: يبدأ تنزيل ملفّ اللغة أو يعيد محاولته كلّ دقيقة. */
+    /** مترجم آليّ للغة واحدة، بملفّه وحالته: تعثّر الصينيّ لا يوقف الإنجليزيّ. */
+    private final class Engine {
+        final String from, name;
+        Translator client;
+        volatile boolean ready, downloading;
+        long lastTry;
+        volatile String error;
+
+        Engine(String from, String name) { this.from = from; this.name = name; }
+
+        void download(boolean force) {
+            long now = System.currentTimeMillis();
+            if (ready || downloading || (!force && now - lastTry < 60_000)) return;
+            lastTry = now;
+            downloading = true;
+            error = null;
+            if (client == null) client = Translation.getClient(new TranslatorOptions.Builder()
+                    .setSourceLanguage(from).setTargetLanguage(TranslateLanguage.ARABIC).build());
+            Task<Void> t = client.downloadModelIfNeeded(new DownloadConditions.Builder().build());
+            t.addOnSuccessListener(Runnable::run, v -> {
+                synchronized (Book.this) { ready = true; downloading = false; }
+                Log.i(TAG, "model ready: " + from);
+                pump();
+            }).addOnFailureListener(Runnable::run, e -> {
+                synchronized (Book.this) { downloading = false; error = String.valueOf(e.getMessage()); }
+                Log.w(TAG, "model " + from + ": " + e);
+            });
+        }
+
+        String state() { return name + ": " + (ready ? "جاهزة" : downloading ? "ينزّل ملفّها (نحو 30 ميغا، مرّة واحدة)…" : "ملفّها لم ينزل بعد" + (error == null ? "" : " — " + error)); }
+    }
+
+    /** يُستدعى عند كلّ نصّ جديد: يترجم ما جهز ملفّه، ويبدأ تنزيل الناقص أو يعيد محاولته كلّ دقيقة. */
     synchronized void pump() {
-        if (!modelReady) { download(false); return; }
-        List<Map.Entry<String, Boolean>> batch = new ArrayList<>(new LinkedHashMap<>(waiting).entrySet());
-        waiting.clear();
-        for (Map.Entry<String, Boolean> e : batch) {
-            String en = e.getKey();
-            engine.translate(TextRules.forMachine(en))
-                    .addOnSuccessListener(Runnable::run, ar -> learned(en, ar, e.getValue()))
-                    .addOnFailureListener(Runnable::run, x -> { Log.w(TAG, "translate: " + x); forget(en); });
+        for (Map.Entry<String, Boolean> e : new ArrayList<>(new LinkedHashMap<>(waiting).entrySet())) {
+            String src = e.getKey();
+            Engine engine = TextRules.isChinese(src) ? chinese : english;
+            if (!engine.ready) { engine.download(false); continue; }
+            waiting.remove(src);
+            engine.client.translate(TextRules.forMachine(src))
+                    .addOnSuccessListener(Runnable::run, ar -> learned(src, ar, e.getValue()))
+                    .addOnFailureListener(Runnable::run, x -> { Log.w(TAG, "translate: " + x); forget(src); });
         }
     }
 
-    synchronized void download(boolean force) {
-        long now = System.currentTimeMillis();
-        if (modelReady || downloading || (!force && now - lastTry < 60_000)) return;
-        lastTry = now;
-        downloading = true;
-        modelError = null;
-        if (engine == null) {
-            engine = Translation.getClient(new TranslatorOptions.Builder()
-                    .setSourceLanguage(TranslateLanguage.ENGLISH).setTargetLanguage(TranslateLanguage.ARABIC).build());
-        }
-        Task<Void> t = engine.downloadModelIfNeeded(new DownloadConditions.Builder().build());
-        t.addOnSuccessListener(Runnable::run, v -> {
-            synchronized (this) { modelReady = true; downloading = false; }
-            Log.i(TAG, "model ready");
-            pump();
-        }).addOnFailureListener(Runnable::run, e -> {
-            synchronized (this) { downloading = false; modelError = String.valueOf(e.getMessage()); }
-            Log.w(TAG, "model: " + e);
-        });
-    }
+    synchronized void download(boolean force) { english.download(force); chinese.download(force); }
 
     String modelState() {
-        if (modelReady) return "الترجمة الآليّة جاهزة وتعمل بلا إنترنت";
-        if (downloading) return "ينزّل ملفّ اللغة العربيّة (نحو 30 ميغا، مرّة واحدة)…";
-        return "ملفّ اللغة لم ينزل بعد — وصّل السيارة بالإنترنت واضغط «نزّل». القاموس يعمل بدونه."
-                + (modelError == null ? "" : "\n" + modelError);
+        if (modelReady()) return "الترجمة الآليّة جاهزة وتعمل بلا إنترنت (إنجليزيّ وصينيّ)";
+        return english.state() + "\n" + chinese.state()
+                + (english.downloading || chinese.downloading ? "" : "\nوصّل السيارة بالإنترنت واضغط «نزّل». القاموس يعمل بدونها.");
     }
 
     private synchronized void forget(String en) { asked.remove(Glossary.key(en) + (Glossary.hasNumber(en) ? en : "")); }
@@ -189,7 +200,7 @@ final class Book {
 
     synchronized String stats() {
         return "builtin=" + builtin.size() + " machine=" + machineRows.size() + " user=" + userRows.size()
-                + " waiting=" + waiting.size() + " model=" + modelReady + " error=" + modelError;
+                + " waiting=" + waiting.size() + " model=" + english.ready + " chinese=" + chinese.ready + " error=" + english.error + "/" + chinese.error;
     }
 
     // ── القرص

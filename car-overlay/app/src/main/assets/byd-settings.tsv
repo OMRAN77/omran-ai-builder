@@ -82,7 +82,7 @@ Privacy management	إدارة الخصوصية
 Background process limit	حد عمليات الخلفية
 App pereference settings	إعدادات تفضيلات التطبيق
 App info	معلومات التطبيق
-Application	التطبيق
+Application	التطبيقات
 App	التطبيقات
 Assist & voice input	المساعدة والإدخال الصوتي
 The assistant app will be able to read all info related to the apps used in the system. This includes all info on screen and in-app	سيتمكّن تطبيق المساعد من قراءة كل المعلومات المتعلقة بالتطبيقات المستخدمة في النظام، بما فيها كل ما يظهر على الشاشة وداخل التطبيقات
@@ -623,7 +623,7 @@ Checking	جارٍ التحقّق
 * requires network connection	* يحتاج إلى اتصال بالشبكة
 Default language	اللغة الافتراضية
 Uninstall for all users	إلغاء التثبيت لكل المستخدمين
-Air pressure	ضغط الهواء
+Air pressure	الضغط الجوّي
 Distance/ Fuel Consumption	المسافة / استهلاك الوقود
 Multimedia system does not support this operation	نظام الوسائط المتعددة لا يدعم هذه العملية
 Usage access	الوصول إلى الاستخدام

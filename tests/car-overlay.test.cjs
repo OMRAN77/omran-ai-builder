@@ -27,7 +27,7 @@ test('منطق منع الوميض والتموضع والألوان والقا�
 
 test('القاموس: كلّ سطر زوج، عربيّته عربيّة، بلا تكرار، وعدد الأرقام محفوظ', () => {
   const seen = new Set();
-  for (const line of ['glossary.tsv', 'byd-settings.tsv'].flatMap((f) => read('assets', f).trim().split('\n'))) {
+  for (const line of ['glossary.tsv', 'byd-settings.tsv', 'chinese.tsv'].flatMap((f) => read('assets', f).trim().split('\n'))) {
     if (line.startsWith('##')) continue;
     const [en, ar, extra] = line.split('\t');
     assert.ok(en && ar && extra === undefined, line);

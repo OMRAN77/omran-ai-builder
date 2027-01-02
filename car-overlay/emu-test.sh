@@ -122,6 +122,23 @@ echo "== a page opened over another in the same window"
 adb shell am start -n $DEMO --es do over; sleep 1; settled 1 20 "Driver assistance"; sleep 2; shot 3d-over
 dump | grep -qE "^  [+] Feedback " && fail "a covered button was translated over the page that covers it"
 
+echo "== a Chinese page over a map that stayed underneath"
+for _ in $(seq 90); do dump | grep -q "chinese=true" && break; sleep 2; done
+dump | grep -q "chinese=true" || fail "Chinese model not downloaded"
+adb shell am start -n $DEMO --es do chinese; sleep 1; settled 20 30 "导航模式"; sleep 2; settled 20; shot 3e-chinese
+dump | grep "^  [+] "
+for t in 路线偏好 避开限行 家 剩余12公里 前方桥上有两只大象; do dump | grep -qE "^  [+] $t => .*[ء-ي]" || fail "still Chinese: $t"; done
+dump | grep -qE "^  [+] Feedback " && fail "a button of the map below was translated between the lines of the page above"
+
+echo "== text that floats and never rests"
+adb shell am start -n $DEMO --es do float; sleep 1
+for t in "About" "Enable Music" "Enable Karaoke" "Tell stories"; do
+  for _ in $(seq 12); do dump | grep -q "^  [+] $t =>" && break; sleep 1; done
+  dump | grep -q "^  [+] $t =>" || fail "floating text stayed English: $t"
+done
+f0=$(field flickers); sleep 4; echo "floating 4s: flickers $f0 -> $(field flickers), maxScanMs $(field maxScanMs)"; [ "$(field flickers)" = "$f0" ] || fail "floating text blinks"
+shot 3f-float
+
 echo "== Arabic page: nothing may stay behind"
 adb shell am start -n $DEMO --es do arabic; sleep 2
 dump | grep -qE "^  [+-] (Lane|Driving)" && fail "label stuck on an Arabic page"

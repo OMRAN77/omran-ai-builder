@@ -622,7 +622,7 @@ Charging stations	محطات الشحن
 Not charging	لا يتم الشحن
 Fully charged	مشحونة بالكامل
 Fast charging	الشحن السريع
-Discharging	تفريغ الشحن
+Discharging	تزويد الطاقة
 Discharge	تفريغ الشحن
 Discharging limit	حد التفريغ
 External discharge	التفريغ الخارجي
@@ -735,7 +735,7 @@ On - # apps have access to location	مفعّل - # تطبيقات تصل إلى 
 ## ── من شاشة سيارة المالك
 App Manager	مدير التطبيقات
 Phone Link	ربط الهاتف
-Various Themes	السمات
+Various Themes	المظاهر
 Scene Mode	أوضاع المشهد
 Smart IoT	الأجهزة الذكيّة
 Albums	ألبوم الصور
@@ -753,3 +753,80 @@ Predictive Range Based on Current Energy Consumption	المدى المتوقّع
 Reset and Fault Report	إعادة الضبط والإبلاغ عن الأعطال
 Restore Settings	استعادة الإعدادات
 Restore factory settings and clear user data	استعادة إعدادات المصنع ومسح بيانات المستخدم
+## ── ممّا ظهر في فيديو السيارة بترجمة آليّة خاطئة أو بلا ترجمة
+Common	عام
+Commonly used	الأكثر استخدامًا
+Sound Feedback	التنبيه الصوتي
+Audio feedback	التنبيه الصوتي
+Feedback	ملاحظات
+System Key Sound	صوت أزرار النظام
+System key tone	صوت أزرار النظام
+System key tones	صوت أزرار النظام
+Close (distance)	قريب
+Closer	أقرب
+Closest	الأقرب
+Near	قريب نسبيًّا
+Far	بعيد
+Farther	أبعد
+Farthest	الأبعد
+Light beam height distance	مدى شعاع الإضاءة
+Beam height distance	مدى شعاع الإضاءة
+Headlight beam height	ارتفاع شعاع المصابيح
+Toll lane	مسار بوّابة الرسوم
+Manual lane	المسار اليدوي
+ETC lane	مسار الدفع الآلي ETC
+Speed limit offset	فارق حدّ السرعة
+Offset	الفارق
+Fixed	ثابت
+Assertive	حازم
+Conservative	متحفّظ
+Target speed = current road speed limit + fixed offset	السرعة المستهدفة = حدّ سرعة الطريق الحالي + الفارق الثابت
+Target speed = current road speed limit + percent offset	السرعة المستهدفة = حدّ سرعة الطريق الحالي + فارق النسبة المئويّة
+Prioritize efficiency	الأولويّة للكفاءة
+When this is on, your vehicle will respond more intelligently to real-time road conditions	عند تفعيله تتجاوب سيارتك بذكاء أكبر مع حالة الطريق لحظة بلحظة
+When this is on, your vehicle will respond more intelligently to real-world road conditions	عند تفعيله تتجاوب سيارتك بذكاء أكبر مع حالة الطريق الفعليّة
+Free drive	القيادة الحرّة
+Free drive mode	وضع القيادة الحرّة
+Automatically enter free drive mode	الدخول تلقائيًّا في وضع القيادة الحرّة
+Re-center	إعادة التوسيط
+Recenter	إعادة التوسيط
+Re-centre	إعادة التوسيط
+Recentre	إعادة التوسيط
+Every Day	كلّ يوم
+Everyday	كلّ يوم
+Scheduled departure	المغادرة المجدولة
+Charge to limit	الشحن حتى الحدّ
+Enable Music	تشغيل الموسيقى
+Enable Karaoke	تشغيل الكاريوكي
+News	الأخبار
+Tell stories	احكِ قصصًا
+Tell me a story	احكِ لي قصّة
+Schedule reminder	التذكير بالمواعيد
+Multi-vehicle connectivity	ربط عدّة سيّارات
+Eco mode enabled	فُعّل الوضع الاقتصادي
+Sport mode enabled	فُعّل الوضع الرياضي
+Normal mode enabled	فُعّل الوضع العادي
+Comfort mode enabled	فُعّل الوضع المريح
+Snow mode enabled	فُعّل وضع الثلج
+Roll angle	زاوية الميل الجانبي
+Pitch angle	زاوية الميل الأمامي
+Body posture	وضعيّة السيارة
+Body attitude	وضعيّة السيارة
+Vehicle attitude	وضعيّة السيارة
+Vehicle posture	وضعيّة السيارة
+Wheel status	حالة الإطارات
+Wheel state	حالة الإطارات
+Off-road information	معلومات الطرق الوعرة
+Off-road info	معلومات الطرق الوعرة
+Altitude	الارتفاع
+Sunrise	الشروق
+Sunset	الغروب
+Crawl	الزحف
+Wading	خوض المياه
+U-turn	الدوران في المكان
+Tank turn	الدوران في المكان
+Compass turn	الدوران في المكان
+Fan	المروحة
+Lo	أدنى
+Hi	أقصى
+Refrigerator	الثلّاجة

@@ -20,6 +20,7 @@ public class CoreTest {
         motion();
         glossary(a[0]);
         flicker();
+        opening();
         colors();
         placement();
         System.out.println("core ok: " + n);
@@ -27,7 +28,10 @@ public class CoreTest {
 
     static void rules() {
         for (String s : new String[]{"Settings", "Lane keeping assist", "Off", "Tire pressure 36 psi"}) ok(TextRules.isEnglish(s), s);
-        for (String s : new String[]{"الإعدادات", "تفعيل Bluetooth", "23", "°C", "设置", ""}) ok(!TextRules.isEnglish(s), s);
+        for (String s : new String[]{"الإعدادات", "تفعيل Bluetooth", "23", "°C", ""}) ok(!TextRules.isEnglish(s), s);
+        for (String s : new String[]{"设置", "家", "去公司 12分钟", "WLAN设置"}) ok(TextRules.isChinese(s) && TextRules.isForeign(s) && !TextRules.keepAsIs(s), "chinese " + s);
+        for (String s : new String[]{"Settings", "الإعدادات 设置", "ひらがな設定", "설정 中", "23", ""}) ok(!TextRules.isChinese(s), "not chinese " + s);
+        ok(TextRules.keepAsIs("简体中文") && TextRules.keepAsIs("粤B·12345"), "a language name and a number plate stay");
         for (String s : new String[]{"45 km/h", "230V", "12.5 kWh/100km", "36 psi", "ESP", "V2L", "BYD", "iPhone", "LC0CE4CB1R0123456", "https://byd.com", "a@b.com", "5G", "10:30 AM", "80%"})
             ok(TextRules.keepAsIs(s), "keep " + s);
         for (String s : new String[]{"Lane keeping assist", "Charging", "Tire pressure 36 psi", "DRIVE", "Auto-hold", "Keep 50 km/h limit"}) ok(!TextRules.keepAsIs(s), "translate " + s);
@@ -132,6 +136,34 @@ public class CoreTest {
         eq(real.find("Couldn’t connect"), "تعذّر الاتصال", "curly apostrophe");
         eq(real.find("Please turn off BOSS exclusive mode and try again"), "يرجى إيقاف الوضع الحصري BOSS والمحاولة مرة أخرى", "byd file");
         eq(real.find("Lane Keeping Assist"), "المساعدة في البقاء بالمسار", "real entry");
+
+        // ما ظهر صينيًّا في فيديو السيارة
+        real.load(new String(Files.readAllBytes(Paths.get(file).resolveSibling("chinese.tsv")), "UTF-8"));
+        for (String z : new String[]{"导航模式", "路线偏好", "智能推荐", "躲避拥堵", "不走高速", "高速优先", "少收费", "速度最快", "大路优先", "避开限行", "开启后避开限行道路", "导航播报", "详细播报", "简洁播报",
+                "点击登录华为账号", "我的爱车", "设置车牌、避开限行", "添加", "绑定", "绑定微信账号", "绑定高德账号", "搜索目的地", "家", "公司", "点击设置", "设置", "路况", "更多", "北"})
+            ok(real.find(z) != null && TextRules.hasArabic(real.find(z)), "car page: " + z);
+        eq(real.find("设 置 ："), "الإعدادات:", "spaces and a wide colon");
+        eq(real.find("限速１２０"), "حدّ السرعة 120", "wide digits");
+        eq(real.find("剩余12公里"), "المتبقّي 12 كم", "a value without a space");
+        eq(real.find("蓝牙：已关闭"), "بلوتوث: إيقاف", "parts with Chinese punctuation");
+        eq(real.find("回家，避开拥堵。"), "إلى المنزل، تجنّب الازدحام.", "two phrases");
+        eq(real.find("蓝牙，香蕉"), null, "half a Chinese translation is refused");
+        eq(real.find("已连接到香蕉和苹果还有很多水果"), null, "a long unknown phrase is not a device name");
+    }
+
+    /** صفحة تنزلق إلى مكانها: لا تُرسم وهي تتحرّك، ولا تُحبس إلى الأبد. */
+    static void opening() {
+        Opening o = new Opening();
+        List<Label> none = new ArrayList<>();
+        ok(o.ready(Arrays.asList(at("A", "أ", 0, 40), at("B", "ب", 0, 140)), none, true, 0).isEmpty() && o.held == 2, "a page that just appeared waits");
+        ok(o.ready(Arrays.asList(at("A", "أ", 0, 20), at("B", "ب", 0, 120)), none, false, 100).isEmpty(), "still sliding");
+        ok(o.ready(Arrays.asList(at("A", "أ", 0, 0), at("B", "ب", 0, 100)), none, false, 200).isEmpty(), "just arrived");
+        List<Label> there = o.ready(Arrays.asList(at("A", "أ", 0, 0), at("B", "ب", 0, 100)), none, false, 300);
+        ok(there.size() == 2 && o.held == 0, "at rest: drawn");
+        ok(o.ready(Arrays.asList(at("A", "أ", 0, 0), at("B", "ب", 0, 100), at("C", "ج", 0, 200)), there, false, 400).size() == 3, "a new line on a page already shown does not wait");
+        o = new Opening();
+        int y = 0; long t = 0;
+        while (o.ready(Arrays.asList(at("A", "أ", 0, y += 9)), none, t == 0, t).isEmpty()) ok((t += 100) < 1000, "a page that never stops is drawn anyway");
     }
 
     static void flicker() {

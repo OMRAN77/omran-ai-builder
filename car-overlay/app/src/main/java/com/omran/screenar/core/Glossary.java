@@ -9,13 +9,16 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * قاموس «إنجليزيّ ← عربيّ». الأرقام قوالب: «Level 3» يطابق «level #» فلا تُترجم كلّ درجة حرارة من جديد
+ * قاموس «إنجليزيّ أو صينيّ ← عربيّ». الأرقام قوالب: «Level 3» يطابق «level #» فلا تُترجم كلّ درجة حرارة من جديد
  * (ترجمة جديدة لكلّ رقم = وميض كلّ ثانية).
  */
 public final class Glossary {
     private static final Pattern NUM = Pattern.compile("[0-9]+(?:[.,:][0-9]+)*");
     private static final Pattern VALUE = Pattern.compile("(\\D*[A-Za-z:])\\s+(\\(?[<>~≈+-]?[0-9][0-9.,:]*\\s?\\S{0,8})");
-    private static final Pattern SPLIT = Pattern.compile("\\s*(?:\\n|: | · | • | \\| | - | – | / |, )\\s*");
+    /** الصينيّ لا يفصل الاسم عن قيمته: «剩余12公里». */
+    private static final Pattern VALUE_ZH = Pattern.compile("([^0-9]*[\\u3400-\\u9FFF])\\s*[:：]?\\s*([<>~≈+-]?[0-9][0-9.,:]*\\s?\\S{0,8})");
+    private static final Pattern SPLIT = Pattern.compile("\\s*(?:\\n|: | · | • | \\| | - | – | / |, |[，、；：。|])\\s*");
+    private static final Pattern HAN_SPACE = Pattern.compile("(?<=[\\u3400-\\u9FFF])\\s+|\\s+(?=[\\u3400-\\u9FFF])");
 
     private static final Pattern TWICE = Pattern.compile("(?<![\\u0600-\\u06FF])([\\u0600-\\u06FF]{2,})(?:\\s+\\1)+(?![\\u0600-\\u06FF])");
 
@@ -37,12 +40,15 @@ public final class Glossary {
         f.p = Pattern.compile(re + "\\s*(?:\\.{1,3}|…|:)?", Pattern.CASE_INSENSITIVE);
         f.ar = ar;
         for (String w : literal.toString().split("[^A-Za-z']+")) if (!w.isEmpty()) f.words++;
+        int han = 0;
+        for (int i = 0; i < literal.length(); i++) if (TextRules.isHan(literal.charAt(i))) han++;
+        f.words += han / 2;   // الكلمة الصينيّة حرفان غالبًا
         forms.add(f);
     }
     public synchronized void remove(String en) { map.remove(key(en)); }
     public synchronized int size() { return map.size(); }
 
-    /** سطر لكلّ زوج: إنجليزيّ، جدولة، عربيّ. السطر الذي يبدأ بـ## تعليق. */
+    /** سطر لكلّ زوج: أصل، جدولة، عربيّ. السطر الذي يبدأ بـ## تعليق. */
     public void load(String tsv) {
         for (String line : tsv.split("\\r?\\n")) {
             int tab = line.indexOf('\t');
@@ -53,8 +59,16 @@ public final class Glossary {
 
     public static String key(String s) {
         String k = s.replace('\u00A0', ' ').replace('\u2011', '-').replace('\u2019', '\'').replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
+        if (TextRules.isChinese(k)) k = HAN_SPACE.matcher(half(k)).replaceAll("");
         k = NUM.matcher(k).replaceAll("#");
-        return k.replaceAll("\\s*(?:\\.{1,3}|…|:|!)$", "");
+        return k.replaceAll("\\s*(?:\\.{1,3}|…+|:|!|。)$", "");
+    }
+
+    /** علامات الكتابة الصينيّة العريضة («：！１２») بنظيرتها العاديّة. */
+    private static String half(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) { char c = s.charAt(i); b.append(c >= 0xFF01 && c <= 0xFF5E ? (char) (c - 0xFEE0) : c); }
+        return b.toString();
     }
 
     /** الجملة كما هي وحدها، بلا تركيب. */
@@ -72,6 +86,11 @@ public final class Glossary {
             String head = lookup(v.group(1));
             if (head != null) return head + " " + ltr(v.group(2));
         }
+        if (TextRules.isChinese(s)) {
+            v = VALUE_ZH.matcher(s.trim());
+            String head = v.matches() ? lookup(v.group(1)) : null, tail = head == null ? null : part(v.group(2).trim());
+            if (tail != null) return head + " " + (TextRules.hasArabic(tail) ? tail : ltr(tail));
+        }
         Matcher m = SPLIT.matcher(s.trim());
         List<String> out = new ArrayList<>();
         int from = 0;
@@ -82,7 +101,7 @@ public final class Glossary {
             if (p == null) return null;
             if (!p.equals(src.substring(from, m.start()))) any = true;
             out.add(p);
-            out.add(m.group().equals(", ") ? "، " : m.group());
+            out.add(joint(m.group()));
             from = m.end();
         }
         if (from == 0) return null;
@@ -90,7 +109,12 @@ public final class Glossary {
         if (last == null) return null;
         if (!last.equals(src.substring(from))) any = true;
         out.add(last);
-        return any ? String.join("", out) : null;
+        return any ? String.join("", out).trim() : null;
+    }
+
+    private static String joint(String mark) {
+        String t = mark.trim();
+        return mark.equals(", ") || t.equals("，") || t.equals("、") ? "، " : t.equals("；") ? "؛ " : t.equals("：") ? ": " : t.equals("。") ? ". " : mark;
     }
 
     private synchronized String form(String s) {
@@ -106,7 +130,7 @@ public final class Glossary {
                 String v = m.group(g++);
                 String t = c == '#' ? v : part(v);
                 // اسم جهاز أو شبكة يبقى كما هو، بشرط جملة واضحة حوله؛ «Open the door slowly» ليست «Open *».
-                if (t == null && f.words >= 2 && v.split(" ").length <= 4) t = v;
+                if (t == null && f.words >= 2 && v.split(" ").length <= 4 && !(TextRules.isChinese(v) && v.length() > 8)) t = v;
                 sb = t == null ? null : sb.append(c == '*' && !TextRules.hasArabic(t) ? ltr(t) : t);
             }
             if (sb != null) return sb.toString();
@@ -121,14 +145,14 @@ public final class Glossary {
         if (p.isEmpty()) return p;
         String t = lookup(p);
         if (t != null) return t;
-        return !TextRules.isEnglish(p) || TextRules.keepAsIs(p) ? p : null;
+        return !TextRules.isForeign(p) || TextRules.keepAsIs(p) ? p : null;
     }
 
     private synchronized String lookup(String s) {
         String ar = map.get(key(s));
         if (ar == null) return null;
         if (ar.indexOf('#') >= 0) {
-            Matcher m = NUM.matcher(s);
+            Matcher m = NUM.matcher(half(s));
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < ar.length(); i++) {
                 if (ar.charAt(i) == '#') { if (!m.find()) return null; sb.append(m.group()); }
@@ -137,7 +161,7 @@ public final class Glossary {
             ar = sb.toString();
         }
         String t = s.trim();
-        if (t.endsWith(":")) ar += ":";
+        if (t.endsWith(":") || t.endsWith("：")) ar += ":";
         else if (t.endsWith("...") || t.endsWith("…")) ar += "…";
         return ar;
     }
