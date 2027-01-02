@@ -107,3 +107,21 @@ test('٥. (مراجعة النقض) دمجان متتاليان: النطاق ع
   assert.match(await run(head, prev), /✓ المِجسّ: نشرة أحدث تحوي الالتزام/, 'الأحدث يحوي الدمج');
   assert.match(await run(prev, head), /✗ المِجسّ من نشرة أخرى/, 'الأقدم لا يحويه');
 });
+
+/* v-smoke-vercel-only: بيئة جسر Railway اسمها «miraculous-passion / production» فطابقت شرط «production»، ورابط نشرتها لوحة التحكّم
+   لا التطبيق — فكان كلّ دمج يترك فحص smoke أحمر دائمًا. الشرط يُقيَّم هنا كما يُقيّمه GitHub على الأحداث كما وصلت فعلًا. */
+test('smoke.yml: يفحص نشرة إنتاج التطبيق، ولا يفحص نشرة الجسر على Railway ولا المعاينة ولا النشرة الجارية', () => {
+  const yml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'smoke.yml'), 'utf8');
+  const cond = yml.match(/\n {4}if: >-\n((?: {6}.*\n)+)/)[1].replace(/\s+/g, ' ').trim();
+  const low = (v) => (typeof v === 'string' ? v.toLowerCase() : v); // مقارنة النصوص في GitHub لا تفرّق بين الحالات
+  const js = cond.replace(/([\w.]+) (==|!=) ('[^']*')/g, (_, a, op, b) => 'low(' + a + ') ' + op + '= low(' + b + ')');
+  const runs = (github) => !!new Function('github', 'low', 'contains', 'return (' + js + ');')(github, low, (a, b) => String(a || '').toLowerCase().includes(b.toLowerCase()));
+  const ev = (login, environment, state) => ({ event_name: 'deployment_status', event: { deployment: { creator: { login } }, deployment_status: { state: state || 'success', environment } } });
+  assert.equal(runs(ev('vercel[bot]', 'Production')), true, 'إنتاج Vercel يُفحص');
+  assert.equal(runs(ev('vercel[bot]', 'Production – omran-ai-builder')), true, 'اسم البيئة حين يُربط أكثر من مشروع');
+  assert.equal(runs(ev('railway-app[bot]', 'miraculous-passion / production')), false, 'جسر Railway ليس التطبيق');
+  assert.equal(runs(ev('vercel[bot]', 'Preview')), false);
+  assert.equal(runs(ev('vercel[bot]', 'Production', 'pending')), false);
+  const manual = ev('', ''); manual.event_name = 'workflow_dispatch';
+  assert.equal(runs(manual), true, 'التشغيل اليدويّ يبقى');
+});
