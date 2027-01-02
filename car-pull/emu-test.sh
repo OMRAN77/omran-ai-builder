@@ -24,7 +24,7 @@ adb shell "echo مرحبا > '/sdcard/Download/خريطة السيارة.txt'; m
 
 echo "== first run asks for the files permission"
 adb logcat -c; adb shell am start -W -n $APP/.MainActivity >/dev/null; sleep 3; shot 0-permission
-tap "Allow" || fail "no permission dialog"
+tap "Allow\$" || fail "no permission dialog"
 await "scan apps=" 180; sleep 1; log | grep scan; shot 1-ready
 
 echo "== Wi-Fi"
@@ -54,7 +54,7 @@ open; log | grep scan
 tap "انسخ إلى فلاشة" || fail "no USB button"; sleep 4; shot 4-usb
 if log | grep -q "needs the picker"; then
   echo "through the system folder picker"
-  tap "USE THIS FOLDER" || fail "picker"; sleep 2; tap "ALLOW" || fail "picker allow"
+  tap "USE THIS FOLDER" || fail "picker"; sleep 2; tap "ALLOW\$" || fail "picker allow"
 else echo "written directly"; fi
 await "end copied=" 400; sleep 1; shot 5-usb-end; log | tail -5
 V=$(adb shell sm list-volumes public | tr -d '\r' | awk 'END{print $NF}')
