@@ -104,7 +104,7 @@ public final class ScreenService extends AccessibilityService {
     private boolean under;
     private long publishedAt, lastShot, scanMillis, maxScanMillis;
     private int night, unread, unmeasured, colorless, hidden, misfit, blind;
-    private long inkDeadline;
+    private long inkLeft, inkAsked;
     private final Map<String, Integer> inkTries = lru(1500);
     /** بداية آخر قراءة اكتملت — لحارس الترجمة العالقة. */
     private volatile long scannedAt;
@@ -284,7 +284,8 @@ public final class ScreenService extends AccessibilityService {
         solid.clear();
         pages.clear();
         ends.clear();
-        inkDeadline = start + (page ? PAGE_INK : INK_BUDGET);   // صفحة جديدة: تظهر ترجمتها معًا لا سطرًا سطرًا
+        inkLeft = page ? PAGE_INK : INK_BUDGET;
+        inkAsked = 0;   // صفحة جديدة: تظهر ترجمتها معًا لا سطرًا سطرًا
         List<Found> found = new ArrayList<>();
         List<Box> texts = new ArrayList<>(), leaves = new ArrayList<>();
         boolean readable;
@@ -594,11 +595,14 @@ public final class ScreenService extends AccessibilityService {
         k = new Ink();
         k.lines = 1;
         // كلّ قياس نداء ينتظر خيط واجهة التطبيق الآخر: حصّة محدودة لكلّ قراءة، والباقي في التي تليها.
-        if (now() > inkDeadline) { unmeasured++; return null; }
+        // الوقت وقت القياس وحده لا وقت قراءة الشجرة، وواحد على الأقلّ كلّ مرّة: تطبيق مشغول بحركته كان يأكلها فلا يُترجم منه شيء.
+        if (inkLeft <= 0 && inkAsked > 0) { unmeasured++; return null; }
         int tries = inkTries.merge(key, 1, Integer::sum);
         // من لم يُجب مرّتين يُسأل قراءة ويُترك قراءة، فلا يأكل وحده حصّة من بعده.
         if (tries > 2 && tries % 2 == 0) { if (tries < 12) unmeasured++; return null; }
         boolean sure = false, passing = false;
+        long asked = now();
+        inkAsked++;
         Bundle args = new Bundle();
         args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, 0);
         args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, n.getText() == null ? 0 : n.getText().length());
@@ -626,6 +630,7 @@ public final class ScreenService extends AccessibilityService {
                 }
             }
         }
+        inkLeft -= now() - asked;
         // عنصر يدعم القياس ولم يُجب بعد (النصّ يُبنى أو يتحرّك): نعيد. ومن لا يدعمه نقبل حدوده من أوّل مرّة.
         boolean supported = n.getAvailableExtraData().contains(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY);
         // ومن لا يُجيب أبدًا حروفه خارج الظاهر (أيقونة تحتها اسم مخفيّ): حدوده هي الأيقونة، فلا نرسم فوقها.
