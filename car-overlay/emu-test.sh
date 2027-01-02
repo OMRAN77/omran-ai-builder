@@ -34,6 +34,7 @@ adb shell pm list packages | grep -q com.google.android.gms && echo "note: GMS p
 scope true true
 
 echo "== language model"
+adb logcat -d | grep -A12 "FATAL EXCEPTION" | grep -q "$APP" && fail "the service crashed at start"
 for _ in $(seq 90); do dump | grep -q "model=true" && break; sleep 2; done
 dump | sed -n 1,3p
 dump | grep -q "model=true" || fail "model not downloaded"

@@ -16,7 +16,7 @@ public final class Glossary {
     private static final Pattern NUM = Pattern.compile("[0-9]+(?:[.,:][0-9]+)*");
     private static final Pattern VALUE = Pattern.compile("(\\D*[A-Za-z:])\\s+(\\(?[<>~≈+-]?[0-9][0-9.,:]*\\s?\\S{0,8})");
     /** الصينيّ لا يفصل الاسم عن قيمته: «剩余12公里». */
-    private static final Pattern VALUE_ZH = Pattern.compile("([^0-9]*[\\u3400-\\u9FFF])\\s*[:：]?\\s*([<>~≈+-]?[0-9][0-9.,:]*\\s?\\S{0,8})");
+    private static final Pattern VALUE_ZH = Pattern.compile("([^0-9]*[\\u3400-\\u9FFF])\\s*[：:]?\\s*([<>~≈+-]?[0-9][0-9.,:]*\\s?\\S{0,8})");
     private static final Pattern SPLIT = Pattern.compile("\\s*(?:\\n|: | · | • | \\| | - | – | / |, |[，、；：。|])\\s*");
     private static final Pattern HAN_SPACE = Pattern.compile("(?<=[\\u3400-\\u9FFF])\\s+|\\s+(?=[\\u3400-\\u9FFF])");
 

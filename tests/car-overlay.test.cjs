@@ -38,6 +38,12 @@ test('القاموس: كلّ سطر زوج، عربيّته عربيّة، بل�
   }
 });
 
+test('التعابير النمطيّة يقبلها أندرويد: «[:» عنده بداية اسم صنف، فيسقط التطبيق عند التشغيل وجافا الحاسوب تقبلها', () => {
+  for (const f of fs.readdirSync(path.join(MAIN, 'java', 'com', 'omran', 'screenar', 'core'))) {
+    assert.doesNotMatch(read('java', 'com', 'omran', 'screenar', 'core', f), /\[:/, f);
+  }
+});
+
 test('تطبيق عاديّ: الإنترنت وحده، ولا ضغط نيابة عن السائق، ولا صلاحيّة نظام، ولا سرّ في الورك فلو', () => {
   const perms = [...read('AndroidManifest.xml').matchAll(/uses-permission[^>]*permission\.([A-Z_]+)/g)].map((m) => m[1]).sort();
   assert.deepStrictEqual(perms, ['ACCESS_NETWORK_STATE', 'INTERNET']);
