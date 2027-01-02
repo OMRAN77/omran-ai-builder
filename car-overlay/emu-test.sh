@@ -101,6 +101,9 @@ print(f"{name}: list drew {len(pos)} frames; {len(groups)} drags, {len(err)} mov
 sys.exit(err[len(err)//2] > limit or err[len(err)*9//10] > limit * 4)
 PY
 }
+echo "== a list whose track was lost is translated again"
+adb shell dumpsys activity service $APP/.ScreenService lose > /dev/null; sleep 2; settled 20; echo "lost $(field lost), shown $(field shown)"
+
 echo "== fast flings: everything known leaves the screen at once"
 for y in 9 9 9 2 9; do adb shell input swipe $((W*7/10)) $((H*y/10)) $((W*7/10)) $((H*(11-y)/10)) 60; sleep 0.3; done
 sleep 2; settled 20; echo "after flings: lost $(field lost), shown $(field shown), flickers $(field flickers)"; shot 2d-flung

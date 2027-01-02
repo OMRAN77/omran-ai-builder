@@ -70,6 +70,9 @@ final class Watcher {
     /** قائمة لا تقول إنّها تُمرَّر، عرفناها حين تحرّكت. */
     boolean isList(int window, Box area) { return learned.contains(window + "|" + area); }
 
+    /** للاختبار: يفقد أثر كلّ القوائم كما يحدث مع سحبة خاطفة. */
+    void lose() { handler.post(() -> { for (Flow f : flows.values()) f.lost = true; lostTimes++; listener.changed(); }); }
+
     Flow active() {
         Flow f = active;
         return f != null && f.active(now()) ? f : null;

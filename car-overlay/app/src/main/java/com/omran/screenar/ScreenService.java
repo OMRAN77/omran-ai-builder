@@ -474,18 +474,22 @@ public final class ScreenService extends AccessibilityService {
             list = watcher.flow(window, me);
             list.node = n; list.pkg = pkg; list.under = under;
             if (partial == null) list.over = above.toArray(new Box[0]);
+            // تحرّكت منذ بدأنا: صفوفها التي سبق جلبها مع ما قبلها صارت قديمة.
+            if (watcher.seen != seenThen && Build.VERSION.SDK_INT >= 33) { seenThen = watcher.seen; clearCache(); }
         }
         int kids = n.getChildCount();
         boolean inside = false;
         if (kids > 0) {
             Box[] chain = {me, up[0], up.length > 1 ? up[1] : up[0]};
             List<AccessibilityNodeInfo> order = new ArrayList<>(kids);
+            Map<AccessibilityNodeInfo, Long> times = new java.util.IdentityHashMap<>();   // كلّ صفّ بلحظة قراءته هو، لا لحظة آخر إخوته
             for (int i = 0; i < kids; i++) {
                 AccessibilityNodeInfo c = child(n, i);
-                if (c != null) order.add(c);
+                if (c != null) { order.add(c); times.put(c, stamp); }
             }
             order.sort(java.util.Comparator.comparingInt(AccessibilityNodeInfo::getDrawingOrder));   // الأخير هو الأعلى
             for (AccessibilityNodeInfo c : order) {
+                stamp = times.get(c);
                 inside |= walk(c, list, chain, window, pkg, covered, found, texts, leaves, budget, depth + 1);
             }
         }
@@ -534,7 +538,8 @@ public final class ScreenService extends AccessibilityService {
         long asked = now();
         AccessibilityNodeInfo c = partial != null && Build.VERSION.SDK_INT >= 33
                 ? n.getChild(i, AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST | AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE) : n.getChild(i);
-        if (now() - asked > 1) stamp = now();
+        long got = now();
+        if (got - asked > 1) stamp = got - (got - asked) / 2;
         return c;
     }
 
@@ -737,6 +742,7 @@ public final class ScreenService extends AccessibilityService {
 
     /** + مرسوم، ~ مخفيّ لأنّه يتحرّك، - بلا ترجمة. adb shell dumpsys activity service com.omran.screenar — أرقام القياس، بها يُعرف الناقص والوميض لا بالظنّ. */
     @Override protected void dump(FileDescriptor fd, PrintWriter out, String[] args) {
+        if (BuildConfig.DEBUG && args != null && java.util.Arrays.asList(args).contains("lose")) watcher.lose();
         out.println("shown=" + store.shown().size() + " visible=" + (view == null ? 0 : view.count()) + " touches=" + touches + " announced=" + announced + " watched=" + (watcher == null ? 0 : watcher.seen) + " lost=" + (watcher == null ? 0 : watcher.lostTimes) + " missing=" + missing.size() + " pending=" + (unmeasured + colorless) + " hidden=" + hidden + " misfit=" + misfit + " flickers=" + store.flickers
                 + " redraws=" + store.redraws + " scans=" + store.scans + " unreadable=" + unread
                 + " lastScanMs=" + scanMillis + " maxScanMs=" + maxScanMillis);
