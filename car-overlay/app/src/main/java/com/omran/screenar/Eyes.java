@@ -176,7 +176,7 @@ final class Eyes {
             s.label = x;
             s.since = at;
             s.edges = ScreenService.edges(shot, x.painted);
-            x.ground = Ground.of(s.edges, style[1], x.painted.w(), x.painted.h());
+            x.ground = Ground.of(s.edges, style[1], style[0], x.painted.w(), x.painted.h());
             // سقط قبل قليل وعاد كما هو: خلفيّته هي التي تتحرّك، فلا يُسقط بها ثانية.
             s.lively = dropped.containsKey(x.original + ink.t / 24);
             sights.add(s);

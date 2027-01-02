@@ -403,6 +403,7 @@ public final class ScreenService extends AccessibilityService {
                 Set<String> open = new HashSet<>();
                 for (Found f : noStyle) { open.add(f.style); waits.putIfAbsent(f.style, now()); }
                 waits.keySet().retainAll(open);
+                scannedAt = start;
                 // ما يراه المالك ولا يقوله أندرويد يُقرأ من الصورة، بعد أن يُرسم كلّ ما نعرفه.
                 boolean calm = on == null && noStyle.isEmpty() && unmeasured == 0 && opening.held == 0;
                 long look = eyes.wants(calm, now());
@@ -410,7 +411,6 @@ public final class ScreenService extends AccessibilityService {
                 else if (look > 0 && look < Long.MAX_VALUE) request(look);
                 lastBoxes = boxes;
                 colorless = noStyle.size();
-                scannedAt = start;
                 if (unmeasured > 0) request(0);
                 if (store.holding) request(LabelStore.GRACE_MS / 2);
                 if (opening.held > 0) request(Opening.STILL_MS);
@@ -485,7 +485,7 @@ public final class ScreenService extends AccessibilityService {
         if (clean == null) return;
         for (Label x : news) {
             if (x.ground != null || x.flow != null && x.flow.active(now()) || !cleanFor.contains(x.style)) continue;
-            Ground g = Ground.of(edges(clean, x.painted), x.color, x.painted.w(), x.painted.h());
+            Ground g = Ground.of(edges(clean, x.painted), x.color, x.background, x.painted.w(), x.painted.h());
             if (g == null || g.color != x.color) continue;
             x.ground = g;
             grounds.put(where(x.style, x.ink), g);
@@ -851,6 +851,13 @@ public final class ScreenService extends AccessibilityService {
 
     /** لقطة واحدة لعملين: لون سطر جديد من حروفه قبل تغطيتها، ومراجعة ما رُسم بلون ما حوله. */
     private void shoot(List<Found> list, List<Label> shown, List<Box> kept) {
+        long fresh = publishedAt + 130 - now();
+        if (list.isEmpty() && fresh > 0) {
+            // رسمنا الآن: تُنتظر وصلته إلى الشاشة لا القراءة التالية، فصفحة فيها رقم يتبدّل كلّ ثانية ترسم في كلّ قراءة ولا يأتي دورها أبدًا.
+            long of = scannedAt;
+            work.postDelayed(() -> { if (scannedAt == of && publishedAt + 120 < now()) shoot(list, shown, kept); }, fresh);
+            return;
+        }
         List<Found> still = new ArrayList<>();
         for (Found f : list) {
             Box b = lastBoxes.get(f.window + "|" + f.style + "|" + f.ink.t / 8);
@@ -915,7 +922,7 @@ public final class ScreenService extends AccessibilityService {
             Box p = l.painted;
             if (p == null || !visible.contains(l)) continue;
             checked.add(mark(l));
-            Ground g = Ground.of(edges(soft, p), l.color, p.w(), p.h()), was = l.ground != null ? l.ground : new Ground(l.background, l.color, null);
+            Ground g = Ground.of(edges(soft, p), l.color, l.ground != null ? l.ground.background : l.background, p.w(), p.h()), was = l.ground != null ? l.ground : new Ground(l.background, l.color, null);
             if (g == null) continue;
             String key = mark(l);
             // لون الحروف لا يتبدّل إلّا إن صار غير مقروء.

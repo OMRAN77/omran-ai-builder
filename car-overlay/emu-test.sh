@@ -141,7 +141,13 @@ adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settl
 
 echo "== dialog"
 adb shell am start -n $DEMO --es do dialog; settled 4 30 "Restore factory settings"; sleep 2
-settled 4; shot 3-dialog
+settled 4; sleep 3; shot 3-dialog
+python3 - "$OUT/3-dialog.png" <<'PY' || fail "the page behind the dialog kept its old colour in boxes"
+import subprocess, sys
+px = subprocess.run(["ffmpeg", "-v", "error", "-i", sys.argv[1], "-vf", "crop=450:640:0:40,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+bright = sum(28 <= p <= 48 for p in px) / max(1, len(px))
+print(f"undimmed behind the dialog: {bright:.2%}"); sys.exit(not px or bright > 0.02)
+PY
 # فتح وإغلاق متكرّر: لا يبقى لون التعتيم على الصفحة بعد إغلاقه
 for _ in 1 2 3; do adb shell input keyevent BACK; sleep 1; adb shell am start -n $DEMO --es do dialog >/dev/null; sleep 2; done
 adb shell input keyevent BACK; sleep 2; settled 20 10
@@ -169,7 +175,7 @@ dump | grep -qE "^  [+-] (Lane|Driving)" && fail "label stuck on an Arabic page"
 shot 4-arabic
 
 echo "== a page seen before the restart is Arabic at once"
-adb shell am start -n $DEMO; sleep 2; settled 20; sleep 9
+adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settled 20; sleep 9
 adb shell run-as $APP ls -l files/shapes.bin || fail "measurements were not saved"
 scope true true; dump | grep -qE "^  \+ Blind Spot" || fail "the page did not come back"
 adb logcat -d | grep -E "ScreenAr *:.*(shapes|eyes)" | tail -5

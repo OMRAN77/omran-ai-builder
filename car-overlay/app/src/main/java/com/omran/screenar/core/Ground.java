@@ -10,7 +10,7 @@ public final class Ground {
     public static final int COLS = 10, ROWS = 4, EDGES = 2 * (COLS + ROWS);
     /** الإطار المقروء حول المستطيل: يبدأ بعد بكسلين (حافّة منعّمة) وعرضه أربعة. */
     public static final int MARGIN = 6;
-    private static final int GAP = 2, SAME = 12, JUMP = 80, STRAY = 60;
+    private static final int GAP = 2, SAME = 12, JUMP = 80, STRAY = 60, CORNER = 40;
 
     /** لون واحد (المتوسّط إن كان تدرّجًا)، ولون الحروف عليه، والرقعة أو null. */
     public final int background, color;
@@ -38,9 +38,10 @@ public final class Ground {
         return e;
     }
 
-    /** @param color لون الحروف المرغوب. @return null إن لم يُقرأ شيء. */
-    public static Ground of(int[] edges, int color, int w, int h) {
+    /** @param color لون الحروف المرغوب. @param base خلفيّة الحروف كما عُرفت قبلًا. @return null إن لم يُقرأ شيء. */
+    public static Ground of(int[] edges, int color, int base, int w, int h) {
         int flat = flat(edges);
+        if (flat == 0 && !smooth(edges)) flat = nearest(edges, base);
         if (flat != 0) return new Ground(flat, ColorSampler.readable(color, flat), null);
         int[] p = patch(edges, w, h);
         if (p == null) return null;
@@ -65,6 +66,26 @@ public final class Ground {
         long r = 0, g = 0, b = 0;
         for (int c : seen) if (distance(c, mid) <= SAME) { same++; r += c >> 16 & 255; g += c >> 8 & 255; b += c & 255; }
         return same * 4 >= seen.length * 3 ? rgb(r / same, g / same, b / same) : 0;
+    }
+
+    /**
+     * التدرّج متّصل عند الأركان: آخر الحافّة العليا بلون أوّل الحافّة اليمنى. أمّا أيقونة فوق السطر، أو ترجمة أعرض من زرّها،
+     * فحافّة منها تخالف جارتيها: سطحان متجاوران، لا رقعة تخلط بينهما.
+     */
+    static boolean smooth(int[] edges) {
+        int[] e = edges.clone();
+        for (int[] side : new int[][]{{0, COLS}, {COLS, COLS}, {2 * COLS, ROWS}, {2 * COLS + ROWS, ROWS}}) clean(e, side[0], side[1], 0);
+        int left = 2 * COLS, right = left + ROWS;
+        int[][] corners = {{0, left}, {COLS - 1, right}, {COLS, left + ROWS - 1}, {2 * COLS - 1, right + ROWS - 1}};
+        for (int[] c : corners) if (e[c[0]] != 0 && e[c[1]] != 0 && distance(e[c[0]], e[c[1]]) > CORNER) return false;
+        return true;
+    }
+
+    /** السطح الذي تحت الحروف من بين ما حولها. */
+    private static int nearest(int[] edges, int base) {
+        int best = 0;
+        for (int c : edges) if (c != 0 && (best == 0 || distance(c, base) < distance(best, base))) best = c;
+        return best;
     }
 
     /** كلّ خانة من أقرب الإطار إليها: القريب أثقل. */
