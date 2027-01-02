@@ -34,6 +34,7 @@ jobs:
       - name: تسريع المحاكي
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo apt-get install -y -q ffmpeg >/dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -46,6 +47,9 @@ jobs:
           working-directory: car-overlay
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: ./emu-test.sh out
+      - if: always()
+        name: اللقطات في السجلّ (لمن لا يصل إلى مخزن المرفقات)
+        run: for f in out/*.png; do echo "IMG-BEGIN $(basename "$f")"; base64 -w 3000 "$f"; echo "IMG-END"; done
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: car-overlay-shots, path: car-overlay/out, if-no-files-found: ignore }

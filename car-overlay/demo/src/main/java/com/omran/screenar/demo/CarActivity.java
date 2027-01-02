@@ -16,7 +16,7 @@ import android.widget.Switch;
 import android.widget.TextView;
 
 /**
- * شاشة إعدادات سيارة وهميّة: قائمة تعيد استعمال صفوفها، رقم يتغيّر عشر مرّات في الثانية، وقائمة تعيد بناء نفسها كلّ ثانية
+ * شاشة إعدادات سيارة وهميّة: قائمة تعيد استعمال صفوفها، رقم يتغيّر مرّتين في الثانية، وقائمة تعيد بناء نفسها كلّ ثانية
  * (أسوأ حالة للوميض)، ونصوص بعضها في القاموس وبعضها للترجمة الآليّة وبعضها عربيّ أصلًا. ‎--es do dialog|page‎ يبدّل المشهد.
  */
 public final class CarActivity extends Activity {
@@ -78,8 +78,8 @@ public final class CarActivity extends Activity {
         h.post(new Runnable() {
             @Override public void run() {
                 clock.setText("Outside temperature " + (20 + n++ % 15) + " °C");
-                if (n % 10 == 0) adapter.notifyDataSetChanged();
-                h.postDelayed(this, 100);
+                if (n % 2 == 0) adapter.notifyDataSetChanged();
+                h.postDelayed(this, 500);
             }
         });
         act(getIntent());

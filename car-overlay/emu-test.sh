@@ -7,6 +7,14 @@ fail() { echo "FAIL: $*"; adb exec-out screencap -p > "$OUT/fail.png"; dump; adb
 dump() { adb shell dumpsys activity service $APP/.ScreenService | tr -d '\r'; }
 field() { dump | grep -oE "(^| )$1=[^ ]+" | head -1 | cut -d= -f2; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; dump > "$OUT/$1.txt"; }
+# جزء ثابت من الشاشة عبر إطارات التسجيل: كم إطارًا اختلف عن المعتاد؟ هذا الوميض كما تراه العين، لا كما يعدّه التطبيق.
+blink() { # ملفّ x y w h
+  ffmpeg -v error -i "$1" -vf "crop=$4:$5:$2:$3,format=gray" -f rawvideo - | python3 -c "
+import sys
+n=$4*$5; d=sys.stdin.buffer.read(); f=[d[i:i+n] for i in range(0,len(d)-n+1,n)]
+ref=f[len(f)//2]; bad=[i for i,x in enumerate(f) if sum(abs(a-b) for a,b in zip(x,ref))/n>6]
+print(len(f),len(bad),bad[:20])"; }
+box() { dump | grep -F "+ $1 =>" | head -1 | sed -E 's/.*\[([0-9]+),([0-9]+) ([0-9]+),([0-9]+)\].*/\1 \2 \3 \4/'; }
 scope() { # on allApps
   adb shell am force-stop $APP
   adb shell "run-as $APP mkdir -p shared_prefs; echo '<map><boolean name=\"on\" value=\"$1\" /><boolean name=\"allApps\" value=\"$2\" /></map>' | run-as $APP sh -c 'cat > shared_prefs/settings.xml'"
@@ -15,12 +23,12 @@ scope() { # on allApps
   adb shell settings put secure accessibility_enabled 1; sleep 4
 }
 # ينتظر حتّى لا يبقى نصّ بلا ترجمة
-settled() { for _ in $(seq "${2:-20}"); do [ "$(field missing)" = 0 ] && [ "$(field shown)" -ge "$1" ] && return 0; sleep 1; done; fail "missing=$(field missing) shown=$(field shown) (need >= $1)"; }
+settled() { for _ in $(seq "${2:-20}"); do [ "$(field missing)" = 0 ] && [ "$(field pending)" = 0 ] && [ "$(field shown)" -ge "$1" ] && return 0; sleep 1; done; fail "missing=$(field missing) pending=$(field pending) shown=$(field shown) (need >= $1)"; }
 
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r demo/build/outputs/apk/debug/demo-debug.apk
 adb shell settings put system accelerometer_rotation 0
-adb shell settings put system user_rotation 1
+adb shell wm size 1920x1080; adb shell wm density 240   # مقاس شاشة السيارة
 adb shell pm list packages | grep -q com.google.android.gms && echo "note: GMS present" || echo "no Google services on this image"
 scope true true
 
@@ -37,12 +45,16 @@ f0=$(field flickers); s0=$(field scans)
 adb shell screenrecord --time-limit 8 /sdcard/idle.mp4; adb pull /sdcard/idle.mp4 "$OUT/idle.mp4" >/dev/null
 echo "idle 8s: scans $s0 -> $(field scans), flickers $f0 -> $(field flickers), maxScanMs $(field maxScanMs)"
 [ "$(field flickers)" = "$f0" ] || fail "flicker while idle"
+[ $(( $(field scans) - s0 )) -ge 12 ] || fail "too few reads to prove anything"
+read -r A B C D < <(box "Blind Spot Detection"); read -r FR BAD WHERE < <(blink "$OUT/idle.mp4" "$A" "$B" $((C-A)) $((D-B)))
+echo "recorded frames $FR, frames where the translated line changed: $BAD $WHERE"
+[ "$BAD" = 0 ] || fail "visible blink"
 settled 10 5
 
 echo "== touch goes through the translation"
-read -r X Y < <(dump | grep -F '+ Blind Spot Detection =>' | head -1 | sed -E 's/.*\[([0-9]+),([0-9]+) ([0-9]+),([0-9]+)\].*/\1 \2 \3 \4/' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
-adb shell input tap "$X" "$Y"; sleep 2
-dump | grep -q "Taps 1" || fail "tap at $X,$Y was lost"
+adb shell input tap $(((A+C)/2)) $(((B+D)/2))
+for _ in $(seq 10); do sleep 1; dump | grep -q "Taps 1" && break; done
+dump | grep -q "Taps 1" || fail "tap was lost"
 
 echo "== scrolling"
 read -r W H < <(adb exec-out screencap -p | python3 -c "import sys,struct;d=sys.stdin.buffer.read(32);print(*struct.unpack('>II',d[16:24]))")
