@@ -236,5 +236,13 @@ public class CoreTest {
         Box c = Placement.room(new Box(210, 10, 390, 50), new Box(210, 10, 390, 50), parent, Label.CENTER, Arrays.asList(sw));
         eq(c.l + c.r, 600, "stays centred");
         ok(c.r <= 492, "centre respects neighbour");
+        // «不走高速» و«高速优先»: زرّان ضيّقان، وكلّ عربيّة أطول من مكانها.
+        Label a = new Label(1, "a", "أ", new Box(366, 216, 474, 256), new Box(314, 204, 526, 268), Label.CENTER, 1, 20, 0, -1);
+        Label b = new Label(1, "b", "ب", new Box(534, 216, 642, 256), new Box(482, 204, 694, 268), Label.CENTER, 1, 20, 0, -1);
+        ok(Placement.share(b, a), "two wide neighbours share the gap");
+        eq(a.room, new Box(340, 204, 500, 268), "left one keeps its half and stays centred");
+        eq(b.room, new Box(508, 204, 668, 268), "right one too");
+        ok(!Placement.share(a, b), "settled after one pass");
+        ok(!Placement.share(a, new Label(1, "c", "ج", new Box(366, 300, 474, 340), new Box(0, 300, 600, 340), Label.CENTER, 1, 20, 0, -1)), "another row is no neighbour");
     }
 }

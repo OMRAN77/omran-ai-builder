@@ -128,8 +128,9 @@ for _ in $(seq 90); do dump | grep -q "chinese=true" && break; sleep 2; done
 dump | grep -q "chinese=true" || fail "Chinese model not downloaded"
 adb shell am start -n $DEMO --es do chinese; sleep 1; settled 20 30 "导航模式"; sleep 2; settled 20; shot 3e-chinese
 dump | grep "^  [+] "
-for t in 路线偏好 避开限行 家 剩余12公里 前方桥上有两只大象; do dump | grep -qE "^  [+] $t => .*[ء-ي]" || fail "still Chinese: $t"; done
+for t in 路线偏好 避开限行 家 剩余12公里 前方桥上有两只大象; do dump | grep -qE "^  [+] $t => .*(ا|ل|م)" || fail "still Chinese: $t"; done
 dump | grep -qE "^  [+] Feedback " && fail "a button of the map below was translated between the lines of the page above"
+[ "$(field crowded)" = 0 ] || fail "Arabic of one button runs over its neighbour: $(field crowded)"
 
 echo "== text that floats and never rests"
 adb shell am start -n $DEMO --es do float; sleep 1
