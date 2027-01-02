@@ -29,6 +29,7 @@ import android.widget.TextView;
 import com.omran.carpull.core.Item;
 import com.omran.carpull.core.Pack;
 import com.omran.carpull.core.Scan;
+import com.omran.carpull.core.Shelf;
 import com.omran.carpull.core.Web;
 
 import java.io.BufferedReader;
@@ -77,7 +78,7 @@ public final class MainActivity extends Activity {
         text(box, 30, "ملفات السيارة");
         summary = text(box, 20, "أقرأ ملفات السيارة… دقيقة أو دقيقتين.");
         usb = button(box, "انسخ إلى فلاشة USB", v -> pickUsb());
-        wifi = button(box, "انسخ بالواي فاي إلى كمبيوتر أو هاتف", v -> startWifi());
+        wifi = button(box, "انسخ إلى الكمبيوتر بالواي فاي", v -> startWifi());
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);
         bar.setVisibility(View.GONE);
@@ -91,9 +92,38 @@ public final class MainActivity extends Activity {
         scroll.setFitsSystemWindows(true);
         setContentView(scroll);
         ready(false);
-        if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) scan();
-        else requestPermissions(new String[] {Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1);
+        List<String> ask = new ArrayList<>(List.of(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE));
+        try { getPackageManager().getPermissionInfo(LIST_APPS, 0); ask.add(LIST_APPS); }
+        catch (PackageManager.NameNotFoundException usual) { /* أندرويد العاديّ لا يعرف هذا الإذن ولا يحتاجه */ }
+        ask.removeIf(x -> checkSelfPermission(x) == PackageManager.PERMISSION_GRANTED);
+        if (ask.isEmpty()) scan(); else requestPermissions(ask.toArray(new String[0]), 1);
     }
+
+    /** إذن صينيّ: بعض الأنظمة تعيد قائمة تطبيقات فارغة بدونه. */
+    private static final String LIST_APPS = "com.android.permission.GET_INSTALLED_APPS";
+
+    /** شاشة ليوبارد أعادت صفرًا من القائمة المعتادة، فنسأل بأكثر من طريق معلن ونجمع ما يُجاب. */
+    private List<ApplicationInfo> installed(PackageManager pm) {
+        Map<String, ApplicationInfo> all = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (ApplicationInfo a : pm.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS)) all.put(a.packageName, a);
+        int list = all.size();
+        for (android.content.pm.ResolveInfo i : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL))
+            all.putIfAbsent(i.activityInfo.packageName, i.activityInfo.applicationInfo);
+        int launcher = all.size(), byUid = 0, user = android.os.Process.myUid() / 100000 * 100000;
+        for (int u = 1000; u < 20000; u = u == 1100 ? 10000 : u + 1) {
+            String[] names = pm.getPackagesForUid(user + u);
+            if (names != null) for (String n : names) {
+                byUid++;
+                if (!all.containsKey(n)) try { all.put(n, pm.getApplicationInfo(n, 0)); }
+                catch (PackageManager.NameNotFoundException hidden) { Log.i(TAG, "hidden " + n); }
+            }
+        }
+        how = "list=" + list + " launcher=" + launcher + " uid=" + byUid + " all=" + all.size();
+        Log.i(TAG, "apps " + how);
+        return new ArrayList<>(all.values());
+    }
+
+    private String how = "";
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { scan(); }
 
@@ -111,9 +141,8 @@ public final class MainActivity extends Activity {
             Scan apps = new Scan();
             int count = 0;
             PackageManager pm = getPackageManager();
-            List<ApplicationInfo> list = pm.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS);
+            List<ApplicationInfo> list = installed(pm);
             StringBuilder names = new StringBuilder();
-            list.sort((x, y) -> x.packageName.compareToIgnoreCase(y.packageName));
             for (ApplicationInfo a : list) {
                 count++;
                 names.append(a.packageName).append("  |  ").append(pm.getApplicationLabel(a)).append("  |  ").append(a.sourceDir).append("\r\n");
@@ -144,6 +173,7 @@ public final class MainActivity extends Activity {
             boolean allowed = checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
             String t = "التطبيقات: " + count + "\nكل الملفات: " + files + "  (" + size(bytes) + ")"
                     + "\nالشاشات على هذا النظام: " + displays
+                    + (count > 0 ? "" : "\nالسيارة ما عطتني قائمة التطبيقات، فالتطبيقات اللي ركّبتها أنت ناقصة.")
                     + (allowed ? "" : "\nما وافقت على إذن الملفات، فملفات الذاكرة ناقصة. سكّر البرنامج وافتحه ووافق.");
             Log.i(TAG, "scan apps=" + count + " files=" + files + " bytes=" + bytes + " displays=" + displays + " sets=" + all.keySet());
             runOnUiThread(() -> { summary.setText(t); ready(true); });
@@ -181,7 +211,7 @@ public final class MainActivity extends Activity {
             d.getRealSize(p);
             s.append(d.getDisplayId()).append("  ").append(d.getName()).append("  ").append(p.x).append('x').append(p.y).append("\r\n");
         }
-        s.append("\r\nAPPS\r\n").append(apps).append("\r\nPROPERTIES\r\n");
+        s.append("\r\nAPPS  ").append(how).append("\r\n").append(apps).append("\r\nPROPERTIES\r\n");
         try (BufferedReader in = new BufferedReader(new InputStreamReader(new ProcessBuilder("getprop").redirectErrorStream(true).start().getInputStream()))) {
             for (String l; (l = in.readLine()) != null; ) s.append(l).append("\r\n");
         } catch (IOException e) { s.append(e); }
@@ -271,10 +301,11 @@ public final class MainActivity extends Activity {
         if (at == null) { status.setText("السيارة مب على واي فاي. وصّلها بنفس واي فاي الكمبيوتر أو الهاتف واضغط الزر مرة ثانية."); return; }
         String pin = String.valueOf(100000 + new SecureRandom().nextInt(900000));
         try {
+            Shelf shelf = new Shelf(found, Shelf.PART);
             web = new Web(at, 8080, pin, new Web.Files() {
-                @Override public String page() { return html(); }
+                @Override public String page() { return shelf.page(pin); }
                 @Override public boolean send(String name, Web.Start start) throws IOException {
-                    Scan s = name.endsWith(".zip") ? found.get(name.substring(0, name.length() - 4)) : null;
+                    Scan s = shelf.files.get(name);
                     if (s == null) return false;
                     Pack p = new Pack();
                     OutputStream out = start.begin();
@@ -302,21 +333,9 @@ public final class MainActivity extends Activity {
 
     private String url = "";
 
-    private String waiting() { return "افتح هذا العنوان في متصفّح الكمبيوتر أو الهاتف، على نفس الواي فاي:\n\n\u200E" + url + "\n\nوخلّ هالشاشة مفتوحة لين يخلص التنزيل."; }
+    private String waiting() { return "باقي خطوة في الكمبيوتر، وبدونها ما ينسحب شي:\nافتح كروم في الكمبيوتر (نفس الواي فاي) واكتب هذا العنوان:\n\n\u200E" + url + "\n\nواضغط «نزّل الكل». وخلّ هالشاشة مفتوحة والسيارة شغّالة لين يخلص."; }
 
     private void say(String s) { runOnUiThread(() -> { if (busy) status.setText(waiting() + "\n\n" + s); }); }
-
-    private String html() {
-        StringBuilder s = new StringBuilder("<title>ملفات السيارة</title><body dir=rtl style='font:20px sans-serif;max-width:640px;margin:32px auto;padding:0 16px'><h1>ملفات السيارة</h1><p>نزّلهم واحد واحد:</p>");
-        for (Map.Entry<String, Scan> e : found.entrySet()) {
-            String k = e.getKey();
-            if (e.getValue().items.isEmpty()) continue;
-            String label = k.equals("apps") ? "التطبيقات (APK)" : k.equals("system") ? "ملفات النظام" : k.equals("storage") ? "ذاكرة السيارة" : "فلاشة أو كرت " + k.substring(5);
-            s.append("<p><a style='display:block;padding:18px;background:#0e7c66;color:#fff;border-radius:12px;text-decoration:none' href='").append(url.substring(url.lastIndexOf('/'))).append('/').append(k).append(".zip'>")
-                    .append(label).append(" — ").append(e.getValue().items.size()).append(" ملف، ").append(size(e.getValue().bytes())).append("</a></p>");
-        }
-        return s.append("<p>إذا انقطع التنزيل، اضغط عليه مرة ثانية.</p>").toString();
-    }
 
     /** عنوان الواي فاي أوّلًا؛ لا نفتح الصفحة على شبكة الجوّال ولا على كلّ الواجهات. */
     private static InetAddress address() {
@@ -414,7 +433,5 @@ public final class MainActivity extends Activity {
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
-    private static String size(long b) {
-        return b >= 1_000_000_000L ? String.format(Locale.US, "%.1f غيغا", b / 1e9) : String.format(Locale.US, "%.0f ميغا", Math.ceil(b / 1e6));
-    }
+    private static String size(long b) { return Shelf.size(b); }
 }

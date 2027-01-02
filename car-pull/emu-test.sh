@@ -42,10 +42,11 @@ adb shell "echo مرحبا > '/sdcard/Download/خريطة السيارة.txt'; m
 echo "== first run asks for the files permission"
 adb logcat -c; adb shell am start -W -n $APP/.MainActivity >/dev/null; sleep 3; shot 0-permission
 tap "Allow\$" || fail "no permission dialog"
-await "scan apps=" 180; sleep 1; log | grep scan; shot 1-ready
+await "scan apps=" 180; sleep 1; log | grep -E 'scan|apps list'; shot 1-ready
+[ "$(log | grep -oE 'uid=[0-9]+' | head -1)" = "uid=$(log | grep -oE 'list=[0-9]+' | head -1 | cut -d= -f2)" ] || fail "the second way of listing apps misses some"
 
 echo "== Wi-Fi"
-tap "انسخ بالواي" || fail "no Wi-Fi button"
+tap "انسخ إلى الكمبيوتر" || fail "no Wi-Fi button"
 await "url http" 15; sleep 1; shot 2-wifi
 U=$(log | grep -oE "http://[0-9.:/]+" | tail -1); echo "$U"
 get "$U" > "$OUT/page.html"; grep -oE "href='[^']+'" "$OUT/page.html"

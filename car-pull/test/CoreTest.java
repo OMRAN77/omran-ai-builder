@@ -55,6 +55,17 @@ public class CoreTest {
         for (ByteArrayOutputStream x : parts) got += unzip(x.toByteArray()).size();
         ok(got == names.length + 3 && q.copied == names.length, "all parts hold everything once: " + got);
 
+        Map<String, Scan> sets = new LinkedHashMap<>();
+        sets.put("apps", new Scan()); sets.put("storage", s);
+        Shelf shelf = new Shelf(sets, 7000);
+        ok(shelf.files.keySet().iterator().next().equals("storage-01.zip") && shelf.files.size() == 3, "shelf " + shelf.files.keySet());
+        int held = 0;
+        for (Scan x : shelf.files.values()) { held += x.items.size(); ok(x.bytes() <= 7000, "part too big"); }
+        ok(held == s.items.size(), "nothing lost between parts");
+        ok(new Shelf(sets, 100).files.size() >= names.length, "a file above the limit gets its own part");
+        ok(new Shelf(sets, Shelf.PART).files.keySet().equals(Set.of("storage.zip")), "one part has no number");
+        ok(shelf.page("123").contains("href='/123/storage-02.zip'") && shelf.page("123").contains("جزء 2"), "page links");
+
         boolean threw = false;
         try { new Pack().write(s, "", part -> new OutputStream() { public void write(int b) throws IOException { throw new IOException("ENOSPC"); } }, 0, go); } catch (IOException e) { threw = e.getMessage().contains("ENOSPC"); }
         ok(threw, "a full disk is an error, not a skipped file");

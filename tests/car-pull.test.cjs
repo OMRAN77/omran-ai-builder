@@ -24,9 +24,9 @@ test('القراءة والحزمة والأجزاء وصفحة الواي فا�
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
 
-test('الأذونات خمسة لا غير، ولا حذف في السيارة، ولا عنوان خادم خارجيّ', () => {
-  const perms = [...read('AndroidManifest.xml').matchAll(/uses-permission android:name="android\.permission\.(\w+)"/g)].map((m) => m[1]).sort();
-  assert.deepStrictEqual(perms, ['FOREGROUND_SERVICE', 'INTERNET', 'READ_EXTERNAL_STORAGE', 'WAKE_LOCK', 'WRITE_EXTERNAL_STORAGE']);
+test('الأذونات ستّة لا غير، ولا حذف في السيارة، ولا عنوان خادم خارجيّ', () => {
+  const perms = [...read('AndroidManifest.xml').matchAll(/uses-permission android:name="(?:com\.)?android\.permission\.(\w+)"/g)].map((m) => m[1]).sort();
+  assert.deepStrictEqual(perms, ['FOREGROUND_SERVICE', 'GET_INSTALLED_APPS', 'INTERNET', 'READ_EXTERNAL_STORAGE', 'WAKE_LOCK', 'WRITE_EXTERNAL_STORAGE']);
   const code = all(path.join(DIR, 'src')).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
   assert.deepStrictEqual(code.match(/\S+\.delete\(\)/g), ['probe.delete()']);   // ملفّ التجربة الذي أنشأه هو على الفلاشة
   assert.doesNotMatch(code, /https?:\/\/[a-z]/i);
