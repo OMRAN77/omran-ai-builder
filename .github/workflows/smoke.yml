@@ -29,9 +29,12 @@ permissions:
 jobs:
   smoke:
     # نشرات المعاينة لا تعنينا: الإنتاج وحده، وبعد نجاحه وحده.
+    # وجسر cc-bridge على Railway ليس التطبيق: بيئته «miraculous-passion / production» ورابط نشرته
+    # لوحة تحكّم Railway، فكان يُفحص كأنّه التطبيق ويفشل بعد كلّ دمج (v-smoke-vercel-only).
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.deployment_status.state == 'success' &&
+       github.event.deployment.creator.login != 'railway-app[bot]' &&
        contains(github.event.deployment_status.environment, 'roduction'))
     runs-on: ubuntu-latest
     steps:
