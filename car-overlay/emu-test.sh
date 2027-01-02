@@ -99,8 +99,17 @@ adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settl
 
 echo "== the page stays Arabic around a list dragged again and again from its first moment"
 adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO >/dev/null
-adb shell 'for i in 1 2 3 4 5 6 7 8 9 10; do input swipe 1300 800 1300 500 250; input swipe 1300 500 1300 800 250; done' & R=$!
-sleep 6; dump > "$OUT/2a-dragging.txt"; adb exec-out screencap -p > "$OUT/2a-dragging.png"; grep -qE "^  [+] Vehicle " "$OUT/2a-dragging.txt" || fail "what is around the list waits in English for the finger to rest"
+adb shell 'for i in $(seq 30); do input swipe 1300 800 1300 500 250; input swipe 1300 500 1300 800 250; done' & R=$!
+# قراءة شجرة تطبيق يفتح من الصفر تأخذ ثواني في المحاكي: ننتظرها، والشرط أن تظهر والإصبع ما زال يسحب، وتبقى.
+T0=$SECONDS; AT=; GONE=0
+while kill -0 $R 2>/dev/null; do
+  dump > "$OUT/2a-dragging.txt"
+  if grep -qE "^  [+] Vehicle " "$OUT/2a-dragging.txt"; then [ -n "$AT" ] || { AT=$((SECONDS-T0)); adb exec-out screencap -p > "$OUT/2a-dragging.png"; }; elif [ -n "$AT" ]; then GONE=$((GONE+1)); fi
+  sleep 0.5
+done
+echo "Arabic around the list ${AT:-never}s after opening, drag lasted $((SECONDS-T0))s, missing afterwards in $GONE looks"
+[ -n "$AT" ] && [ "$AT" -le 14 ] || fail "what is around the list waits in English for the finger to rest"
+[ "$GONE" -le 1 ] || fail "what is around the list comes and goes while dragging"
 wait $R; sleep 2; settled 20
 
 echo "== a camera that Android says covers nothing"
