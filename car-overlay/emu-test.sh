@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# تجربة على محاكي أندرويد 13 (نسخة شاشة السيارة) بلا خدمات جوجل. يفشل إن بقي نصّ إنجليزيّ أو ومضت ترجمة أو ضاعت لمسة.
+set -euo pipefail
+OUT=${1:-out}; mkdir -p "$OUT"
+APP=com.omran.screenar; DEMO=com.omran.screenar.demo/.CarActivity
+fail() { echo "FAIL: $*"; adb exec-out screencap -p > "$OUT/fail.png"; dump; adb logcat -d | grep -E "ScreenAr|AndroidRuntime" | tail -60; exit 1; }
+dump() { adb shell dumpsys activity service $APP/.ScreenService | tr -d '\r'; }
+field() { dump | grep -oE "(^| )$1=[^ ]+" | head -1 | cut -d= -f2; }
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; dump > "$OUT/$1.txt"; }
+scope() { # on allApps
+  adb shell am force-stop $APP
+  adb shell "run-as $APP mkdir -p shared_prefs; echo '<map><boolean name=\"on\" value=\"$1\" /><boolean name=\"allApps\" value=\"$2\" /></map>' | run-as $APP sh -c 'cat > shared_prefs/settings.xml'"
+  adb shell settings put secure enabled_accessibility_services '""'; sleep 1
+  adb shell settings put secure enabled_accessibility_services $APP/$APP.ScreenService
+  adb shell settings put secure accessibility_enabled 1; sleep 4
+}
+# ينتظر حتّى لا يبقى نصّ بلا ترجمة
+settled() { for _ in $(seq "${2:-20}"); do [ "$(field missing)" = 0 ] && [ "$(field shown)" -ge "$1" ] && return 0; sleep 1; done; fail "missing=$(field missing) shown=$(field shown) (need >= $1)"; }
+
+adb install -r -g app/build/outputs/apk/debug/app-debug.apk
+adb install -r demo/build/outputs/apk/debug/demo-debug.apk
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+adb shell pm list packages | grep -q com.google.android.gms && echo "note: GMS present" || echo "no Google services on this image"
+scope true true
+
+echo "== language model"
+for _ in $(seq 90); do dump | grep -q "model=true" && break; sleep 2; done
+dump | sed -n 1,3p
+dump | grep -q "model=true" || fail "model not downloaded"
+
+echo "== list that rebuilds itself every second"
+adb shell am start -n $DEMO; sleep 3
+settled 10 40
+shot 1-list
+f0=$(field flickers); s0=$(field scans)
+adb shell screenrecord --time-limit 8 /sdcard/idle.mp4; adb pull /sdcard/idle.mp4 "$OUT/idle.mp4" >/dev/null
+echo "idle 8s: scans $s0 -> $(field scans), flickers $f0 -> $(field flickers), maxScanMs $(field maxScanMs)"
+[ "$(field flickers)" = "$f0" ] || fail "flicker while idle"
+settled 10 5
+
+echo "== touch goes through the translation"
+read -r X Y < <(dump | grep -F '+ Blind Spot Detection =>' | head -1 | sed -E 's/.*\[([0-9]+),([0-9]+) ([0-9]+),([0-9]+)\].*/\1 \2 \3 \4/' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
+adb shell input tap "$X" "$Y"; sleep 2
+dump | grep -q "Taps 1" || fail "tap at $X,$Y was lost"
+
+echo "== scrolling"
+read -r W H < <(adb exec-out screencap -p | python3 -c "import sys,struct;d=sys.stdin.buffer.read(32);print(*struct.unpack('>II',d[16:24]))")
+adb shell screenrecord --time-limit 7 /sdcard/scroll.mp4 & R=$!
+sleep 1; for _ in 1 2 3; do adb shell input swipe $((W*7/10)) $((H*8/10)) $((W*7/10)) $((H*3/10)) 500; sleep 1; done
+wait $R; adb pull /sdcard/scroll.mp4 "$OUT/scroll.mp4" >/dev/null
+settled 8; shot 2-scrolled
+echo "after scroll: flickers $(field flickers), maxScanMs $(field maxScanMs)"
+
+echo "== dialog"
+adb shell am start -n $DEMO --es do dialog; sleep 1; settled 4; shot 3-dialog
+adb shell input keyevent BACK; sleep 1
+
+echo "== Arabic page: nothing may stay behind"
+adb shell am start -n $DEMO --es do arabic; sleep 2
+dump | grep -qE "^  [+-] (Lane|Driving)" && fail "label stuck on an Arabic page"
+shot 4-arabic
+
+echo "== real Android settings, system apps only"
+scope true false
+adb shell am start -a android.settings.SETTINGS; sleep 3; settled 5 40; shot 5-settings
+f0=$(field flickers); sleep 5; [ "$(field flickers)" = "$f0" ] || fail "flicker in settings"
+adb shell am start -a android.settings.DISPLAY_SETTINGS; sleep 3; settled 3 40; shot 6-display
+adb shell am start -n $DEMO; sleep 3
+dump | grep -q "Lane Keeping" && fail "translated an app outside the chosen scope"
+
+echo "== the app itself, then off"
+adb shell am start -n $APP/.MainActivity; sleep 3; shot 7-app
+scope false true; adb shell am start -n $DEMO; sleep 3
+[ "$(field shown)" = 0 ] || fail "switched off but still drawing"
+adb logcat -d | grep -A20 "FATAL EXCEPTION" | grep -B2 -A18 "$APP" && fail "crash"
+echo "ALL OK"

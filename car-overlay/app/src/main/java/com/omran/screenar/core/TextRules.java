@@ -1,0 +1,84 @@
+package com.omran.screenar.core;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/** أيّ نصّ على الشاشة يُترجم، وأيّه يُترك كما هو (عربيّ أصلًا، وحدة قياس، اختصار، رابط…). */
+public final class TextRules {
+    private TextRules() {}
+
+    public static final int MAX_LENGTH = 600;
+
+    private static final Pattern LINK = Pattern.compile("(?i)(https?://|www\\.)\\S+|\\S+@\\S+\\.\\S+");
+    private static final Set<String> KEEP = new HashSet<>(Arrays.asList(
+            "byd", "dilink", "android", "google", "youtube", "spotify", "carplay", "apple", "wi-fi", "wifi", "usb", "gps",
+            "km", "km/h", "kmh", "mph", "mi", "m", "cm", "mm", "ft", "kw", "kwh", "wh", "w", "v", "a", "ah", "hz", "khz", "mhz", "ghz",
+            "psi", "bar", "kpa", "nm", "rpm", "l", "ml", "kg", "g", "gb", "mb", "kb", "tb", "gb/s", "mb/s", "kb/s", "°c", "°f", "c", "f",
+            "s", "sec", "min", "h", "hr", "am", "pm", "kwh/100km", "l/100km", "kwh/100", "x", "db"));
+
+    /** فيه إنجليزيّ يستحقّ البحث؟ السطر الذي فيه حرف عربيّ مترجم أصلًا (ولو بقي فيه اسم علم). */
+    public static boolean isEnglish(String s) {
+        if (s == null || s.length() > MAX_LENGTH) return false;
+        int latin = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= 0x0600 && c <= 0x06FF) return false;
+            if (isLatin(c)) latin++;
+        }
+        return latin >= 2;
+    }
+
+    /** بعد أن لا يجده القاموس: هل يُترك كما هو بدل أن تُفسده الترجمة الآليّة؟ */
+    public static boolean keepAsIs(String s) {
+        if (LINK.matcher(s).find()) return true;
+        String[] tokens = s.trim().split("[\\s,;:()\\[\\]|·•]+");
+        int words = 0;
+        for (String raw : tokens) {
+            String k = raw.replaceAll("^[+\\-~<>≈.]+|[.%]+$", "");
+            // 45km/h و230V: الرقم ملتصق بالوحدة
+            String unit = k.replaceAll("^[0-9]+([.,:/][0-9]+)*", "").toLowerCase(Locale.ROOT);
+            if (unit.isEmpty() || KEEP.contains(unit) || KEEP.contains(k.toLowerCase(Locale.ROOT))) continue;
+            if (isCode(k)) continue;
+            words++;
+        }
+        return words == 0;
+    }
+
+    /** ESP وV2L و5G وiPhone وLFA3B2C: أسماء ورموز لا كلمات. */
+    private static boolean isCode(String k) {
+        boolean digit = false, lower = false, innerUpper = false;
+        int letters = 0;
+        for (int i = 0; i < k.length(); i++) {
+            char c = k.charAt(i);
+            if (Character.isDigit(c)) digit = true;
+            if (isLatin(c)) letters++;
+            if (Character.isLowerCase(c)) lower = true;
+            if (i > 0 && Character.isUpperCase(c) && Character.isLowerCase(k.charAt(i - 1))) innerUpper = true;
+        }
+        if (letters == 0) return true;
+        if (digit) return true;
+        if (k.indexOf('-') > 0 || k.indexOf('/') > 0) return false;
+        return innerUpper || (!lower && letters <= 4);
+    }
+
+    /** الصياح يربك الترجمة الآليّة: «DRIVING ASSISTANCE» ← «Driving assistance». */
+    public static String forMachine(String s) {
+        String t = s.trim().replaceAll("[ \\t\\u00A0]+", " ");
+        boolean lower = false;
+        for (int i = 0; i < t.length(); i++) if (Character.isLowerCase(t.charAt(i))) lower = true;
+        if (lower || t.length() < 2) return t;
+        return t.charAt(0) + t.substring(1).toLowerCase(Locale.ROOT);
+    }
+
+    public static boolean hasArabic(String s) {
+        for (int i = 0; s != null && i < s.length(); i++) if (s.charAt(i) >= 0x0600 && s.charAt(i) <= 0x06FF) return true;
+        return false;
+    }
+
+    private static boolean isLatin(char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0x24F);
+    }
+}

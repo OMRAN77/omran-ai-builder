@@ -1,0 +1,697 @@
+## إنجليزيّ <جدولة> عربيّ · الرمز # يعني أيّ رقم · سطر يبدأ بـ## تعليق
+## ── عامّ
+Settings	الإعدادات
+System settings	إعدادات النظام
+Vehicle settings	إعدادات المركبة
+Vehicle	المركبة
+Vehicle control	التحكّم بالمركبة
+Car settings	إعدادات السيارة
+General	عام
+General settings	الإعدادات العامة
+Advanced	متقدّم
+Advanced settings	إعدادات متقدّمة
+More settings	المزيد من الإعدادات
+More	المزيد
+Home	الرئيسية
+Back	رجوع
+Next	التالي
+Previous	السابق
+Done	تم
+OK	حسنًا
+Cancel	إلغاء
+Confirm	تأكيد
+Close	إغلاق
+Open	فتح
+Save	حفظ
+Delete	حذف
+Edit	تعديل
+Add	إضافة
+Remove	إزالة
+Reset	إعادة ضبط
+Restore	استعادة
+Restore defaults	استعادة الإعدادات الافتراضية
+Restore default settings	استعادة الإعدادات الافتراضية
+Factory reset	إعادة ضبط المصنع
+Restore factory settings	استعادة إعدادات المصنع
+Apply	تطبيق
+Retry	إعادة المحاولة
+Try again	حاول مرة أخرى
+Skip	تخطّي
+Start	بدء
+Stop	إيقاف
+Pause	إيقاف مؤقت
+Resume	استئناف
+Play	تشغيل
+On	تشغيل
+Off	إيقاف
+Enable	تفعيل
+Enabled	مفعّل
+Disable	تعطيل
+Disabled	معطّل
+Turn on	تشغيل
+Turn off	إيقاف التشغيل
+Auto	تلقائي
+Automatic	تلقائي
+Manual	يدوي
+Default	افتراضي
+Custom	مخصّص
+Customize	تخصيص
+Personalization	التخصيص
+None	بلا
+All	الكل
+Select	اختيار
+Select all	تحديد الكل
+Search	بحث
+Yes	نعم
+No	لا
+Allow	سماح
+Deny	رفض
+Don't allow	عدم السماح
+Permissions	الأذونات
+Loading	جارٍ التحميل
+Please wait	يرجى الانتظار
+Updating	جارٍ التحديث
+Connected	متصل
+Not connected	غير متصل
+Disconnected	غير متصل
+Connecting	جارٍ الاتصال
+Connect	اتصال
+Disconnect	قطع الاتصال
+Connection failed	فشل الاتصال
+No network connection	لا يوجد اتصال بالشبكة
+Unavailable	غير متاح
+Not available	غير متاح
+Not supported	غير مدعوم
+Not set	غير معيّن
+Unknown	غير معروف
+Error	خطأ
+Warning	تحذير
+Notice	تنبيه
+Attention	انتباه
+Failed	فشل
+Success	تم بنجاح
+Completed	اكتمل
+Help	مساعدة
+About	حول
+Details	التفاصيل
+Description	الوصف
+Introduction	مقدمة
+Learn more	معرفة المزيد
+Recommended	موصى به
+Favorites	المفضلة
+Recent	الأخيرة
+History	السجل
+Notifications	الإشعارات
+No notifications	لا توجد إشعارات
+Clear all	مسح الكل
+Clear	مسح
+Applications	التطبيقات
+Apps	التطبيقات
+App management	إدارة التطبيقات
+App store	متجر التطبيقات
+Uninstall	إلغاء التثبيت
+Install	تثبيت
+Account	الحساب
+User	المستخدم
+User center	مركز المستخدم
+User manual	دليل المستخدم
+Owner's manual	دليل المالك
+Log in	تسجيل الدخول
+Login	تسجيل الدخول
+Log out	تسجيل الخروج
+Password	كلمة المرور
+Language	اللغة
+Language and input	اللغة والإدخال
+Languages & input	اللغات والإدخال
+Keyboard	لوحة المفاتيح
+Date and time	التاريخ والوقت
+Date & time	التاريخ والوقت
+Time	الوقت
+Date	التاريخ
+Time zone	المنطقة الزمنية
+#-hour format	نظام # ساعة
+Use #-hour format	استخدام نظام # ساعة
+Units	الوحدات
+Unit settings	إعدادات الوحدات
+Storage	التخزين
+Memory	الذاكرة
+Available	المتاح
+Used	المستخدم
+Accessibility	إمكانية الوصول
+Security	الأمان
+Privacy	الخصوصية
+Location	الموقع
+Location services	خدمات الموقع
+Developer options	خيارات المطوّرين
+System	النظام
+System update	تحديث النظام
+System version	إصدار النظام
+Software update	تحديث البرنامج
+Software version	إصدار البرنامج
+Version	الإصدار
+Version information	معلومات الإصدار
+Current version	الإصدار الحالي
+Check for updates	البحث عن تحديثات
+OTA update	تحديث عبر الهواء
+Model	الطراز
+Level #	المستوى #
+# min	# دقيقة
+# mins	# دقائق
+# minutes	# دقيقة
+# seconds	# ثانية
+# hours	# ساعات
+# days	# أيام
+High	مرتفع
+Medium	متوسط
+Low	منخفض
+Standard	قياسي
+Normal	عادي
+Soft	ناعم
+Strong	قويّ
+Weak	ضعيف
+Large	كبير
+Small	صغير
+Left	يسار
+Right	يمين
+Front	أمامي
+Rear	خلفي
+Front left	الأمامي الأيسر
+Front right	الأمامي الأيمن
+Rear left	الخلفي الأيسر
+Rear right	الخلفي الأيمن
+Driver	السائق
+Passenger	الراكب
+Front passenger	الراكب الأمامي
+Driver side	جهة السائق
+Passenger side	جهة الراكب
+Early	مبكر
+Late	متأخر
+Sensitivity	الحساسية
+## ── الاتصال
+Connectivity	الاتصال
+Connections	الاتصالات
+Network	الشبكة
+Network settings	إعدادات الشبكة
+Network & internet	الشبكة والإنترنت
+Internet	الإنترنت
+Mobile network	شبكة الجوال
+Mobile data	بيانات الجوال
+Cellular data	بيانات الجوال
+Data usage	استخدام البيانات
+Hotspot	نقطة الاتصال
+Wi-Fi hotspot	نقطة اتصال واي فاي
+Personal hotspot	نقطة الاتصال الشخصية
+Wi-Fi	واي فاي
+WLAN	واي فاي
+Available networks	الشبكات المتاحة
+Bluetooth	بلوتوث
+Bluetooth settings	إعدادات البلوتوث
+Bluetooth name	اسم البلوتوث
+Device name	اسم الجهاز
+Paired devices	الأجهزة المقترنة
+Available devices	الأجهزة المتاحة
+Connected devices	الأجهزة المتصلة
+Pair new device	إقران جهاز جديد
+Search for devices	البحث عن أجهزة
+Airplane mode	وضع الطيران
+Wireless charging	الشحن اللاسلكي
+Phone	الهاتف
+Contacts	جهات الاتصال
+Call history	سجل المكالمات
+Call	اتصال
+Answer	رد
+Hang up	إنهاء المكالمة
+Messages	الرسائل
+## ── الشاشة والصوت
+Display	الشاشة
+Display settings	إعدادات الشاشة
+Display & brightness	الشاشة والسطوع
+Brightness	السطوع
+Auto brightness	السطوع التلقائي
+Screen brightness	سطوع الشاشة
+Instrument brightness	سطوع العدادات
+Screen off	إطفاء الشاشة
+Screen rotation	تدوير الشاشة
+Rotate screen	تدوير الشاشة
+Screen cleaning	تنظيف الشاشة
+Screen timeout	مهلة إطفاء الشاشة
+Font size	حجم الخط
+Theme	المظهر
+Themes	المظاهر
+Wallpaper	الخلفية
+Wallpapers	الخلفيات
+Day mode	الوضع النهاري
+Night mode	الوضع الليلي
+Dark mode	الوضع الداكن
+Light mode	الوضع الفاتح
+Dark	داكن
+Light	فاتح
+Sunrise/sunset	الشروق والغروب
+Head-up display	شاشة العرض الأمامية
+HUD	شاشة العرض الأمامية
+HUD settings	إعدادات شاشة العرض الأمامية
+HUD height	ارتفاع شاشة العرض الأمامية
+HUD brightness	سطوع شاشة العرض الأمامية
+Instrument panel	لوحة العدادات
+Instrument cluster	لوحة العدادات
+Sound	الصوت
+Sound settings	إعدادات الصوت
+Sounds	الأصوات
+Sound effect	المؤثر الصوتي
+Sound effects	المؤثرات الصوتية
+Sound field	المجال الصوتي
+Volume	مستوى الصوت
+Volume settings	إعدادات مستوى الصوت
+Media volume	صوت الوسائط
+Navigation volume	صوت الملاحة
+Call volume	صوت المكالمات
+Ringtone volume	صوت الرنين
+System volume	صوت النظام
+Voice volume	صوت المساعد
+Alarm volume	صوت المنبّه
+Touch sound	صوت اللمس
+Touch sounds	أصوات اللمس
+Ringtone	نغمة الرنين
+Mute	كتم الصوت
+Unmute	إلغاء كتم الصوت
+Equalizer	موازن الصوت
+Balance	التوازن
+Fader	التوزيع الأمامي والخلفي
+Bass	الجهير
+Midrange	المتوسط
+Treble	الحاد
+Surround sound	الصوت المحيطي
+Loudness	شدة الصوت
+Speed-compensated volume	ضبط الصوت حسب السرعة
+Pedestrian warning sound	صوت تنبيه المشاة
+Low-speed warning sound	صوت التنبيه عند السرعة المنخفضة
+## ── الصوت الذكيّ والوسائط
+Voice assistant	المساعد الصوتي
+Voice control	التحكّم الصوتي
+Voice wake-up	التنشيط الصوتي
+Wake word	كلمة التنشيط
+Media	الوسائط
+Music	الموسيقى
+Video	الفيديو
+Videos	مقاطع الفيديو
+Photos	الصور
+Gallery	المعرض
+Camera	الكاميرا
+Radio	الراديو
+Local music	الموسيقى المحلية
+Bluetooth music	موسيقى البلوتوث
+USB music	موسيقى USB
+Navigation	الملاحة
+Map	الخريطة
+Maps	الخرائط
+Weather	الطقس
+Calendar	التقويم
+Clock	الساعة
+Browser	المتصفح
+File manager	مدير الملفات
+Files	الملفات
+Games	الألعاب
+Karaoke	كاريوكي
+## ── القيادة والمساعدة
+Driving	القيادة
+Driving settings	إعدادات القيادة
+Driving mode	وضع القيادة
+Drive mode	وضع القيادة
+Driving assistance	مساعدة القيادة
+Driving assist	مساعدة القيادة
+Driver assistance	مساعدة السائق
+Intelligent driving	القيادة الذكية
+Intelligent driving assistance	مساعدة القيادة الذكية
+DiPilot	مساعد القيادة DiPilot
+Assisted driving	القيادة المساعدة
+ECO	اقتصادي
+ECO mode	الوضع الاقتصادي
+Economy	اقتصادي
+Comfort	مريح
+Comfort mode	الوضع المريح
+Sport	رياضي
+Sport mode	الوضع الرياضي
+Snow	ثلج
+Snow mode	وضع الثلج
+Sand	رمل
+Sand mode	وضع الرمل
+Mud	طين
+Mud mode	وضع الطين
+Rock	صخور
+Off-road	الطرق الوعرة
+Off-road mode	وضع الطرق الوعرة
+Water wading mode	وضع خوض المياه
+Wading mode	وضع خوض المياه
+Towing mode	وضع القطر
+Trailer mode	وضع المقطورة
+Individual	فردي
+Steering	التوجيه
+Steering mode	وضع التوجيه
+Steering assist	مساعدة التوجيه
+Steering wheel	عجلة القيادة
+Steering wheel heating	تدفئة عجلة القيادة
+Steering feel	إحساس المقود
+Braking	الفرامل
+Brake assist	مساعدة الفرامل
+Brake pedal feel	إحساس دواسة الفرامل
+Regenerative braking	الكبح التجديدي
+Energy recovery	استرجاع الطاقة
+Energy recuperation	استرجاع الطاقة
+Energy feedback	استرجاع الطاقة
+Energy feedback intensity	شدة استرجاع الطاقة
+Energy recovery level	مستوى استرجاع الطاقة
+Automatic vehicle hold	تثبيت المركبة التلقائي
+Auto hold	التثبيت التلقائي
+Auto-hold	التثبيت التلقائي
+Electronic parking brake	فرامل الانتظار الإلكترونية
+Parking brake	فرامل الانتظار
+Electronic stability control	نظام الثبات الإلكتروني
+Electronic stability program	نظام الثبات الإلكتروني
+ESP	نظام الثبات الإلكتروني
+ESC	نظام الثبات الإلكتروني
+ESP off	إيقاف نظام الثبات الإلكتروني
+Traction control	التحكّم بالجر
+Hill descent control	التحكّم بنزول المنحدرات
+Hill start assist	مساعدة صعود المنحدرات
+Creep	الزحف البطيء
+Creep mode	وضع الزحف البطيء
+Launch control	التحكّم بالانطلاق
+Cruise control	مثبّت السرعة
+Adaptive cruise control	مثبّت السرعة التكيّفي
+Adaptive cruise	مثبّت السرعة التكيّفي
+Intelligent cruise control	مثبّت السرعة الذكي
+Following distance	مسافة التتبع
+Lane keeping assist	المساعدة في البقاء بالمسار
+Lane keep assist	المساعدة في البقاء بالمسار
+Lane assist	مساعدة المسار
+Lane centering	التوسّط في المسار
+Lane departure warning	تحذير مغادرة المسار
+Lane departure prevention	منع مغادرة المسار
+Lane departure assist	مساعدة مغادرة المسار
+Lane departure assistance	مساعدة مغادرة المسار
+Emergency lane keeping	الحفاظ على المسار في الطوارئ
+Emergency lane keeping assist	مساعدة الحفاظ على المسار في الطوارئ
+Lane change assist	مساعدة تغيير المسار
+Blind spot detection	مراقبة النقطة العمياء
+Blind spot monitoring	مراقبة النقطة العمياء
+Blind spot assist	مساعدة النقطة العمياء
+Forward collision warning	تحذير التصادم الأمامي
+Front collision warning	تحذير التصادم الأمامي
+Rear collision warning	تحذير التصادم الخلفي
+Predictive collision warning	التحذير التوقعي من التصادم
+Automatic emergency braking	الكبح التلقائي في الطوارئ
+Autonomous emergency braking	الكبح التلقائي في الطوارئ
+Front cross traffic alert	تنبيه الحركة العرضية الأمامية
+Front cross traffic brake	كبح الحركة العرضية الأمامية
+Rear cross traffic alert	تنبيه الحركة العرضية الخلفية
+Rear cross traffic brake	كبح الحركة العرضية الخلفية
+Door open warning	تحذير فتح الباب
+Traffic sign recognition	التعرّف على إشارات المرور
+Traffic jam assist	مساعدة الازدحام المروري
+Speed limit	حد السرعة
+Speed limit warning	تحذير حد السرعة
+Speed limit information	معلومات حد السرعة
+Intelligent speed limit	حد السرعة الذكي
+Intelligent speed limit control	التحكّم الذكي بحد السرعة
+Overspeed warning	تحذير تجاوز السرعة
+Speed warning	تحذير السرعة
+Driver monitoring	مراقبة السائق
+Driver fatigue monitoring	مراقبة إرهاق السائق
+Driver attention warning	تحذير انتباه السائق
+Fatigue warning	تحذير الإرهاق
+Distraction warning	تحذير تشتّت الانتباه
+Child presence detection	كشف وجود طفل
+High beam assist	مساعدة الضوء العالي
+Intelligent high beam	الضوء العالي الذكي
+Warning method	طريقة التحذير
+Warning mode	وضع التحذير
+Warning sensitivity	حساسية التحذير
+Vibration	الاهتزاز
+Vibration intensity	شدة الاهتزاز
+Warning only	تحذير فقط
+Warning and assist	تحذير ومساعدة
+## ── الوقوف والكاميرا
+Parking	الوقوف
+Parking assist	مساعدة الوقوف
+Parking assistance	مساعدة الوقوف
+Automatic parking	الوقوف التلقائي
+Auto parking	الوقوف التلقائي
+Automatic parking assist	مساعدة الوقوف التلقائي
+Remote parking	الوقوف عن بُعد
+Parking radar	رادار الوقوف
+Radar	الرادار
+Surround view	الرؤية المحيطية
+#° surround view	رؤية محيطية #°
+Panoramic view	الرؤية البانورامية
+Panoramic image	الصورة البانورامية
+Transparent chassis	الهيكل الشفاف
+Rear view camera	كاميرا الرؤية الخلفية
+Rearview camera	كاميرا الرؤية الخلفية
+Reversing camera	كاميرا الرجوع
+Dashcam	كاميرا القيادة
+Driving recorder	مسجّل القيادة
+Sentry mode	وضع الحراسة
+## ── الإضاءة
+Lights	الأضواء
+Lighting	الإضاءة
+Light settings	إعدادات الإضاءة
+Exterior lights	الأضواء الخارجية
+Interior lights	الأضواء الداخلية
+Headlights	المصابيح الأمامية
+Headlight height	ارتفاع المصابيح الأمامية
+Headlight delay	تأخير إطفاء المصابيح
+Low beam	الضوء المنخفض
+High beam	الضوء العالي
+Daytime running lights	أضواء القيادة النهارية
+Front fog lights	أضواء الضباب الأمامية
+Rear fog lights	أضواء الضباب الخلفية
+Rear fog light	ضوء الضباب الخلفي
+Fog lights	أضواء الضباب
+Position lights	أضواء الموضع
+Turn signal	إشارة الانعطاف
+Hazard lights	أضواء الخطر
+Ambient light	الإضاءة المحيطة
+Ambient lighting	الإضاءة المحيطة
+Atmosphere lights	الإضاءة المحيطة
+Atmosphere light	الإضاءة المحيطة
+Reading light	ضوء القراءة
+Reading lights	أضواء القراءة
+Welcome light	ضوء الترحيب
+Follow me home	إضاءة المرافقة إلى المنزل
+Follow-me-home	إضاءة المرافقة إلى المنزل
+Color	اللون
+Colour	اللون
+Static	ثابت
+Dynamic	متحرّك
+Music rhythm	إيقاع الموسيقى
+## ── الأبواب والنوافذ والمقاعد
+Doors	الأبواب
+Door	الباب
+Doors & windows	الأبواب والنوافذ
+Doors and windows	الأبواب والنوافذ
+Windows	النوافذ
+Window	النافذة
+Window lock	قفل النوافذ
+Child lock	قفل الأطفال
+Locks	الأقفال
+Lock	قفل
+Unlock	فتح القفل
+Locked	مقفل
+Unlocked	غير مقفل
+Auto lock	القفل التلقائي
+Auto unlock	فتح القفل التلقائي
+Automatic locking	القفل التلقائي
+Automatic unlocking	فتح القفل التلقائي
+Unlocking mode	وضع فتح القفل
+Unlock driver door only	فتح باب السائق فقط
+Unlock all doors	فتح جميع الأبواب
+Lock sound	صوت القفل
+Walk-away locking	القفل عند الابتعاد
+Close windows when locking	إغلاق النوافذ عند القفل
+Trunk	صندوق الأمتعة
+Tailgate	الباب الخلفي
+Power tailgate	الباب الخلفي الكهربائي
+Electric tailgate	الباب الخلفي الكهربائي
+Tailgate opening height	ارتفاع فتح الباب الخلفي
+Hood	غطاء المحرك
+Sunroof	فتحة السقف
+Sunshade	ستارة السقف
+Panoramic sunroof	فتحة السقف البانورامية
+Side mirrors	المرايا الجانبية
+Exterior mirrors	المرايا الخارجية
+Rearview mirror	مرآة الرؤية الخلفية
+Mirrors	المرايا
+Mirror folding	طي المرايا
+Auto folding mirrors	الطي التلقائي للمرايا
+Fold mirrors	طي المرايا
+Mirror heating	تدفئة المرايا
+Mirror tilt when reversing	إمالة المرايا عند الرجوع
+Seat	المقعد
+Seats	المقاعد
+Seat heating	تدفئة المقعد
+Seat ventilation	تهوية المقعد
+Seat massage	تدليك المقعد
+Seat memory	ذاكرة المقعد
+Seat adjustment	ضبط المقعد
+Driver seat	مقعد السائق
+Passenger seat	مقعد الراكب
+Rear seats	المقاعد الخلفية
+Easy entry	سهولة الدخول
+Easy exit	سهولة الخروج
+Seat belt	حزام الأمان
+Seat belts	أحزمة الأمان
+Wiper	المسّاحة
+Wipers	المسّاحات
+Wiper sensitivity	حساسية المسّاحات
+Rear wiper	المسّاحة الخلفية
+Wiper maintenance mode	وضع صيانة المسّاحات
+Rain sensor	حساس المطر
+Key	المفتاح
+Digital key	المفتاح الرقمي
+NFC key	مفتاح NFC
+Bluetooth key	مفتاح البلوتوث
+Car wash mode	وضع غسيل السيارة
+Camping mode	وضع التخييم
+Pet mode	وضع الحيوانات الأليفة
+Rest mode	وضع الاستراحة
+## ── التكييف
+Climate	المناخ
+Climate control	التحكّم بالمناخ
+Air conditioning	تكييف الهواء
+Air conditioner	مكيّف الهواء
+A/C	التكييف
+AC	التكييف
+Temperature	درجة الحرارة
+Fan speed	سرعة المروحة
+Air volume	قوة الهواء
+Airflow	تدفق الهواء
+Sync	مزامنة
+Heating	التدفئة
+Cooling	التبريد
+Ventilation	التهوية
+Defrost	إزالة الصقيع
+Defog	إزالة الضباب
+Front defrost	إزالة صقيع الزجاج الأمامي
+Rear defrost	إزالة صقيع الزجاج الخلفي
+Front windshield defrosting	إزالة صقيع الزجاج الأمامي
+Rear window heating	تدفئة الزجاج الخلفي
+Recirculation	تدوير الهواء
+Internal circulation	تدوير الهواء الداخلي
+External circulation	الهواء الخارجي
+Fresh air	هواء نقي
+Face	الوجه
+Feet	القدمان
+Windshield	الزجاج الأمامي
+Air purification	تنقية الهواء
+Air quality	جودة الهواء
+PM# filter	مرشّح PM#
+Inside temperature	الحرارة الداخلية
+Outside temperature	الحرارة الخارجية
+Rear air conditioning	التكييف الخلفي
+Scheduled air conditioning	جدولة التكييف
+## ── البطارية والشحن والطاقة
+Battery	البطارية
+Battery level	مستوى البطارية
+Battery temperature	حرارة البطارية
+Battery heating	تدفئة البطارية
+Battery preheating	التسخين المسبق للبطارية
+Battery health	صحة البطارية
+High-voltage battery	بطارية الجهد العالي
+Low battery	البطارية منخفضة
+Charging	الشحن
+Charge	الشحن
+Charging settings	إعدادات الشحن
+Charging limit	حد الشحن
+Charge limit	حد الشحن
+Charging current	تيار الشحن
+Charging power	قدرة الشحن
+Charging voltage	جهد الشحن
+Charging time	وقت الشحن
+Remaining charging time	وقت الشحن المتبقي
+Time to full charge	الوقت حتى اكتمال الشحن
+Scheduled charging	الشحن المجدول
+Smart charging	الشحن الذكي
+Start charging	بدء الشحن
+Stop charging	إيقاف الشحن
+Charging complete	اكتمل الشحن
+Charging completed	اكتمل الشحن
+Charging failed	فشل الشحن
+Charging port	منفذ الشحن
+Charging port lock	قفل منفذ الشحن
+Charging stations	محطات الشحن
+Not charging	لا يتم الشحن
+Fully charged	مشحونة بالكامل
+Fast charging	الشحن السريع
+Discharging	تفريغ الشحن
+Discharge	تفريغ الشحن
+Discharging limit	حد التفريغ
+External discharge	التفريغ الخارجي
+Energy	الطاقة
+Energy management	إدارة الطاقة
+Energy consumption	استهلاك الطاقة
+Average energy consumption	متوسط استهلاك الطاقة
+Average consumption	متوسط الاستهلاك
+Electricity consumption	استهلاك الكهرباء
+Fuel consumption	استهلاك الوقود
+Average fuel consumption	متوسط استهلاك الوقود
+Fuel level	مستوى الوقود
+Fuel	الوقود
+Engine	المحرك
+Motor	المحرك الكهربائي
+Power	الطاقة
+Hybrid	هجين
+EV	كهربائي
+HEV	هجين
+EV mode	الوضع الكهربائي
+HEV mode	الوضع الهجين
+Forced EV	كهربائي إجباري
+Save mode	وضع حفظ الشحن
+SOC	مستوى الشحن
+Target SOC	مستوى الشحن المستهدف
+SOC settings	إعدادات مستوى الشحن
+Range	المدى
+Electric range	المدى الكهربائي
+Driving range	مدى القيادة
+Remaining range	المدى المتبقي
+Total range	المدى الإجمالي
+## ── المعلومات والصيانة
+Trip	الرحلة
+Trip information	معلومات الرحلة
+Current trip	الرحلة الحالية
+Since last charge	منذ آخر شحن
+Mileage	المسافة المقطوعة
+Total mileage	إجمالي المسافة
+Odometer	عداد المسافة
+Distance	المسافة
+Speed	السرعة
+Average speed	متوسط السرعة
+Tire pressure	ضغط الإطارات
+Tyre pressure	ضغط الإطارات
+Tire pressure monitoring	مراقبة ضغط الإطارات
+Tire pressure reset	إعادة ضبط ضغط الإطارات
+Tire temperature	حرارة الإطارات
+Tires	الإطارات
+Maintenance	الصيانة
+Maintenance mode	وضع الصيانة
+Service	الخدمة
+Service reminder	تذكير الصيانة
+Maintenance reminder	تذكير الصيانة
+Next maintenance	الصيانة القادمة
+Vehicle status	حالة المركبة
+Vehicle health	صحة المركبة
+Vehicle information	معلومات المركبة
+Vehicle condition	حالة المركبة
+Fault information	معلومات الأعطال
+No fault	لا يوجد عطل
+Diagnostics	التشخيص
+Suspension	نظام التعليق
+Suspension height	ارتفاع التعليق
+Suspension damping	صلابة التعليق
+Vehicle height	ارتفاع المركبة
+Raise	رفع
+Lower	خفض
+Roof rack mode	وضع حامل السقف
+Emergency call	مكالمة الطوارئ
+Safety	السلامة
+Safety settings	إعدادات السلامة
+Please drive carefully	يرجى القيادة بحذر

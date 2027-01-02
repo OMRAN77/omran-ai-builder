@@ -1,0 +1,123 @@
+import com.omran.screenar.core.*;
+
+import java.nio.file.*;
+import java.util.*;
+
+/** اختبار المنطق الخالص بلا أندرويد: java + هذا الملفّ. يشغّله tests/car-overlay.test.cjs والورك فلو. */
+public class CoreTest {
+    static int n;
+    static void ok(boolean c, String what) { n++; if (!c) { System.err.println("FAIL: " + what); System.exit(1); } }
+    static void eq(Object a, Object b, String what) { ok(Objects.equals(a, b), what + " — got: " + a + " expected: " + b); }
+
+    static Label at(String en, String ar, int x, int y) {
+        Box b = new Box(x, y, x + 100, y + 30);
+        return new Label(1, en, ar, b, b, Label.LEFT, 1, 24, 0xFF000000, 0xFFFFFFFF);
+    }
+    static List<Box> boxes(Label... ls) { List<Box> r = new ArrayList<>(); for (Label l : ls) r.add(l.ink); return r; }
+
+    public static void main(String[] a) throws Exception {
+        rules();
+        glossary(a[0]);
+        flicker();
+        colors();
+        placement();
+        System.out.println("core ok: " + n);
+    }
+
+    static void rules() {
+        for (String s : new String[]{"Settings", "Lane keeping assist", "Off", "Tire pressure 36 psi"}) ok(TextRules.isEnglish(s), s);
+        for (String s : new String[]{"الإعدادات", "تفعيل Bluetooth", "23", "°C", "设置", ""}) ok(!TextRules.isEnglish(s), s);
+        for (String s : new String[]{"45 km/h", "230V", "12.5 kWh/100km", "36 psi", "ESP", "V2L", "BYD", "iPhone", "LC0CE4CB1R0123456", "https://byd.com", "a@b.com", "5G", "10:30 AM", "80%"})
+            ok(TextRules.keepAsIs(s), "keep " + s);
+        for (String s : new String[]{"Lane keeping assist", "Charging", "Tire pressure 36 psi", "DRIVE", "Auto-hold", "Keep 50 km/h limit"}) ok(!TextRules.keepAsIs(s), "translate " + s);
+        eq(TextRules.forMachine("DRIVING  ASSISTANCE"), "Driving assistance", "caps");
+        eq(TextRules.forMachine("Lane Assist"), "Lane Assist", "mixed case untouched");
+    }
+
+    static void glossary(String file) throws Exception {
+        Glossary g = new Glossary();
+        g.put("Level #", "المستوى #");
+        g.put("Bluetooth", "بلوتوث");
+        g.put("Off", "إيقاف");
+        g.put("# of #", "# من #");
+        eq(g.find("LEVEL 3"), "المستوى 3", "number template");
+        eq(g.find(" bluetooth: "), "بلوتوث:", "colon kept");
+        eq(g.find("Bluetooth: Off"), "بلوتوث: إيقاف", "parts");
+        eq(g.find("Bluetooth…"), "بلوتوث…", "ellipsis kept");
+        eq(g.find("3 of 12"), "3 من 12", "two numbers keep order");
+        eq(g.find("Bluetooth: Banana"), null, "half a translation is refused");
+        eq(g.find("Banana"), null, "unknown");
+        eq(Glossary.template("Range 420 km", "المدى 420 كم"), "المدى # كم", "mt template");
+        eq(Glossary.template("Range 420 km", "المدى"), null, "lost number refused");
+
+        Glossary real = new Glossary();
+        String tsv = new String(Files.readAllBytes(Paths.get(file)), "UTF-8");
+        real.load(tsv);
+        ok(real.size() > 400, "glossary size " + real.size());
+        eq(real.find("Lane Keeping Assist"), "المساعدة في البقاء بالمسار", "real entry");
+    }
+
+    static void flicker() {
+        LabelStore s = new LabelStore();
+        Label A = at("A", "أ", 0, 0), B = at("B", "ب", 0, 100), C = at("C", "ج", 0, 200);
+        ok(s.update(Arrays.asList(A, B, C), boxes(A, B, C), 0), "first draw");
+        // القراءة نفسها، وبإزاحة بكسل: لا رسم.
+        ok(!s.update(Arrays.asList(at("A", "أ", 1, 0), at("B", "ب", 0, 101), at("C", "ج", 0, 200)), boxes(A, B, C), 100), "jitter does not redraw");
+        // قراءة ناقصة ثمّ كاملة: لا رسم ولا وميض.
+        ok(!s.update(Arrays.asList(at("A", "أ", 0, 0), at("C", "ج", 0, 200)), boxes(A, C), 200), "one missing read is held");
+        ok(s.holding, "asks for a confirming read");
+        eq(s.shown().size(), 3, "B still shown");
+        ok(!s.update(Arrays.asList(at("A", "أ", 0, 0), at("B", "ب", 0, 100), at("C", "ج", 0, 200)), boxes(A, B, C), 300), "back without redraw");
+        eq(s.flickers, 0, "no flicker");
+        // غاب حقًّا: يزول بعد المهلة.
+        s.update(Arrays.asList(at("A", "أ", 0, 0), at("C", "ج", 0, 200)), boxes(A, C), 400);
+        ok(s.update(Arrays.asList(at("A", "أ", 0, 0), at("C", "ج", 0, 200)), boxes(A, C), 600), "really gone");
+        eq(s.shown().size(), 2, "B removed");
+        // نصّ آخر حلّ في مكان C: يزول حالًا ولا يتراكبان.
+        Label D = at("D", "د", 0, 200);
+        ok(s.update(Arrays.asList(at("A", "أ", 0, 0), D), boxes(A, D), 700), "replaced");
+        eq(s.shown().size(), 2, "no overlap");
+        Box arabic = new Box(0, 0, 100, 30);
+        s.update(Arrays.asList(at("D", "د", 0, 200)), Arrays.asList(arabic, D.ink), 750);
+        eq(s.shown().size(), 1, "arabic text took the place of A");
+        // صفحة جديدة: القديم كلّه يزول في القراءة نفسها.
+        Label X = at("X", "س", 300, 300);
+        s.update(Arrays.asList(X), boxes(X), 800);
+        eq(s.shown().size(), 1, "new page drops old labels at once");
+        ok(!s.unreadable(900), "short gap is held");
+        ok(s.unreadable(1300), "long gap clears");
+        eq(s.shown().size(), 0, "nothing stuck");
+        // صفحة بلا إنجليزيّ.
+        s.update(Arrays.asList(X), boxes(X), 1400);
+        ok(s.update(new ArrayList<>(), new ArrayList<>(), 1450), "page without English clears at once");
+        // التمرير: السطر نفسه يتحرّك ولا يُعدّ وميضًا.
+        LabelStore m = new LabelStore();
+        for (int i = 0; i < 10; i++) { Label q = at("A", "أ", 0, 400 - i * 30), w = at("A", "أ", 0, 800 - i * 30); m.update(Arrays.asList(q, w), boxes(q, w), i * 50); }
+        eq(m.shown().size(), 2, "duplicates matched by nearest");
+        eq(m.flickers, 0, "scroll is not flicker");
+    }
+
+    static void colors() {
+        int[] px = new int[1000];
+        Arrays.fill(px, 0xFF202430);
+        for (int i = 0; i < 120; i++) px[i * 7] = 0xFFF0F0F0;
+        for (int i = 0; i < 100; i++) px[i * 7 + 1] = 0xFF888888;
+        int[] c = ColorSampler.sample(px);
+        eq(c[0], 0xFF202430, "background");
+        eq(c[1], 0xFFF0F0F0, "text, not its antialiased edge");
+        Arrays.fill(px, 0xFF101010);
+        eq(ColorSampler.sample(px), null, "flat area is not text");
+    }
+
+    static void placement() {
+        Box parent = new Box(0, 0, 600, 60), ink = new Box(20, 10, 200, 50);
+        eq(Placement.anchor(ink, ink, parent), Label.LEFT, "left");
+        eq(Placement.anchor(new Box(400, 10, 580, 50), new Box(400, 10, 580, 50), parent), Label.RIGHT, "right");
+        eq(Placement.anchor(new Box(210, 10, 390, 50), parent, parent), Label.CENTER, "center");
+        Box sw = new Box(500, 0, 590, 60);
+        eq(Placement.room(ink, ink, parent, Label.LEFT, Arrays.asList(ink, sw)), new Box(20, 10, 492, 50), "stops before the switch");
+        Box c = Placement.room(new Box(210, 10, 390, 50), new Box(210, 10, 390, 50), parent, Label.CENTER, Arrays.asList(sw));
+        eq(c.l + c.r, 600, "stays centred");
+        ok(c.r <= 492, "centre respects neighbour");
+    }
+}

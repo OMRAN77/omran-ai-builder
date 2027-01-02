@@ -1,0 +1,27 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.omran.screenar'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.omran.screenar'
+        minSdk 30          // takeScreenshot لأخذ ألوان الشاشة؛ DiLink 5.1 = أندرويد 13
+        targetSdk 33
+        versionCode 1
+        versionName '1.0'
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+        }
+        debug { ndk { abiFilters 'x86_64', 'arm64-v8a' } }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError true; checkReleaseBuilds true }
+}
+
+dependencies { implementation 'com.google.mlkit:translate:17.0.3' }

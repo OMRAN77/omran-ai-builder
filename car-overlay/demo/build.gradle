@@ -1,0 +1,9 @@
+// شاشة سيارة وهميّة بالإنجليزيّة لاختبار المترجم على المحاكي. لا تُثبَّت في السيارة.
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.omran.screenar.demo'
+    compileSdk 34
+    defaultConfig { applicationId 'com.omran.screenar.demo'; minSdk 30; targetSdk 33; versionCode 1; versionName '1' }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
