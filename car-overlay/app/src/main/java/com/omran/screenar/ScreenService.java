@@ -78,6 +78,7 @@ public final class ScreenService extends AccessibilityService {
     private long stamp;
     /** whole: قراءة صفحة جديدة، لا يقطعها سحب: لو قُطعت ضاع خبرها وبقي ما حول القائمة إنجليزيًّا. */
     private boolean dropped, lastMoving, whole;
+    private long fullMillis;
     private int seenThen;
     private volatile int touches, announced;
     private Watcher watcher;
@@ -331,7 +332,8 @@ public final class ScreenService extends AccessibilityService {
         Flow f = watcher.active();
         if (f == null || f.lost || pageAsked || f.node == null) return null;
         // سحب بعد سحب لا يحجب ما حول القائمة (عنوان الصفحة) إلى الأبد.
-        return now() - lastFull < (now() < handUntil ? FULL_MOST : FULL_GAP) ? f : null;
+        // وتطبيق بطيء قراءته الكاملة أطول من السحبة نفسها: تقف القائمة ولا أحد يراجع مكان صفوفها، فتُؤجَّل.
+        return now() - lastFull < (now() >= handUntil ? FULL_GAP : fullMillis < SMEAR_MS ? FULL_MOST : 3 * FULL_MOST) ? f : null;
     }
 
     private void scan() {
@@ -340,6 +342,7 @@ public final class ScreenService extends AccessibilityService {
         long start = stamp = now();
         dropped = false;
         partial = alone();
+        Flow moving = watcher.active();
         boolean page = pageAsked;
         whole = page;
         if (page) checked.clear();
@@ -382,7 +385,7 @@ public final class ScreenService extends AccessibilityService {
         trace((page ? "page" : resting ? "rest" : partial != null ? "list" : "full") + (dropped ? " dropped" : readable ? " " + found.size() + "/" + solid.size() : " unread") + (watcher.active() != null ? " moving" : "") + " " + (now() - start) + "ms");
         long readMs = now() - start;
         if (dropped) { request(0); return; }   // بدأ السحب وسط القراءة: القائمة وحدها أوّلًا
-        if (partial == null) lastFull = now();
+        if (partial == null) { lastFull = now(); fullMillis = readMs; }
         if (!readable) {
             unread++;
             if (partial == null && store.unreadable(now())) { memory.clear(); publish(); }
@@ -423,15 +426,23 @@ public final class ScreenService extends AccessibilityService {
             // كلّ سطر إلى حيث هو الآن، المعروض والمقروء معًا، ثمّ تُقارن.
             Map<Flow, float[]> where = new HashMap<>();
             if (partial != null && !resting) LabelStore.steady(fresh, store.shown(), partial);
+            else if (partial == null && moving != null) {
+                List<Label> rows = new ArrayList<>();
+                for (Label l : fresh) if (l.flow == moving) rows.add(l);
+                fresh.removeAll(rows);
+                LabelStore.steady(rows, store.shown(), moving);
+                fresh.addAll(rows);
+            }
             store.replace(place(store.shown(), where));
             int read = fresh.size();
             fresh = place(fresh, where);
             unmeasured += read - fresh.size();   // ضاع أثر قائمتها وسط القراءة: تُقرأ من جديد حالًا
             // صفحة كاملة قُرئت ببطء وإصبع يسحب قائمتها: كلّ صفّ قُرئ في لحظة أخرى. يبقى منها ما كان، وتُقرأ وحدها بعد هذا فورًا.
-            Flow drag = partial == null ? watcher.active() : null;
+            Flow drag = partial != null ? null : watcher.active() != null ? watcher.active() : moving;
             if (drag != null && readMs > SMEAR_MS) {
                 fresh.removeIf(l -> l.flow == drag);
                 for (Label l : store.shown()) if (l.flow == drag) fresh.add(l);
+                unmeasured++;   // لا راحة قبل التالية
                 request(0);
             }
             if (partial == null) fresh = opening.ready(fresh, store.shown(), page, now());
