@@ -185,8 +185,22 @@ public final class CarActivity extends Activity {
             if (at.getAsInt() == last[0]) return true;
             last[0] = at.getAsInt();
             android.util.Log.i("DemoMove", "pos " + android.view.animation.AnimationUtils.currentAnimationTimeMillis() + " " + last[0]);
+            StringBuilder b = new StringBuilder();
+            rows(v, v, b);
+            android.util.Log.i("DemoMove", "rows " + android.view.animation.AnimationUtils.currentAnimationTimeMillis() + " " + b);
             return true;
         });
+    }
+
+    /** كلّ عنوان إنجليزيّ ظاهر كاملًا في القائمة ومكانه. */
+    private static void rows(View v, View list, StringBuilder b) {
+        if (v.getId() == R.id.title) {
+            String s = ((TextView) v).getText().toString();
+            int[] at = new int[2], top = new int[2];
+            v.getLocationOnScreen(at);
+            list.getLocationOnScreen(top);
+            if (s.charAt(0) < 128 && at[1] >= top[1] && at[1] + v.getHeight() <= top[1] + list.getHeight()) b.append(s).append('=').append(at[1]).append(';');
+        } else if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) rows(((ViewGroup) v).getChildAt(i), list, b);
     }
 
     private View row(int i, View old) {
