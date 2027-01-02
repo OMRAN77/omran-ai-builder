@@ -366,8 +366,8 @@ public final class ScreenService extends AccessibilityService {
         f.window = window; f.pkg = pkg; f.text = text; f.node = me;
         f.ink = ink.rel == null ? me : new Box(me.l + ink.rel.l, me.t + ink.rel.t, me.l + ink.rel.r, me.t + ink.rel.b);
         f.seen = f.ink.clip(me);
-        // شريحة أرفع من أن تُقرأ (اسم أيقونة مخفيّ تحت الشريط السفليّ): لا تُرسم فوقها ترجمة.
-        if (f.seen.h() < 8 || f.seen.h() * 4 < f.ink.h() / ink.lines) { leaves.add(f.seen); return true; }
+        // سطر أكثر من ثلثه مخفيّ عند حافّة القائمة: لا يُقرأ، وترجمته شريط فوق ما يغطّيه (خانة بحث، شريط سفليّ).
+        if (f.seen.h() < 8 || f.seen.h() * 10 < f.ink.h() * 7 / ink.lines) { leaves.add(f.seen); return true; }
         f.lines = ink.lines; f.size = ink.size;
         f.parent = up[0];
         for (Box b : up) { f.parent = b; if (b.w() >= f.ink.w() * 14 / 10) break; }
