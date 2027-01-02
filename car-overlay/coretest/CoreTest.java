@@ -332,6 +332,15 @@ public class CoreTest {
         for (Label l : s.shown()) if (l != still) l.flow = f;
         ok(s.settle(Arrays.asList(a2, c2), f, boxes(a2, c2), 10), "the list stopped");
         eq(s.slip, 40, "how far a line was from its text");
+        LabelStore off = new LabelStore();
+        Label o1 = at("Off", 100), o2 = at("Off", 292), o3 = at("Off", 292);
+        o1.flow = o2.flow = o3.flow = f;
+        off.replace(new ArrayList<>(Arrays.asList(o1)));
+        off.settle(Arrays.asList(o3), f, boxes(o3), 10);
+        eq(off.slip, 192, "one of each is a real distance");
+        off.replace(new ArrayList<>(Arrays.asList(o1)));
+        off.settle(Arrays.asList(o2, at("Off", 484)), f, boxes(o2), 20);
+        eq(off.slip, 0, "a repeated value is not measured against its twin");
         eq(s.shown().size(), 4, "what is not read yet stays, so does what is outside the list");
         ok(s.shown().contains(a2) && s.shown().contains(c2) && s.shown().contains(still), "the fresh places win");
     }

@@ -143,11 +143,15 @@ public final class LabelStore {
         boolean changed = false;
         for (Label f : fresh) {
             Label best = null;
+            int twins = 0;
+            for (Label g : fresh) if (g.original.equals(f.original)) twins++;
+            for (Label o : shown) if (o.flow == list && o.original.equals(f.original)) twins++;
             for (Label o : old) if (o.original.equals(f.original) && (best == null || o.ink.distance(f.ink) < best.ink.distance(f.ink))) best = o;
             if (best != null) {
                 old.remove(best);
                 int far = best.ink.distance(f.ink);
-                if (far < 300) slip = Math.max(slip, far);
+                // «إيقاف» تحت كلّ صفّ: بُعد واحدة عن أختها ليس خطأ في المكان.
+                if (far < 300 && twins == 2) slip = Math.max(slip, far);
                 if (best.looksLike(f)) { next.add(best); continue; }
             }
             next.add(f);
