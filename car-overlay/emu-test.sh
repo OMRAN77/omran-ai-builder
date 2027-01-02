@@ -9,6 +9,7 @@ field() { dump | grep -oE "(^| )$1=[^ ]+" | head -1 | cut -d= -f2; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; dump > "$OUT/$1.txt"; }
 # جزء ثابت من الشاشة عبر إطارات التسجيل: كم إطارًا اختلف عن المعتاد؟ هذا الوميض كما تراه العين، لا كما يعدّه التطبيق.
 blink() { # ملفّ x y w h
+  set -- "$1" $(($2/2*2)) $(($3/2*2)) $(($4/2*2)) $(($5/2*2))   # الفيديو لا يُقصّ بعدد فرديّ
   ffmpeg -v error -i "$1" -vf "crop=$4:$5:$2:$3,format=gray" -f rawvideo - | python3 -c "
 import sys
 n=$4*$5; d=sys.stdin.buffer.read(); f=[d[i:i+n] for i in range(0,len(d)-n+1,n)]
@@ -48,7 +49,7 @@ echo "idle 8s: scans $s0 -> $(field scans), flickers $f0 -> $(field flickers), m
 [ $(( $(field scans) - s0 )) -ge 12 ] || fail "too few reads to prove anything"
 read -r A B C D < <(box "Blind Spot Detection"); read -r FR BAD WHERE < <(blink "$OUT/idle.mp4" "$A" "$B" $((C-A)) $((D-B)))
 echo "recorded frames $FR, frames where the translated line changed: $BAD $WHERE"
-[ "$BAD" = 0 ] || fail "visible blink"
+[ "$FR" -ge 10 ] && [ "$BAD" = 0 ] || fail "visible blink"
 settled 10 5
 
 echo "== touch goes through the translation"

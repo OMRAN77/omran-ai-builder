@@ -44,8 +44,9 @@ final class OverlayView extends View {
             float x = l.anchor == Label.LEFT ? l.ink.l : l.anchor == Label.RIGHT ? l.ink.r - w : (l.ink.l + l.ink.r - w) / 2f;
             float y = (l.ink.t + l.ink.b - h) / 2f;
             fill.setColor(l.background);
-            canvas.drawRect(Math.min(x, l.ink.l) - 3, Math.min(y, l.ink.t) - 1, Math.max(x + w, l.ink.r) + 3, Math.max(y + h, l.ink.b) + 1, fill);
             canvas.save();
+            if (l.clip != null) canvas.clipRect(0, l.clip.t, getWidth(), l.clip.b);
+            canvas.drawRect(Math.min(x, l.ink.l) - 3, Math.min(y, l.ink.t) - 1, Math.max(x + w, l.ink.r) + 3, Math.max(y + h, l.ink.b) + 1, fill);
             canvas.translate(x, y);
             s.draw(canvas);
             canvas.restore();

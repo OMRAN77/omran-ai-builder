@@ -27,12 +27,12 @@ test('منطق منع الوميض والتموضع والألوان والقا�
 
 test('القاموس: كلّ سطر زوج، عربيّته عربيّة، بلا تكرار، وعدد الأرقام محفوظ', () => {
   const seen = new Set();
-  for (const line of read('assets', 'glossary.tsv').trim().split('\n')) {
+  for (const line of ['glossary.tsv', 'byd-settings.tsv'].flatMap((f) => read('assets', f).trim().split('\n'))) {
     if (line.startsWith('##')) continue;
     const [en, ar, extra] = line.split('\t');
     assert.ok(en && ar && extra === undefined, line);
     assert.match(ar, /[\u0600-\u06FF]/, line);
-    assert.strictEqual((en.match(/#/g) || []).length, (ar.match(/#/g) || []).length, line);
+    for (const mark of [/#/g, /\*/g]) assert.strictEqual((en.match(mark) || []).length, (ar.match(mark) || []).length, line);
     assert.ok(!seen.has(en.toLowerCase()), 'مكرّر: ' + en);
     seen.add(en.toLowerCase());
   }

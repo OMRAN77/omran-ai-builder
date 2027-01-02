@@ -14,11 +14,31 @@ import java.util.regex.Pattern;
  */
 public final class Glossary {
     private static final Pattern NUM = Pattern.compile("[0-9]+(?:[.,:][0-9]+)*");
+    private static final Pattern VALUE = Pattern.compile("(\\D*[A-Za-z:])\\s+(\\(?[<>~≈+-]?[0-9][0-9.,:]*\\s?\\S{0,8})");
     private static final Pattern SPLIT = Pattern.compile("\\s*(?:\\n|: | · | • | \\| | - | – | / |, )\\s*");
 
-    private final Map<String, String> map = new HashMap<>();
+    private static final Pattern TWICE = Pattern.compile("(?<![\\u0600-\\u06FF])([\\u0600-\\u06FF]{2,})(?:\\s+\\1)+(?![\\u0600-\\u06FF])");
 
-    public synchronized void put(String en, String ar) { map.put(key(en), ar); }
+    private final Map<String, String> map = new HashMap<>();
+    /** جمل فيها اسم متغيّر: «Connected via *». تُجرَّب بعد المطابقة التامّة. */
+    private final List<Form> forms = new ArrayList<>();
+
+    private static final class Form { Pattern p; String ar; int words; }
+
+    public synchronized void put(String en, String ar) {
+        if (en.indexOf('*') < 0) { map.put(key(en), ar); return; }
+        Form f = new Form();
+        StringBuilder re = new StringBuilder(), literal = new StringBuilder();
+        for (String t : en.split("(?<=[*#])|(?=[*#])")) {
+            if (t.equals("*")) re.append("(.+?)");
+            else if (t.equals("#")) re.append('(').append(NUM.pattern()).append(')');
+            else { re.append(Pattern.quote(t)); literal.append(t).append(' '); }
+        }
+        f.p = Pattern.compile(re + "\\s*(?:\\.{1,3}|…|:)?", Pattern.CASE_INSENSITIVE);
+        f.ar = ar;
+        for (String w : literal.toString().split("[^A-Za-z']+")) if (!w.isEmpty()) f.words++;
+        forms.add(f);
+    }
     public synchronized void remove(String en) { map.remove(key(en)); }
     public synchronized int size() { return map.size(); }
 
@@ -41,6 +61,14 @@ public final class Glossary {
     public String find(String s) {
         String whole = lookup(s);
         if (whole != null) return whole;
+        String formed = form(s);
+        if (formed != null) return formed;
+        // «Speed 80 km/h» و«Battery 80%»: الاسم يُترجم والقيمة بوحدتها تبقى.
+        Matcher v = VALUE.matcher(s.trim());
+        if (v.matches() && TextRules.keepAsIs(v.group(2))) {
+            String head = lookup(v.group(1));
+            if (head != null) return head + " " + v.group(2);
+        }
         Matcher m = SPLIT.matcher(s.trim());
         List<String> out = new ArrayList<>();
         int from = 0;
@@ -60,6 +88,27 @@ public final class Glossary {
         if (!last.equals(src.substring(from))) any = true;
         out.add(last);
         return any ? String.join("", out) : null;
+    }
+
+    private synchronized String form(String s) {
+        String flat = s.replace('\u2019', '\'').replaceAll("[\\s\u00A0]+", " ").trim();
+        for (Form f : forms) {
+            Matcher m = f.p.matcher(flat);
+            if (!m.matches()) continue;
+            StringBuilder sb = new StringBuilder();
+            int g = 1;
+            for (int i = 0; i < f.ar.length() && sb != null; i++) {
+                char c = f.ar.charAt(i);
+                if (c != '*' && c != '#') { sb.append(c); continue; }
+                String v = m.group(g++);
+                String t = c == '#' ? v : part(v);
+                // اسم جهاز أو شبكة يبقى كما هو، بشرط جملة واضحة حوله؛ «Open the door slowly» ليست «Open *».
+                if (t == null && f.words >= 2 && v.split(" ").length <= 4) t = v;
+                sb = t == null ? null : sb.append(t);
+            }
+            if (sb != null) return sb.toString();
+        }
+        return null;
     }
 
     private String part(String p) {
@@ -89,6 +138,8 @@ public final class Glossary {
 
     /** ترجمة آليّة لنصّ فيه أرقام تُحفظ قالبًا إن بقيت الأرقام نفسها وبترتيبها؛ وإلّا null. */
     public static String template(String en, String ar) {
+        // المترجم الآليّ يكرّر الكلمة أحيانًا: «يرسل تنبيه تنبيه».
+        ar = TWICE.matcher(ar).replaceAll("$1");
         Matcher a = NUM.matcher(en), b = NUM.matcher(ar);
         while (a.find()) if (!b.find() || !a.group().equals(b.group())) return null;
         if (b.find()) return null;

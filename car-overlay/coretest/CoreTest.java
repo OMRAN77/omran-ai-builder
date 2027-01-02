@@ -50,10 +50,31 @@ public class CoreTest {
         eq(Glossary.template("Range 420 km", "المدى 420 كم"), "المدى # كم", "mt template");
         eq(Glossary.template("Range 420 km", "المدى"), null, "lost number refused");
 
+        g.put("Connected via *", "متصل عبر *");
+        g.put("Open *", "فتح *");
+        g.put("* used of *", "استُخدم * من *");
+        g.put("# processes and # services", "# عمليات و# خدمات");
+        eq(g.find("Connected via Omran Phone"), "متصل عبر Omran Phone", "a device name stays");
+        eq(g.find("Connected via Bluetooth"), "متصل عبر بلوتوث", "a known word inside is translated");
+        eq(g.find("Open Bluetooth"), "فتح بلوتوث", "short form, known word");
+        eq(g.find("Open the door slowly"), null, "short form never half-translates");
+        eq(g.find("1.2 GB used of 32 GB"), "استُخدم 1.2 GB من 32 GB", "sizes");
+        eq(g.find("12 processes and 3 services"), "12 عمليات و3 خدمات", "numbers without a name");
+        ok(TextRules.keepAsIs("Français (Canada)") && TextRules.keepAsIs("Android Auto"), "language names stay");
+
+        g.put("Speed", "السرعة");
+        eq(g.find("Speed 80 km/h"), "السرعة 80 km/h", "value keeps its unit");
+        eq(g.find("Speed: 80 km/h"), "السرعة: 80 km/h", "value after a colon");
+        eq(g.find("Speed 80 bananas"), null, "a word is not a unit");
+        eq(Glossary.template("Sends an alert", "يرسل تنبيه تنبيه الآن"), "يرسل تنبيه الآن", "stutter removed");
+
         Glossary real = new Glossary();
+        real.load(new String(Files.readAllBytes(Paths.get(file).resolveSibling("byd-settings.tsv")), "UTF-8"));
         String tsv = new String(Files.readAllBytes(Paths.get(file)), "UTF-8");
         real.load(tsv);
-        ok(real.size() > 400, "glossary size " + real.size());
+        ok(real.size() > 1200, "glossary size " + real.size());
+        eq(real.find("Couldn’t connect"), "تعذّر الاتصال", "curly apostrophe");
+        eq(real.find("Please turn off BOSS exclusive mode and try again"), "يرجى إيقاف الوضع الحصري BOSS والمحاولة مرة أخرى", "byd file");
         eq(real.find("Lane Keeping Assist"), "المساعدة في البقاء بالمسار", "real entry");
     }
 

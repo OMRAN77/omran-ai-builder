@@ -88,7 +88,7 @@ public final class ScreenService extends AccessibilityService {
 
     /** نصّ إنجليزيّ عُثر عليه في هذه القراءة. */
     private static final class Found {
-        int window; String pkg, text, style, family; Box node, parent, ink; int lines; float size;
+        int window; String pkg, text, style, family; Box node, parent, ink, seen; int lines; float size;
     }
 
     @Override protected void onServiceConnected() {
@@ -240,7 +240,9 @@ public final class ScreenService extends AccessibilityService {
                 if (style == null) { noStyle.add(f); continue; }
                 int anchor = Placement.anchor(f.ink, f.node, f.parent);
                 Box room = Placement.room(f.ink, f.node, f.parent, anchor, leaves);
-                fresh.add(new Label(f.window, f.text, ar, f.ink, room, anchor, f.lines, f.size, style[0], style[1]));
+                Label l = new Label(f.window, f.text, ar, f.ink, room, anchor, f.lines, f.size, style[0], style[1]);
+                if (f.seen.h() < f.ink.h() - 2) l.clip = f.seen;
+                fresh.add(l);
             }
             missing = left;
             wanted.keySet().retainAll(seen);
@@ -340,6 +342,9 @@ public final class ScreenService extends AccessibilityService {
         Found f = new Found();
         f.window = window; f.pkg = pkg; f.text = text; f.node = me;
         f.ink = ink.rel == null ? me : new Box(me.l + ink.rel.l, me.t + ink.rel.t, me.l + ink.rel.r, me.t + ink.rel.b);
+        f.seen = f.ink.clip(me);
+        // شريحة أرفع من أن تُقرأ (اسم أيقونة مخفيّ تحت الشريط السفليّ): لا تُرسم فوقها ترجمة.
+        if (f.seen.h() < 8 || f.seen.h() * 4 < f.ink.h() / ink.lines) { leaves.add(f.seen); return true; }
         f.lines = ink.lines; f.size = ink.size;
         f.parent = up[0];
         for (Box b : up) { f.parent = b; if (b.w() >= f.ink.w() * 14 / 10) break; }
@@ -351,10 +356,10 @@ public final class ScreenService extends AccessibilityService {
             f.family = pkg + '|' + n.getViewIdResourceName() + '|' + (int) f.size + '|' + me.h() + '|' + n.isSelected() + n.isChecked()
                     + n.isEnabled() + "|" + night;
         }
-        texts.add(f.ink);
-        leaves.add(f.ink);
+        texts.add(f.seen);
+        leaves.add(f.seen);
         if (!covered.isEmpty()) {
-            Region hit = new Region(f.ink.l, f.ink.t, f.ink.r, f.ink.b);
+            Region hit = new Region(f.seen.l, f.seen.t, f.seen.r, f.seen.b);
             if (hit.op(covered, Region.Op.INTERSECT)) return true;
         }
         found.add(f);
@@ -373,7 +378,7 @@ public final class ScreenService extends AccessibilityService {
         // كلّ قياس نداء ينتظر خيط واجهة التطبيق الآخر: حصّة محدودة لكلّ قراءة، والباقي في التي تليها.
         if (now() > inkDeadline) return null;
         int tries = inkTries.merge(key, 1, Integer::sum);
-        boolean sure = false;
+        boolean sure = false, passing = false;
         Bundle args = new Bundle();
         args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, 0);
         args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, n.getText() == null ? 0 : n.getText().length());
@@ -391,11 +396,13 @@ public final class ScreenService extends AccessibilityService {
             if (all != null) {
                 Rect now = new Rect();
                 n.getBoundsInScreen(now);
-                Box b = new Box((int) all.left, (int) all.top, (int) Math.ceil(all.right), (int) Math.ceil(all.bottom)).clip(box(now));
-                if (!b.empty() && now.width() == me.w() && now.height() == me.h()) {
+                Box b = new Box((int) all.left, (int) all.top, (int) Math.ceil(all.right), (int) Math.ceil(all.bottom));
+                if (!b.clip(box(now)).empty() && now.width() == me.w() && now.height() == me.h()) {
                     k.rel = new Box(b.l - now.left, b.t - now.top, b.r - now.left, b.b - now.top);
                     k.lines = Math.max(1, lines);
                     sure = true;
+                    // سطر يقصّه طرف القائمة: موضعه داخل الجزء الظاهر يتغيّر مع كلّ حركة، فلا يُحفظ.
+                    passing = b.t < now.top - 2 || b.b > now.bottom + 2;
                 }
             }
         }
@@ -405,7 +412,7 @@ public final class ScreenService extends AccessibilityService {
         float density = getResources().getDisplayMetrics().density;
         k.size = k.rel != null ? k.rel.h() / (float) k.lines / 1.17f : Math.min(me.h() * 0.72f, 28 * density);
         inkTries.remove(key);
-        inks.put(key, k);
+        if (!passing) inks.put(key, k);
         return k;
     }
 
@@ -449,7 +456,7 @@ public final class ScreenService extends AccessibilityService {
                 if (soft != null) {
                     Box screen = new Box(0, 0, soft.getWidth(), soft.getHeight());
                     for (Found f : still) {
-                        Box b = new Box(f.ink.l - 4, f.ink.t - 2, f.ink.r + 4, f.ink.b + 2).clip(screen);
+                        Box b = new Box(f.seen.l - 4, f.seen.t, f.seen.r + 4, f.seen.b).clip(screen);
                         if (b.empty()) continue;
                         int[] px = new int[b.w() * b.h()];
                         soft.getPixels(px, 0, b.w(), b.l, b.t, b.w(), b.h());

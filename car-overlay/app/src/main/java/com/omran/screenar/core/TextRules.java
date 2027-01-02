@@ -17,7 +17,15 @@ public final class TextRules {
             "byd", "dilink", "android", "google", "youtube", "spotify", "carplay", "apple", "wi-fi", "wifi", "usb", "gps",
             "km", "km/h", "kmh", "mph", "mi", "m", "cm", "mm", "ft", "kw", "kwh", "wh", "w", "v", "a", "ah", "hz", "khz", "mhz", "ghz",
             "psi", "bar", "kpa", "nm", "rpm", "l", "ml", "kg", "g", "gb", "mb", "kb", "tb", "gb/s", "mb/s", "kb/s", "°c", "°f", "c", "f",
-            "s", "sec", "min", "h", "hr", "am", "pm", "kwh/100km", "l/100km", "kwh/100", "x", "db"));
+            "hp", "gal", "gb", "us", "wep", "wpa", "wpa2", "wpa3", "psk", "eap", "ssid", "s", "sec", "min", "h", "hr", "am", "pm", "kwh/100km", "l/100km", "kwh/100", "x", "db"));
+
+    /** قائمة اللغات: كلّ لغة باسمها عند أهلها، فمن يبحث عن لغته يجدها. */
+    private static final Set<String> LANGUAGES = new HashSet<>(Arrays.asList("English", "English (Australia)", "Bosanski (latinica)",
+            "Català", "Hrvatski", "Česky", "Čeština", "Dansk", "Deutsch", "Lietuvių", "Suomi", "Français", "Français (Canada)", "Magyar",
+            "Bahasa Indonesia", "Indonesia", "Italiano", "Latviešu", "Lietuviešu", "Eesti", "Bahasa Melayu", "Melayu", "Nederlands", "Norsk",
+            "Polski", "Português", "Português (Brasil)", "Português (Portugal)", "Română", "Srpski (latinica)", "Slovenské", "Slovenčina",
+            "Slovenščina", "Español", "Español (América)", "Svenska", "Türkçe", "O'zbek", "Tiếng Việt", "Android Auto", "Apple CarPlay",
+            "Dynaudio Stellar", "DiSound Cubix"));
 
     /** فيه إنجليزيّ يستحقّ البحث؟ السطر الذي فيه حرف عربيّ مترجم أصلًا (ولو بقي فيه اسم علم). */
     public static boolean isEnglish(String s) {
@@ -33,7 +41,7 @@ public final class TextRules {
 
     /** بعد أن لا يجده القاموس: هل يُترك كما هو بدل أن تُفسده الترجمة الآليّة؟ */
     public static boolean keepAsIs(String s) {
-        if (LINK.matcher(s).find()) return true;
+        if (LINK.matcher(s).find() || LANGUAGES.contains(s.trim())) return true;
         String[] tokens = s.trim().split("[\\s,;:()\\[\\]|·•]+");
         int words = 0;
         for (String raw : tokens) {

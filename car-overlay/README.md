@@ -22,7 +22,7 @@ adb shell settings put secure accessibility_enabled 1
 ```
 
 ## كيف يكمل الناقص
-الترتيب: تصحيح المالك ← القاموس (`app/src/main/assets/glossary.tsv`) ← الترجمة الآليّة داخل الجهاز (تُحفظ). النصّ العربيّ أصلًا لا يُلمس.
+الترتيب: تصحيح المالك ← القاموسان في `app/src/main/assets/` (`byd-settings.tsv` نصوص إعدادات BYD التي لا عربيّة لها، و`glossary.tsv` العامّ) ← الترجمة الآليّة داخل الجهاز (تُحفظ). النصّ العربيّ أصلًا لا يُلمس.
 ما يبقى ناقصًا يظهر بسطر `-` في:
 ```bash
 adb shell dumpsys activity service com.omran.screenar

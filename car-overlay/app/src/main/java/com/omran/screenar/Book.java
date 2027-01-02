@@ -58,10 +58,13 @@ final class Book {
     private Book(Context c) {
         app = c;
         prefs = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
-        try (InputStream in = c.getAssets().open("glossary.tsv")) {
-            builtin.load(read(in));
-        } catch (IOException e) {
-            throw new IllegalStateException("glossary.tsv", e);
+        // إعدادات BYD أوّلًا ثمّ العامّ: إن تكرّر المصطلح فاز العامّ الذي يطابق مصطلحات السيّارات.
+        for (String name : new String[]{"byd-settings.tsv", "glossary.tsv"}) {
+            try (InputStream in = c.getAssets().open(name)) {
+                builtin.load(read(in));
+            } catch (IOException e) {
+                throw new IllegalStateException(name, e);
+            }
         }
         loadRows("user.tsv", userRows, user);
         loadRows("machine.tsv", machineRows, machine);

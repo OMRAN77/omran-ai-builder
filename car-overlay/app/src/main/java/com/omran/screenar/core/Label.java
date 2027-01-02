@@ -10,6 +10,8 @@ public final class Label {
     public final Box ink, room;
     public final int anchor, lines, background, color;
     public final float textSize;
+    /** الجزء الظاهر حين يقصّ طرف القائمة السطر، وإلّا null. */
+    public Box clip;
     /** تخطيط النصّ الجاهز (StaticLayout) — يُبنى مرّة ولا يدخل في المقارنة. */
     public Object drawn;
     long lastSeen;
@@ -22,6 +24,6 @@ public final class Label {
 
     boolean looksLike(Label o) {
         return arabic.equals(o.arabic) && background == o.background && color == o.color
-                && Math.abs(textSize - o.textSize) < 1f && ink.near(o.ink, LabelStore.JITTER);
+                && java.util.Objects.equals(clip, o.clip) && Math.abs(textSize - o.textSize) < 1f && ink.near(o.ink, LabelStore.JITTER);
     }
 }

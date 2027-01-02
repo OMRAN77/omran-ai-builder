@@ -1,0 +1,696 @@
+## نصوص تطبيق إعدادات BYD ‏(1.7.1.159) التي لا عربيّة لها في الملفّ نفسه — ترجمتها هنا. # أيّ رقم · * أيّ اسم داخل الجملة
+First	الأول
+Second	الثاني
+Enhanced colors	ألوان محسّنة
+Natural colors as seen by the eye	ألوان طبيعية كما تراها العين
+Colors optimized for digital content	ألوان مهيّأة للمحتوى الرقمي
+Vibrant (default)	زاهٍ (افتراضي)
+Natural	طبيعي
+All apps	كل التطبيقات
+Other	أخرى
+Poor	ضعيف جدًا
+Mid	متوسط
+Full	ممتاز
+Saved	محفوظ
+Scanning	جارٍ البحث
+Authenticating	جارٍ المصادقة
+Obtaining IP address	جارٍ الحصول على عنوان IP
+Suspended	معلّق
+Disconnecting	جارٍ قطع الاتصال
+Unsuccessful	لم ينجح
+Blocked	محظور
+Temporarily avoiding poor connection	تجنّب مؤقت لاتصال ضعيف
+Very slow	بطيء جدًا
+Slow	بطيء
+Fast	سريع
+Faster	أسرع
+Very fast	سريع جدًا
+Rapid	سريع للغاية
+Very rapid	فائق السرعة
+Fastest	الأسرع
+# additional permission	# إذن إضافي
+# additional permissions	# أذونات إضافية
+This feature is experimental and may affect performance	هذه الميزة تجريبية وقد تؤثر في الأداء
+Color correction	تصحيح الألوان
+No services installed	لا توجد خدمات مثبّتة
+Wifi disconnected	انقطع اتصال واي فاي
+No description provided	لا يوجد وصف
+Make sure the app that needs to be set up is running	تأكّد أن التطبيق المراد إعداده قيد التشغيل
+Wifi off	واي فاي مغلق
+Wi-Fi signal: weak	إشارة واي فاي: ضعيفة
+Open network	شبكة مفتوحة
+Secure network	شبكة آمنة
+Wi-Fi signal: full	إشارة واي فاي: كاملة
+Wi-Fi signal: strong	إشارة واي فاي: قوية
+Wi-Fi signal: mid	إشارة واي فاي: متوسطة
+Revoke access to USB debugging from all computers you have previously authorized?	هل تريد إلغاء الوصول إلى تصحيح USB من كل أجهزة الكمبيوتر التي سمحت لها سابقًا؟
+USB debugging is intended for development purposes only. Use it to copy data between your computer and your device, install apps on your device without notification, and read log data	تصحيح USB مخصّص لأغراض التطوير فقط. يُستخدم لنسخ البيانات بين الكمبيوتر وجهازك، وتثبيت التطبيقات على جهازك دون إشعار، وقراءة بيانات السجل
+Allow USB debugging?	السماح بتصحيح USB؟
+Additional authorization	إذن إضافي
+All permissions	كل الأذونات
+Reset default settings?	إعادة ضبط الإعدادات الافتراضية؟
+Factory Default	إعدادات المصنع
+Allow mock locations	السماح بالمواقع الوهمية
+You've chosen to allow this app to create widgets and access their data	اخترت السماح لهذا التطبيق بإنشاء أدوات والوصول إلى بياناتها
+Always running (*)	قيد التشغيل دائمًا (*)
+The system is starting	النظام قيد بدء التشغيل
+Animator duration scale	مقياس مدة الرسوم المتحركة
+APN settings are not authorized for this user	إعدادات APN غير مصرّح بها لهذا المستخدم
+Disable app	تعطيل التطبيق
+If you disable this app, other apps may no longer function as intended	إذا عطّلت هذا التطبيق فقد لا تعمل تطبيقات أخرى كما ينبغي
+Uninstall updates	إلغاء تثبيت التحديثات
+Input Method Editors	محرّرات أساليب الإدخال
+Store	المتجر
+App installed from *	ثُبّت التطبيق من *
+App details	تفاصيل التطبيق
+Opening links	فتح الروابط
+Other defaults	إعدادات افتراضية أخرى
+Open in this app	الفتح في هذا التطبيق
+Ask every time	السؤال كل مرة
+Don't open in this app	عدم الفتح في هذا التطبيق
+App usage	استخدام التطبيق
+Memory used	الذاكرة المستخدمة
+Multimedia details	تفاصيل الوسائط المتعددة
+Application not found	لم يُعثر على التطبيق
+Notification	الإشعارات
+(Never used)	(لم يُستخدم قط)
+Running	قيد التشغيل
+App permissions	أذونات التطبيق
+# of # apps authorized	سُمح لـ# من # تطبيقات
+# of # apps allowed additional access	سُمح لـ# من # تطبيقات بوصول إضافي
+Privacy management	إدارة الخصوصية
+Background process limit	حد عمليات الخلفية
+App pereference settings	إعدادات تفضيلات التطبيق
+App info	معلومات التطبيق
+Application	التطبيق
+App	التطبيق
+Assist & voice input	المساعدة والإدخال الصوتي
+The assistant app will be able to read all info related to the apps used in the system. This includes all info on screen and in-app	سيتمكّن تطبيق المساعد من قراءة كل المعلومات المتعلقة بالتطبيقات المستخدمة في النظام، بما فيها كل ما يظهر على الشاشة وداخل التطبيقات
+Agree	موافق
+Disagree	غير موافق
+Good	جيد
+Auto-connect is off	الاتصال التلقائي مغلق
+No defaults set	لم تُعيَّن إعدادات افتراضية
+You've chosen to launch this app by default	اخترت فتح هذا التطبيق افتراضيًا
+Open by default	الفتح افتراضيًا
+Defaults	الإعدادات الافتراضية
+Available via *	متاح عبر *
+Available connection via *	اتصال متاح عبر *
+Average memory use	متوسط استخدام الذاكرة
+Average used (%)	متوسط الاستخدام (%)
+Return	رجوع
+This is an old App process that is still running	هذه عملية تطبيق قديمة لا تزال قيد التشغيل
+Charging on AC	الشحن بالتيار المتردد
+Charging via USB	الشحن عبر USB
+Charging wirelessly	الشحن لاسلكيًا
+Connected to media audio	متصل بصوت الوسائط
+Use for media audio	استخدام لصوت الوسائط
+Connected (no media)	متصل (بلا وسائط)
+Connected (no phone)	متصل (بلا هاتف)
+Connected (no phone or media)	متصل (بلا هاتف أو وسائط)
+Connected (no message access)	متصل (بلا وصول إلى الرسائل)
+Disable absolute volume function	تعطيل ميزة مستوى الصوت المطلق
+Disables the Bluetooth Absolute Volume Function in case of volume issues with remote devices such as excessively loud volume or lack of control	يعطّل ميزة مستوى الصوت المطلق في البلوتوث عند وجود مشاكل في الصوت مع الأجهزة البعيدة، مثل ارتفاع الصوت المفرط أو فقدان التحكّم
+Connected to Dun Server	متصل بخادم DUN
+Use for Dial-up Network access	استخدام للوصول إلى الشبكة بالطلب الهاتفي
+Connected to phone audio	متصل بصوت الهاتف
+Use for phone audio	استخدام لصوت الهاتف
+Connected to input device	متصل بجهاز إدخال
+Use for input	استخدام للإدخال
+Connected to map	متصل بالخريطة
+Use for map	استخدام للخريطة
+Connected to file transfer server	متصل بخادم نقل الملفات
+Not connected to file transfer server	غير متصل بخادم نقل الملفات
+Use for file transfer	استخدام لنقل الملفات
+Pairing	جارٍ الإقران
+Pair	إقران
+Can't communicate with *	يتعذّر التواصل مع *
+Incorrect PIN or password, unable to pair *	رمز PIN أو كلمة المرور غير صحيحة، تعذّر الإقران مع *
+Couldn't pair with * because of an incorrect PIN or passkey	تعذّر الإقران مع * لأن رمز PIN أو مفتاح المرور غير صحيح
+Pairing rejected by *	رفض * الإقران
+After pairing, device will grant access to your contacts and call history	بعد الإقران سيتاح للجهاز الوصول إلى جهات اتصالك وسجل مكالماتك
+Sharing local Internet connection with device	مشاركة اتصال الإنترنت المحلي مع الجهاز
+Use for Internet access	استخدام للوصول إلى الإنترنت
+Connected to internet via other device	متصل بالإنترنت عبر جهاز آخر
+Media audio	صوت الوسائط
+Dial-up Network Access	الوصول إلى الشبكة بالطلب الهاتفي
+Phone audio	صوت الهاتف
+Input device	جهاز إدخال
+Message Access	الوصول إلى الرسائل
+File transfer	نقل الملفات
+Internet access	الوصول إلى الإنترنت
+Internet connection sharing	مشاركة اتصال الإنترنت
+Contact sharing	مشاركة جهات الاتصال
+Use for contact sharing	استخدام لمشاركة جهات الاتصال
+SIM Access	الوصول إلى الشريحة
+Connected to SAP	متصل بـSAP
+Use for SIM access	استخدام للوصول إلى الشريحة
+Enable bluetooth HCI log collect	تفعيل جمع سجل HCI للبلوتوث
+Capture all bluetooth HCI packets in a file	التقاط كل حزم HCI للبلوتوث في ملف
+Bug report shortcut	اختصار تقرير الأخطاء
+Show a button in the power menu for taking a bug report	إظهار زر في قائمة الطاقة لإنشاء تقرير أخطاء
+Wipe and convert	محو وتحويل
+Cache	ذاكرة التخزين المؤقت
+cached	مخزّن مؤقتًا
+Personal	شخصي
+Work	العمل
+Change	تغيير
+Change storage	تغيير وحدة التخزين
+* ago	قبل *
+Select profile	اختيار ملف شخصي
+Clear defaults	مسح الإعدادات الافتراضية
+Revoke USB debugging authorizations	إلغاء تصاريح تصحيح USB
+Clear cache	مسح ذاكرة التخزين المؤقت
+System will delete all data for this app. This includes all files, settings, accounts, databases, etc	سيحذف النظام كل بيانات هذا التطبيق، بما فيها كل الملفات والإعدادات والحسابات وقواعد البيانات وغيرها
+Delete app data?	حذف بيانات التطبيق؟
+Couldn't clear app data	تعذّر مسح بيانات التطبيق
+Clear data	مسح البيانات
+Clear access	مسح الوصول
+Single	مفرد
+# mths	# شهرًا
+All applications and services will not be able to use in-car camera next time	لن تتمكّن كل التطبيقات والخدمات من استخدام كاميرا المقصورة في المرة القادمة
+All applications and services will not be able to use in-car camera	لن تتمكّن كل التطبيقات والخدمات من استخدام كاميرا المقصورة
+All applications and services will not be able to use microphone	لن تتمكّن كل التطبيقات والخدمات من استخدام الميكروفون
+In-car camera	كاميرا المقصورة
+Microphone	الميكروفون
+After # months,	بعد # شهرًا،
+Computing	جارٍ الحساب
+Configure	ضبط
+Configure apps	ضبط التطبيقات
+Really wipe user data and convert to file encryption?	هل تريد فعلًا محو بيانات المستخدم والتحويل إلى تشفير الملفات؟
+WARNING: Device protection features will not work on this device while this setting is turned on	تحذير: لن تعمل ميزات حماية الجهاز ما دام هذا الإعداد مفعّلًا
+Allow OEM unlock?	السماح بفتح قفل OEM؟
+Connected via *	متصل عبر *
+Automatically connected via *	متصل تلقائيًا عبر *
+Automatically connected via network rating provider	متصل تلقائيًا عبر مزوّد تقييم الشبكات
+Connected via Wi-Fi assistant	متصل عبر مساعد واي فاي
+Menu	القائمة
+Convert data partition to file based encryption. !!Warning!! This will erase all your data. This feature is alpha, and may not work correctly. Press 'Wipe and convert…' to continue	تحويل قسم البيانات إلى تشفير قائم على الملفات. !!تحذير!! سيؤدي هذا إلى محو كل بياناتك. هذه الميزة أولية وقد لا تعمل بشكل صحيح. اضغط «محو وتحويل…» للمتابعة
+Convert to file encryption	التحويل إلى تشفير الملفات
+File encrypted	الملفات مشفّرة
+Converting	جارٍ التحويل
+Password is correct, but unfortunately your data has been corrupted. To resume the use of tablet, you need to reset	كلمة المرور صحيحة، لكن بياناتك تالفة للأسف. لاستئناف استخدام الجهاز يجب إعادة ضبطه
+Decryption failed	فشل فك التشفير
+Encryption was interrupted and data on tablet is inaccessible. to resume use, please reset	انقطع التشفير ولا يمكن الوصول إلى بيانات الجهاز. لاستئناف الاستخدام يرجى إعادة الضبط
+Encryption failed	فشل التشفير
+Encrypting	جارٍ التشفير
+Deuteranomaly (red-green)	ضعف تمييز الأخضر (أحمر-أخضر)
+Monochromacy	عمى الألوان الكلي
+Protanomaly (red-green)	ضعف تمييز الأحمر (أحمر-أخضر)
+Tritanomaly (blue-yellow)	ضعف تمييز الأزرق (أزرق-أصفر)
+Overridden by *	تم تجاوزه بواسطة *
+Data	البيانات
+* used since *	استُخدم * منذ *
+Removed apps	التطبيقات المُزالة
+Removed apps and users	التطبيقات والمستخدمون المُزالون
+Select debug app	اختيار تطبيق للتصحيح
+No debug application is set	لم يُعيَّن تطبيق للتصحيح
+Debugging application: *	تطبيق التصحيح: *
+Debugging	التصحيح
+Drawing	الرسم
+Hardware accelerated rendering	العرض المسرّع بالعتاد
+Debug GPU overdraw	تصحيح الرسم الزائد لوحدة GPU
+Input	الإدخال
+Show layout bounds	إظهار حدود التخطيط
+Show clip bounds, margins, etc	إظهار حدود القص والهوامش وغيرها
+Monitoring	المراقبة
+Networking	الشبكات
+Enable view attribute inspection	تفعيل فحص سمات العرض
+Browser app	تطبيق المتصفح
+Emergency app	تطبيق الطوارئ
+Unknown command	أمر غير معروف
+Phone app	تطبيق الهاتف
+AC ECU version	إصدار وحدة تحكّم التكييف
+DSP version	إصدار DSP
+Dyna Version	إصدار Dyna
+ECU version	إصدار وحدة التحكّم ECU
+Image	الصورة
+Hardware Number	رقم العتاد
+Hardware Version	إصدار العتاد
+Firmware version	إصدار البرنامج الثابت
+Power AMP	مضخّم الصوت
+Please retype	يرجى إعادة الكتابة
+WeChat registration number	رقم تسجيل WeChat
+According to policy, system will clear log data when no longer monitoring the permanent log	وفقًا للسياسة، سيمسح النظام بيانات السجل عند التوقف عن مراقبة السجل الدائم
+Clear permanent log storage?	مسح مخزن السجل الدائم؟
+These settings are intended for development use only. Once enabled, it might cause your device and app abnormal or crach	هذه الإعدادات مخصّصة للتطوير فقط. قد يتسبب تفعيلها في خلل أو توقف جهازك وتطبيقاتك
+Allow development settings?	السماح بإعدادات التطوير؟
+Enable developer options	تفعيل خيارات المطوّرين
+Developer options are not authorized for this user	خيارات المطوّرين غير مصرّح بها لهذا المستخدم
+Set developer options	ضبط خيارات المطوّرين
+Inside + Outside	الداخل + الخارج
+Inside	الداخل
+Outside	الخارج
+Sound Range	نطاق الصوت
+The dashboard speaker automatically adjusts its volume based on the audio source	تضبط سماعة لوحة القيادة مستوى صوتها تلقائيًا حسب مصدر الصوت
+early morning	الفجر
+Wake-up & Conversation	التنشيط والمحادثة
+Audition	تجربة الصوت
+Auditioning	جارٍ تجربة الصوت
+Intelligent	ذكي
+Intelligently switch to the most suitable spatial audio mode according to the current application	التبديل الذكي إلى وضع الصوت المكاني الأنسب حسب التطبيق الحالي
+Original sound	الصوت الأصلي
+Turn off Atmos and use the original sound effects	إيقاف Atmos واستخدام المؤثرات الصوتية الأصلية
+Simulate the immersive atmosphere of a cinema scene	محاكاة الأجواء الغامرة لقاعة السينما
+Simulate the immersive atmosphere of a music hall	محاكاة الأجواء الغامرة لقاعة الموسيقى
+Create a more enjoyable audio track environment; Can be enabled when playing audio only	بيئة صوتية أكثر متعة؛ يمكن تفعيلها عند تشغيل الصوت فقط
+Utilizing AI large model algorithms and multi-channel audio systems to create a three-dimensional audio environment, allowing sound to flow freely within the car and delivering an immersive auditory experience	يستخدم خوارزميات الذكاء الاصطناعي وأنظمة الصوت متعددة القنوات لإنشاء بيئة صوتية ثلاثية الأبعاد، فينساب الصوت بحرية داخل السيارة ويقدّم تجربة سمعية غامرة
+Change password	تغيير كلمة المرور
+Please enter old password	يرجى إدخال كلمة المرور القديمة
+Left-RSE Children's space	مساحة الأطفال - الشاشة الخلفية اليسرى
+Password Setting	إعداد كلمة المرور
+Right-RSE Children's space	مساحة الأطفال - الشاشة الخلفية اليمنى
+Children's space Available time	الوقت المتاح لمساحة الأطفال
+Majestic	مهيب
+Note: Please keep the vehicle in gear N and pull up the parking brake during the process	ملاحظة: يرجى إبقاء المركبة على الوضع N ورفع فرامل الانتظار أثناء العملية
+Please switch to N gear and pull up the parking brake before operating this function	يرجى التبديل إلى الوضع N ورفع فرامل الانتظار قبل تشغيل هذه الوظيفة
+Reset password	إعادة ضبط كلمة المرور
+Password Confirm	تأكيد كلمة المرور
+Password not matched, please re-enter	كلمة المرور غير متطابقة، يرجى إعادة الإدخال
+Setting success, and it will take effect after entering the Children's space next time	تم الضبط بنجاح، وسيسري عند دخول مساحة الأطفال في المرة القادمة
+In the current interface, make sure the vehicle is in the P gear, and long press the voice button on the steering wheel to reset the password	في الواجهة الحالية، تأكّد أن المركبة على الوضع P، واضغط مطولًا على زر الصوت في عجلة القيادة لإعادة ضبط كلمة المرور
+Clean	تنظيف
+Password input error, please re-enter	خطأ في إدخال كلمة المرور، يرجى إعادة الإدخال
+Add APP	إضافة تطبيق
+Allowed apps	التطبيقات المسموح بها
+App Settings	إعدادات التطبيقات
+Available time	الوقت المتاح
+hour	ساعة
+unlimited	غير محدود
+Password length # characters	طول كلمة المرور # أحرف
+Shutdown time	وقت الإغلاق
+Time Settings	إعدادات الوقت
+Failed to set Children's space password for the L-RSE	فشل ضبط كلمة مرور مساحة الأطفال للشاشة الخلفية اليسرى
+Failed to set Children's space password for the R-RSE	فشل ضبط كلمة مرور مساحة الأطفال للشاشة الخلفية اليمنى
+Failed to set Children's space duration for the L-RSE	فشل ضبط مدة مساحة الأطفال للشاشة الخلفية اليسرى
+Failed to set Children's space duration for the R-RSE	فشل ضبط مدة مساحة الأطفال للشاشة الخلفية اليمنى
+Timed shutdown of the L-RSE	إغلاق مؤقّت للشاشة الخلفية اليسرى
+Timed shutdown of the R-RSE	إغلاق مؤقّت للشاشة الخلفية اليمنى
+mile	ميل
+Early morning *	الفجر *
+Disable HW overlays	تعطيل طبقات العتاد
+Always use GPU for screen compositing	استخدام GPU دائمًا لتركيب الشاشة
+Disabled by administrator	معطّل بواسطة المسؤول
+Controlled by admin	تحت تحكّم المسؤول
+Don't open supported links	عدم فتح الروابط المدعومة
+Open *	فتح *
+Open * and other URLs	فتح * وروابط أخرى
+Open link	فتح الرابط
+Draw over other apps	الرسم فوق التطبيقات الأخرى
+USB debugging	تصحيح USB
+Enter debug mode when USB is connected	الدخول إلى وضع التصحيح عند توصيل USB
+Enable freeform windows	تفعيل النوافذ الحرة
+Enable support for experimental freeform windows	تفعيل دعم النوافذ الحرة التجريبية
+Enable OpenGL traces	تفعيل تتبّعات OpenGL
+Enable terminal app that offers local shell access	تفعيل تطبيق الطرفية الذي يتيح وصولًا محليًا إلى سطر الأوامر
+Local terminal	الطرفية المحلية
+Multiprocess WebView	WebView متعدد العمليات
+Run WebView renderers separately	تشغيل معالجات عرض WebView منفصلة
+Enabled by administrator	مفعّل بواسطة المسؤول
+USB storage (APP)	تخزين USB (التطبيقات)
+USB storage (data)	تخزين USB (البيانات)
+Factory Default On Pad	إعادة ضبط المصنع للشاشة
+Factory Default?	إعادة ضبط المصنع؟
+Never show on locked screen	عدم الإظهار مطلقًا على شاشة القفل
+Overrides Do Not Disturb function	يتجاوز وظيفة عدم الإزعاج
+Don't show sensitive content on locked screen	عدم إظهار المحتوى الحساس على شاشة القفل
+Show without notification tone	الإظهار بلا نغمة إشعار
+Apps with permission	التطبيقات التي لها إذن
+With URL domains	مع نطاقات الروابط
+Modifiable system settings	إعدادات النظام القابلة للتعديل
+Force allow apps to write in external device	فرض السماح للتطبيقات بالكتابة على الجهاز الخارجي
+Enable all apps to be written in external storage device, regardless of manifest values	السماح لكل التطبيقات بالكتابة على وحدة التخزين الخارجية بغض النظر عن قيم البيان
+Force GPU rendering	فرض العرض بواسطة GPU
+Force use of GPU for #D drawing	فرض استخدام GPU للرسم #D
+Force enable #x MSAA	فرض تفعيل #x MSAA
+Enable #x MSAA in OpenGL ES # apps	تفعيل #x MSAA في تطبيقات OpenGL ES #
+Force activities to be resizable	فرض إمكانية تغيير حجم الأنشطة
+Make all activities resizable for multi-window, regardless of manifest values	جعل كل الأنشطة قابلة لتغيير الحجم للنوافذ المتعددة بغض النظر عن قيم البيان
+Force RTL layout direction	فرض اتجاه التخطيط من اليمين إلى اليسار
+Force screen layout direction to RTL for all language area	فرض اتجاه الشاشة من اليمين إلى اليسار لكل اللغات
+Force stop	فرض الإيقاف
+Force stopping an app may cause abnormality	فرض إيقاف التطبيق قد يسبب خللًا
+Force stop?	فرض الإيقاف؟
+This setting affects all users on this platform	يؤثر هذا الإعداد في كل المستخدمين على هذا النظام
+Deny anyway	الرفض على أي حال
+Set HDCP checking behavior	ضبط سلوك فحص HDCP
+HDCP checking	فحص HDCP
+The application cannot be safely terminated. Forced termination might cause loss to some of your current work	لا يمكن إنهاء التطبيق بأمان. قد يؤدي الإنهاء القسري إلى فقدان بعض عملك الحالي
+Assist permissions	أذونات المساعدة
+Help & feedback	المساعدة والملاحظات
+Not optimized	غير محسّن
+Settings Home	الصفحة الرئيسية للإعدادات
+Home screen App	تطبيق الشاشة الرئيسية
+Don't store activities	عدم الاحتفاظ بالأنشطة
+Clear all activities after user quits	مسح كل الأنشطة بعد خروج المستخدم
+This network receives a SIM ID that can be used to track device location. Learn more	تتلقى هذه الشبكة معرّف شريحة يمكن استخدامه لتتبّع موقع الجهاز. معرفة المزيد
+Active. Tap to switch	نشط. اضغط للتبديل
+Inactive. Tap to switch	غير نشط. اضغط للتبديل
+Inactive apps	التطبيقات غير النشطة
+IME settings	إعدادات أسلوب الإدخال
+Couldn't compute package size	تعذّر حساب حجم الحزمة
+Stay awake	البقاء مستيقظًا
+Screen will never dim while charging	لن تخفت الشاشة أبدًا أثناء الشحن
+Language settings	إعدادات اللغة
+No default settings	لا توجد إعدادات افتراضية
+Part setttings set default	ضُبطت بعض الإعدادات افتراضيًا
+Tap to change or remove the password for desktop full backups	اضغط لتغيير أو إزالة كلمة مرور النسخ الاحتياطي الكامل لسطح المكتب
+Password portection didn't set for desktop full backups	لم تُعيَّن حماية بكلمة مرور للنسخ الاحتياطي الكامل لسطح المكتب
+Desktop backup password	كلمة مرور النسخ الاحتياطي لسطح المكتب
+New password and confirmation password do not match	كلمة المرور الجديدة وتأكيدها غير متطابقين
+New backup password set	تم تعيين كلمة مرور جديدة للنسخ الاحتياطي
+Failed to set backup password	فشل تعيين كلمة مرور النسخ الاحتياطي
+Location Settings	إعدادات الموقع
+* is a provider of location services for this device. Location access can be modified from location settings	* هو مزوّد خدمات الموقع لهذا الجهاز. يمكن تعديل الوصول إلى الموقع من إعدادات الموقع
+Main process in use	العملية الرئيسية قيد الاستخدام
+Manage space	إدارة المساحة
+All work apps	كل تطبيقات العمل
+Reset tablet to factory settings	إعادة ضبط الجهاز على إعدادات المصنع
+Maximum memory use	أقصى استخدام للذاكرة
+Memory states	حالات الذاكرة
+Free	المتاح
+Kernel caches	ذاكرات النواة المؤقتة
+Kernel	النواة
+Local	محلي
+Total	الإجمالي
+This will clear the cached data of all applications. Are you sure you want to clear it?	سيؤدي هذا إلى مسح البيانات المؤقتة لكل التطبيقات. هل أنت متأكد؟
+Clear cached	مسح المخزّن مؤقتًا
+Maximum usage	أقصى استخدام
+Performance	الأداء
+Memory usage	استخدام الذاكرة
+Memory used by apps	الذاكرة التي تستخدمها التطبيقات
+* avg memory used in the past # hours	استُخدم * من الذاكرة في المتوسط خلال آخر # ساعات
+# day	# يوم
+Hide system app	إخفاء تطبيقات النظام
+Hide system progress	إخفاء عمليات النظام
+Show percentages	إظهار النسب المئوية
+Show system process	إظهار عمليات النظام
+Show system progress	إظهار عمليات النظام
+Always enable cellular data ON	إبقاء بيانات الجوال مفعّلة دائمًا
+Select mock location app	اختيار تطبيق الموقع الوهمي
+No mock location app set	لم يُعيَّن تطبيق للموقع الوهمي
+Mock location app: *	تطبيق الموقع الوهمي: *
+Nothing	لا شيء
+No apps	لا توجد تطبيقات
+No data used	لم تُستخدم بيانات
+No memory used in the past # hours	لم تُستخدم ذاكرة خلال آخر # ساعات
+No access	لا يوجد وصول
+Currently no running service	لا توجد خدمة قيد التشغيل حاليًا
+No active service	لا توجد خدمة نشطة
+Not installed for this user	غير مثبّت لهذا المستخدم
+OEM unlocking	فتح قفل OEM
+Enable to unlock bootloader	فعّله لفتح قفل محمّل الإقلاع
+This app was designed for an older Android version. Denying authorization may make it non-applicable	صُمّم هذا التطبيق لإصدار أقدم من أندرويد. قد يؤدي رفض الإذن إلى تعطّله
+Completing sign-up	جارٍ إكمال التسجيل
+Couldn't connect	تعذّر الاتصال
+Opening *	جارٍ فتح *
+Sign-up complete. Connecting	اكتمل التسجيل. جارٍ الاتصال
+Couldn't complete sign-up. Tap to try again	تعذّر إكمال التسجيل. اضغط للمحاولة مرة أخرى
+Simulate secondary displays device	محاكاة شاشات ثانوية
+Personal hotspot is off	نقطة الاتصال الشخصية مغلقة
+Please turn off BOSS exclusive mode and try again	يرجى إيقاف الوضع الحصري BOSS والمحاولة مرة أخرى
+Please turn off business mode first and try again	يرجى إيقاف وضع الأعمال أولًا ثم المحاولة مرة أخرى
+Disconnection will affect the interconnection function of the rear screen. If you need to disconnect WiFi, please turn off the rear screen	سيؤثر قطع الاتصال في ربط الشاشة الخلفية. إذا أردت قطع واي فاي فأطفئ الشاشة الخلفية أولًا
+This feature is temporarily disabled. If you need to modify it, turn off the rear pillow screen and try again	هذه الميزة معطّلة مؤقتًا. إذا أردت تعديلها فأطفئ شاشة المسند الخلفية وحاول مرة أخرى
+Frequency Band	نطاق التردد
+Blacklist	القائمة السوداء
+Add to blacklist	إضافة إلى القائمة السوداء
+Do you wish to remove * to the blacklist and disconnect?	هل تريد نقل * إلى القائمة السوداء وقطع الاتصال؟
+No blacklist	لا توجد قائمة سوداء
+Remove from blacklist	إزالة من القائمة السوداء
+Do you wish to remove * from blacklist?	هل تريد إزالة * من القائمة السوداء؟
+Connected users	المستخدمون المتصلون
+No connected users	لا يوجد مستخدمون متصلون
+Please enter a value of # ~ #MB or # ~ #GB	يرجى إدخال قيمة بين # ~ #MB أو # ~ #GB
+Name	الاسم
+Data limit	حد البيانات
+No Limit	بلا حد
+Save failed	فشل الحفظ
+Saved successfully	تم الحفظ بنجاح
+Edit completed	اكتمل التعديل
+Hotspot name	اسم نقطة الاتصال
+Warm tip	تلميح
+Edit network name	تعديل اسم الشبكة
+Network name	اسم الشبكة
+Name is required	الاسم مطلوب
+Hotspot name length out of range,saving failed	طول اسم نقطة الاتصال خارج النطاق، فشل الحفظ
+Edit network password	تعديل كلمة مرور الشبكة
+Must have at least # characters	يجب أن تحتوي على # أحرف على الأقل
+Hotspot password length out of range,saving failed	طول كلمة مرور نقطة الاتصال خارج النطاق، فشل الحفظ
+Password length must be at least # characters	يجب ألا يقل طول كلمة المرور عن # أحرف
+It is a weak password (all passwords are numberic or alphabetic) and there is a security risk. Do you want to continue using it?	كلمة المرور ضعيفة (كلها أرقام أو كلها حروف) وفيها خطر أمني. هل تريد متابعة استخدامها؟
+Modifying	جارٍ التعديل
+The key permissions of the system application cannot be closed	لا يمكن إغلاق الأذونات الأساسية لتطبيق النظام
+Execution forced by policy	التنفيذ مفروض بموجب السياسة
+* permissions	أذونات *
+Enable usage log access	تفعيل الوصول إلى سجل الاستخدام
+Enable system settings modification	تفعيل تعديل إعدادات النظام
+Image color mode	وضع ألوان الصورة
+Use sRGB	استخدام sRGB
+Pointer location	موضع المؤشر
+Screen overlay showing current touch data	طبقة على الشاشة تعرض بيانات اللمس الحالية
+* - * until full	* - * حتى الاكتمال
+* - * until full on AC	* - * حتى الاكتمال بالتيار المتردد
+* - * until full over USB	* - * حتى الاكتمال عبر USB
+* - * until full from wireless	* - * حتى الاكتمال لاسلكيًا
+* - approx. * left	* - يتبقى نحو *
+* - * left	* - يتبقى *
+Approx. * left	يتبقى نحو *
+* left	يتبقى *
+Private DNS server cannot be accessed	يتعذّر الوصول إلى خادم DNS الخاص
+Android OS	نظام أندرويد
+Provider in use *	المزوّد قيد الاستخدام: *
+Service in use *	الخدمة قيد الاستخدام: *
+Caches	ذاكرات التخزين المؤقت
+Emergency Calls Only	مكالمات الطوارئ فقط
+In Service	في الخدمة
+Radio Off	اللاسلكي مغلق
+Out of Service	خارج الخدمة
+Rarely running (*)	نادرًا ما يعمل (*)
+Recomputing size	جارٍ إعادة حساب الحجم
+Reset app preferences	إعادة ضبط تفضيلات التطبيقات
+Reset apps	إعادة ضبط التطبيقات
+This will reset all preferences for	سيؤدي هذا إلى إعادة ضبط كل التفضيلات لـ
+Reset app preferences?	إعادة ضبط تفضيلات التطبيقات؟
+This will reset all settings on this page to default values. Are you sure you want to continue?	سيؤدي هذا إلى إعادة كل إعدادات هذه الصفحة إلى القيم الافتراضية. هل تريد المتابعة؟
+Enter password to perform factory reset in demo mode	أدخل كلمة المرور لإعادة ضبط المصنع في وضع العرض التجريبي
+Password required	كلمة المرور مطلوبة
+Frequency	التردد
+User: *	المستخدم: *
+App RAM usage	استخدام التطبيقات للذاكرة
+* of RAM	* من الذاكرة
+Device memory	ذاكرة الجهاز
+# processes and # services	# عمليات و# خدمات
+Processes	العمليات
+Services	الخدمات
+If you stop this service	إذا أوقفت هذه الخدمة
+Stop system service?	إيقاف خدمة النظام؟
+View and control current running services	عرض الخدمات قيد التشغيل والتحكّم بها
+Currently running service	الخدمة قيد التشغيل حاليًا
+No permissions granted	لم تُمنح أي أذونات
+No permissions requested	لم تُطلب أي أذونات
+Saved by *	حفظه *
+Custom (#)	مخصّص (#)
+Largest	الأكبر
+Larger	أكبر
+Clear Credentials	مسح بيانات الاعتماد
+Credential Storage	تخزين بيانات الاعتماد
+You need to set a lock screen PIN or password before you can use credential storage	يجب تعيين رمز PIN أو كلمة مرور لشاشة القفل قبل استخدام تخزين بيانات الاعتماد
+Credential storage is enabled	تخزين بيانات الاعتماد مفعّل
+Credential storage is erased	تم محو مخزن بيانات الاعتماد
+Install from storage device	التثبيت من وحدة التخزين
+Install certificates from storage device	تثبيت الشهادات من وحدة التخزين
+Credential storage couldn't be erased	تعذّر محو مخزن بيانات الاعتماد
+Current password	كلمة المرور الحالية
+Clear all contents?	مسح كل المحتويات؟
+Incorrect password. You still have one more chance before credential storage is erased	كلمة المرور غير صحيحة. تبقّت لك محاولة واحدة قبل محو مخزن بيانات الاعتماد
+Incorrect password. You still have # more chances before credential storage is erased	كلمة المرور غير صحيحة. تبقّت لك # محاولات قبل محو مخزن بيانات الاعتماد
+Type the password for credential storage	اكتب كلمة مرور مخزن بيانات الاعتماد
+Incorrect password	كلمة المرور غير صحيحة
+Display Security	أمان الشاشة
+Show password when input	إظهار كلمة المرور عند الإدخال
+Security certificate	شهادة الأمان
+Trusted Credentials	بيانات الاعتماد الموثوقة
+Disable the system CA certificate?	تعطيل شهادة CA الخاصة بالنظام؟
+Enable the system CA certificate?	تفعيل شهادة CA الخاصة بالنظام؟
+Permanently remove the user CA certificate?	إزالة شهادة CA الخاصة بالمستخدم نهائيًا؟
+Display trusted CA certificates	عرض شهادات CA الموثوقة
+Trust	ثقة
+Select application	اختيار التطبيق
+Select size for each log buffer	اختيار حجم كل مخزن سجل
+Log buffer sizes	أحجام مخازن السجل
+Select log buffer for permanent storage	اختيار مخزن السجل للتخزين الدائم
+Store log on device permanently	تخزين السجل على الجهاز دائمًا
+Select USB configuration	اختيار إعداد USB
+Set WebView implementation	تعيين تنفيذ WebView
+WebView implementation	تنفيذ WebView
+This choice is no longer valid. Try again	لم يعد هذا الخيار صالحًا. حاول مرة أخرى
+Currently in use.Click Settings to manage	قيد الاستخدام حاليًا. اضغط الإعدادات للإدارة
+Restarting	جارٍ إعادة التشغيل
+Started by app	بدأه التطبيق
+Terminate	إنهاء
+This service is opened by its application. Terminating the service might make it disfunctional	فُتحت هذه الخدمة بواسطة تطبيقها. قد يؤدي إنهاؤها إلى تعطّله
+Show all ANRs	إظهار كل حالات عدم الاستجابة
+Show ANR dialog for background apps	إظهار مربع عدم الاستجابة لتطبيقات الخلفية
+Show cached processes	إظهار العمليات المخزّنة مؤقتًا
+Show hardware layers updates	إظهار تحديثات طبقات العتاد
+Flash hardware layers green when they update	وميض طبقات العتاد بالأخضر عند تحديثها
+Show GPU view updates	إظهار تحديثات العرض بواسطة GPU
+Flash views inside windows when drawn with the GPU	وميض العناصر داخل النوافذ عند رسمها بواسطة GPU
+Debug non-rectangular clip operations	تصحيح عمليات القص غير المستطيلة
+Show running services	إظهار الخدمات قيد التشغيل
+Show surface updates	إظهار تحديثات السطح
+Flash entire window surfaces when they update	وميض أسطح النوافذ كاملة عند تحديثها
+Show taps	إظهار النقرات
+Show visual feedback for taps	إظهار استجابة مرئية للنقرات
+Simulate color space	محاكاة مساحة الألوان
+SMS app	تطبيق الرسائل القصيرة
+Sometimes running (*)	يعمل أحيانًا (*)
+Sort by AVG use	ترتيب حسب متوسط الاستخدام
+Sort by MAX use	ترتيب حسب أقصى استخدام
+Sort by name	ترتيب حسب الاسم
+Sort by size	ترتيب حسب الحجم
+Special access	وصول خاص
+Audio	الصوت
+Available storage	مساحة التخزين المتاحة
+Cached data	البيانات المؤقتة
+Downloads	التنزيلات
+Image & Video	الصور والفيديو
+External storage	وحدة التخزين الخارجية
+Internal storage	وحدة التخزين الداخلية
+Eject	إخراج
+Unable to install *	تعذّر تثبيت *
+* is installed	تم تثبيت *
+* used in *	استُخدم * خلال *
+Unable to safely eject *	يتعذّر إخراج * بأمان
+* is safely ejected	أُخرج * بأمان
+Storage used	مساحة التخزين المستخدمة
+* used of *	استُخدم * من *
+Strict mode enabled	الوضع الصارم مفعّل
+Flash screen if apps operate too long on main thread	وميض الشاشة إذا استغرقت التطبيقات وقتًا طويلًا في العملية الرئيسية
+Sunroof and Sunshade	فتحة السقف وستارة السقف
+Close the sunroof first	أغلق فتحة السقف أولًا
+Comf	مريح
+Initialize sunroof	تهيئة فتحة السقف
+Initialize sunshade	تهيئة ستارة السقف
+Vent	تهوية
+Privacy Mode	وضع الخصوصية
+PIN	رمز PIN
+Would you like to disconnect and remove *?	هل تريد قطع الاتصال وإزالة *؟
+Enhanced Open	مفتوح محسّن
+Tap to renew subscription and connect	اضغط لتجديد الاشتراك والاتصال
+Tap to sign up	اضغط للتسجيل
+Network sharing & portable hotspot	مشاركة الشبكة ونقطة الاتصال المحمولة
+Network sharing via bluetooth	مشاركة الشبكة عبر البلوتوث
+Network sharing via USB	مشاركة الشبكة عبر USB
+Tethering	مشاركة الاتصال
+Portable hotspot	نقطة اتصال محمولة
+Network sharing settings are not authorized for this user	إعدادات مشاركة الشبكة غير مصرّح بها لهذا المستخدم
+GPS time	وقت GPS
+Time format	تنسيق الوقت
+Time setting	ضبط الوقت
+Choose time zone	اختيار المنطقة الزمنية
+Hong Kong(China)	هونغ كونغ (الصين)
+Beijing	بكين
+Taipei(China)	تايبيه (الصين)
+Converting to file encryption	جارٍ التحويل إلى تشفير الملفات
+Total memory	إجمالي الذاكرة
+Analyze GPU rendering	تحليل العرض بواسطة GPU
+Transition animation scale	مقياس حركة الانتقال
+Set language for text-to-speech fuction	ضبط لغة وظيفة تحويل النص إلى كلام
+Affects the tone of the synthesized voice	يؤثر في نبرة الصوت المُركّب
+Pitch	طبقة الصوت
+TTS audio speed	سرعة صوت تحويل النص إلى كلام
+Demo	عرض تجريبي
+Network connection is required to output text-to-speech in this language	يلزم اتصال بالشبكة لتحويل النص إلى كلام بهذه اللغة
+Preferred device	الجهاز المفضّل
+This voice synthesis device is able to collect all information that has been spoken, including personal data like passwords and credit card numbers. This function is provided by the * device. Enable voice device?	يستطيع جهاز تركيب الصوت هذا جمع كل ما يُنطق، بما في ذلك البيانات الشخصية مثل كلمات المرور وأرقام بطاقات الائتمان. يقدّم هذه الوظيفة جهاز *. هل تريد تفعيل جهاز الصوت؟
+Launch engine settings	فتح إعدادات المحرّك
+Settings for *	إعدادات *
+Install voice synthesis data package	تثبيت حزمة بيانات تركيب الصوت
+Install voice data	تثبيت بيانات الصوت
+Language not selected	لم تُختر لغة
+Use system language	استخدام لغة النظام
+Voice synthesis demo	تجربة تركيب الصوت
+PREVIEW	معاينة
+Default pitch	طبقة الصوت الافتراضية
+Reset voice pitch	إعادة ضبط طبقة الصوت
+Text-to-speech settings	إعدادات تحويل النص إلى كلام
+Text-to-speech output	إخراج النص كلامًا
+Checking	جارٍ التحقّق
+* is not supported	* غير مدعوم
+* is fully supported	* مدعوم بالكامل
+* requires network connection	* يحتاج إلى اتصال بالشبكة
+Default language	اللغة الافتراضية
+Uninstall for all users	إلغاء التثبيت لكل المستخدمين
+Air pressure	ضغط الهواء
+Distance/ Fuel Consumption	المسافة / استهلاك الوقود
+Multimedia system does not support this operation	نظام الوسائط المتعددة لا يدعم هذه العملية
+Usage access	الوصول إلى الاستخدام
+Enabling usage log access permission will allow apps to track user habits and frequency, such as carrier, language settings and other details	يتيح هذا الإذن للتطبيقات تتبّع عادات المستخدم ومعدل الاستخدام، مثل شركة الاتصالات وإعدادات اللغة وتفاصيل أخرى
+Usage access permission	إذن الوصول إلى الاستخدام
+Disable USB audio routing	تعطيل توجيه صوت USB
+Disable automatic routing to USB audio peripherals	تعطيل التوجيه التلقائي إلى ملحقات صوت USB
+Guest	ضيف
+Check if apps installed via ADB/ADT present abnormal behavior	التحقق من سلوك غير طبيعي في التطبيقات المثبّتة عبر ADB/ADT
+Verify apps over USB	التحقق من التطبيقات عبر USB
+version *	الإصدار *
+VPN settings are not authorized for this user	إعدادات VPN غير مصرّح بها لهذا المستخدم
+Wait for debugger	انتظار المصحّح
+Debugged application waits for debugger to attach before executing	ينتظر التطبيق اتصال المصحّح قبل التنفيذ
+Add network	إضافة شبكة
+Please enter a network name	يرجى إدخال اسم الشبكة
+Automatically switch from Wi-Fi to Cellular data	التبديل تلقائيًا من واي فاي إلى بيانات الجوال
+After enabled, system will automatically switch to cellular data from Wi-Fi when the Wi-Fi signal is weak	بعد التفعيل يبدّل النظام تلقائيًا من واي فاي إلى بيانات الجوال عندما تكون إشارة واي فاي ضعيفة
+Always allow Wi-Fi roam scan	السماح دائمًا بالبحث عن شبكات واي فاي أثناء التجوال
+Enable/Disable Wi-Fi roam scan based on current data stream	تفعيل أو تعطيل البحث عن واي فاي أثناء التجوال حسب تدفق البيانات الحالي
+Access point temporarily full	نقطة الوصول ممتلئة مؤقتًا
+Incorrect password, please try again	كلمة المرور غير صحيحة، يرجى المحاولة مرة أخرى
+Cannot find *, connection failed	لم يُعثر على *، فشل الاتصال
+Check password and try again	تحقّق من كلمة المرور وحاول مرة أخرى
+Wi-Fi off	واي فاي مغلق
+Connection timed out,please try again	انتهت مهلة الاتصال، يرجى المحاولة مرة أخرى
+Low quality	جودة منخفضة
+Connected, no Internet	متصل، لا يوجد إنترنت
+Not connected due to low quality network	غير متصل بسبب ضعف جودة الشبكة
+IP configuration failure	فشل إعداد IP
+Authentication issue	مشكلة في المصادقة
+Wi-Fi connection failed	فشل اتصال واي فاي
+Wireless display certification	شهادة العرض اللاسلكي
+Show options for wireless display certification	إظهار خيارات شهادة العرض اللاسلكي
+Unable to scan network	يتعذّر البحث عن الشبكات
+Failed to connect to network	فشل الاتصال بالشبكة
+Failed to forget network	فشل نسيان الشبكة
+Failed to save network	فشل حفظ الشبكة
+Saving cancelled	أُلغي الحفظ
+SSID	اسم الشبكة
+Limited connection	اتصال محدود
+Metered	محدودة البيانات
+IP address	عنوان IP
+Link speed	سرعة الارتباط
+Signal	الإشارة
+Status	الحالة
+No internet access	لا يوجد اتصال بالإنترنت
+No internet access detected, unable to reconnect automatically	لا يوجد اتصال بالإنترنت، تتعذّر إعادة الاتصال تلقائيًا
+No network	لا توجد شبكة
+Out of range	خارج النطاق
+Forbid any operation in call	تُمنع أي عملية أثناء المكالمة
+Expired	منتهي الصلاحية
+Unsupported characters are detected. Please try again	توجد أحرف غير مدعومة. يرجى المحاولة مرة أخرى
+Scan Device	البحث عن جهاز
+No internet	لا يوجد إنترنت
+Sign in required	يلزم تسجيل الدخول
+Unmetered	غير محدودة البيانات
+Use Wi-Fi	استخدام واي فاي
+Enable Wi-Fi logging function	تفعيل تسجيل بيانات واي فاي
+Enhance Wi-Fi logging grade, show RSSI of each SSID in Wi-Fi selector	رفع مستوى تسجيل واي فاي وإظهار RSSI لكل شبكة في قائمة واي فاي
+Can't connect. Try again later	يتعذّر الاتصال. حاول مرة أخرى لاحقًا
+Network is over capacity. Try again later	الشبكة ممتلئة. حاول مرة أخرى لاحقًا
+Weak signal. Try moving closer to the router	الإشارة ضعيفة. حاول الاقتراب من الموجّه
+Temporary poor network conditions	ضعف مؤقت في حالة الشبكة
+Wi-Fi won't auto-connect for now	لن يتصل واي فاي تلقائيًا في الوقت الحالي
+Window animation scale	مقياس حركة النوافذ
+Disabling usage log access permission doesn't prevent administrator from tracking app data usage	تعطيل إذن الوصول إلى سجل الاستخدام لا يمنع المسؤول من تتبّع بيانات استخدام التطبيقات
+Modify system settings	تعديل إعدادات النظام
+This permission allows an app to modify system settings	يتيح هذا الإذن للتطبيق تعديل إعدادات النظام
+System settings modification permission for Apps	إذن التطبيقات بتعديل إعدادات النظام
