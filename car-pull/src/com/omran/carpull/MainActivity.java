@@ -110,7 +110,7 @@ public final class MainActivity extends Activity {
         for (android.content.pm.ResolveInfo i : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL))
             all.putIfAbsent(i.activityInfo.packageName, i.activityInfo.applicationInfo);
         int launcher = all.size(), byUid = 0, user = android.os.Process.myUid() / 100000 * 100000;
-        for (int u = 1000; u < 20000; u = u == 1100 ? 10000 : u + 1) {
+        for (int u = 1000; u < 20000; u = u == 5999 ? 10000 : u + 1) {
             String[] names = pm.getPackagesForUid(user + u);
             if (names != null) for (String n : names) {
                 byUid++;
