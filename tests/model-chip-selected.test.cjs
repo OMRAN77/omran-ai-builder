@@ -100,7 +100,7 @@ function boot(provider, agentOn) {
   vm.runInContext(read('js/modes.js'), ctx);
   const pop = document.getElementById('omModelPopup');
   assert.ok(pop && pop.children.length, 'المنتقي بُني للمالك');
-  return { ctx, pop, toggle, store };
+  return { win: ctx, ctx, pop, toggle, store };
 }
 const ACCENT = /accent/;
 const marked = (el) => el.getAttribute('aria-current') === 'true' && /✓/.test(el.textContent) && String(el.style.fontWeight) === '700';
@@ -151,4 +151,14 @@ test('٤. «الوكيل» مع Claude: ظاهر، ومعلَّم حين يعم�
   assert.ok(marked(r1), 'الوكيل الشغّال معلَّم');
   (on.pop.listeners.click || []).forEach((fn) => fn({ target: r1, stopPropagation() {} }));
   assert.equal(on.toggle.clicks, 1, 'مع Claude يبدّل كما كان');
+});
+
+test('٥. v-mini-entry: بند «Claude Code» في قائمة المالك يشغّل وضع الجسر ويطفئه، ويُعلَّم وحده', () => {
+  const b = boot('claude', false), row = b.pop.querySelector('.omModelOpt[data-act="cc"]');
+  assert.ok(row, 'لا باب إلى وضع الجسر من التطبيق'); assert.ok(!marked(row));
+  const click = () => (b.pop.listeners.click || []).forEach((fn) => fn({ target: row, stopPropagation() {} }));
+  click();
+  assert.equal(b.win.__omMode, 'cc'); assert.ok(marked(row));
+  assert.equal(b.pop.querySelectorAll('.omProvHead').filter((h) => /✓/.test(h.textContent)).length, 0, 'لا مزوّد معلَّم معه');
+  click(); assert.ok(!b.win.__omMode); assert.ok(!marked(row));
 });
