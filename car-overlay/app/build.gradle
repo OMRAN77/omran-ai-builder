@@ -7,8 +7,8 @@ android {
         applicationId 'com.omran.screenar'
         minSdk 30          // takeScreenshot لأخذ ألوان الشاشة؛ DiLink 5.1 = أندرويد 13
         targetSdk 33
-        versionCode 6
-        versionName '1.5'
+        versionCode 7
+        versionName '1.6'
     }
     buildTypes {
         release {
@@ -25,4 +25,7 @@ android {
     lint { abortOnError true; checkReleaseBuilds true }
 }
 
-dependencies { implementation 'com.google.mlkit:translate:17.0.3' }
+dependencies {
+    implementation 'com.google.mlkit:translate:17.0.3'
+    implementation 'com.google.mlkit:text-recognition:16.0.1'   // نموذجه داخل الحزمة: لا خدمات جوجل في السيارة
+}

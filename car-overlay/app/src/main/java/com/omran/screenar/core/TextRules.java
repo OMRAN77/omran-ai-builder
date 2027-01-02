@@ -104,6 +104,15 @@ public final class TextRules {
         return t.charAt(0) + t.substring(1).toLowerCase(Locale.ROOT);
     }
 
+    private static final Pattern ADS = Pattern.compile("(?i)\\bADS\\b"), ADVERT = Pattern.compile("(?:ال)?إعلان(?:ات|يّة|ية|ي)?|(?:ال)?اعلان(?:ات|ية|ي)?");
+
+    /** ADS في هذه السيارة اسم نظام القيادة، والمترجم الآليّ يظنّه «إعلانات». @return null إن ضاع الاسم. */
+    public static String keepNames(String en, String ar) {
+        if (!ADS.matcher(en).find() || ADS.matcher(ar).find()) return ar;
+        String fixed = ADVERT.matcher(ar).replaceFirst("ADS");
+        return ADS.matcher(fixed).find() ? fixed : null;
+    }
+
     public static boolean hasArabic(String s) {
         for (int i = 0; s != null && i < s.length(); i++) if (s.charAt(i) >= 0x0600 && s.charAt(i) <= 0x06FF) return true;
         return false;

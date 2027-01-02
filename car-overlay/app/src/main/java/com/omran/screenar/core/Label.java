@@ -11,6 +11,10 @@ public final class Label {
     /** يضيق حين يزاحمه جاره، ولا يتّسع. */
     public Box room;
     public final int anchor, lines, background, color;
+    /** ما وراءه كما قيس حوله؛ null: لم يُقس بعد فيُرسم بلونه. */
+    public volatile Ground ground;
+    /** نصّ رأيناه ولم يقله أندرويد: خلفيّته شفّافة بقدر لا تراه العين، ومنه نعرف أنّ ما تحته تغيّر. */
+    public int alpha = 255;
     public final float textSize;
     /** الجزء الظاهر حين يقصّ طرف القائمة السطر، وإلّا null. */
     public Box clip;
@@ -41,6 +45,7 @@ public final class Label {
         int x = Math.round(off[0] - baseX), y = Math.round(off[1] - baseY);
         if (flow == null || (x == 0 && y == 0)) return this;
         Label l = new Label(windowId, original, arabic, ink.move(x, y), room.move(x, y), anchor, lines, textSize, background, color);
+        l.ground = ground; l.alpha = alpha;
         l.style = style; l.drawn = drawn; l.node = node; l.flow = flow; l.missedAt = missedAt;
         if (painted != null) l.painted = painted.move(x, y);
         l.spot = spot; l.spotX = spotX; l.spotY = spotY;
@@ -48,8 +53,9 @@ public final class Label {
         return l;
     }
 
+    /** @param o المقروء الآن. ما لم تُقس خلفيّته هناك يبقى على خلفيّته هنا. */
     boolean looksLike(Label o) {
-        return arabic.equals(o.arabic) && background == o.background && color == o.color
+        return arabic.equals(o.arabic) && color == o.color && (o.ground != null ? o.ground == ground : (ground != null && java.util.Objects.equals(style, o.style)) || background == o.background)
                 && java.util.Objects.equals(clip, o.clip) && Math.abs(textSize - o.textSize) < 1f && ink.near(o.ink, LabelStore.JITTER);
     }
 }

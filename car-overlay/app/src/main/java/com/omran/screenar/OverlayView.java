@@ -1,8 +1,10 @@
 package com.omran.screenar;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.text.Layout;
 import android.text.StaticLayout;
@@ -14,19 +16,25 @@ import android.view.animation.AnimationUtils;
 
 import com.omran.screenar.core.Box;
 import com.omran.screenar.core.Flow;
+import com.omran.screenar.core.Ground;
 import com.omran.screenar.core.Label;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * نافذة واحدة ثابتة تملأ الشاشة وترسم كلّ الترجمات في إطار واحد. لا تُزال النافذة ولا تُضاف مع كلّ تغيير
  * (إزالة نافذة لكلّ سطر وإضافتها هي سبب الوميض المعتاد في تطبيقات الترجمة فوق الشاشة).
  */
 final class OverlayView extends View {
-    private static final float MIN_SCALE = 0.62f;
-    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final float MIN_SCALE = 0.62f, TINY_SCALE = 0.45f;
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), picture = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final RectF rect = new RectF();
+    /** رقعة التدرّج صورة صغيرة تُمدّ على المستطيل فتذوب خاناتها. */
+    private final Map<Ground, Bitmap> patches = new WeakHashMap<>();
     private final int[] origin = new int[2];
     private List<Label> labels = Collections.emptyList();
 
@@ -99,10 +107,20 @@ final class OverlayView extends View {
     }
 
     private void box(Canvas c, Label l, int x, int y, int more) {
-        fill.setColor(l.background);
+        Ground g = l.ground;
         c.save();
         clip(c, l, x, y);
-        c.drawRect(l.painted.l + x, l.painted.t + y - more, l.painted.r + x, l.painted.b + y + more, fill);
+        rect.set(l.painted.l + x, l.painted.t + y - more, l.painted.r + x, l.painted.b + y + more);
+        if (g != null && g.patch != null) {
+            Bitmap b = patches.get(g);
+            if (b == null) patches.put(g, b = Bitmap.createBitmap(g.patch, Ground.COLS, Ground.ROWS, Bitmap.Config.ARGB_8888));
+            picture.setAlpha(l.alpha);
+            c.drawBitmap(b, null, rect, picture);
+        } else {
+            fill.setColor(g != null ? g.background : l.background);
+            fill.setAlpha(l.alpha);
+            c.drawRect(rect, fill);
+        }
         c.restore();
     }
 
@@ -143,19 +161,34 @@ final class OverlayView extends View {
             p.setTextSize(l.textSize * k);
             int need = (int) Math.ceil(Layout.getDesiredWidth(l.arabic, p)) + 1;
             s = build(l.arabic, p, Math.min(need, maxW), lines, l.anchor);
-            cut = s.getLineCount() > lines || s.getEllipsisCount(s.getLineCount() - 1) > 0;
+            // كلمة انكسرت على سطرين («المنز/ل») مقطوعة ولو وسعها المكان.
+            cut = s.getLineCount() > lines || s.getEllipsisCount(s.getLineCount() - 1) > 0 || word(l.arabic, p) > maxW;
             if (!cut && s.getHeight() <= maxH) return s;
         }
-        if (!cut || l.arabic.indexOf(' ') < 0) return s;
+        if (!cut) return s;
+        if (l.arabic.indexOf(' ') < 0) {
+            // كلمة واحدة لا تسعها خانتها: أصغر قليلًا خير من كسرها، ثمّ تخرج عن خانتها بأصغر مقاس.
+            float w = word(l.arabic, p);
+            if (w > maxW) p.setTextSize(Math.max(l.textSize * TINY_SCALE, p.getTextSize() * maxW / (w + 1)));
+            return build(l.arabic, p, (int) Math.ceil(word(l.arabic, p)) + 1, 1, l.anchor);
+        }
         for (float k = 1f; k >= MIN_SCALE - 0.001f; k -= 0.076f) {
             p.setTextSize(l.textSize * k);
-            float word = 0;
-            for (String w : l.arabic.split(" ")) word = Math.max(word, Layout.getDesiredWidth(w, p));
-            if (word > maxW) continue;   // لا تُقطع كلمة في وسطها
+            if (word(l.arabic, p) > maxW) continue;   // لا تُقطع كلمة في وسطها
             StaticLayout more = build(l.arabic, p, maxW, lines + 1, l.anchor);
             if (more.getEllipsisCount(more.getLineCount() - 1) == 0 && more.getHeight() <= maxH) return more;
         }
-        return s;
+        float w = word(l.arabic, p);
+        if (w <= maxW) return s;
+        p.setTextSize(Math.max(l.textSize * TINY_SCALE, p.getTextSize() * maxW / (w + 1)));
+        return build(l.arabic, p, Math.max(maxW, (int) Math.ceil(word(l.arabic, p)) + 1), lines + 1, l.anchor);
+    }
+
+    /** أعرض كلمة بهذا المقاس. */
+    private static float word(String s, TextPaint p) {
+        float most = 0;
+        for (String w : s.split(" ")) most = Math.max(most, Layout.getDesiredWidth(w, p));
+        return most;
     }
 
     private static StaticLayout build(String t, TextPaint p, int w, int lines, int anchor) {

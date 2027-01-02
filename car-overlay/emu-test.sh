@@ -76,6 +76,25 @@ done
 f0=$(field flickers); sleep 4; echo "floating 4s: flickers $f0 -> $(field flickers), maxScanMs $(field maxScanMs)"; [ "$(field flickers)" = "$f0" ] || fail "floating text blinks"
 shot 3f-float
 
+echo "== text painted by hand over a gradient: read from the picture"
+seen() { for _ in $(seq "$2"); do dump | grep -qF "o $1 =>" && return 0; sleep 1; done; return 1; }
+adb shell am start -n $DEMO --es do painted --ez change true
+for t in "Reference height" "Play children's stories" "Every Day" "Discharge capacity: 5 h, discharge limits 10%"; do seen "$t" 10 || fail "not read from the picture: $t"; done
+shot 3g-painted; dump | grep "^  [+o] "
+dump | grep -q "Sunset" && fail "a street name was translated"
+seen "Roll angle" 25 || fail "the text under a translation changed and nobody noticed"
+dump | grep -q "o Reference height" && fail "a stale translation stayed"
+shot 3h-painted-changed
+echo "== a banner nobody announces comes and goes"
+adb shell am start -n $DEMO --es do painted --ez banner true; sleep 5; adb exec-out screencap -p > "$OUT/3i-before.png"
+sleep 9; adb exec-out screencap -p > "$OUT/3i-during.png"; sleep 9; shot 3i-after
+python3 - "$OUT/3i-before.png" "$OUT/3i-after.png" <<'PY' || fail "the banner left its colour behind"
+import subprocess, sys
+a, b = [subprocess.run(["ffmpeg", "-v", "error", "-i", p, "-vf", "crop=900:110:200:90,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout for p in sys.argv[1:]]
+bad = sum(abs(x - y) > 10 for x, y in zip(a, b)) / max(1, len(a))
+print(f"pixels changed after the banner: {bad:.3%}"); sys.exit(not a or len(a) != len(b) or bad > 0.01)
+PY
+
 adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settled 20
 
 echo "== scrolling"
@@ -107,7 +126,8 @@ adb shell dumpsys activity service $APP/.ScreenService lose > /dev/null; sleep 2
 
 echo "== fast flings: everything known leaves the screen at once"
 for y in 9 9 9 2 9; do adb shell input swipe $((W*7/10)) $((H*y/10)) $((W*7/10)) $((H*(11-y)/10)) 60; sleep 0.3; done
-sleep 2; settled 20; echo "after flings: lost $(field lost), shown $(field shown), flickers $(field flickers)"; shot 2d-flung
+sleep 2; settled 20; echo "after flings: lost $(field lost), shown $(field shown), flickers $(field flickers), at rest a line was off by $(field slip)px at most"; shot 2d-flung
+[ "$(field slip)" -le 60 ] || fail "lines landed away from their text: $(field slip)px"
 
 echo "== translations follow the list"
 # شاشة أصغر: رسّام المحاكي البرمجيّ لا يبلغ عشرة إطارات في الثانية على الكاملة، فيقيس الاختبار بطأه لا دقّتنا
@@ -147,6 +167,12 @@ echo "== Arabic page: nothing may stay behind"
 adb shell am start -n $DEMO --es do arabic; sleep 2
 dump | grep -qE "^  [+-] (Lane|Driving)" && fail "label stuck on an Arabic page"
 shot 4-arabic
+
+echo "== a page seen before the restart is Arabic at once"
+adb shell am start -n $DEMO; sleep 2; settled 20; sleep 9
+adb shell run-as $APP ls -l files/shapes.bin || fail "measurements were not saved"
+scope true true; dump | grep -qE "^  \+ Blind Spot" || fail "the page did not come back"
+adb logcat -d | grep -E "ScreenAr *:.*(shapes|eyes)" | tail -5
 
 echo "== real Android settings, system apps only"
 scope true false

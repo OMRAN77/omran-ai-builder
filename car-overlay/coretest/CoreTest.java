@@ -23,6 +23,9 @@ public class CoreTest {
         opening();
         colors();
         placement();
+        ground();
+        sightings();
+        rows();
         System.out.println("core ok: " + n);
     }
 
@@ -244,5 +247,88 @@ public class CoreTest {
         eq(b.room, new Box(508, 204, 668, 268), "right one too");
         ok(!Placement.share(a, b), "settled after one pass");
         ok(!Placement.share(a, new Label(1, "c", "ج", new Box(366, 300, 474, 340), new Box(0, 300, 600, 340), Label.CENTER, 1, 20, 0, -1)), "another row is no neighbour");
+    }
+
+    /** صورة عرضها w وارتفاعها h من دالّة لون، والمستطيل المرسوم وسطها. */
+    static Ground ground(int w, int h, java.util.function.IntBinaryOperator c) {
+        int m = Ground.MARGIN, W = w + 2 * m, H = h + 2 * m;
+        int[] px = new int[W * H];
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) px[y * W + x] = 0xFF000000 | c.applyAsInt(x, y);
+        for (int y = m; y < m + h; y++) for (int x = m; x < m + w; x++) px[y * W + x] = 0xFFFF00FF;   // ما رسمناه نحن لا يدخل الحساب
+        return Ground.of(Ground.edges(px, W, H, new Box(m, m, m + w, m + h)), 0xFFFFFFFF, w, h);
+    }
+
+    static void ground() {
+        Ground f = ground(200, 40, (x, y) -> 0x202430);
+        ok(f.patch == null && f.background == 0xFF202430, "one surface, one colour");
+        // خطّ تحت التبويب المختار
+        f = ground(200, 40, (x, y) -> y > 48 && x > 70 && x < 130 ? 0xFFFFFF : 0x202430);
+        ok(f.patch == null && f.background == 0xFF202430, "an underline is not the background");
+        // سماء متدرّجة من أعلى إلى أسفل: أوّل صفّ بلون ما فوقه وآخر صفّ بلون ما تحته
+        f = ground(200, 40, (x, y) -> (40 + y * 3) << 16 | 0x2030);
+        ok(f.patch != null, "a gradient is not one box");
+        int top = f.patch[3] >> 16 & 255, bottom = f.patch[3 * Ground.COLS + 3] >> 16 & 255;
+        ok(top < 75 && bottom > 160 && top < (f.patch[Ground.COLS + 3] >> 16 & 255), "follows the gradient: " + top + " " + bottom);
+        ok(f.like(ground(200, 40, (x, y) -> (41 + y * 3) << 16 | 0x2030)), "one step brighter is the same");
+        ok(!f.like(ground(200, 40, (x, y) -> 0x202430)), "a banner over it is not");
+        int[] a = new int[Ground.EDGES], b = new int[Ground.EDGES];
+        Arrays.fill(a, 0xFF202430); Arrays.fill(b, 0xFF202430);
+        for (int i = 0; i < 8; i++) b[i] = 0xFFFFFFFF;
+        eq(Ground.apart(a, b), 0, "one side blinking is not a change");
+        Arrays.fill(b, 0xFF909090);
+        ok(Ground.apart(a, b) > 100, "another page is");
+    }
+
+    static void sightings() {
+        List<Sightings.Line> w = Arrays.asList(new Sightings.Line(1, "Reference", new Box(0, 0, 90, 20)), new Sightings.Line(1, "height", new Box(97, 0, 150, 20)), new Sightings.Line(1, "Eco", new Box(300, 0, 330, 20)));
+        List<Sightings.Line> l = Sightings.join(w);
+        eq(l.size(), 2, "a wide gap separates two texts");
+        eq(l.get(0).text, "Reference height", "near words are one line");
+        java.util.Map<String, String> known = new java.util.HashMap<>();
+        known.put("Discharge capacity: 5 h, discharge limits 10%", "مدّة");
+        known.put("Every Day", "كلّ يوم");
+        l = Sightings.known(Arrays.asList(new Sightings.Line(1, "Discharge capacity: 5 h, discharge", new Box(0, 0, 300, 20)), new Sightings.Line(1, "limits 10%", new Box(0, 25, 90, 45)),
+                new Sightings.Line(2, "Every Day", new Box(0, 90, 90, 110)), new Sightings.Line(3, "Sunset Boulevard", new Box(0, 200, 90, 220))), known::get);
+        eq(l.size(), 2, "a street name is left alone");
+        eq(l.get(0).lines, 2, "a sentence over two lines is one");
+        eq(l.get(0).box, new Box(0, 0, 300, 45), "and covers both");
+        eq(Sightings.alpha(0xFF000000, 0xFFFFFFFF), 250, "trace of the original, invisible");
+        int[] a = new int[5000], b = new int[5000];
+        Arrays.fill(a, 0xFF202430); Arrays.fill(b, 0xFF202430);
+        b[7] = 0xFF232730;
+        ok(!Sightings.changed(a, b), "one pixel is noise");
+        for (int i = 0; i < 300; i++) b[i * 9] = 0xFF242834;
+        ok(Sightings.changed(a, b), "the text below changed");
+        java.util.Set<String> p = new java.util.HashSet<>(Arrays.asList("a", "b", "c", "d"));
+        ok(Sightings.samePage(true, p, new java.util.HashSet<>(Arrays.asList("a", "b", "x"))), "half stayed");
+        ok(!Sightings.samePage(true, p, new java.util.HashSet<>(Arrays.asList("a", "x", "y"))), "another page in the same window");
+        ok(!Sightings.samePage(false, p, p), "another window");
+        eq(TextRules.keepNames("ADS usage report", "تقرير استخدام الإعلانات"), "تقرير استخدام ADS", "ADS is the driving system");
+        eq(TextRules.keepNames("ADS quiz", "اختبار"), null, "a lost name is refused");
+        eq(TextRules.keepNames("Loads of ads", "كثير"), null, "token only");
+        eq(TextRules.keepNames("Heads up", "انتبه"), "انتبه", "not inside a word");
+    }
+
+    /** صفّان معروفان وصفّ دخل أثناء الحركة، وقراءتها كلّها أخطأت بأربعين بكسلًا. */
+    static void rows() {
+        Flow f = new Flow(1, new Box(0, 0, 1000, 800));
+        f.sample(0, 0, 0);
+        Label A = at("A", 100), B = at("B", 200);
+        A.flow = B.flow = f;
+        Label a = at("A", 340), b = at("B", 440), c = at("C", 40);
+        for (Label l : new Label[]{a, b, c}) { l.flow = f; l.baseY = l.spotY = 200; }
+        List<Label> fresh = new ArrayList<>(Arrays.asList(c, a, b));
+        LabelStore.steady(fresh, Arrays.asList(A, B), f);
+        eq(c.now(new float[]{0, 200}).ink.t, 0, "a row read in motion is moved to where its neighbours say");
+        LabelStore s = new LabelStore();
+        s.replace(new ArrayList<>(Arrays.asList(A, B, c)));
+        Label a2 = at("A", 300), c2 = at("C", 0), still = at("Title", 700);
+        a2.flow = c2.flow = f;
+        s.replace(new ArrayList<>(Arrays.asList(at("A", 260), B, still)));
+        for (Label l : s.shown()) if (l != still) l.flow = f;
+        ok(s.settle(Arrays.asList(a2, c2), f, boxes(a2, c2), 10), "the list stopped");
+        eq(s.slip, 40, "how far a line was from its text");
+        eq(s.shown().size(), 4, "what is not read yet stays, so does what is outside the list");
+        ok(s.shown().contains(a2) && s.shown().contains(c2) && s.shown().contains(still), "the fresh places win");
     }
 }

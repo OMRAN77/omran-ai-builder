@@ -124,7 +124,17 @@ public final class MainActivity extends Activity {
 
     /** شاشة BYD تضع الصفحة باسم خاصّ بها ولا تعرف الاسم القياسيّ (تبيّن من سيارة المالك، إعدادات 1.7.1.159). */
     private void openSettings() {
-        try { startActivity(new Intent("android.intent.action.BYD_ACCESSIBILITY")); }
+        Intent i = new Intent("android.intent.action.BYD_ACCESSIBILITY");
+        // في السيارة تطبيقان باسم «Settings» يجيبان هذا الاسم فيُسأل المالك أيّهما: إعدادات شاشة الراكب اسمها com.byd.carsettings.fse،
+        // وإعدادات الشاشة الرئيسة الاسم نفسه بلا لاحقة، فالأقصر هو المطلوب.
+        String best = null;
+        for (android.content.pm.ResolveInfo r : getPackageManager().queryIntentActivities(i, 0)) {
+            String pkg = r.activityInfo.packageName;
+            if (!pkg.startsWith("com.byd.") || !r.activityInfo.exported || (best != null && best.length() <= pkg.length())) continue;
+            best = pkg;
+            i.setClassName(pkg, r.activityInfo.name);
+        }
+        try { startActivity(i); }
         catch (ActivityNotFoundException | SecurityException e) {
             open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "نظام السيارة يخفي هذه الصفحة — صوّر هذه الرسالة وأرسلها");
         }

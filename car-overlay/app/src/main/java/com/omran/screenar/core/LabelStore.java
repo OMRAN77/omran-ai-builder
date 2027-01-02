@@ -130,5 +130,75 @@ public final class LabelStore {
         return changed;
     }
 
+    /**
+     * القائمة وقفت وقُرئت وحدها: المقروء الآن هو الصحيح، فيحلّ محلّ كلّ ما عُرف مكانه وهي تتحرّك.
+     * ما لم يُقرأ له شيء بعد (ينتظر قياسه) يبقى، إلّا إن وقع على نصّ آخر.
+     */
+    public boolean settle(List<Label> fresh, Flow list, List<Box> texts, long now) {
+        scans++;
+        lastGood = now;
+        slip = 0;
+        List<Label> old = new ArrayList<>(), next = new ArrayList<>();
+        for (Label o : shown) if (o.flow == list) old.add(o); else next.add(o);
+        boolean changed = false;
+        for (Label f : fresh) {
+            Label best = null;
+            for (Label o : old) if (o.original.equals(f.original) && (best == null || o.ink.distance(f.ink) < best.ink.distance(f.ink))) best = o;
+            if (best != null) {
+                old.remove(best);
+                int far = best.ink.distance(f.ink);
+                if (far < 300) slip = Math.max(slip, far);
+                if (best.looksLike(f)) { next.add(best); continue; }
+            }
+            next.add(f);
+            changed = true;
+        }
+        for (Label o : old) {
+            boolean free = true;
+            for (Box t : texts) free &= !t.hits(o.ink);
+            for (Label f : fresh) free &= !f.ink.hits(o.ink);
+            if (free) next.add(o); else changed = true;
+        }
+        shown = next;
+        if (changed) redraws++;
+        return changed;
+    }
+
+    /** كم بكسلًا كانت أبعد ترجمة عن سطرها لحظة وقفت القائمة. */
+    public int slip;
+
+    /**
+     * صفوف قُرئت والقائمة تجري: لحظة القراءة تُقدَّر تقديرًا، فيقع الصفّ الجديد فوق سطره أو تحته. الصفوف التي نعرف مكانها وقُرئت
+     * معه تكشف الخطأ، فيُصحَّح به: القائمة جسم واحد.
+     */
+    public static void steady(List<Label> fresh, List<Label> shown, Flow list) {
+        int n = fresh.size();
+        int[][] off = new int[n][];
+        for (int i = 0; i < n; i++) {
+            Label f = fresh.get(i), best = null;
+            int twins = 0;
+            for (Label g : fresh) if (g.original.equals(f.original)) twins++;
+            if (twins > 1) continue;
+            for (Label o : shown) {
+                if (o.flow != list || !o.original.equals(f.original)) continue;
+                Label then = o.now(new float[]{f.baseX, f.baseY});
+                if (best == null || then.ink.distance(f.ink) < best.ink.distance(f.ink)) best = then;
+            }
+            if (best != null && best.ink.distance(f.ink) < 250) off[i] = new int[]{f.ink.l - best.ink.l, f.ink.t - best.ink.t};
+        }
+        for (int i = 0; i < n; i++) {
+            List<Integer> x = new ArrayList<>(), y = new ArrayList<>();
+            for (int d = 0; d < n && x.size() < 5; d++) for (int j : d == 0 ? new int[]{i} : new int[]{i - d, i + d}) {
+                if (j >= 0 && j < n && off[j] != null) { x.add(off[j][0]); y.add(off[j][1]); }
+            }
+            if (x.isEmpty()) return;
+            java.util.Collections.sort(x);
+            java.util.Collections.sort(y);
+            Label f = fresh.get(i);
+            f.baseX += x.get(x.size() / 2); f.spotX += x.get(x.size() / 2);
+            f.baseY += y.get(y.size() / 2); f.spotY += y.get(y.size() / 2);
+        }
+    }
+
     private static String spot(Label l) { return l.original + '@' + l.ink.l / 16 + ',' + l.ink.t / 16; }
 }

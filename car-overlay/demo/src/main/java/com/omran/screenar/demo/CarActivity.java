@@ -220,6 +220,33 @@ public final class CarActivity extends Activity {
                     if (bubbles[0].getRootView() == getWindow().getDecorView()) h.postDelayed(this, 50);
                 }
             });
+        } else if ("painted".equals(what)) {
+            // كتابة رسمها التطبيق بيده فوق سماء متدرّجة: يراها المالك ولا يعرفها أندرويد. وبعد حين يتبدّل سطر منها بلا خبر.
+            android.widget.FrameLayout all = new android.widget.FrameLayout(this);
+            all.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{0xFF0B3F8F, 0xFF7FB2E6, 0xFF0A1C3C}));
+            all.addView(text("Suspension Adjustment", 22, 0xFFFFFFFF), place(300, 120));
+            String[] lines = {"Reference height", "Play children's stories", "Discharge capacity: 5 h, discharge", "limits 10%", "Every Day", "Sunset Boulevard"};
+            View drawn = new View(this) {
+                final android.graphics.Paint ink = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                { setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); }
+                @Override protected void onDraw(android.graphics.Canvas c) {
+                    ink.setColor(0xFFFFFFFF);
+                    ink.setTextSize(33);
+                    for (int k = 0; k < lines.length; k++) c.drawText(lines[k], k % 2 == 0 && k != 2 ? 300 : k < 2 ? 1100 : 820, k < 2 ? 330 : k == 2 ? 480 : k == 3 ? 520 : 680 + (k - 4) * 130, ink);
+                }
+            };
+            all.addView(drawn);
+            setContentView(all);
+            if (i.getBooleanExtra("banner", false)) {
+                // إشعار السيارة: نافذة لا تُلمس فلا يذكرها أندرويد، يغطّي التبويب ثمّ يزول بلا خبر
+                View b = new View(this);
+                b.setBackgroundColor(0xFF20262E);
+                b.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                h.postDelayed(() -> all.getOverlay().add(b), 6000);
+                b.layout(200, 90, 1100, 200);
+                h.postDelayed(() -> all.getOverlay().remove(b), 16000);
+            }
+            if (i.getBooleanExtra("change", false)) h.postDelayed(() -> { lines[0] = "Roll angle"; drawn.invalidate(); }, 12000);
         } else if ("arabic".equals(what)) {
             LinearLayout all = new LinearLayout(this);
             all.setBackgroundColor(0xFF12161D);

@@ -90,6 +90,16 @@ final class Book {
         return null;
     }
 
+    /** ما نعرفه عن نصّ قُرئ من الصورة، بلا طلب ترجمة جديدة: القراءة البصريّة قد تخطئ، وعلى الخرائط أسماء شوارع. */
+    synchronized String known(String en) {
+        String ar = user.find(en);
+        if (ar != null) return ar;
+        readNames();
+        if (names.contains(Glossary.key(en))) return null;
+        ar = builtin.find(en);
+        return ar != null ? ar : TextRules.keepAsIs(en) ? null : machine.exact(en);
+    }
+
     synchronized boolean keeps(String en) { return TextRules.keepAsIs(en) || (!TextRules.isChinese(en) && names.contains(Glossary.key(en))); }
 
     private final java.util.Set<String> names = new java.util.HashSet<>();
@@ -171,7 +181,8 @@ final class Book {
             String k = Glossary.key(en) + (Glossary.hasNumber(en) ? en : "");
             asked.remove(k);
             if (!TextRules.hasArabic(ar)) { refused.add(k); return; }
-            String tpl = Glossary.template(en, ar);
+            ar = TextRules.keepNames(en, ar);
+            String tpl = ar == null ? null : Glossary.template(en, ar);
             // رقم ضاع أو انقلب في الترجمة: رقم خطأ في سيارة أسوأ من نصّ إنجليزيّ.
             if (tpl == null) { refused.add(k); return; }
             machine.put(en, tpl);
@@ -220,6 +231,8 @@ final class Book {
             for (String line : new String(new AtomicFile(f).readFully(), StandardCharsets.UTF_8).split("\n")) {
                 int tab = line.indexOf('\t');
                 if (tab <= 0) continue;
+                // «تقرير استخدام الإعلانات» محفوظة من نسخة سابقة: تُنسى فتُترجم من جديد.
+                if (rows == machineRows && !line.substring(tab + 1).equals(TextRules.keepNames(line.substring(0, tab), line.substring(tab + 1)))) continue;
                 rows.put(line.substring(0, tab), line.substring(tab + 1));
                 g.put(line.substring(0, tab), line.substring(tab + 1));
             }
