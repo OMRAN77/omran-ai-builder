@@ -73,7 +73,7 @@ public final class CarActivity extends Activity {
             @Override public View getView(int i, View v, ViewGroup g) { return row(i, v); }
         };
         list.setAdapter(adapter);
-        logMoves(list, () -> list.getChildCount() == 0 ? 0 : list.getFirstVisiblePosition() * 100000 + list.getChildAt(0).getTop());
+        logMoves(list, () -> list.getChildCount() == 0 ? 0 : list.getChildAt(0).getTop() - list.getFirstVisiblePosition() * (list.getChildAt(0).getHeight() + list.getDividerHeight()));
         body.addView(list);
         h.post(new Runnable() {
             @Override public void run() {
@@ -155,6 +155,21 @@ public final class CarActivity extends Activity {
             all.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
             setContentView(all);
             logMoves(box, () -> (int) in.getTranslationY());
+        } else if ("over".equals(what)) {
+            // صفحة صينيّة فُتحت فوق خريطة بقي زرّها تحتها في النافذة نفسها
+            android.widget.FrameLayout all = new android.widget.FrameLayout(this);
+            TextView below = text("Feedback", 16, 0xFF16181C);
+            below.setBackgroundColor(0xFFDDE6EE);
+            all.addView(below, place(300, 400));
+            View page = new View(this);
+            page.setBackgroundColor(0xFFC8D6E5);
+            all.addView(page);
+            TextView button = text("绑定绑定", 16, 0xFFFFFFFF);
+            button.setBackgroundColor(0xFF1E3FD8);
+            all.addView(button, place(320, 405));
+            TextView tab = text("Driver assistance", 16, 0xFF16181C);
+            all.addView(tab, place(300, 100));
+            setContentView(all);
         } else if ("arabic".equals(what)) {
             LinearLayout all = new LinearLayout(this);
             all.setBackgroundColor(0xFF12161D);
@@ -163,16 +178,13 @@ public final class CarActivity extends Activity {
         }
     }
 
-    /** يكتب لحظة أوّل إطار تحرّكت فيه القائمة بعد سكون، ليقيس الاختبار كم بقيت الترجمة القديمة فوقها. */
+    /** يكتب موضع القائمة في كلّ إطار تحرّكت فيه، ليقارنه الاختبار بموضع الترجمة في الإطار نفسه. */
     private void logMoves(View v, java.util.function.IntSupplier at) {
         int[] last = {0};
-        long[] when = {0};
         v.getViewTreeObserver().addOnPreDrawListener(() -> {
-            long now = android.os.SystemClock.uptimeMillis();
             if (at.getAsInt() == last[0]) return true;
             last[0] = at.getAsInt();
-            if (now - when[0] > 400) android.util.Log.i("DemoMove", "moved " + now);
-            when[0] = now;
+            android.util.Log.i("DemoMove", "pos " + android.view.animation.AnimationUtils.currentAnimationTimeMillis() + " " + last[0]);
             return true;
         });
     }
@@ -200,6 +212,13 @@ public final class CarActivity extends Activity {
         ((TextView) r.findViewById(R.id.title)).setText(d[0]);
         ((TextView) r.findViewById(R.id.summary)).setText(d[1]);
         return r;
+    }
+
+    private static android.widget.FrameLayout.LayoutParams place(int x, int y) {
+        android.widget.FrameLayout.LayoutParams p = new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.leftMargin = x;
+        p.topMargin = y;
+        return p;
     }
 
     private TextView text(String s, int size, int color) {

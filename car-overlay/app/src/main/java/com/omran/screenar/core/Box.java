@@ -16,6 +16,8 @@ public final class Box {
         return Math.abs(l - o.l) <= px && Math.abs(t - o.t) <= px && Math.abs(r - o.r) <= px && Math.abs(b - o.b) <= px;
     }
 
+    public Box move(int x, int y) { return new Box(l + x, t + y, r + x, b + y); }
+
     public Box clip(Box o) {
         return new Box(Math.max(l, o.l), Math.max(t, o.t), Math.min(r, o.r), Math.min(b, o.b));
     }

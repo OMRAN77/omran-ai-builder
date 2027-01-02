@@ -28,6 +28,8 @@ public final class LabelStore {
     public boolean holding;
 
     public List<Label> shown() { return shown; }
+    /** الأسطر نفسها في أماكنها الجديدة بعد حركة. */
+    public void replace(List<Label> l) { shown = l; }
 
     /** تعذّرت القراءة (النافذة تتبدّل): نمسك المعروض لحظة، ولا نتركه عالقًا. */
     public boolean unreadable(long now) {
@@ -68,7 +70,7 @@ public final class LabelStore {
             if (best.looksLike(f)) {
                 best.lastSeen = now;
                 best.style = f.style;   // الشكل نفسه والحالة تغيّرت (فُتح فوقه حوار): مراجعة اللون تتبع الحالة الجديدة
-                best.node = f.node; best.spot = f.spot; best.area = f.area;
+                best.node = f.node; best.spot = f.spot; best.flow = f.flow; best.baseX = f.baseX; best.baseY = f.baseY; best.spotX = f.spotX; best.spotY = f.spotY;
                 next.add(best);
             }
             else { next.add(f); changed = true; }
@@ -92,6 +94,35 @@ public final class LabelStore {
         }
         for (Iterator<Long> it = removed.values().iterator(); it.hasNext();) if (now - it.next() >= FLICKER_MS) it.remove();
 
+        shown = next;
+        if (changed) redraws++;
+        return changed;
+    }
+
+    /**
+     * قراءة لقائمة وهي تتحرّك: تضيف الصفوف الداخلة ولا تمسّ ما نعرف مكانه (قياسه وهو ساكن أدقّ)،
+     * ولا تُزيل صفًّا إلّا إن حلّ غيره محلّه. التصحيح لقراءة السكون.
+     */
+    public boolean moving(List<Label> fresh, Flow list, long now) {
+        scans++;
+        lastGood = now;
+        List<Label> next = new ArrayList<>(shown);
+        boolean changed = false;
+        for (Label f : fresh) {
+            boolean known = false;
+            // نصّ وحيد في القائمة هو نفسه ولو أخطأت قراءته المتحرّكة موضعه؛ المكرّر («تشغيل» في كلّ صفّ) بقربه فقط.
+            int twins = 0;
+            for (Label g : fresh) if (g.original.equals(f.original)) twins++;
+            int near = twins == 1 && f.original.length() > 6 ? 250 : Math.max(50, f.ink.h() * 2);
+            for (Label o : next) {
+                if (o.flow == list && o.original.equals(f.original) && o.arabic.equals(f.arabic) && o.ink.distance(f.ink) < near) { known = true; o.lastSeen = now; break; }
+            }
+            if (known) continue;
+            next.removeIf(o -> o.flow == list && o.ink.hits(f.ink));
+            f.lastSeen = now;
+            next.add(f);
+            changed = true;
+        }
         shown = next;
         if (changed) redraws++;
         return changed;

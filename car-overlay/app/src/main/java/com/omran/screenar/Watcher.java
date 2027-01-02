@@ -7,38 +7,50 @@ import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import com.omran.screenar.core.Box;
+import com.omran.screenar.core.Flow;
 import com.omran.screenar.core.Label;
-import com.omran.screenar.core.Motion;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * يكشف أنّ قائمة بدأت تتحرّك دون انتظار أندرويد: خبر التمرير يصل بعد 100 م.ث على الأقلّ، وقوائم كثيرة لا ترسله.
- * منذ نزول الإصبع يسأل سطرين من كلّ قائمة «أين أنت؟» مرّة كلّ 25 م.ث، على خيط لا تعطّله القراءة.
+ * يتبع القوائم وهي تتحرّك، دون انتظار أندرويد: خبر التمرير يصل بعد 100 م.ث على الأقلّ، وقوائم كثيرة لا ترسله.
+ * منذ نزول الإصبع يسأل سطرًا من كلّ قائمة «أين أنت؟» ويكتب الجواب في Flow، والرسم يحرّك الترجمة به.
  */
 final class Watcher {
-    interface Found { void moved(int window, Box area); }
+    interface Listener {
+        /** تحرّكت قائمة (كلّ قياس). */
+        void moved();
+        /** بدأت أو وقفت أو ضاع أثرها: تلزم قراءة. */
+        void changed();
+    }
 
-    private static final int TICK = 25, PER_LIST = 2, LOOSE = 6, TOUCH_MS = 4000;
+    private static final int TICK = 25, MOVING_TICK = 12, LOOSE = 6, TOUCH_MS = 4000, EVENT_MS = 600, LOST_MS = 250;
+    /** الجواب موضع آخر إطار رُسم، وعمره نصف إطار وسطيًّا. */
+    static final int AGE = 8;
 
-    private static final class Anchor { int window; Box area, at; AccessibilityNodeInfo node; }
+    private static final class Group { Flow flow; List<Label> labels = new ArrayList<>(); Label anchor; boolean running; }
 
     private final HandlerThread thread = new HandlerThread("screen-watch");
-    final Handler handler;
-    private final Found found;
-    private volatile List<Anchor> anchors = new ArrayList<>();
-    private long until, lastTick;
+    private final Handler handler;
+    private final Listener listener;
+    private final Map<String, Flow> flows = new ConcurrentHashMap<>();
+    private final Set<String> learned = ConcurrentHashMap.newKeySet();
+    private Map<Flow, Group> groups = new LinkedHashMap<>();
+    private List<Label> loose = new ArrayList<>();
+    private volatile Flow active;
+    private long until, lastTick, ticks;
     private boolean running;
     private volatile boolean touch;
-    volatile int seen;
+    volatile int seen, lostTimes;
     volatile long cost;
 
-    Watcher(Found found) {
-        this.found = found;
+    Watcher(Listener l) {
+        listener = l;
         thread.start();
         handler = new Handler(thread.getLooper());
         beat();
@@ -46,85 +58,195 @@ final class Watcher {
 
     void stop() { handler.removeCallbacksAndMessages(null); thread.quitSafely(); }
 
-    /** سطران من وسط كلّ قائمة (طرفها مقصوص)، وستّة موزّعة ممّا لا قائمة له. */
+    /** القائمة التي هذا مكانها. تبقى هي نفسها بين القراءات فيبقى حسابها متّصلًا. */
+    Flow flow(int window, Box area) {
+        if (flows.size() > 60) flows.values().removeIf(f -> !f.active(now()));
+        return flows.computeIfAbsent(window + "|" + area, k -> new Flow(window, area));
+    }
+
+    /** قائمة لا تقول إنّها تُمرَّر، عرفناها حين تحرّكت. */
+    boolean isList(int window, Box area) { return learned.contains(window + "|" + area); }
+
+    Flow active() {
+        Flow f = active;
+        return f != null && f.active(now()) ? f : null;
+    }
+
     void follow(List<Label> labels) {
-        Map<String, List<Label>> lists = new LinkedHashMap<>();
-        for (Label l : labels) if (l.node != null && l.spot != null) lists.computeIfAbsent(l.windowId + "|" + l.area, k -> new ArrayList<>()).add(l);
-        List<Anchor> next = new ArrayList<>();
-        for (List<Label> g : lists.values()) {
-            g.sort(java.util.Comparator.comparingInt((Label l) -> l.spot.t).thenComparingInt(l -> l.spot.l));
-            int want = Math.min(g.size(), g.get(0).area == null ? LOOSE : PER_LIST);
-            for (int i = 1; i <= want; i++) {
-                Label l = g.get(Math.min(g.size() - 1, g.size() * i / (want + 1)));
-                Anchor a = new Anchor();
-                a.window = l.windowId; a.area = l.area; a.at = l.spot; a.node = (AccessibilityNodeInfo) l.node;
-                next.add(a);
+        List<Label> copy = new ArrayList<>(labels);
+        handler.post(() -> group(copy));
+    }
+
+    private void group(List<Label> labels) {
+        Map<Flow, Group> next = new LinkedHashMap<>();
+        List<Label> free = new ArrayList<>();
+        for (Label l : labels) {
+            if (l.node == null || l.spot == null) continue;
+            if (l.flow == null) { free.add(l); continue; }
+            Group g = next.get(l.flow);
+            if (g == null) {
+                g = new Group();
+                g.flow = l.flow;
+                Group old = groups.get(l.flow);
+                if (old != null) { g.running = old.running; g.anchor = old.anchor; }
+                next.put(l.flow, g);
             }
+            g.labels.add(l);
         }
-        anchors = next;
+        for (Group g : next.values()) { if (!g.labels.contains(g.anchor)) g.anchor = null; g.flow.lost = false; }
+        groups = next;
+        loose = free;
     }
 
     /** نزل إصبع: راقب حتّى يبدأ السحب، ولو تأخّر. */
     void touched() { touch = true; handler.postAtFrontOfQueue(() -> start(TOUCH_MS)); }
 
+    /** خبر تمرير (عجلة المقود، أو سحب طال). */
+    void announced() { handler.post(() -> start(EVENT_MS)); }
+
     /** تغيّر شيء على الشاشة: نظرة واحدة، لا أكثر من عشر في الثانية. */
-    void glance() { handler.post(() -> { if (!running && SystemClock.uptimeMillis() - lastTick > 100) start(0); }); }
+    void glance() { handler.post(() -> { if (!running && now() - lastTick > 100) start(0); }); }
 
     /** شاشة لا تخبرنا بنزول الإصبع أبدًا: نظرة ثماني مرّات في الثانية بدلًا منه، حتّى تصل أوّل لمسة. */
     private void beat() {
         if (touch) return;
-        if (!running && !anchors.isEmpty()) start(0);
+        if (!running) start(0);
         handler.postDelayed(this::beat, 120);
     }
 
+    private static long now() { return SystemClock.uptimeMillis(); }
+
     private void start(long ms) {
-        until = Math.max(until, SystemClock.uptimeMillis() + ms);
+        until = Math.max(until, now() + ms);
         if (running) return;
         running = true;
         tick();
     }
 
     private void tick() {
-        long start = lastTick = SystemClock.uptimeMillis();
-        if (look()) until = Math.max(until, SystemClock.uptimeMillis() + 2 * Motion.SETTLE_MS);
-        cost = SystemClock.uptimeMillis() - start;
+        long start = lastTick = now();
+        boolean any = look();
+        if (any) until = Math.max(until, now() + 2 * Flow.SETTLE_MS);
+        cost = now() - start;
         // نصف الوقت على الأكثر: كلّ سؤال ينتظر خيط واجهة التطبيق.
-        if (SystemClock.uptimeMillis() < until) handler.postDelayed(this::tick, Math.max(TICK, cost));
+        if (now() < until) handler.postDelayed(this::tick, Math.max(any || active() != null ? MOVING_TICK : TICK, cost));
         else running = false;
     }
 
     private boolean look() {
-        List<Anchor> loose = new ArrayList<>();
-        List<String> done = new ArrayList<>();
-        boolean any = false;
-        List<Anchor> now = anchors;
-        Box strip = null;
-        int window = 0;
-        for (Anchor a : now) {
-            String list = a.window + "|" + a.area;
-            if (a.node == null || done.contains(list)) continue;
-            Rect r = new Rect();
-            try {
-                if (!a.node.refresh()) { a.node = null; continue; }   // زال: القراءة التالية تقرّر
-            } catch (RuntimeException e) {
-                a.node = null;
-                continue;
+        boolean any = false, moving = active() != null;
+        ticks++;
+        for (Group g : groups.values()) {
+            // قائمة واحدة تتحرّك عادةً: لها كلّ الأسئلة، والباقي نظرة بين حين وآخر.
+            if (moving && !g.running && ticks % 6 != 0) continue;
+            if (measure(g)) {
+                any = true;
+                seen++;
+                active = g.flow;
+                listener.moved();
+                if (!g.running) { g.running = true; listener.changed(); }
+            } else if (g.running && !g.flow.active(now())) {
+                g.running = false;
+                listener.changed();
             }
-            a.node.getBoundsInScreen(r);
-            Box at = new Box(r.left, r.top, r.right, r.bottom), was = a.at;
-            a.at = at;
-            if (!Motion.shifted(was, at)) continue;
-            any = true;
-            seen++;
-            if (a.area != null) { done.add(list); found.moved(a.window, a.area); continue; }
-            loose.add(a);
-            if (strip != null && window != a.window) { found.moved(window, strip); strip = null; }
-            Box both = new Box(Math.min(was.l, at.l), Math.min(was.t, at.t), Math.max(was.r, at.r), Math.max(was.b, at.b));
-            strip = strip == null ? both : new Box(Math.min(strip.l, both.l), Math.min(strip.t, both.t), Math.max(strip.r, both.r), Math.max(strip.b, both.b));
-            window = a.window;
         }
-        // سطر واحد يتحرّك وحده (نصّ يمرّ) يُخفى وحده؛ اثنان أو أكثر: العمود كلّه يتحرّك.
-        if (strip != null) found.moved(window, loose.size() == 1 ? strip : new Box(strip.l, -10_000, strip.r, 10_000));
+        if (!any && !moving) any = discover();
         return any;
+    }
+
+    private boolean measure(Group g) {
+        Flow f = g.flow;
+        if (f.lost) return false;
+        for (int tries = 0; tries < 3; tries++) {
+            Label a = pick(g);
+            if (a == null) break;
+            Box at = ask(a);
+            long when = now() - AGE;
+            if (at == null || at.h() < 6 || at.w() < 6 || filled(at, f.area) || filled(a.spot, f.area)) { g.labels.remove(a); g.anchor = null; continue; }
+            g.anchor = a;
+            Box was = a.spot, e = f.area;
+            return f.sample(when, Flow.shift(was.l, was.r, at.l, at.r, e.l, e.r) + a.spotX, Flow.shift(was.t, was.b, at.t, at.b, e.t, e.b) + a.spotY);
+        }
+        if (f.active(now()) || g.running) {
+            if (now() - f.lastSample() > LOST_MS) { f.lost = true; lostTimes++; g.running = false; listener.moved(); listener.changed(); }
+            return false;
+        }
+        return false;
+    }
+
+    /** فقرة أطول من القائمة: حدودها المقصوصة ثابتة وهي تتحرّك، فلا تصلح مقياسًا. */
+    private static boolean filled(Box b, Box area) { return b.t <= area.t + 1 && b.b >= area.b - 1; }
+
+    /** أقرب سطر إلى وسط القائمة الآن؛ ونبقى على السابق ما دام بعيدًا عن الحافّة. */
+    private Label pick(Group g) {
+        float[] off = g.flow.at(now());
+        Box e = g.flow.area;
+        int midX = (e.l + e.r) / 2, midY = (e.t + e.b) / 2;
+        Label best = null;
+        double bestFar = Double.MAX_VALUE;
+        for (Label l : g.labels) {
+            double dx = ((l.spot.l + l.spot.r) / 2f + off[0] - l.spotX - midX) / Math.max(1, e.w());
+            double dy = ((l.spot.t + l.spot.b) / 2f + off[1] - l.spotY - midY) / Math.max(1, e.h());
+            double far = Math.max(Math.abs(dx), Math.abs(dy));
+            if (l == g.anchor && far < 0.35) return l;
+            if (far < bestFar) { bestFar = far; best = l; }
+        }
+        return bestFar < 0.5 ? best : null;
+    }
+
+    /** أين هو الآن؟ null إن زال أو صار لسطر آخر (القوائم تعيد استعمال صفوفها). */
+    private static Box ask(Label l) {
+        AccessibilityNodeInfo n = (AccessibilityNodeInfo) l.node;
+        try {
+            if (!n.refresh() || n.getText() == null || !n.getText().toString().trim().equals(l.original)) return null;
+        } catch (RuntimeException e) {
+            return null;   // نافذته أُغلقت
+        }
+        Rect r = new Rect();
+        n.getBoundsInScreen(r);
+        return new Box(r.left, r.top, r.right, r.bottom);
+    }
+
+    /** سطران لا نعرف لهما قائمة تحرّكا معًا: أقرب عنصر يجمعهما هو القائمة. */
+    private boolean discover() {
+        int many = Math.min(LOOSE, loose.size());
+        Label first = null;
+        Box firstAt = null;
+        for (int i = 0; i < many; i++) {
+            Label l = loose.get(loose.size() * i / many);
+            Box at = ask(l);
+            if (at == null || !Flow.shifted(l.spot, at)) continue;
+            if (first == null) { first = l; firstAt = at; continue; }
+            if (first.windowId != l.windowId || Math.abs((at.t - l.spot.t) - (firstAt.t - first.spot.t)) > 60 && Math.abs((at.l - l.spot.l) - (firstAt.l - first.spot.l)) > 60) continue;
+            Box area = common((AccessibilityNodeInfo) first.node, (AccessibilityNodeInfo) l.node);
+            if (area == null || area.empty()) return false;
+            learned.add(l.windowId + "|" + area);
+            Flow f = flow(l.windowId, area);
+            float[] base = f.at(now());
+            List<Label> all = new ArrayList<>(loose);
+            for (Group g : groups.values()) all.addAll(g.labels);
+            for (Label x : loose) if (x.windowId == f.window && f.inside(x.ink)) { x.baseX = x.spotX = base[0]; x.baseY = x.spotY = base[1]; x.flow = f; }
+            f.sample(lastTick - TICK, base[0], base[1]);
+            group(all);
+            return look();
+        }
+        return false;
+    }
+
+    private static Box common(AccessibilityNodeInfo a, AccessibilityNodeInfo b) {
+        List<AccessibilityNodeInfo> up = new ArrayList<>();
+        try {
+            for (AccessibilityNodeInfo p = a.getParent(); p != null && up.size() < 14; p = p.getParent()) up.add(p);
+            int depth = 0;
+            for (AccessibilityNodeInfo p = b.getParent(); p != null && depth++ < 14; p = p.getParent()) {
+                if (!up.contains(p)) continue;
+                Rect r = new Rect();
+                p.getBoundsInScreen(r);
+                return new Box(r.left, r.top, r.right, r.bottom);
+            }
+        } catch (RuntimeException e) {
+            return null;   // نافذته أُغلقت
+        }
+        return null;
     }
 }

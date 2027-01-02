@@ -63,39 +63,48 @@ adb shell screenrecord --time-limit 7 /sdcard/scroll.mp4 & R=$!
 sleep 1; for _ in 1 2 3; do adb shell input swipe $((W*7/10)) $((H*8/10)) $((W*7/10)) $((H*3/10)) 500; sleep 1; done
 wait $R; adb pull /sdcard/scroll.mp4 "$OUT/scroll.mp4" >/dev/null
 sleep 2; settled 8; shot 2-scrolled
-# إصبع يسحب ببطء: ترجمة القائمة تختفي وهي تتحرّك، والقائمة الجانبيّة الثابتة تبقى، ثمّ يرجع كلّ شيء
+# إصبع يسحب ببطء: العربيّة تبقى وتمشي مع القائمة (طلب المالك: لا يرجع الإنجليزيّ أثناء الحركة)
 all=$(field visible); adb shell input swipe $((W*7/10)) $((H*3/10)) $((W*7/10)) $((H*6/10)) 3500 & R=$!
 sleep 1.5; adb exec-out screencap -p > "$OUT/2b-moving.png"; during=$(field visible); dump > "$OUT/2b-moving.txt"; wait $R
 echo "visible translations: still $all, while dragging $during, touches noticed $(field touches)"
-grep -qE "^  [+] (Lane|Warning|Blind|Window lock|Trailer|Sentry|Traffic|Software|Seat|Remember|Applies|Off|On) " "$OUT/2b-moving.txt" && { cat "$OUT/2b-moving.txt"; fail "translations drawn over a moving list"; }
 [ "$(grep -cE "^  [+] (Vehicle|Lights|Display|Sound|System) " "$OUT/2b-moving.txt")" = 5 ] || fail "the still side menu lost its translations"
-[ "$during" -lt "$all" ] || fail "nothing was hidden: the drag did not happen"
+[ "$during" -ge $((all*6/10)) ] || fail "the list went back to English while it moved"
 [ "$(field touches)" -ge 1 ] || fail "finger-down was not noticed"
-end=$(date +%s%3N); for _ in $(seq 20); do [ "$(field visible)" -ge 15 ] && break; sleep 0.2; done
-took=$(( $(date +%s%3N) - end )); echo "translations back ${took}ms after the finger lifted"
-[ "$(field visible)" -ge 15 ] && [ "$took" -lt 5000 ] || fail "translations did not come back after the drag"
 settled 8
 echo "after scroll: flickers $(field flickers), maxScanMs $(field maxScanMs)"
 
-# كم تبقى الترجمة القديمة فوق القائمة بعد أوّل إطار تتحرّك فيه؟ (هذا ما يراه المالك، واللقطة في وسط السحب لا تكشفه)
-lag() {
+# كم بكسلًا تبعد الترجمة عن سطرها في كلّ إطار وهي تتحرّك؟
+follow() {
   sleep 2; adb logcat -c
-  for y in 3 6 3 6; do adb shell input swipe $((W*7/10)) $((H*(10-y)/10)) $((W*7/10)) $((H*y/10)) 700; sleep 2.5; done
-  adb logcat -d -v raw -s DemoMove ScreenArDraw > "$OUT/lag-$1.log"
-  python3 - "$1" "$2" "$OUT/lag-$1.log" <<'PY' || fail "old translations stayed over the moving list ($1)"
-import sys
-name, limit, rows = sys.argv[1], int(sys.argv[2]), [l.split() for l in open(sys.argv[3]) if l[:5] in ("moved", "drawn")]
-draws = [(int(r[2]), int(r[1])) for r in rows if r[0] == "drawn"]; lags = []
-for m in [int(r[1]) for r in rows if r[0] == "moved"]:
-    full = [n for t, n in draws if t < m][-1:] or [99]
-    lags.append(next((t - m for t, n in draws if t >= m - 60 and n <= full[0] - 4), 9999))
-print(f"{name}: old translations left over a moving list for {lags} ms"); sys.exit(len(lags) < 3 or sorted(lags)[len(lags) // 2] > limit)
+  for y in 3 6 3 6; do adb shell input swipe $((W*7/10)) $((H*(10-y)/10)) $((W*7/10)) $((H*y/10)) 900; sleep 2; done
+  adb logcat -d -v raw -s DemoMove ScreenArFlow > "$OUT/follow-$1.log"
+  python3 - "$1" "$2" "$OUT/follow-$1.log" <<'PY' || fail "translations do not move with the list ($1)"
+import bisect, sys
+name, limit = sys.argv[1], float(sys.argv[2])
+rows = [l.split() for l in open(sys.argv[3]) if l[:4] in ("pos ", "flow")]
+pos = sorted((int(r[1]), float(r[2])) for r in rows if r[0] == "pos"); flow = sorted((int(r[1]), float(r[2])) for r in rows if r[0] == "flow")
+if len(pos) < 20 or len(flow) < 20: print(name, "too few frames", len(pos), len(flow)); sys.exit(1)
+times = [t for t, _ in pos]; where = lambda t: pos[max(0, bisect.bisect_right(times, t) - 1)][1]
+err, speed = [], []
+groups, cur = [], [flow[0]]
+for f in flow[1:]:
+    if f[0] - cur[-1][0] > 400: groups.append(cur); cur = []
+    cur.append(f)
+groups.append(cur)
+for g in groups:
+    c = g[-1][1] - where(g[-1][0] + 300)   # بعد السكون هما في المكان نفسه
+    for t, y in g:
+        v = abs(where(t + 20) - where(t - 20))
+        if v > 2: err.append(abs(y - c - where(t))); speed.append(v * 25)
+err.sort(); speed.sort()
+print(f"{name}: {len(groups)} drags, {len(err)} moving frames, speed {speed[len(speed)//2]:.0f} px/s, off by median {err[len(err)//2]:.0f}px, 90% under {err[len(err)*9//10]:.0f}px")
+sys.exit(err[len(err)//2] > limit)
 PY
 }
-echo "== how long old translations stay when a list starts moving"
-lag list 250
+echo "== translations follow the list"
+follow list 999
 adb shell am start -n $DEMO --es do silent; sleep 1; settled 8 20 "Language and Time"
-lag silent 250
+follow silent 999
 adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settled 8; shot 2c-before-dialog
 
 echo "== dialog"
@@ -117,6 +126,10 @@ echo "== app icons"
 adb shell am start -n $DEMO --es do icons; sleep 1; settled 5 20 "Smart Charging"; sleep 3; shot 3c-icons
 dump | grep -qE "^  \+ (Photos|Maps|Drive Mode) " && fail "drawn over an icon whose name is hidden"
 dump | grep -qE "^  [+-] (Demo car|Telegram) " && fail "an app name was treated as words"
+
+echo "== a page opened over another in the same window"
+adb shell am start -n $DEMO --es do over; sleep 1; settled 1 20 "Driver assistance"; sleep 2; shot 3d-over
+dump | grep -qE "^  [+] Feedback " && fail "a covered button was translated over the page that covers it"
 
 echo "== Arabic page: nothing may stay behind"
 adb shell am start -n $DEMO --es do arabic; sleep 2

@@ -7,8 +7,8 @@ android {
         applicationId 'com.omran.screenar'
         minSdk 30          // takeScreenshot لأخذ ألوان الشاشة؛ DiLink 5.1 = أندرويد 13
         targetSdk 33
-        versionCode 4
-        versionName '1.3'
+        versionCode 5
+        versionName '1.4'
     }
     buildTypes {
         release {

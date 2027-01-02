@@ -10,10 +10,13 @@ import android.text.TextDirectionHeuristics;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.View;
+import android.view.animation.AnimationUtils;
 
 import com.omran.screenar.core.Box;
+import com.omran.screenar.core.Flow;
 import com.omran.screenar.core.Label;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -32,21 +35,19 @@ final class OverlayView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
     }
 
-    /** ما هو مرسوم الآن فعلًا. */
-    int count() { return labels.size(); }
-    boolean draws(Label l) { return labels.contains(l); }
+    /** ما هو ظاهر الآن فعلًا: المحفوظ خارج حدود قائمته لا يُعدّ. */
+    int count() { int n = 0; for (Label l : labels) if (seen(l)) n++; return n; }
+    boolean draws(Label l) { return labels.contains(l) && seen(l); }
+
+    private static boolean seen(Label l) {
+        Flow f = l.flow;
+        return f == null || (!f.lost && l.now(f.at(android.os.SystemClock.uptimeMillis())).ink.hits(f.area));
+    }
 
     void show(List<Label> l) {
         labels = l;
         invalidate();
         if (BuildConfig.DEBUG) android.util.Log.d("ScreenArDraw", "drawn " + l.size() + " " + android.os.SystemClock.uptimeMillis());
-    }
-
-    /** أوّل خبر عن تمرير: تختفي ترجمته في الإطار التالي دون انتظار قراءة. */
-    void hide(int window, Box area) {
-        List<Label> rest = new java.util.ArrayList<>();
-        for (Label l : labels) if (l.windowId != window || (area != null && !area.hits(l.ink))) rest.add(l);
-        if (rest.size() < labels.size()) show(rest);
     }
 
     /** النافذة لا تُلمس، لكنّها تُخبَر أنّ إصبعًا نزل (بلا مكانه): قد يبدأ تمرير. */
@@ -60,17 +61,53 @@ final class OverlayView extends View {
     @Override protected void onDraw(Canvas canvas) {
         getLocationOnScreen(origin);
         canvas.translate(-origin[0], -origin[1]);
+        long frame = AnimationUtils.currentAnimationTimeMillis();
+        boolean again = false;
+        List<Label> moving = new ArrayList<>();
         for (Label l : labels) {
-            StaticLayout s = (StaticLayout) l.drawn;
-            if (s == null) continue;
-            fill.setColor(l.background);
-            canvas.save();
-            if (l.clip != null) canvas.clipRect(0, l.clip.t, getWidth(), l.clip.b);
-            canvas.drawRect(l.painted.l, l.painted.t, l.painted.r, l.painted.b, fill);
-            canvas.translate(x(l, s), y(l, s));
-            s.draw(canvas);
-            canvas.restore();
+            if (l.drawn == null) continue;
+            Flow f = l.flow;
+            if (f != null && f.lost) continue;
+            if (f != null && (f.active(frame) || l.now(f.at(frame)) != l)) { moving.add(l); again |= f.active(frame); continue; }
+            box(canvas, l, 0, 0, 0);
+            text(canvas, l, 0, 0);
         }
+        // المتحرّك: الخلفيّات كلّها ثمّ النصوص، وكلّ خلفيّة أطول قليلًا بقدر السرعة فلا يطلّ الأصل من تحتها.
+        for (int pass = 0; pass < 2; pass++) for (Label l : moving) {
+            float[] p = l.flow.at(frame), q = l.flow.at(frame - 12);
+            int x = Math.round(p[0] - l.baseX), y = Math.round(p[1] - l.baseY);
+            if (!l.painted.move(x, y).hits(l.flow.area)) continue;
+            if (pass == 0) box(canvas, l, x, y, Math.min(16, (int) Math.hypot(p[0] - q[0], p[1] - q[1])));
+            else text(canvas, l, x, y);
+        }
+        if (BuildConfig.DEBUG && !moving.isEmpty()) android.util.Log.d("ScreenArFlow", "flow " + frame + " " + moving.get(0).flow.at(frame)[1]);
+        if (again) postInvalidateOnAnimation();
+    }
+
+    private static void clip(Canvas c, Label l, int x, int y) {
+        if (l.flow != null) {
+            Box a = l.flow.area;
+            c.clipRect(a.l, a.t, a.r, a.b);
+            for (Box o : l.flow.over) c.clipOutRect(o.l, o.t, o.r, o.b);
+        }
+        if (l.clip != null && x == 0 && y == 0) c.clipRect(0, l.clip.t, 100_000, l.clip.b);
+    }
+
+    private void box(Canvas c, Label l, int x, int y, int more) {
+        fill.setColor(l.background);
+        c.save();
+        clip(c, l, x, y);
+        c.drawRect(l.painted.l + x, l.painted.t + y - more, l.painted.r + x, l.painted.b + y + more, fill);
+        c.restore();
+    }
+
+    private static void text(Canvas c, Label l, int x, int y) {
+        StaticLayout s = (StaticLayout) l.drawn;
+        c.save();
+        clip(c, l, x, y);
+        c.translate(x(l, s) + x, y(l, s) + y);
+        s.draw(c);
+        c.restore();
     }
 
     /** يُبنى على خيط القراءة: مقاس الأصل، ثمّ أصغر حتّى يسع المكان، ثمّ «…» في آخر الحلول. */
