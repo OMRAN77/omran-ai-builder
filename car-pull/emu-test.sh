@@ -37,6 +37,7 @@ open() { adb shell am force-stop $APP; adb logcat -c; adb shell am start -W -n $
 
 adb shell wm size 1920x1080; adb shell wm density 240
 adb install "$APK"
+for _ in $(seq 30); do adb shell "mkdir -p /sdcard/Download && touch /sdcard/Download/.r && rm /sdcard/Download/.r" 2>/dev/null && break; sleep 2; done   # الذاكرة تُركَّب بعد الإقلاع بثوانٍ
 adb shell "echo مرحبا > '/sdcard/Download/خريطة السيارة.txt'; mkdir -p /sdcard/DCIM; echo x > /sdcard/DCIM/a.jpg"
 
 echo "== first run asks for the files permission"
