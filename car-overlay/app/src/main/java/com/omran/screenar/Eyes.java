@@ -40,10 +40,11 @@ final class Eyes {
     private static final class Sight { Label label; int[] edges, proof; long since; boolean lively; }
 
     /** قراءة الصورة ثقيلة، وقراءة النصوص ورسمها لا ينتظرانها: خيوطها آخر من يأخذ المعالج. (10 فأكثر تحبسها في أبطأ الأنوية.) */
-    private final java.util.concurrent.ExecutorService slow = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(() -> {
+    private final java.util.concurrent.ThreadPoolExecutor slow = new java.util.concurrent.ThreadPoolExecutor(1, 1, 30, java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>(), r -> new Thread(() -> {
         android.os.Process.setThreadPriority(9);
         r.run();
     }, "screen-eyes"));
+    { slow.allowCoreThreadTimeOut(true); }
     private final TextRecognizer reader = TextRecognition.getClient(new TextRecognizerOptions.Builder().setExecutor(slow).build());
     private final Book book;
     private final Handler work;
@@ -64,7 +65,7 @@ final class Eyes {
 
     Eyes(Book book, Handler work, Runnable changed) { this.book = book; this.work = work; this.changed = changed; }
 
-    void stop() { reader.close(); slow.shutdown(); }
+    void stop() { reader.close(); }   // لا يُقفل الخيط بيدنا: صورة تُقرأ الآن قد ترسل إليه عملًا بعد الإقفال
 
     void reset() { sights.clear(); ticket++; window = -1; keys = new HashSet<>(); }
 
