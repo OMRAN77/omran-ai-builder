@@ -50,6 +50,7 @@ public class CoreTest {
         eq(m.covers(at("Title", 20), 1050), false, "the title above it stays");
         eq(m.covers(at("Row", 300), 1000 + Motion.SETTLE_MS), false, "back once it stops");
         eq(m.until(1000 + Motion.SETTLE_MS), 0L, "nothing left to wait for");
+        eq(m.covers(at("Row", 300), 1100), true, "positions read while it moved stay unusable afterwards");
         List<Label> was = Arrays.asList(at("Lane", 300), at("Blind", 400), at("On", 340), at("On", 440));
         eq(m.observe(was, Arrays.asList(at("Lane", 301), at("Blind", 400), at("On", 340), at("On", 440)), 5000), false, "a pixel of jitter is not motion");
         eq(m.observe(was, Arrays.asList(at("Lane", 300), at("Blind", 400), at("On", 340), at("On", 440), at("On", 540)), 5000), false, "one more identical row is not motion");

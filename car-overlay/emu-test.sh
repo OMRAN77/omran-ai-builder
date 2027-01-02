@@ -71,7 +71,9 @@ grep -qE "^  [+] (Lane|Warning|Blind|Window lock|Trailer|Sentry|Traffic|Software
 [ "$(grep -cE "^  [+] (Vehicle|Lights|Display|Sound|System) " "$OUT/2b-moving.txt")" = 5 ] || fail "the still side menu lost its translations"
 [ "$during" -lt "$all" ] || fail "nothing was hidden: the drag did not happen"
 [ "$(field touches)" -ge 1 ] || fail "finger-down was not noticed"
-sleep 2; [ "$(field visible)" -ge 15 ] || fail "translations did not come back after the drag"
+end=$(date +%s%3N); for _ in $(seq 20); do [ "$(field visible)" -ge 15 ] && break; sleep 0.2; done
+took=$(( $(date +%s%3N) - end )); echo "translations back ${took}ms after the finger lifted"
+[ "$(field visible)" -ge 15 ] && [ "$took" -lt 5000 ] || fail "translations did not come back after the drag"
 settled 8; shot 2c-before-dialog
 echo "after scroll: flickers $(field flickers), maxScanMs $(field maxScanMs)"
 

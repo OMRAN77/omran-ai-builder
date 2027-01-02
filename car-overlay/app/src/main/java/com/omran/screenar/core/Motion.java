@@ -11,6 +11,8 @@ import java.util.List;
  */
 public final class Motion {
     public static final long SETTLE_MS = 180;
+    /** تبقى بعد انتهائها: قراءة طويلة بدأت أثناء الحركة تُقاس ببدايتها. */
+    private static final long KEEP_MS = 8000;
     private static final int STEP = 3, FAR = 700;
 
     private static final class Area { int window; Box box; long until; }
@@ -60,7 +62,7 @@ public final class Motion {
         long end = 0;
         for (Iterator<Area> it = areas.iterator(); it.hasNext();) {
             Area a = it.next();
-            if (now >= a.until) it.remove(); else end = Math.max(end, a.until);
+            if (now >= a.until + KEEP_MS) it.remove(); else if (now < a.until) end = Math.max(end, a.until);
         }
         return end;
     }

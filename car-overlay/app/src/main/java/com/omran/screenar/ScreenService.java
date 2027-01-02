@@ -50,7 +50,7 @@ import java.util.Set;
  * طبقة TYPE_APPLICATION_OVERLAY معتمة — أزرار السيارة تحتها تموت. TYPE_ACCESSIBILITY_OVERLAY مستثناة من ذلك.
  */
 public final class ScreenService extends AccessibilityService {
-    private static final int SCAN_GAP = 80, SCROLL_GAP = 24, SCROLL_TAIL = 350, SHOT_GAP = 360, INK_BUDGET = 150, TOUCH_WATCH = 700, FAMILY_VOTES = 3;
+    private static final int SCAN_GAP = 80, SCROLL_GAP = 24, SCROLL_TAIL = 350, SHOT_GAP = 360, INK_BUDGET = 150, TOUCH_WATCH = 700, DRAG_MAX = 5000, MOVING_MAX = 700, MOVED_INK = 400, FAMILY_VOTES = 3;
     private static final int MAX_NODES = 4000;
     private static final String SYSTEM_UI = "com.android.systemui";
 
@@ -65,11 +65,13 @@ public final class ScreenService extends AccessibilityService {
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsChanged = (p, k) -> wipe();
 
     // ── توقيت القراءة (خيط work وحده، إلّا scrollUntil)
-    private volatile long scrollUntil, touchUntil;
+    private volatile long scrollUntil, touchUntil, handUntil, movedAt;
+    private long reading;
+    private boolean dropped;
     private volatile int touches;
     /** للشاشة: زمن القراءة على هذا الجهاز. */
     static volatile String speed = "";
-    private long scanDue = Long.MAX_VALUE, lastScan;
+    private long scanDue = Long.MAX_VALUE, lastScan, lastRead;
     private final Runnable scanTask = this::scan;
     private final Runnable settleSoon = () -> request(0), settleLate = this::deepScan;
 
@@ -127,7 +129,7 @@ public final class ScreenService extends AccessibilityService {
         p.setTitle("ScreenAr");
         p.windowAnimations = 0;
         view = new OverlayView(this);
-        view.onTouch = () -> { touches++; touchUntil = now() + TOUCH_WATCH; request(0); };
+        view.onTouch = () -> { touches++; touchUntil = now() + TOUCH_WATCH; handUntil = now() + DRAG_MAX; request(0); };
         getSystemService(WindowManager.class).addView(view, p);
         book.onNew = () -> request(40);
         book.prefs.registerOnSharedPreferenceChangeListener(prefsChanged);
@@ -187,7 +189,8 @@ public final class ScreenService extends AccessibilityService {
             if (was != null) moved = !was.equals(at.toString());
         }
         if (!moved) return;
-        scrollUntil = now() + SCROLL_TAIL;
+        movedAt = now();
+        scrollUntil = movedAt + SCROLL_TAIL;
         motion.moved(window, area, now());
         view.hide(window, area);
         hides++;
@@ -237,7 +240,7 @@ public final class ScreenService extends AccessibilityService {
         if (w == null) return;
         w.post(() -> {
             // شاشة يتغيّر فيها رقم كلّ لحظة لا تأكل المعالج: القراءة ربع الوقت على الأكثر، ونصفه والإصبع على الشاشة.
-            long gap = now() < Math.max(scrollUntil, touchUntil) ? Math.max(SCROLL_GAP, scanMillis) : Math.max(SCAN_GAP, scanMillis * 3);
+            long gap = now() < Math.max(scrollUntil, touchUntil) ? Math.max(SCROLL_GAP, scanMillis) : Math.max(SCAN_GAP, unmeasured > 0 ? scanMillis : scanMillis * 3);
             long due = Math.max(now() + delay, lastScan + gap);
             if (due >= scanDue) return;
             w.removeCallbacks(scanTask);
@@ -256,16 +259,30 @@ public final class ScreenService extends AccessibilityService {
         request(0);
     }
 
+    /**
+     * كم ننتظر حتّى يقف المتحرّك؟ قراءته وهو يتحرّك تزاحم خيط واجهته فتأخذ ثواني، وترجمته مخفيّة أصلًا.
+     * ما يتحرّك وحده بلا توقّف (شريط إعلانات) لا يؤجّل قراءة بقيّة الشاشة إلّا لحظة.
+     */
+    private long moving() {
+        long still = motion.until(now());
+        if (still == 0 || now() - lastScan >= (now() < handUntil ? DRAG_MAX : MOVING_MAX)) return 0;
+        return still - now() + 5;
+    }
+
     // ── القراءة
     private void scan() {
         scanDue = Long.MAX_VALUE;
         if (!book.on()) return;
-        long start = now();
+        long wait = moving();
+        if (wait > 0) { request(wait); return; }
+        long start = reading = now();
+        dropped = false;
+        boolean moved = movedAt >= lastRead;
         boolean scrolling = start < scrollUntil;
         boolean watching = scrolling || start < touchUntil;
-        if (watching && Build.VERSION.SDK_INT >= 33) clearCache();
+        if ((watching || moved) && Build.VERSION.SDK_INT >= 33) clearCache();
         unmeasured = 0;
-        inkDeadline = start + INK_BUDGET;
+        inkDeadline = start + (moved ? MOVED_INK : INK_BUDGET);   // صفوف جديدة كلّها: تظهر معًا لا واحدًا واحدًا
         List<Found> found = new ArrayList<>();
         List<Box> texts = new ArrayList<>(), leaves = new ArrayList<>();
         boolean readable;
@@ -276,6 +293,8 @@ public final class ScreenService extends AccessibilityService {
             Log.w(Book.TAG, "read: " + e);
             readable = false;
         }
+        if (dropped) { request(Math.max(5, moving())); return; }   // بدأ السحب وسط القراءة: مواضعها قديمة
+        lastRead = start;
         if (!readable) {
             unread++;
             if (store.unreadable(now())) publish(start);
@@ -304,7 +323,8 @@ public final class ScreenService extends AccessibilityService {
                 fresh.add(l);
             }
             missing = left;
-            motion.observe(store.shown(), fresh, now());
+            // بعد تمرير معلوم تغيّرت المواضع كلّها ووقفت: ليست حركة جديدة.
+            if (!moved) motion.observe(store.shown(), fresh, now());
             store.update(fresh, texts, now());
             publish(start);
             long still = motion.until(now());
@@ -390,7 +410,8 @@ public final class ScreenService extends AccessibilityService {
     /** @return هل في هذا الفرع نصّ؟ الأب الذي يكرّر نصّ أبنائه يُترك لهم. */
     private boolean walk(AccessibilityNodeInfo n, Box[] up, int window, String pkg, Region covered,
                          List<Found> found, List<Box> texts, List<Box> leaves, int[] budget, int depth) {
-        if (budget[0]-- <= 0 || depth > 80 || !n.isVisibleToUser()) return false;
+        if (movedAt > reading && !dropped && moving() > 0) dropped = true;
+        if (dropped || budget[0]-- <= 0 || depth > 80 || !n.isVisibleToUser()) return false;
         Rect r = new Rect();
         n.getBoundsInScreen(r);
         Box me = box(r);
