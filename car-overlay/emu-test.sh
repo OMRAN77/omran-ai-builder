@@ -97,5 +97,14 @@ echo "== the app itself, then off"
 adb shell am start -n $APP/.MainActivity; sleep 3; shot 7-app
 scope false true; adb shell am start -n $DEMO; sleep 3
 [ "$(field shown)" = 0 ] || fail "switched off but still drawing"
+echo "== the button opens the BYD accessibility page where there is one (the demo answers its name)"
+adb shell settings put secure enabled_accessibility_services '""'; adb shell am force-stop $APP; adb shell am start -n $APP/.MainActivity; sleep 3
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null
+read -r X Y < <(python3 -c "
+import re,sys
+m=re.search(r'text=\"افتح إعدادات[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',open('$OUT/ui.xml',encoding='utf8').read())
+a,b,c,d=map(int,m.groups()); print((a+c)//2,(b+d)//2)")
+adb shell input tap "$X" "$Y"; sleep 2
+adb shell dumpsys activity activities | grep -m1 -i "ResumedActivity" | grep -q "screenar.demo" || fail "the button did not open the BYD page"
 adb logcat -d | grep -A20 "FATAL EXCEPTION" | grep -B2 -A18 "$APP" && fail "crash"
 echo "ALL OK"

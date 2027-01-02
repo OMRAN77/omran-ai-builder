@@ -44,6 +44,7 @@ test('تطبيق عاديّ: الإنترنت وحده، ولا ضغط نياب�
   assert.doesNotMatch(read('AndroidManifest.xml'), /sharedUserId/);
   assert.doesNotMatch(read('res', 'xml', 'screen_service.xml'), /canPerformGestures|canRequestFilterKeyEvents/);
   const java = ['ScreenService', 'Book', 'OverlayView', 'MainActivity'].map((f) => read('java', 'com', 'omran', 'screenar', f + '.java')).join('\n');
+  assert.match(java, /intent\.action\.BYD_ACCESSIBILITY/, 'سيارة المالك لا تعرف الاسم القياسيّ لصفحة إمكانيّة الوصول');
   assert.doesNotMatch(java, /performAction|performGlobalAction|dispatchGesture|Runtime\.getRuntime|ProcessBuilder/);
   assert.doesNotMatch(fs.readFileSync(path.join(DIR, '..', '.github', 'workflows', 'car-overlay.yml'), 'utf8'), /secrets\./);
 });

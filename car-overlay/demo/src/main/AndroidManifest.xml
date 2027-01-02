@@ -6,6 +6,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- اسم صفحة إمكانيّة الوصول في إعدادات BYD: ليجرّب المحاكي الزرّ الذي يفتحها -->
+            <intent-filter>
+                <action android:name="android.intent.action.BYD_ACCESSIBILITY" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>

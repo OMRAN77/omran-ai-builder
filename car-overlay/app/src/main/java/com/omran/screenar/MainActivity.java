@@ -120,7 +120,13 @@ public final class MainActivity extends Activity {
         return false;
     }
 
-    private void openSettings() { open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "نظام السيارة يخفي هذه الصفحة — التفعيل من الكمبيوتر، الخطوة في README"); }
+    /** شاشة BYD تضع الصفحة باسم خاصّ بها ولا تعرف الاسم القياسيّ (تبيّن من سيارة المالك، إعدادات 1.7.1.159). */
+    private void openSettings() {
+        try { startActivity(new Intent("android.intent.action.BYD_ACCESSIBILITY")); }
+        catch (ActivityNotFoundException | SecurityException e) {
+            open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "نظام السيارة يخفي هذه الصفحة — صوّر هذه الرسالة وأرسلها");
+        }
+    }
 
     private void openAppInfo() {
         Toast.makeText(this, "من ⋮ فوق اختر «السماح بالإعدادات المقيّدة»، ثمّ ارجع وفعّل الخدمة", Toast.LENGTH_LONG).show();
