@@ -25,6 +25,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 
 import com.omran.screenar.Shapes.Ink;
+import com.omran.screenar.core.Asker;
 import com.omran.screenar.core.Box;
 import com.omran.screenar.core.ColorSampler;
 import com.omran.screenar.core.Flow;
@@ -54,7 +55,7 @@ import java.util.Set;
  * طبقة TYPE_APPLICATION_OVERLAY معتمة — أزرار السيارة تحتها تموت. TYPE_ACCESSIBILITY_OVERLAY مستثناة من ذلك.
  */
 public final class ScreenService extends AccessibilityService {
-    private static final int MOVE_GAP = 90, SHOT_GAP = 360, INK_BUDGET = 150, DRAG_MAX = 5000, FULL_GAP = 1000, PAGE_INK = 450, MEMORY = 150, FAMILY_VOTES = 3, LOOK_MS = 4000, FULL_MOST = 3000, CLOSING_MS = 700, DRIFT_MS = 900, DRIFT = 30;
+    private static final int MOVE_GAP = 90, SHOT_GAP = 360, INK_BUDGET = 150, DRAG_MAX = 5000, FULL_GAP = 1000, PAGE_INK = 450, MEMORY = 150, FAMILY_VOTES = 3, LOOK_MS = 4000, FULL_MOST = 3000, CLOSING_MS = 700, SMEAR_MS = 250, DRIFT_MS = 900, DRIFT = 30;
     private static final int MAX_NODES = 4000;
     private static final String SYSTEM_UI = "com.android.systemui";
     private static final java.util.regex.Pattern PEOPLE = java.util.regex.Pattern.compile("(?i)(phone(?!link)|dialer|contact|telecom|incall|btcall|sms|messag)");
@@ -155,6 +156,7 @@ public final class ScreenService extends AccessibilityService {
     private final Map<String, Integer> inkTries = lru(1500);
     /** بداية آخر قراءة اكتملت — لحارس الترجمة العالقة. */
     private volatile long scannedAt;
+    private final Asker asker = new Asker("screen-ask", 900, 6000);
     private volatile boolean deepPending;
     /** كم مرّة أُخفي المعروض من خيط الواجهة (يكتبه وحده)، وكم منها علمت به آخر لوحة رُسمت. */
     private volatile int hides;
@@ -269,6 +271,7 @@ public final class ScreenService extends AccessibilityService {
         work.removeCallbacksAndMessages(null);
         thread.quitSafely();
         watcher.stop();
+        asker.stop();
         eyes.stop();
         work = null;
     }
@@ -364,13 +367,20 @@ public final class ScreenService extends AccessibilityService {
         List<Box> texts = new ArrayList<>(), leaves = new ArrayList<>();
         boolean readable;
         try {
-            readable = partial != null ? readList(partial, found, texts, leaves) : readWindows(found, texts, leaves);
+            readable = asker.run(() -> partial != null ? readList(partial, found, texts, leaves) : readWindows(found, texts, leaves));
+        } catch (Asker.Late e) {
+            // المعروض يبقى، والسؤال يُعاد حالًا. والصفحة الجديدة تبقى مطلوبة كاملة.
+            trace("late " + (now() - start) + "ms");
+            if (page || partial != null) pageAsked = true;
+            request(0);
+            return;
         } catch (RuntimeException e) {
             // نافذة اختفت وسط القراءة.
             Log.w(Book.TAG, "read: " + e);
             readable = false;
         }
         trace((page ? "page" : resting ? "rest" : partial != null ? "list" : "full") + (dropped ? " dropped" : readable ? " " + found.size() + "/" + solid.size() : " unread") + (watcher.active() != null ? " moving" : "") + " " + (now() - start) + "ms");
+        long readMs = now() - start;
         if (dropped) { request(0); return; }   // بدأ السحب وسط القراءة: القائمة وحدها أوّلًا
         if (partial == null) lastFull = now();
         if (!readable) {
@@ -417,6 +427,13 @@ public final class ScreenService extends AccessibilityService {
             int read = fresh.size();
             fresh = place(fresh, where);
             unmeasured += read - fresh.size();   // ضاع أثر قائمتها وسط القراءة: تُقرأ من جديد حالًا
+            // صفحة كاملة قُرئت ببطء وإصبع يسحب قائمتها: كلّ صفّ قُرئ في لحظة أخرى. يبقى منها ما كان، وتُقرأ وحدها بعد هذا فورًا.
+            Flow drag = partial == null ? watcher.active() : null;
+            if (drag != null && readMs > SMEAR_MS) {
+                fresh.removeIf(l -> l.flow == drag);
+                for (Label l : store.shown()) if (l.flow == drag) fresh.add(l);
+                request(0);
+            }
             if (partial == null) fresh = opening.ready(fresh, store.shown(), page, now());
             if (partial != null) {
                 List<Label> back = memory.remove(partial);
@@ -463,7 +480,7 @@ public final class ScreenService extends AccessibilityService {
         lastScan = now();
         scanMillis = lastScan - start;
         if (partial != null) moveMillis = scanMillis; else maxScanMillis = Math.max(maxScanMillis, scanMillis);
-        speed = scanMillis + " م.ث، الأطول " + maxScanMillis + "، السحب " + moveMillis + " · لمس " + touches + " · تمرير " + announced + " · رصد " + watcher.seen + " (" + watcher.cost + ") · ضاع " + watcher.lostTimes;
+        speed = scanMillis + " م.ث، الأطول " + maxScanMillis + "، السحب " + moveMillis + " · لمس " + touches + " · تمرير " + announced + " · رصد " + watcher.seen + " (" + watcher.cost + ") · ضاع " + watcher.lostTimes + " · بلا جواب " + asker.late + "/" + watcher.asker.late;
     }
 
     private static List<Label> place(List<Label> labels, Map<Flow, float[]> where) {
@@ -693,7 +710,7 @@ public final class ScreenService extends AccessibilityService {
     /** القائمة المتحرّكة وحدها. */
     private boolean readList(Flow f, List<Found> found, List<Box> texts, List<Box> leaves) {
         AccessibilityNodeInfo n = (AccessibilityNodeInfo) f.node;
-        if (!n.refresh()) return false;
+        if (!Asker.ask(n::refresh)) return false;
         stamp = now();
         under = f.under;
         walk(n, null, new Box[]{f.area}, f.window, f.pkg, new Region(), found, texts, leaves, new int[]{MAX_NODES}, 0);
@@ -719,8 +736,8 @@ public final class ScreenService extends AccessibilityService {
             Cover cover = null;
             boolean bar = false;
             if (w.getType() != AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
-                AccessibilityNodeInfo root = Build.VERSION.SDK_INT >= 33
-                        ? w.getRoot(AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID) : w.getRoot();
+                AccessibilityNodeInfo root = Asker.ask(() -> Build.VERSION.SDK_INT >= 33
+                        ? w.getRoot(AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID) : w.getRoot());
                 if (root == null) {
                     // النافذة الأماميّة وحدها تجعل القراءة ناقصة؛ غيرها قد لا يُقرأ أبدًا.
                     if (w.isActive()) return false;
@@ -854,8 +871,8 @@ public final class ScreenService extends AccessibilityService {
     /** قد يأتي من الذاكرة حالًا، وقد يُسأل عنه التطبيق: عندها نسجّل لحظة الجواب، فمنها يُعرف أين كانت القائمة. */
     private AccessibilityNodeInfo child(AccessibilityNodeInfo n, int i) {
         long asked = now();
-        AccessibilityNodeInfo c = partial != null && Build.VERSION.SDK_INT >= 33
-                ? n.getChild(i, AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST | AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE) : n.getChild(i);
+        AccessibilityNodeInfo c = Asker.ask(() -> partial != null && Build.VERSION.SDK_INT >= 33
+                ? n.getChild(i, AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST | AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE) : n.getChild(i));
         long got = now();
         if (got - asked > 1) stamp = got - (got - asked) / 2;
         return c;
@@ -883,7 +900,7 @@ public final class ScreenService extends AccessibilityService {
         Bundle args = new Bundle();
         args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, 0);
         args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, n.getText() == null ? 0 : n.getText().length());
-        if (n.refreshWithExtraData(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY, args)) {
+        if (Asker.ask(() -> n.refreshWithExtraData(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY, args))) {
             Parcelable[] chars = n.getExtras().getParcelableArray(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY);
             RectF all = null;
             float line = Float.NaN;
@@ -1134,7 +1151,7 @@ public final class ScreenService extends AccessibilityService {
     @Override protected void dump(FileDescriptor fd, PrintWriter out, String[] args) {
         if (BuildConfig.DEBUG && args != null && java.util.Arrays.asList(args).contains("lose")) watcher.lose();
         synchronized (trace) { for (String t : trace) out.println("  scan " + t); }
-        out.println("shown=" + store.shown().size() + " visible=" + (view == null ? 0 : view.count()) + " touches=" + touches + " announced=" + announced + " watched=" + (watcher == null ? 0 : watcher.seen) + " lost=" + (watcher == null ? 0 : watcher.lostTimes) + " crowded=" + crowded() + " missing=" + missing.size() + " pending=" + (unmeasured + colorless + opening.held) + " hidden=" + hidden + " misfit=" + misfit + " covers=" + covers.size() + " seen=" + (eyes == null ? 0 : eyes.count()) + " slip=" + slip + " late=" + late + " flickers=" + store.flickers
+        out.println("shown=" + store.shown().size() + " visible=" + (view == null ? 0 : view.count()) + " touches=" + touches + " announced=" + announced + " watched=" + (watcher == null ? 0 : watcher.seen) + " lost=" + (watcher == null ? 0 : watcher.lostTimes) + " crowded=" + crowded() + " missing=" + missing.size() + " pending=" + (unmeasured + colorless + opening.held) + " hidden=" + hidden + " noanswer=" + asker.late + "/" + (watcher == null ? 0 : watcher.asker.late) + " misfit=" + misfit + " covers=" + covers.size() + " seen=" + (eyes == null ? 0 : eyes.count()) + " slip=" + slip + " late=" + late + " flickers=" + store.flickers
                 + " redraws=" + store.redraws + " scans=" + store.scans + " unreadable=" + unread
                 + " lastScanMs=" + scanMillis + " maxScanMs=" + maxScanMillis);
         if (!coverLog.isEmpty()) out.println("covers:" + coverLog);

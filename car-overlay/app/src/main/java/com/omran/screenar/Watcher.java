@@ -6,6 +6,7 @@ import android.os.HandlerThread;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
 
+import com.omran.screenar.core.Asker;
 import com.omran.screenar.core.Box;
 import com.omran.screenar.core.Flow;
 import com.omran.screenar.core.Label;
@@ -46,6 +47,7 @@ final class Watcher {
     private long until, lastTick, ticks;
     private boolean running;
     volatile int seen, lostTimes;
+    final Asker asker = new Asker("screen-look", 400, 1600);
     volatile long cost;
 
     Watcher(Listener l) {
@@ -55,7 +57,7 @@ final class Watcher {
         beat();
     }
 
-    void stop() { handler.removeCallbacksAndMessages(null); thread.quitSafely(); }
+    void stop() { handler.removeCallbacksAndMessages(null); handler.post(asker::stop); thread.quitSafely(); }
 
     /**
      * القائمة التي هذا مكانها. تبقى هي نفسها بين القراءات فيبقى حسابها متّصلًا. إلّا إن ضاع أثرها: حساب جديد للمقروء الآن،
@@ -206,10 +208,10 @@ final class Watcher {
     }
 
     /** أين هو الآن؟ null إن زال أو صار لسطر آخر (القوائم تعيد استعمال صفوفها). */
-    private static Box ask(Label l) {
+    private Box ask(Label l) {
         AccessibilityNodeInfo n = (AccessibilityNodeInfo) l.node;
         try {
-            if (!n.refresh() || n.getText() == null || !n.getText().toString().trim().equals(l.original)) return null;
+            if (!asker.run(() -> Asker.ask(n::refresh)) || n.getText() == null || !n.getText().toString().trim().equals(l.original)) return null;
         } catch (RuntimeException e) {
             return null;   // نافذته أُغلقت
         }

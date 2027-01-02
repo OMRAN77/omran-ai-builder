@@ -24,6 +24,7 @@ public class CoreTest {
         colors();
         placement();
         ground();
+        asker();
         veil();
         sightings();
         rows();
@@ -297,6 +298,29 @@ public class CoreTest {
         eq(Ground.apart(a, b), 0, "one side blinking is not a change");
         Arrays.fill(b, 0xFF909090);
         ok(Ground.apart(a, b) > 100, "another page is");
+    }
+
+    /** سؤال لا يُجاب: يُترك خيطه ولا يلمس شيئًا حين يستيقظ. */
+    static void asker() throws Exception {
+        Asker a = new Asker("t", 60, 400);
+        eq(a.run(() -> Asker.ask(() -> 7)), 7, "an answer passes through");
+        List<String> touched = java.util.Collections.synchronizedList(new ArrayList<>());
+        java.util.function.Supplier<String> slow = () -> { try { Thread.sleep(300); } catch (InterruptedException e) { touched.add("cut"); } return "x"; };
+        long t = System.nanoTime();
+        boolean late = false;
+        try { a.run(() -> { try { Asker.ask(slow); } catch (RuntimeException e) { touched.add("caught"); } touched.add("went on"); return 0; }); }
+        catch (Asker.Late e) { late = true; }
+        ok(late && (System.nanoTime() - t) / 1_000_000 < 250, "does not wait for an answer that is not coming");
+        eq(a.run(() -> 8), 8, "the next question goes out at once");
+        Thread.sleep(400);
+        eq(touched.size(), 0, "the one left behind touches nothing");
+        boolean failed = false;
+        try { a.run(() -> { throw new IllegalStateException("gone"); }); } catch (IllegalStateException e) { failed = "gone".equals(e.getMessage()); }
+        ok(failed, "an error in the work is the caller's");
+        int[] n = {0};
+        a.run(() -> { for (int i = 0; i < 12; i++) { Asker.ask(() -> { try { Thread.sleep(15); } catch (InterruptedException e) { n[0] = -99; } return 0; }); n[0]++; } return 0; });
+        eq(n[0], 12, "many quick answers are not one slow one");
+        a.stop();
     }
 
     /** ترجمات صفحة ألوانها متفرّقة، ثمّ ظهرت فوقها نافذة. */

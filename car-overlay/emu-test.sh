@@ -98,7 +98,7 @@ PY
 adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settled 20
 
 echo "== the page stays Arabic around a list dragged again and again from its first moment"
-adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO >/dev/null
+adb shell am force-stop ${DEMO%%/*}; sleep 2; adb shell am start -n $DEMO >/dev/null
 adb shell 'for i in $(seq 30); do input swipe 1300 800 1300 500 250; input swipe 1300 500 1300 800 250; done' & R=$!
 # قراءة شجرة تطبيق يفتح من الصفر تأخذ ثواني في المحاكي: ننتظرها، والشرط أن تظهر والإصبع ما زال يسحب، وتبقى.
 T0=$SECONDS; AT=; GONE=0
@@ -107,7 +107,7 @@ while kill -0 $R 2>/dev/null; do
   if grep -qE "^  [+] Vehicle " "$OUT/2a-dragging.txt"; then [ -n "$AT" ] || { AT=$((SECONDS-T0)); adb exec-out screencap -p > "$OUT/2a-dragging.png"; }; elif [ -n "$AT" ]; then GONE=$((GONE+1)); fi
   sleep 0.5
 done
-echo "Arabic around the list ${AT:-never}s after opening, drag lasted $((SECONDS-T0))s, missing afterwards in $GONE looks"
+echo "Arabic around the list ${AT:-never}s after opening, drag lasted $((SECONDS-T0))s, missing afterwards in $GONE looks, noanswer $(field noanswer), maxScanMs $(field maxScanMs)"
 [ -n "$AT" ] && [ "$AT" -le 14 ] || fail "what is around the list waits in English for the finger to rest"
 [ "$GONE" -le 1 ] || fail "what is around the list comes and goes while dragging"
 wait $R; sleep 2; settled 20
@@ -135,7 +135,7 @@ echo "visible translations: still $all, while dragging $during, touches noticed 
 [ "$during" -ge $((all*6/10)) ] || fail "the list went back to English while it moved"
 [ "$(field touches)" -ge 1 ] || fail "finger-down was not noticed"
 settled 20
-echo "after scroll: flickers $(field flickers) ($(dump | grep -m1 "^  flicker ")), maxScanMs $(field maxScanMs)"
+echo "noanswer $(field noanswer)"; echo "after scroll: flickers $(field flickers) ($(dump | grep -m1 "^  flicker ")), maxScanMs $(field maxScanMs)"
 
 # كم بكسلًا تبعد الترجمة عن سطرها في كلّ إطار وهي تتحرّك؟
 follow() {
