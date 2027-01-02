@@ -275,6 +275,15 @@ public class CoreTest {
         ok(f.patch == null && f.background == 0xFF202430, "an icon right above the line is not a gradient");
         f = ground(200, 40, (x, y) -> x < 6 || x >= 206 ? 0x101010 : 0x283040);
         ok(f.patch == null && f.background == 0xFF283040, "Arabic wider than its button stays the button's colour");
+        // عنوان وتحته وصفه، وكلاهما رُسم بلون الصفحة السابقة: القياس من الصفحة لا من صندوق الجار
+        int W = 212, H = 52;
+        int[] px = new int[W * H];
+        Arrays.fill(px, 0xFFDBD9DD);
+        for (int y = 46; y < H; y++) for (int x = 0; x < W; x++) px[y * W + x] = 0xFFF2F0F4;
+        Box hole = new Box(6, 6, 206, 46);
+        eq(Ground.of(Ground.edges(px, W, H, hole), 0xFF101010, 0xFFF2F0F4, 200, 40).background, 0xFFF2F0F4, "our own box next to it misleads");
+        Ground.blank(px, W, H, new Box(6, 46, 300, 80));
+        eq(Ground.of(Ground.edges(px, W, H, hole), 0xFF101010, 0xFFF2F0F4, 200, 40).background, 0xFFDBD9DD, "so it is left out");
         int[] a = new int[Ground.EDGES], b = new int[Ground.EDGES];
         Arrays.fill(a, 0xFF202430); Arrays.fill(b, 0xFF202430);
         for (int i = 0; i < 8; i++) b[i] = 0xFFFFFFFF;

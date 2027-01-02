@@ -487,7 +487,7 @@ public final class ScreenService extends AccessibilityService {
         if (clean == null) return;
         for (Label x : news) {
             if (x.ground != null || x.flow != null && x.flow.active(now()) || !cleanFor.contains(x.style)) continue;
-            Ground g = Ground.of(edges(clean, x.painted), x.color, x.background, x.painted.w(), x.painted.h());
+            Ground g = Ground.of(edges(clean, x.painted, visible), x.color, x.background, x.painted.w(), x.painted.h());
             if (g == null || g.color != x.color) continue;
             x.ground = g;
             grounds.put(where(x.style, x.ink), g);
@@ -498,10 +498,15 @@ public final class ScreenService extends AccessibilityService {
         cleanFor.clear();
     }
 
-    static int[] edges(Bitmap b, Box p) {
+    static int[] edges(Bitmap b, Box p) { return edges(b, p, new ArrayList<>()); }
+
+    /** @param ours ترجماتنا المرسومة في اللقطة: لا تُحسب من الخلفيّة. */
+    static int[] edges(Bitmap b, Box p, List<Label> ours) {
         Box all = new Box(p.l - Ground.MARGIN, p.t - Ground.MARGIN, p.r + Ground.MARGIN, p.b + Ground.MARGIN).clip(new Box(0, 0, b.getWidth(), b.getHeight()));
         if (all.empty()) return new int[Ground.EDGES];
-        return Ground.edges(pixels(b, all.l, all.t, all.r, all.b), all.w(), all.h(), p.move(-all.l, -all.t));
+        int[] px = pixels(b, all.l, all.t, all.r, all.b);
+        for (Label o : ours) if (o.painted != null && o.painted != p && o.painted.hits(all)) Ground.blank(px, all.w(), all.h(), o.painted.move(-all.l, -all.t));
+        return Ground.edges(px, all.w(), all.h(), p.move(-all.l, -all.t));
     }
 
     private static String where(String style, Box ink) { return style + "@" + ink; }
@@ -924,7 +929,7 @@ public final class ScreenService extends AccessibilityService {
             Box p = l.painted;
             if (p == null || !visible.contains(l)) continue;
             checked.add(mark(l));
-            Ground g = Ground.of(edges(soft, p), l.color, l.ground != null ? l.ground.background : l.background, p.w(), p.h()), was = l.ground != null ? l.ground : new Ground(l.background, l.color, null);
+            Ground g = Ground.of(edges(soft, p, visible), l.color, l.ground != null ? l.ground.background : l.background, p.w(), p.h()), was = l.ground != null ? l.ground : new Ground(l.background, l.color, null);
             if (g == null) continue;
             String key = mark(l);
             // لون الحروف لا يتبدّل إلّا إن صار غير مقروء.

@@ -121,7 +121,7 @@ final class Eyes {
             due = end + GAPS[Math.min(step++, GAPS.length - 1)];
             if (!t.isSuccessful()) Log.w(Book.TAG, "eyes: " + t.getException());
             else if (mine != ticket) due = end + 200;
-            else if (find(shot, t.getResult(), taken, end)) step = Math.min(step, 2);
+            else if (find(shot, t.getResult(), drawn, taken, end)) step = Math.min(step, 2);
             if (BuildConfig.DEBUG) Log.d(Book.TAG, "eyes " + (end - at) + "ms, " + sights.size() + " seen");
             shot.recycle();
             changed.run();
@@ -147,7 +147,7 @@ final class Eyes {
         return gone;
     }
 
-    private boolean find(Bitmap shot, Text text, List<Box> taken, long at) {
+    private boolean find(Bitmap shot, Text text, List<Label> drawn, List<Box> taken, long at) {
         List<Sightings.Line> lines = new ArrayList<>();
         for (Text.TextBlock b : text.getTextBlocks()) {
             for (Text.Line l : b.getLines()) {
@@ -176,7 +176,9 @@ final class Eyes {
             s.label = x;
             s.since = at;
             s.edges = ScreenService.edges(shot, x.painted);
-            x.ground = Ground.of(s.edges, style[1], style[0], x.painted.w(), x.painted.h());
+            List<Label> ours = new ArrayList<>(drawn);
+            for (Sight o : sights) ours.add(o.label);
+            x.ground = Ground.of(ScreenService.edges(shot, x.painted, ours), style[1], style[0], x.painted.w(), x.painted.h());
             // سقط قبل قليل وعاد كما هو: خلفيّته هي التي تتحرّك، فلا يُسقط بها ثانية.
             s.lively = dropped.containsKey(x.original + ink.t / 24);
             sights.add(s);

@@ -185,6 +185,12 @@ scope true false
 adb shell am start -a android.settings.SETTINGS; sleep 3; settled 5 40 "Connected devices"; sleep 2; settled 5; shot 5-settings
 f0=$(field flickers); sleep 5; [ "$(field flickers)" = "$f0" ] || fail "flicker in settings"
 adb shell am start -a android.settings.DISPLAY_SETTINGS; sleep 3; settled 3 40 "Brightness level"; sleep 2; settled 3; shot 6-display
+python3 - "$OUT/6-display.png" <<'PY' || fail "a line kept the colour of the page before it"
+import subprocess, sys
+px = subprocess.run(["ffmpeg", "-v", "error", "-i", sys.argv[1], "-vf", "crop=690:800:0:170,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+old = sum(238 <= p <= 244 for p in px) / max(1, len(px))
+print(f"old page colour left: {old:.2%}"); sys.exit(not px or old > 0.003)
+PY
 adb shell am start -n $DEMO; sleep 3
 dump | grep -q "Lane Keeping" && fail "translated an app outside the chosen scope"
 

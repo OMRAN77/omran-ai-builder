@@ -38,6 +38,12 @@ public final class Ground {
         return e;
     }
 
+    /** ما رسمناه نحن بجانب السطر ليس خلفيّة: سطران متجاوران يقيس كلّ منهما صندوق الآخر فيثبّتان لونًا قديمًا إلى الأبد. */
+    public static void blank(int[] px, int w, int h, Box ours) {
+        Box b = new Box(ours.l - 1, ours.t - 1, ours.r + 1, ours.b + 1).clip(new Box(0, 0, w, h));
+        for (int y = b.t; y < b.b; y++) for (int x = b.l; x < b.r; x++) px[y * w + x] = 0;
+    }
+
     /** @param color لون الحروف المرغوب. @param base خلفيّة الحروف كما عُرفت قبلًا. @return null إن لم يُقرأ شيء. */
     public static Ground of(int[] edges, int color, int base, int w, int h) {
         int flat = flat(edges);
@@ -147,8 +153,8 @@ public final class Ground {
         if (r <= l || b <= t) return 0;
         int[] c = new int[(r - l) * (b - t)];
         int n = 0;
-        for (int y = t; y < b; y++) for (int x = l; x < r; x++) c[n++] = px[y * w + x];
-        return middle(c, n);
+        for (int y = t; y < b; y++) for (int x = l; x < r; x++) if (px[y * w + x] != 0) c[n++] = px[y * w + x];
+        return n == 0 ? 0 : middle(c, n);
     }
 
     private static int middle(int[] c, int n) {
