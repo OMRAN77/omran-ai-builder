@@ -111,7 +111,9 @@ done
 echo "Arabic around the list ${AT:-never}s after opening, drag lasted $((SECONDS-T0))s, missing afterwards in $GONE looks, noanswer $(field noanswer), maxScanMs $(field maxScanMs), rows off by $(field slip)px at most, put right within $(field late)ms"
 [ -n "$AT" ] && [ "$AT" -le 14 ] || fail "what is around the list waits in English for the finger to rest"
 [ "$GONE" -le 1 ] || fail "what is around the list comes and goes while dragging"
-wait $R; sleep 2; settled 20
+# تطبيق يفتح من الصفر قراءته نفسها ثوانٍ: يُصحَّح مكان الصفوف مع أوّل قراءة تكتمل. والمشاهد التالية تُقاس وحدها بحدّها.
+[ "$(field late)" -le "$(field maxScanMs)" ] || fail "rows stayed away from their text for $(field late)ms, longer than one read"
+wait $R; sleep 2; settled 20; adb shell dumpsys activity service $APP/.ScreenService fresh > /dev/null
 
 echo "== a camera that Android says covers nothing"
 covers() { for _ in $(seq 8); do dump | grep -q "^  [+] Vehicle " && [ "$1" = no ] && return 0; dump | grep -q "^  [+] Vehicle " || [ "$1" = no ] || return 0; sleep 1; done; return 1; }
