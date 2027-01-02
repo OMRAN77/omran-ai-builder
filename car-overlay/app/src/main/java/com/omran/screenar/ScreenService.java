@@ -456,7 +456,7 @@ public final class ScreenService extends AccessibilityService {
                 remember(fresh, where);
                 store.update(fresh, texts, now());
             }
-            if (partial == null) eyes.page(front, keys(found), frontOurs, now());
+            if (partial == null) eyes.page(front, keys(found, front), frontOurs, now());
             eyes.moving(partial != null ? partial : watcher.active());
             publish();
             if (partial == null) {
@@ -584,9 +584,10 @@ public final class ScreenService extends AccessibilityService {
 
     private static String where(String style, Box ink) { return style + "@" + ink; }
 
-    private static Set<String> keys(List<Found> found) {
+    /** نصوص نافذة التطبيق وحدها: شريط سفليّ ثابت في كلّ الصفحات كان يجعل الصفحة الجديدة «هي نفسها» فتتأخّر قراءة صورتها. */
+    private static Set<String> keys(List<Found> found, int window) {
         Set<String> k = new HashSet<>();
-        for (Found f : found) k.add(Glossary.key(f.text));
+        for (Found f : found) if (f.window == window) k.add(Glossary.key(f.text));
         return k;
     }
 

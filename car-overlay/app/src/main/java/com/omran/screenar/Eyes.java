@@ -33,15 +33,15 @@ import java.util.Set;
  * كلّه على خيط القراءة، إلّا القراءة البصريّة نفسها فعلى خيطها.
  */
 final class Eyes {
-    private static final int WATCH_MS = 1200, MOVED = 45, REST_MS = 1500;
+    private static final int WATCH_MS = 1200, MOVED = 45, REST_MS = 1500, REST_MOST = 4000;
     /** بعد كلّ قراءة لصفحة لم تتغيّر ننتظر أطول: مشهد يكتمل رسمه متأخّرًا لا يخبرنا. */
     private static final int[] GAPS = {900, 1800, 4000, 8000, 15000, 30000};
 
     private static final class Sight { Label label; int[] edges, proof; long since; boolean lively; }
 
-    /** قراءة الصورة ثقيلة، وقراءة النصوص ورسمها لا ينتظرانها: خيوطها آخر من يأخذ المعالج. (10 فأكثر تحبسها في أبطأ الأنوية.) */
+    /** قراءة الصورة ثقيلة، وقراءة النصوص ورسمها لا ينتظرانها: خيوطها تتأخّر عنهما قليلًا. (10 فأكثر تحبسها في أبطأ الأنوية.) */
     private final java.util.concurrent.ThreadPoolExecutor slow = new java.util.concurrent.ThreadPoolExecutor(1, 1, 30, java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>(), r -> new Thread(() -> {
-        android.os.Process.setThreadPriority(9);
+        android.os.Process.setThreadPriority(4);
         r.run();
     }, "screen-eyes"));
     { slow.allowCoreThreadTimeOut(true); }
@@ -90,7 +90,7 @@ final class Eyes {
 
     void touched(long at) { step = Math.min(step, 1); soon(at, 700); }
 
-    private void soon(long at, int wait) { due = Math.min(due, Math.max(lastLook + Math.max(REST_MS, took * 3), at + wait)); }
+    private void soon(long at, int wait) { due = Math.min(due, Math.max(lastLook + Math.max(REST_MS, Math.min(took * 2, REST_MOST)), at + wait)); }
 
     /** قائمة تتحرّك: ما قُرئ فوقها من الصورة لا يمشي معها، فيزول ويُقرأ بعد وقوفها. */
     void moving(Flow f) {

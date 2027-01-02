@@ -59,16 +59,20 @@ public final class Ground {
         return new Ground(mean, ColorSampler.readable(color, mean), p, lost(edges, ColorSampler.readable(color, mean)));
     }
 
-    /** ما على طرفي السطر: ربعه أو أكثر لا تظهر عليه الحروف؟ */
+    /** أحد طرفي السطر: ربع ما حوله أو أكثر لا تظهر عليه الحروف؟ كلّ طرف وحده، فلا يستر سليمٌ ضائعًا. */
     private static boolean lost(int[] e, int color) {
-        int n = 0, bad = 0;
-        for (int i = 0; i < EDGES; i++) {
-            int x = i % COLS;
-            if (e[i] == 0 || i < 2 * COLS && x > 1 && x < COLS - 2) continue;
-            n++;
-            if (ColorSampler.contrast(color, e[i]) < 2.3f) bad++;
+        for (int side = 0; side < 2; side++) {
+            int n = 0, bad = 0;
+            for (int i = 0; i < ROWS + 4; i++) {
+                int near = i < 6 ? i - 4 : i - 6;   // عمودان من الحافّة العليا ثمّ السفليّة عند هذا الطرف
+                int c = e[i < ROWS ? 2 * COLS + side * ROWS + i : (i < 6 ? 0 : COLS) + (side == 0 ? near : COLS - 1 - near)];
+                if (c == 0) continue;
+                n++;
+                if (ColorSampler.contrast(color, c) < 2.3f) bad++;
+            }
+            if (bad > 1 && bad * 4 >= n) return true;
         }
-        return bad * 4 >= n && bad > 1;
+        return false;
     }
 
     /** أقرب إلى ما نراه الآن من أن يُعاد رسمه؟ */
