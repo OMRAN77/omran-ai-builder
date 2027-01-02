@@ -24,6 +24,8 @@ public final class LabelStore {
     private final Map<String, Long> removed = new HashMap<>();
 
     public int flickers, redraws, scans;
+    /** آخر سطر غاب ورجع، للتشخيص. */
+    public String lastFlicker;
     /** سطر ممسوك ينتظر قراءة تؤكّد غيابه. */
     public boolean holding;
 
@@ -90,7 +92,7 @@ public final class LabelStore {
         if (!samePage && before > 0) removed.clear();
         for (Label a : added) {
             Long at = removed.remove(spot(a));
-            if (at != null && now - at < FLICKER_MS) flickers++;
+            if (at != null && now - at < FLICKER_MS) { flickers++; lastFlicker = spot(a) + " after " + (now - at); }
         }
         for (Iterator<Long> it = removed.values().iterator(); it.hasNext();) if (now - it.next() >= FLICKER_MS) it.remove();
 

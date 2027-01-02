@@ -71,7 +71,7 @@ echo "visible translations: still $all, while dragging $during, touches noticed 
 [ "$during" -ge $((all*6/10)) ] || fail "the list went back to English while it moved"
 [ "$(field touches)" -ge 1 ] || fail "finger-down was not noticed"
 settled 8
-echo "after scroll: flickers $(field flickers), maxScanMs $(field maxScanMs)"
+echo "after scroll: flickers $(field flickers) ($(dump | grep -m1 "^  flicker ")), maxScanMs $(field maxScanMs)"
 
 # كم بكسلًا تبعد الترجمة عن سطرها في كلّ إطار وهي تتحرّك؟
 follow() {
@@ -108,7 +108,7 @@ adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settl
 follow list 20
 adb shell am start -n $DEMO --es do silent; sleep 1; settled 5 20 "Language and Time"
 follow silent 20
-adb shell wm size reset; adb shell wm density reset; W=$W0; H=$H0; sleep 3
+adb shell wm size 1920x1080; adb shell wm density 240; W=$W0; H=$H0; sleep 3
 adb shell am force-stop ${DEMO%%/*}; adb shell am start -n $DEMO; sleep 2; settled 8; shot 2c-before-dialog
 
 echo "== dialog"
