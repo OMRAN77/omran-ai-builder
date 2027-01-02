@@ -40442,6 +40442,20 @@ if(document.readyState === 'loading'){
       d.appendChild(s); d.appendChild(b);
     });
   }
+  /* v-mini: ملفّ أرسله الجسر نفسه (حدث file): صورة أو صوت أو فيديو من /pub، باسم عشوائيّ وامتداد معروف — وما عداه لا يُرسم. */
+  function fileEl(url){
+    var m = /^https:\/\/[a-z0-9.-]+\/pub\/[a-f0-9]{32}\.(png|jpg|webp|mp3|mp4|webm|mov)$/.exec(String(url || ''));
+    if(!m) return null;
+    var kind = /png|jpg|webp/.test(m[1]) ? 'img' : m[1] === 'mp3' ? 'audio' : 'video';
+    var a = document.createElement('a'), el = document.createElement(kind);
+    a.href = url; a.target = '_blank'; a.rel = 'noopener';
+    if(kind === 'img') el.alt = ''; else { el.controls = true; el.preload = 'metadata'; }
+    el.style.cssText = 'display:block; max-width:100%; margin:8px 0; border-radius:12px;' + (kind === 'audio' ? ' width:420px;' : ' max-height:420px;');
+    el.onerror = function(){ a.textContent = '📎 انتهت صلاحيّة الملفّ — اطلبه من جديد.'; a.removeAttribute('href'); if(el.parentNode && el.parentNode !== a) el.parentNode.replaceChild(a, el); };
+    el.src = url;
+    if(kind !== 'img') return el;
+    a.appendChild(el); return a;
+  }
   /** يستدعيه renderMessages لكلّ ردّ Claude Code: الأجزاء بترتيبها والأدوات مطويّة، والكود الطويل مطويّ. يعيد كلمات القراءة. */
   function decorate(textDiv, m){
     var words = null;
@@ -40450,6 +40464,7 @@ if(document.readyState === 'loading'){
       words = [];
       m._ccParts.forEach(function(p){
         if(p.t === 'tools' && Array.isArray(p.items) && p.items.length){ textDiv.appendChild(toolsEl(p.items)); return; }
+        if(p.t === 'file'){ var f = fileEl(p.url); if(f) textDiv.appendChild(f); return; }
         if(p.t !== 'text' || !String(p.s || '').trim()) return;
         var d = document.createElement('div');
         var w = buildSpokenWordSpans(d, p.s);
@@ -40472,7 +40487,7 @@ if(document.readyState === 'loading'){
       say(cur, thinkingDiv, 'انشر: التزام ودفع وطلب سحب…');
       return api('publish', { title: title, message: title }).then(function(j){
         S.prNumber = j.prNumber || 0; S.prUrl = j.prUrl || ''; save();
-        done('⬆️ نُشر الفرع ' + j.branch + (j.prUrl ? '\nطلب السحب: ' + j.prUrl : '') + (j.watching ? '\n🔔 أراقبه: الفحوص والمعاينة والتعليقات — وإذا احمرّ فحص أصحّي الوكيل يصلحه.' : '') + '\nاكتب «ادمج» لدمجه في main بعد المراجعة.');
+        done('⬆️ نُشر الفرع ' + j.branch + (j.prUrl ? '\nطلب السحب: ' + j.prUrl : '') + (j.watching ? '\n🔔 أراقبه: الفحوص والمعاينة والتعليقات' + (j.wake ? ' — وإذا احمرّ فحص أصحّي الوكيل يصلحه.' : ' — وأي جديد يوصلك إشعار.') : '') + '\nاكتب «ادمج» لدمجه في main بعد المراجعة.');
       }).catch(fail);
     }
     if(c.cmd === 'merge' || c.cmd === 'merge-force'){
@@ -40540,6 +40555,7 @@ if(document.readyState === 'loading'){
       if(ev.tool){ var it = { id: ev.tool.id || '', name: ev.tool.name || '', brief: ev.tool.brief || '', detail: ev.tool.detail || '' }; if(last() && last().t === 'tools') last().items.push(it); else parts.push({ t: 'tools', items: [it] }); }
       if(ev.toolResult) parts.forEach(function(p){ (p.items || []).forEach(function(it){ if(it.id && it.id === ev.toolResult.id){ it.result = ev.toolResult.text || ''; it.err = !!ev.toolResult.error; } }); });
       if(ev.delta){ if(last() && last().t === 'text') last().s += ev.delta; else parts.push({ t: 'text', s: ev.delta }); }
+      if(ev.file) parts.push({ t: 'file', url: ev.file });
       if(ev.run) S.runId = ev.run;
       /* v-cc-session-per-chat: جلسة Claude Code مربوطة بمحادثة التطبيق نفسها لا بالمتصفّح كلّه —
          محادثة جديدة في التطبيق = جلسة جديدة، والرجوع لمحادثة قديمة يستأنف جلستها. */
@@ -40626,7 +40642,7 @@ if(document.readyState === 'loading'){
         var foot = '';
         // v-cc-strength: النموذج الذي عمل فعلًا (من نتيجة التشغيل) والجهد — لا النموذج المضبوط فقط.
         var ranModel = (result && result.models && result.models.length) ? result.models.join(' + ') : (initModel || (st && st.model) || '');
-        if(result) foot += '— ' + (result.turns || 0) + ' جولة' + (result.cost != null ? ' · ' + Number(result.cost).toFixed(3) + '$' : '') + (ranModel ? ' · النموذج: ' + ranModel : '') + (result.effort ? ' · الجهد: ' + result.effort : '');
+        if(result) foot += '— ' + (result.turns || 0) + ' جولة' + (result.cost != null ? ' · ' + Number(result.cost).toFixed(3) + '$' : '') + (ranModel ? ' · النموذج: ' + ranModel : '') + (result.effort ? ' · الجهد: ' + result.effort : '') + (result.cap ? ' · الجلسة: ' + Number(result.spent || 0).toFixed(2) + '$ من ' + result.cap + '$' : '');
         if(st){ var s2 = Object.assign({}, st); if(ranModel) delete s2.model; foot += (foot ? '\n' : '') + statusLine(s2) + ((st.dirty || st.ahead) ? '\nاكتب «انشر» لفتح طلب السحب، ثمّ «ادمج».' : ''); }
         var tail = (full.trim() ? (err ? '\n\n⚠️ ' + err : '') : body) + (foot ? '\n\n' + foot : '') + x.hint;
         var ccParts = (prevOut ? [{ t: 'text', s: prevOut }] : []).concat(parts, tail.trim() ? [{ t: 'text', s: tail }] : []);

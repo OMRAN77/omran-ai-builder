@@ -11,7 +11,7 @@
 'use strict';
 
 import { createServer } from 'node:http';
-import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { timingSafeEqual, randomBytes } from 'node:crypto';
@@ -20,6 +20,8 @@ import { makeGit } from './git.mjs';
 import { makeWatcher, wakeMessage } from './watch.mjs';
 import { createRenderer } from './render.mjs'; // v-app-director: تصوير شاشات التطبيق ودمج فيديو «مخرج التطبيق»
 import { createPub } from './pub.mjs'; // v-socpub-bridge: تخزين مؤقّت لفيديو «انشر في حساباتي»
+import { createBudget, sessionCap, capText, MIN_LEFT } from './budget.mjs'; // v-mini: سقف الجلسة كلّها
+import { createApprovals, createBrowser, createVoice, shareFile, miniServer, MINI_RULES } from './mini.mjs'; // v-mini: متصفّح وصوت وملفّات
 
 const env = process.env;
 const PORT = Number(env.PORT) || 8787;
@@ -31,9 +33,11 @@ const SECRET = String(env.CC_BRIDGE_SECRET || '');
    Fable 5.1 + Opus 5 وهي الأغلى (Fable ليس الأرخص كما فُهم — بل الأغلى $10/$50). */
 const MODEL = String(env.CC_MODEL || 'claude-sonnet-5');
 const FALLBACK_MODEL = String(env.CC_FALLBACK_MODEL || (MODEL === 'claude-haiku-4-5' ? '' : 'claude-haiku-4-5'));
-const EFFORT = ['low', 'medium', 'high', 'xhigh', 'max'].includes(String(env.CC_EFFORT || '')) ? String(env.CC_EFFORT) : 'max';
+const EFFORT = ['low', 'medium', 'high', 'xhigh', 'max'].includes(String(env.CC_EFFORT || '')) ? String(env.CC_EFFORT) : 'medium'; // v-mini: كان max افتراضيًّا، وهو من أسباب الـ١٥٠ دولارًا
 const MAX_TURNS = Math.max(5, Number(env.CC_MAX_TURNS) || 1000); // v-cc-raw-full: بلا سقف عمليّ كجلسة الويب
-const MAX_BUDGET = Number(env.CC_MAX_BUDGET_USD) || 0;
+const MAX_BUDGET = sessionCap(env.CC_MAX_BUDGET_USD); // v-mini: للجلسة كلّها، ولا قيمة تلغيه
+/* v-mini: لا يشتغل بروحه — فحص أحمر أو تعليق يصل إشعارًا فقط، إلّا بـCC_AUTO_WAKE=on صريحة */
+const AUTO_WAKE = String(env.CC_AUTO_WAKE || '').trim().toLowerCase() === 'on';
 const RUN_TTL_MS = 6 * 3600 * 1000;
 /* v-cc-off (المالك ١٤ أكتوبر: «الرصيد ١٥٠ دولار راحو يوم واحد — وقف كودي من اي شي»): موقوف افتراضيًّا — لا تشغيل من المحادثة، ولا إيقاظ
    ذاتيّ من مراقبة الطلبات (فحص أحمر أو تعليق كان يشغّل جلسة كاملة بأقصى جهد بلا رسالة من المالك)، ولا نشر ولا دمج ولا دمج تلقائيّ.
@@ -72,6 +76,13 @@ const pub = createPub({ secret: SECRET, dir: env.PUB_DIR || join(tmpdir(), 'omra
 function childEnv() {
   return agentEnv(env);
 }
+/* v-mini: متصفّح وصوت وملفّات لـClaude Code — المفاتيح والمتصفّح في عمليّة الجسر، والملفّات في مجلّد مؤقّت */
+const MINI_DIR = env.CC_MINI_DIR || join(tmpdir(), 'omran-mini');
+const approvals = createApprovals();
+const browser = createBrowser({ outDir: MINI_DIR, repoDir: REPO_DIR, approvals, env });
+const voice = createVoice({ key: String(env.ELEVENLABS_API_KEY || '').trim(), model: String(env.CC_TTS_MODEL || '').trim(), sessionChars: env.CC_TTS_MAX_CHARS, outDir: MINI_DIR });
+let publicBase = ''; // عنوان الجسر العامّ كما ناداه التطبيق (ترويسة Host في /chat المصدَّق)
+
 const runs = new Map();       // runId -> RunLog
 let current = null;           // التشغيل الجاري (واحد فقط)
 let state = { sessionId: '', updatedAt: 0 };
@@ -98,7 +109,15 @@ async function autoMerge(n) {
 const bridgeTool = (name, input) => bridgeDecision(name, input, gitOps.pushBranch);
 
 async function loadState() { try { state = JSON.parse(await readFile(join(STATE_DIR, 'state.json'), 'utf8')); } catch (e) { state = { sessionId: '', updatedAt: 0 }; } }
-async function saveState() { try { await mkdir(STATE_DIR, { recursive: true }); await writeFile(join(STATE_DIR, 'state.json'), JSON.stringify(state)); } catch (e) { console.warn('[cc] state save failed', e && e.message); } }
+const budget = createBudget({ cap: MAX_BUDGET, state: () => state, save: () => { saveState(); } });
+/* v-mini: المصروف يُحفظ أثناء التشغيل — حفظ واحد في كلّ مرّة وعبر ملفّ مؤقّت، فلا يتداخل حفظان ولا يترك انهيارٌ نصف ملفّ يصفّر السقف */
+let saving = Promise.resolve();
+function saveState() {
+  saving = saving.then(async () => {
+    try { await mkdir(STATE_DIR, { recursive: true }); const f = join(STATE_DIR, 'state.json'); await writeFile(f + '.tmp', JSON.stringify(state)); await rename(f + '.tmp', f); } catch (e) { console.warn('[cc] state save failed', e && e.message); }
+  });
+  return saving;
+}
 
 /* v-cc-notify: إشعارات طلبات السحب — تُحفظ وتُفتح من المحادثة، والأحمر وتعليق المالك يوقظان الوكيل. */
 const wakeQueue = [];
@@ -116,6 +135,7 @@ function watchFromText(text) { for (const m of String(text || '').matchAll(PR_UR
 /** يوقظ الوكيل بما تجمّع من إشعارات إن كان الجسر فارغًا، ويحفظ ردّه على الإشعار نفسه. */
 function wakeIfIdle() {
   if (!ENABLED) { wakeQueue.length = 0; return; } // v-cc-off: لا إيقاظ ذاتيّ
+  if (!AUTO_WAKE) { wakeQueue.length = 0; return; } // v-mini: الإشعار يبقى مقروءًا، والجلسة لا تبدأ إلّا برسالة المالك
   if (!wakeQueue.length || (current && !current.done) || gitBusy) return;
   const batch = wakeQueue.splice(0);
   const log = new RunLog('w' + Date.now().toString(36) + randomBytes(3).toString('hex'));
@@ -169,9 +189,14 @@ function sseWrite(res, ev) { try { res.write('data: ' + JSON.stringify(ev) + '\n
 
 /** تشغيل رسالة واحدة عبر Claude Code (query) وتسجيل أحداثها في السجلّ. */
 async function runMessage(log, message, opts) {
-  const { query } = await import('@anthropic-ai/claude-agent-sdk');
+  const sdk = await import('@anthropic-ai/claude-agent-sdk');
+  const { query } = sdk;
+  const { z } = await import('zod');
   const abort = new AbortController();
   log.abort = abort;
+  const spend = budget.run(opts.sessionId || opts._from); // v-mini: مصروف الجلسة
+  const live = new Map(); // رسالة جارية لكلّ خيط (الرئيسيّ والمهامّ الفرعيّة) ← تقدير كلفتها وهي تُبثّ
+  let sawText = false, capped = false;
   const options = {
     cwd: REPO_DIR,
     model: opts.model || MODEL,
@@ -183,25 +208,32 @@ async function runMessage(log, message, opts) {
     disallowedTools: DENIED_TOOLS,
     canUseTool: async (name, input) => bridgeTool(name, input),
     includePartialMessages: true,
-    systemPrompt: { type: 'append', text: RULES_APPEND },
+    /* v-mini: كان { type: 'append', text } — صيغة لا تعرفها الحزمة فتتجاهلها بصمت، ولم تصل القواعد إلى Claude Code قطّ */
+    systemPrompt: { type: 'preset', preset: 'claude_code', append: RULES_APPEND + '\n' + MINI_RULES.replace('OUT_DIR', MINI_DIR) },
+    mcpServers: { mini: miniServer({ sdk, z, browser, voice, run: spend, share: (a) => shareFile(a, { outDir: MINI_DIR, pub, base: publicBase }), onFile: (url) => log.push({ file: url }),
+      onApproval: (p) => { sawText = true; log.push({ delta: '\n\n🔐 **يحتاج موافقتك:** ' + redact(p.text) + '\nللموافقة اكتب: موافق ' + p.code + '\n\n' }); } }) },
     /* كجلسة المالك على الويب: CLAUDE.md وإعدادات المشروع من المستودع، وإعدادات المستخدم
        وذاكرته من CLAUDE_CONFIG_DIR على القرص الدائم (بلا هذا السطر لا تحمّل الحزمة شيئًا من القرص). */
     settingSources: ['user', 'project', 'local'],
     abortController: abort,
     env: childEnv(),
   };
-  if (MAX_BUDGET > 0) options.maxBudgetUsd = MAX_BUDGET;
+  options.maxBudgetUsd = budget.left(opts.sessionId || opts._from); // ما بقي من سقف الجلسة لا السقف كاملًا
   if (FALLBACK_MODEL && FALLBACK_MODEL !== options.model) options.fallbackModel = FALLBACK_MODEL;
   if (opts.sessionId) options.resume = opts.sessionId;
   let sessionId = opts.sessionId || '';
-  let sawText = false;
   try {
     for await (const msg of query({ prompt: promptFor(message, opts.images), options })) {
       if (msg.type === 'system' && msg.subtype === 'init') {
         sessionId = msg.session_id || sessionId;
+        spend.session(sessionId);
         log.push({ init: { sessionId, model: msg.model || options.model } });
       } else if (msg.type === 'stream_event') {
-        const ev = msg.event || {};
+        const ev = msg.event || {}, th = msg.parent_tool_use_id || '';
+        if (ev.type === 'message_start' && ev.message) live.set(th, { id: ev.message.id, model: ev.message.model, usage: Object.assign({}, ev.message.usage) });
+        const cur = live.get(th);
+        if (cur && ev.type === 'message_delta' && ev.usage) for (const k in ev.usage) if (ev.usage[k] != null) cur.usage[k] = ev.usage[k];
+        if (cur && (ev.type === 'message_start' || ev.type === 'message_delta')) spend.message(cur.id, cur.model, cur.usage);
         if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta' && ev.delta.text) { sawText = true; log.push({ delta: ev.delta.text }); }
       } else if (msg.type === 'assistant' && msg.message && Array.isArray(msg.message.content)) {
         for (const b of msg.message.content) if (b && b.type === 'tool_use') log.push({ tool: { id: b.id, name: b.name, brief: redact(briefTool(b.name, b.input)), detail: redact(detailTool(b.name, b.input)) } });
@@ -215,7 +247,9 @@ async function runMessage(log, message, opts) {
       } else if (msg.type === 'result') {
         if (msg.is_error && opts.sessionId && !opts._retried && !sawText && /No conversation found|session/i.test(String(msg.result || ''))) throw new Error('No conversation found: ' + String(msg.result || '').slice(0, 120));
         sessionId = msg.session_id || sessionId;
-        log.push({ result: { sessionId, subtype: msg.subtype, cost: msg.total_cost_usd, turns: msg.num_turns, stopReason: msg.stop_reason || null, models: Object.keys(msg.modelUsage || {}), effort: EFFORT, text: (!sawText && msg.result) ? String(msg.result) : '' } });
+        spend.session(sessionId); spend.result(msg.total_cost_usd);
+        log.push({ result: { sessionId, spent: spend.spent(), cap: MAX_BUDGET, subtype: msg.subtype, cost: msg.total_cost_usd, turns: msg.num_turns, stopReason: msg.stop_reason || null, models: Object.keys(msg.modelUsage || {}), effort: EFFORT, text: (!sawText && msg.result) ? String(msg.result) : '' } });
+        if (msg.subtype === 'error_max_budget_usd') { capped = true; log.push({ error: capText(MAX_BUDGET) }); }
       }
     }
   } catch (e) {
@@ -223,9 +257,9 @@ async function runMessage(log, message, opts) {
     // جلسة محفوظة لم تعد على القرص (إعادة نشر بلا قرص دائم مثلًا): نبدأ جلسة جديدة بالرسالة نفسها بدل خطأ صامت.
     if (opts.sessionId && !opts._retried && /No conversation found|session/i.test(msg)) {
       log.push({ toolError: 'الجلسة السابقة غير موجودة على الخادم — بدأت جلسة جديدة.' });
-      return runMessage(log, message, Object.assign({}, opts, { sessionId: '', _retried: true }));
+      return runMessage(log, message, Object.assign({}, opts, { sessionId: '', _retried: true, _from: opts.sessionId }));
     }
-    log.push({ error: redact(msg.slice(0, 400)) });
+    if (!capped) log.push({ error: redact(msg.slice(0, 400)) }); // v-mini: الحزمة ترمي خطأ بعد نتيجة السقف — رسالتنا قيلت
   }
   if (sessionId) { state.sessionId = sessionId; state.updatedAt = Date.now(); await saveState(); }
   log.push({ done: true, sessionId });
@@ -272,11 +306,17 @@ const server = createServer(async (req, res) => {
       if (current && !current.done) return json(res, 409, { error: 'تشغيل جارٍ — انتظر انتهاءه أو أوقفه.', runId: current.id });
       if (gitBusy) return json(res, 409, GIT_BUSY); // v-audit-bridge: لا تشغيل يبدأ والجسر يدمج أو يدفع أو يتراجع
       gc();
+      const sid = b.newSession ? '' : String(b.sessionId || state.sessionId || '');
+      if (budget.left(sid) < MIN_LEFT) return json(res, 402, { error: capText(MAX_BUDGET), budget: true }); // v-mini
+      if (b.newSession) { approvals.clear(); browser.close(); } /* بلا await: لا فجوة بين فحص «تشغيل جارٍ» وحجزه */
+      approvals.grant(message); // v-mini: «موافق ١٢٣٤» من المالك وحده — هنا لا في أداة
+      const host = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+      if (/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(host)) publicBase = 'https://' + host;
       const log = new RunLog('r' + Date.now().toString(36) + randomBytes(3).toString('hex'));
       runs.set(log.id, log); current = log;
       log.push({ run: log.id });
       if (Array.isArray(b.images) && b.images.length) log.push({ tool: { name: 'images', brief: '🖼️ ' + imageBlocks(b.images).length + ' صورة مرفقة' } });
-      runMessage(log, message, { sessionId: b.newSession ? '' : (b.sessionId || state.sessionId || ''), model: b.model, images: b.images }).catch((e) => { log.push({ error: redact(String(e && e.message || e)) }); log.end(); });
+      runMessage(log, message, { sessionId: sid, model: b.model, images: b.images }).catch((e) => { log.push({ error: redact(String(e && e.message || e)) }); log.end(); });
       return streamLog(res, log, 0);
     }
     if (req.method === 'GET' && url.pathname.startsWith('/runs/')) {
@@ -290,14 +330,14 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/status') {
       const st = await gitOps.status();
-      return json(res, 200, Object.assign({ ok: true, sessionId: state.sessionId, busy: !!(current && !current.done), runId: current ? current.id : '', model: MODEL, effort: EFFORT }, st));
+      return json(res, 200, Object.assign({ ok: true, sessionId: state.sessionId, busy: !!(current && !current.done), runId: current ? current.id : '', model: MODEL, effort: EFFORT, spent: budget.spent(state.sessionId), cap: MAX_BUDGET }, st));
     }
     if (req.method === 'POST' && url.pathname === '/publish') {
       if (current && !current.done) return json(res, 409, { error: 'تشغيل جارٍ — انتظر انتهاءه قبل النشر.' });
       const pb = await body(req);
       const r = await withGit('publish', () => gitOps.publish(pb));
       if (r.busy) return json(res, 409, busyBody(r));
-      if (r.ok && r.prNumber) { watcher.watch(r.prNumber); await saveWatch(); r.watching = true; }
+      if (r.ok && r.prNumber) { watcher.watch(r.prNumber); await saveWatch(); r.watching = true; r.wake = AUTO_WAKE; }
       return json(res, r.error ? 400 : 200, r);
     }
     if (req.method === 'POST' && url.pathname === '/merge') {
